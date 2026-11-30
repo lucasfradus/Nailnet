@@ -135,7 +135,7 @@ export function FormTipoRecurso({ cat, tipo }: { cat: Catalogo; tipo?: TipoRecur
 type EnSede = Awaited<ReturnType<typeof catalogoSede>>["servicios"][number];
 /** Un servicio en la tabla: lo común del catálogo y, si hay sede elegida, sus condiciones ahí. */
 export type FilaPrecio = { id: string; nombre: string; activo: boolean; duracionBase: number; senaBase: Sena; detalle?: string; enlace?: string; enSede?: EnSede };
-export type MedioPrecio = { nombre: string; ajuste: bigint; habilitado: boolean };
+export type MedioPrecio = { id: string; nombre: string; ajuste: bigint; habilitado: boolean };
 
 const ESTADO = (f: FilaPrecio) => !f.activo ? "Inactivo" : !f.enSede?.efectivo.habilitado ? "No disponible" : f.enSede.efectivo.reservableOnline ? "Online" : "Solo recepción";
 
@@ -151,11 +151,11 @@ export function TablaPrecios({ grupos, sede, medios, puedeEditar, editar }: {
   medios: { medios: MedioPrecio[]; redondeo: Redondeo } | null;
   puedeEditar: boolean; editar?: string;
 }) {
-  const columnas: { ajuste: bigint; nombres: string[] }[] = [];
+  const columnas: { ajuste: bigint; ids: string[]; nombres: string[] }[] = [];
   for (const m of medios?.medios ?? []) {
     if (!m.habilitado) continue;
     const c = columnas.find(x => x.ajuste === m.ajuste);
-    if (c) c.nombres.push(m.nombre); else columnas.push({ ajuste: m.ajuste, nombres: [m.nombre] });
+    if (c) { c.ids.push(m.id); c.nombres.push(m.nombre); } else columnas.push({ ajuste: m.ajuste, ids: [m.id], nombres: [m.nombre] });
   }
   const lista = columnas.find(c => c.ajuste === 0n);
   const ajustes = columnas.filter(c => c.ajuste !== 0n);
@@ -185,7 +185,11 @@ export function TablaPrecios({ grupos, sede, medios, puedeEditar, editar }: {
             <td className="num">{e?.duracionMinutos ?? f.duracionBase} min</td>
             <td className="num">{!conPrecio ? textoSena(f.senaBase) : e?.sena === null || !e ? "—" : pesos(e.sena)}</td>
             {conPrecio && <td className="num precio">{pesos(e?.precio ?? null)}</td>}
-            {ajustes.map(c => <td key={String(c.ajuste)} className="num">{conAjuste(e?.precio ?? null, c.ajuste)}</td>)}
+            {ajustes.map(c => {
+              // Un precio fijo del servicio para los medios de la columna reemplaza al que sale del ajuste.
+              const fijo = f.enSede?.preciosMedio.find(g => g.medioIds.some(id => c.ids.includes(id)))?.fijo ?? null;
+              return <td key={String(c.ajuste)} className="num">{fijo === null ? conAjuste(e?.precio ?? null, c.ajuste) : <>{pesos(fijo)}<small>precio fijo</small></>}</td>;
+            })}
             {conPrecio && <td><span className="tag" title={e?.motivosSinOnline.join(", ")}>{ESTADO(f)}</span></td>}
             {conPrecio && puedeEditar && <td>{f.activo && f.enSede && (abierta
               ? <Link href="/catalogo" scroll={false}>Cerrar</Link>
@@ -195,6 +199,11 @@ export function TablaPrecios({ grupos, sede, medios, puedeEditar, editar }: {
             <Formulario accion={accionServicioSede} boton="Guardar" className="en-linea">
               <input type="hidden" name="sedeId" value={sede.id} /><input type="hidden" name="servicioId" value={f.id} />
               <label className="campo">Precio de lista<span className="con-unidad" data-unidad="$"><input name="precio" defaultValue={f.enSede.enSede?.precio ?? ""} placeholder="30000" inputMode="decimal" autoFocus /></span></label>
+              {f.enSede.preciosMedio.length > 0 && <fieldset><legend>Precio por medio de pago</legend>
+                {f.enSede.preciosMedio.map(g => <label key={g.medioIds.join()} className="campo">{g.nombres} <span className="opcional">({g.ajuste})</span><span className="con-unidad" data-unidad="$">
+                  <input name={`precioMedio:${g.medioIds.join(",")}`} defaultValue={g.fijo ?? ""} placeholder={g.calculado === null ? "" : `${Number(g.calculado)} (con el ajuste)`} inputMode="decimal" /></span></label>)}
+                <p className="ayuda">Vacío: se cobra la lista con el ajuste del medio. Un precio fijo reemplaza al ajuste para este servicio y se cobra tal cual.</p>
+              </fieldset>}
               <label className="campo">Duración (min)<input name="duracionMinutos" type="number" min={5} max={480} step={5} defaultValue={f.enSede.enSede?.duracionMinutos ?? ""} placeholder={`${f.duracionBase} (del servicio)`} /></label>
               <CamposSena sena={f.enSede.enSede?.sena ?? null} heredar={`Del servicio (${textoSena(f.senaBase)})`} />
               <label className="check"><input type="checkbox" name="habilitado" defaultChecked={f.enSede.enSede?.habilitado} />Habilitado</label>

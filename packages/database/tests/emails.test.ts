@@ -5,7 +5,7 @@ import { randomBytes } from "node:crypto";
 import { aUtc } from "@nailnet/domain/agenda";
 import { llaveroDesde } from "@nailnet/domain/secretos";
 import { createDatabase } from "../src/client.ts";
-import { solicitarRecuperacion } from "../src/auth.ts";
+import { establecerPassword, solicitarRecuperacion } from "../src/auth.ts";
 import { crearCategoria, guardarServicio, guardarServicioSede } from "../src/catalogo.ts";
 import { crearCliente } from "../src/clientes.ts";
 import { actualizarConfiguracionOrganizacion } from "../src/configuracion.ts";
@@ -13,6 +13,7 @@ import { TIPO_EMAIL, procesarEmail, registrarEntregaEmail, type TransporteEmail 
 import { ErrorPermanente } from "../src/jobs.ts";
 import { crearProfesional, guardarHabilidades, guardarHorarioProfesional, guardarHorarioSede, semanaDesdeTextos } from "../src/profesionales.ts";
 import { cancelarReserva, registrarEvento, reprogramarReserva, tomarTurno } from "../src/reservas.ts";
+import { crearUsuario, emitirInvitacion } from "../src/usuarios.ts";
 import { crearFixture } from "../prisma/fixture.ts";
 
 const TZ = "America/Argentina/Buenos_Aires";
@@ -207,6 +208,45 @@ test("emails transaccionales (P03)", async (t) => {
       await solicitarRecuperacion(db, { email: a.franquiciado.email });
       const t2 = await db.tokenRecuperacion.findFirstOrThrow({ where: { usuarioId: a.franquiciado.id, usadoEn: null } });
       assert.equal(await job(`${TIPO_EMAIL.recuperacion}:${t2.id}`), null);
+    });
+
+    await t.test("invitación: enlace de activación cifrado en la cola, con la marca de quien invita", async () => {
+      const base = "https://backoffice.example";
+      const envioInv = { enlace: (tok: string) => `${base}/restablecer#${tok}`, llavero };
+      const nuevo = await crearUsuario(db, M, O, { email: `nueva-${O}@example.invalid`, nombre: "Nueva <i>", asignacion: { rol: "RECEPCIONISTA", alcance: "SEDE", franquiciadoId: null, sedeId: a.centro.id } });
+      const primero = await emitirInvitacion(db, M, O, nuevo.usuarioId, envioInv);
+      assert.equal(primero.token, null);
+      const t1 = await db.tokenRecuperacion.findFirstOrThrow({ where: { usuarioId: nuevo.usuarioId, usadoEn: null } });
+      const clave1 = `${TIPO_EMAIL.invitacion}:${t1.id}`;
+      const j1 = (await job(clave1))!;
+      assert.equal(j1.organizacionId, O);
+      // Se emite otro antes de que salga el primero: el primero se omite, el segundo sale.
+      await emitirInvitacion(db, M, O, nuevo.usuarioId, envioInv);
+      const t2 = await db.tokenRecuperacion.findFirstOrThrow({ where: { usuarioId: nuevo.usuarioId, usadoEn: null } });
+      const clave2 = `${TIPO_EMAIL.invitacion}:${t2.id}`;
+      const tr = transportePrueba();
+      const ahoraReal = new Date();
+      assert.equal((await procesar(clave1, tr, 1, ahoraReal)).estado, "OMITIDO");
+      const res = await procesar(clave2, tr, 1, ahoraReal);
+      assert.equal(res.estado, "ENVIADO");
+      const m = tr.enviados[0]!;
+      assert.equal(tr.enviados.length, 1);
+      assert.equal(m.para, `nueva-${O}@example.invalid`);
+      assert.equal(m.asunto, "Activá tu usuario en Sicurella");
+      assert.match(m.html, new RegExp(`href="${base}/restablecer#[A-Za-z0-9_-]+"`));
+      assert.ok(m.html.includes("Nueva &lt;i&gt;"));
+      assert.match(m.texto, /vence en 7[12] horas/);
+      const token = m.html.match(/restablecer#([A-Za-z0-9_-]+)"/)![1]!;
+      assert.ok(!JSON.stringify((await job(clave2))!.payload).includes(token), "el token no queda en claro en la cola");
+      const e = await envio(clave2);
+      assert.deepEqual([e.estado, e.usuarioId, e.organizacionId, e.reservaId], ["ENVIADO", nuevo.usuarioId, O, null]);
+      // Si el usuario ya activó su cuenta (p. ej. con un enlace mostrado en pantalla), no se manda.
+      await emitirInvitacion(db, M, O, nuevo.usuarioId, envioInv);
+      const t3 = await db.tokenRecuperacion.findFirstOrThrow({ where: { usuarioId: nuevo.usuarioId, usadoEn: null } });
+      await establecerPassword(db, nuevo.usuarioId, "clave elegida por la usuaria");
+      const r3 = await procesar(`${TIPO_EMAIL.invitacion}:${t3.id}`, tr, 1, ahoraReal);
+      assert.equal(r3.estado, "OMITIDO");
+      assert.equal(tr.enviados.length, 1);
     });
 
     await t.test("eventos de entrega: solo avanzan", async () => {

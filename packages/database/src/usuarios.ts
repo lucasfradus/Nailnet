@@ -2,7 +2,7 @@ import { AccesoDenegado, administraUsuario, asignacionValida, cubreSede, puedeOt
 import { normalizarEmail } from "@nailnet/domain/credenciales";
 import type { Llavero } from "@nailnet/domain/secretos";
 import type { Database } from "./client.ts";
-import { encolarEmailRecuperacion } from "./emails.ts";
+import { encolarEmailInvitacion, encolarEmailRecuperacion } from "./emails.ts";
 import type { Prisma } from "../generated/client/client.ts";
 import { DatosInvalidos, asignacionesActor, auditar, bloquearOrganizacion, exigirIds, mapaSedes } from "./access.ts";
 import { POLITICA_ACCESO, emitirTokenAcceso } from "./auth.ts";
@@ -175,21 +175,26 @@ export async function cambiarEstadoUsuario(db: Database, actorId: string, organi
 }
 
 /**
- * Enlace de activación para un usuario que todavía no tiene contraseña. Se muestra una vez a quien lo
- * genera, hasta que exista envío por email. No se ofrece para cuentas con contraseña: así un
- * administrador no puede tomar una cuenta ya en uso (para eso está la recuperación del propio usuario).
+ * Enlace de activación para un usuario que todavía no tiene contraseña. No se ofrece para cuentas con
+ * contraseña: así un administrador no puede tomar una cuenta ya en uso (para eso está la recuperación
+ * del propio usuario). Emitir uno nuevo invalida el anterior.
+ *
+ * Con `envio` el enlace va solo al email del usuario (cifrado en la cola, doc 24) y no vuelve a quien lo
+ * pidió. Sin `envio` (envío de emails apagado, o desarrollo sin llavero) devuelve el token para que se
+ * muestre una vez a quien lo generó.
  */
-export async function emitirInvitacion(db: Database, actorId: string, organizacionId: string, usuarioId: string) {
+export async function emitirInvitacion(db: Database, actorId: string, organizacionId: string, usuarioId: string, envio?: { enlace: (token: string) => string; llavero: Llavero }) {
   exigirIds(usuarioId);
   return db.$transaction(async tx => {
     const { actor, franquiciadoDe } = await contexto(tx, actorId, organizacionId);
-    const membresia = await tx.membresiaOrganizacion.findUnique({ where: { organizacionId_usuarioId: { organizacionId, usuarioId } }, include: { asignaciones: true, usuario: { select: { activo: true, passwordHash: true } } } });
+    const membresia = await tx.membresiaOrganizacion.findUnique({ where: { organizacionId_usuarioId: { organizacionId, usuarioId } }, include: { asignaciones: true, usuario: { select: { email: true, activo: true, passwordHash: true } } } });
     if (!membresia || usuarioId === actorId || !administraUsuario(actor, membresia.asignaciones, franquiciadoDe)) throw new AccesoDenegado();
     if (!membresia.activo || !membresia.usuario.activo) throw new DatosInvalidos("El usuario está inactivo");
     if (membresia.usuario.passwordHash) throw new DatosInvalidos("El usuario ya tiene contraseña; puede recuperarla desde el ingreso");
-    const enlace = await emitirTokenAcceso(tx, usuarioId, POLITICA_ACCESO.invitacionMs);
-    await auditar(tx, organizacionId, actorId, "usuario.invitar", "Usuario", usuarioId);
-    return enlace;
+    const { id, token, expiraEn } = await emitirTokenAcceso(tx, usuarioId, POLITICA_ACCESO.invitacionMs);
+    if (envio) await encolarEmailInvitacion(tx, { organizacionId, usuarioId, tokenId: id, enlace: envio.enlace(token), llavero: envio.llavero });
+    await auditar(tx, organizacionId, actorId, "usuario.invitar", "Usuario", usuarioId, { porEmail: !!envio });
+    return { email: membresia.usuario.email, expiraEn, token: envio ? null : token };
   });
 }
 

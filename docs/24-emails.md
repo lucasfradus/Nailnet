@@ -12,6 +12,7 @@ Implementa P03. Migración `202610140020_emails`. Lógica en `packages/database/
 | `email.reserva_cancelada` | Cancelación (R03) | `email.reserva_cancelada:{reservaId}` | Cliente |
 | `email.reserva_reprogramada` | Reprogramación (R03). Lleva el horario nuevo y menciona el anterior; la reserva nueva no manda otra confirmación | `email.reserva_reprogramada:{reservaId original}` | Cliente |
 | `email.recuperacion` | Pedido de «Recuperar acceso» en el backoffice, o «Restablecer contraseña» de un admin en Usuarios (el admin no ve el enlace) | `email.recuperacion:{tokenId}` | Usuario |
+| `email.invitacion` | «Enviar enlace de activación» de un admin en Usuarios, para un usuario sin contraseña (el admin no ve el enlace). Lleva la marca de la organización que invita | `email.invitacion:{tokenId}` | Usuario |
 
 - **Reservas:** el gancho está en `registrarEvento` (`reservas.ts`), que todas las transiciones ya usan. Así cualquier camino que confirme, cancele o reprograme (recepción, portal, Mercado Pago) avisa sin que cada uno se acuerde.
 - **Sin email del cliente** (frecuente en recepción) no se encola nada.
@@ -76,7 +77,16 @@ Una fila por clave, actualizada en cada intento:
 3. **Desarrollo sin llavero** (fuera de Docker): no se encola nada y el enlace se muestra en la consola del backoffice, como antes. En producción, sin llavero, falla cerrado.
 4. **Pantalla:** en producción y staging se ofrece solo con `RECUPERACION_POR_EMAIL=true`. Si no, sigue derivando a un administrador, para no emitir enlaces que nadie recibe. En desarrollo se ofrece siempre.
 
-Rotación del llavero: un email de recuperación encolado con la clave vieja necesita esa versión hasta enviarse. Como vence a los 30 minutos, alcanza con no retirar la versión vieja enseguida (doc 11, paso 4).
+Rotación del llavero: un email de recuperación encolado con la clave vieja necesita esa versión hasta enviarse. Como vence a los 30 minutos, alcanza con no retirar la versión vieja enseguida (doc 11, paso 4). Una invitación vale 72 horas: si quedó encolada sin salir, no retirar la versión vieja antes de ese plazo.
+
+## Enlace de activación (invitación) · 2026-12-01
+
+Mismo mecanismo que la recuperación, para el usuario recién creado que todavía no tiene contraseña (doc 10):
+
+1. «Enviar enlace de activación» en Usuarios: `emitirInvitacion` emite el token (72 h, reemplaza a los anteriores) y en la misma transacción encola `email.invitacion` con el enlace cifrado (contexto `email.invitacion|{tokenId}`) y la organización que invita. El admin ve solo «Le enviamos a … el enlace».
+2. El worker lo descifra al enviar. Se omite si el token ya se usó, venció o fue reemplazado, si el usuario ya tiene contraseña, o si el usuario o su membresía en esa organización están inactivos.
+3. **Con `RECUPERACION_POR_EMAIL` apagado** (o en desarrollo sin llavero) no se encola nada y el enlace se muestra una vez a quien lo generó, como antes. Con el envío prendido y sin llavero en producción, falla cerrado.
+4. Sin límite de pedidos propio: es una acción de administrador, auditada (`usuario.invitar`, con `porEmail`), y cada enlace nuevo invalida el anterior.
 
 ## Transporte
 
@@ -122,7 +132,6 @@ Todas solo de servidor; nunca con prefijo `VITE_`.
 - **`RESEND_REPLY_TO`:** cargarlo con una dirección de Sicurella mientras el remitente sea de Clic.
 - **Bandeja de revisión (M04):** hecha, ver [28-incidencias.md](28-incidencias.md). Los envíos `FALLIDO`, `REBOTADO` o `QUEJA` y los trabajos fallidos se ven en la bandeja, y un trabajo fallido se puede rearmar. Falta mostrarlos en la ficha del turno.
 - **Rebotes:** un email que rebota no marca al cliente. Falta decidir si se deja de enviarle o se avisa a la sede.
-- **Invitaciones de usuario:** el enlace de activación (doc 10) se sigue mostrando a quien lo genera; se puede pasar a este mismo mecanismo.
 - **Más emails:** cancelación por enlace (P04), pago o reembolso (M01), recordatorio previo al turno. Cancelación y reprogramación todavía no incluyen enlace para gestionar el turno: el token del invitado solo se guarda hasheado y no se puede reenviar.
 - **Retención:** `EnvioEmail` no se purga. Guarda destinatario y asunto como evidencia; definir un plazo junto con la política de datos (D13).
 - **Logo y contacto por sede** en las plantillas, cuando existan en el modelo.

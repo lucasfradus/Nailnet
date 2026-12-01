@@ -150,12 +150,20 @@ test("administración de sedes y usuarios con alcance", async (t) => {
     await t.test("invitación: solo usuarios sin contraseña y dentro del alcance", async () => {
       const recep2 = await db.usuario.findUniqueOrThrow({ where: { email: emailNuevo("recep2") } });
       await assert.rejects(emitirInvitacion(db, a.admin.id, a.org.id, recep2.id), AccesoDenegado);
+      // Con envío, el token no vuelve a quien lo pidió: viaja (cifrado) en el job del email.
+      const llavero = llaveroDesde(`v1:${randomBytes(32).toString("base64")}`, "v1");
+      const conEnvio = await emitirInvitacion(db, a.franquiciado.id, a.org.id, recep2.id, { enlace: tok => `https://x.invalid/restablecer#${tok}`, llavero });
+      assert.equal(conEnvio.token, null);
+      assert.equal(conEnvio.email, recep2.email);
+      assert.equal(await db.job.count({ where: { tipo: "email.invitacion", payload: { path: ["usuarioId"], equals: recep2.id } } }), 1);
+      // Sin envío (emails apagados) devuelve el token para mostrarlo; reemplaza al anterior.
       const { token } = await emitirInvitacion(db, a.franquiciado.id, a.org.id, recep2.id);
+      assert.ok(token);
       await assert.rejects(emitirInvitacion(db, a.franquiciado.id, a.org.id, a.recepcion.id), DatosInvalidos, "ya tiene contraseña");
-      await restablecerPassword(db, token, "mi clave de activación");
+      await restablecerPassword(db, token!, "mi clave de activación");
       await iniciarSesion(db, { email: recep2.email, password: "mi clave de activación" });
       const audit = await db.auditLog.findFirstOrThrow({ where: { accion: "usuario.invitar", entidadId: recep2.id } });
-      assert.equal(JSON.stringify(audit).includes(token), false, "la auditoría no guarda el token");
+      assert.equal(JSON.stringify(audit).includes(token!), false, "la auditoría no guarda el token");
     });
 
     await t.test("restablecimiento: solo cuentas con contraseña, dentro del alcance, y el enlace va por email", async () => {

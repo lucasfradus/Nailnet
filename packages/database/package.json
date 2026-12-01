@@ -24,6 +24,7 @@
     "./gastos": "./src/gastos.ts",
     "./ventas": "./src/ventas.ts",
     "./medios-pago": "./src/medios-pago.ts",
+    "./comisiones": "./src/comisiones.ts",
     "./caja": "./src/caja.ts",
     "./incidencias": "./src/incidencias.ts",
     "./reportes": "./src/reportes.ts",

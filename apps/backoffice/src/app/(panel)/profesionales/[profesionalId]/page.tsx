@@ -4,6 +4,8 @@ import { notFound } from "next/navigation";
 import { AccesoDenegado } from "@nailnet/domain";
 import { listarCatalogo } from "@nailnet/database/catalogo";
 import { obtenerProfesional } from "@nailnet/database/profesionales";
+import { obtenerReglasComision } from "@nailnet/database/comisiones";
+import { SeccionComisiones } from "./seccion-comisiones";
 import { Formulario } from "@/components/formulario";
 import { EditorImagen } from "@/components/imagen";
 import { CamposSemana, textoSemana } from "@/components/semana";
@@ -15,11 +17,13 @@ export const metadata: Metadata = { title: "Profesional · Sicurella" };
 
 export default async function Profesional({ params }: { params: Promise<{ profesionalId: string }> }) {
   const { profesionalId } = await params;
-  const { sesion, organizacion, sedes } = await requerirOrganizacion();
+  const { sesion, organizacion, sedes, puede } = await requerirOrganizacion();
   const actorId = sesion.usuario.id;
   const p = await obtenerProfesional(db(), actorId, organizacion.id, profesionalId).catch(e => { if (e instanceof AccesoDenegado) return null; throw e; });
   if (!p) notFound();
   const catalogo = p.editable ? await listarCatalogo(db(), actorId, organizacion.id) : null;
+  // L01 (doc 33): reglas de comisión y acceso de la profesional, para la administración.
+  const comisiones = puede.verComisiones ? await obtenerReglasComision(db(), actorId, organizacion.id, p.id).catch(e => { if (e instanceof AccesoDenegado) return null; throw e; }) : null;
   const sinVincular = sedes.filter(s => !p.sedes.some(v => v.sedeId === s.id));
   // Los bloqueos se cargan y muestran en la zona de la primera sede visible.
   const tz = sedes.find(s => s.id === p.sedes[0]?.sedeId)?.timezone ?? "America/Argentina/Buenos_Aires";
@@ -80,6 +84,8 @@ export default async function Profesional({ params }: { params: Promise<{ profes
           })}</fieldset>
       </Formulario>
     </>}
+
+    {comisiones && <SeccionComisiones r={comisiones} />}
 
     <h2 className="subtitulo">Ausencias</h2>
     <p className="ayuda">Valen para todas sus sedes. Horario de {tz.replace(/_/g, " ")}.</p>

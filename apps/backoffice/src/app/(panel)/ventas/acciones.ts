@@ -5,7 +5,7 @@ import { AccesoDenegado } from "@nailnet/domain";
 import { DatosInvalidos } from "@nailnet/database/access";
 import { crearCliente } from "@nailnet/database/clientes";
 import { asignarClienteReserva } from "@nailnet/database/reservas";
-import { anularVenta, registrarCobro, registrarVenta } from "@nailnet/database/ventas";
+import { anularVenta, registrarCobro, registrarVenta, type ServicioComanda } from "@nailnet/database/ventas";
 import { db } from "@/lib/db";
 import { requerirOrganizacion } from "@/lib/contexto";
 import type { Estado } from "@/components/formulario";
@@ -53,10 +53,16 @@ function cobros(form: FormData) {
  * que no se hizo (se quita); las filas con reservaItem vienen del turno.
  */
 function servicios(form: FormData) {
-  const lista: { servicioId: string; profesionalId: string; precio: string; reservaItemId: string | null }[] = [];
+  const lista: ServicioComanda[] = [];
   for (let i = 0; i < FILAS_SERVICIO; i++) {
     const servicioId = texto(form, `servicio_${i}`);
-    if (servicioId) lista.push({ servicioId, profesionalId: texto(form, `profesional_${i}`), precio: texto(form, `precio_${i}`), reservaItemId: texto(form, `reservaItem_${i}`) || null });
+    if (!servicioId) continue;
+    // Doc 33: un bonificado no se cobra y no paga comisión; lleva motivo y, opcional, quién hizo el trabajo original.
+    const bonificado = form.get(`bonificado_${i}`) === "on";
+    lista.push({
+      servicioId, profesionalId: texto(form, `profesional_${i}`), precio: texto(form, `precio_${i}`), reservaItemId: texto(form, `reservaItem_${i}`) || null,
+      ...bonificado ? { bonificado, motivoBonificacion: texto(form, `motivoBonif_${i}`), bonificaProfesionalId: texto(form, `trabajoDe_${i}`) || null } : {},
+    });
   }
   return lista;
 }

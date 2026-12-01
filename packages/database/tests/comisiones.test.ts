@@ -1,0 +1,167 @@
+import "dotenv/config";
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { randomUUID } from "node:crypto";
+import { AccesoDenegado } from "@nailnet/domain";
+import { aLocal, aUtc } from "@nailnet/domain/agenda";
+import { createDatabase } from "../src/client.ts";
+import { DatosInvalidos } from "../src/access.ts";
+import { crearCategoria, guardarServicio, guardarServicioSede } from "../src/catalogo.ts";
+import { actualizarConfiguracionOrganizacion } from "../src/configuracion.ts";
+import { comisionesProfesional, desvincularUsuarioProfesional, eliminarReglaComision, guardarReglaComision, obtenerReglasComision, resumenComisionesSede, vincularUsuarioProfesional } from "../src/comisiones.ts";
+import { guardarMediosPago, listarMediosPago } from "../src/medios-pago.ts";
+import { crearProfesional, guardarHabilidades, guardarHorarioProfesional, guardarHorarioSede, semanaDesdeTextos } from "../src/profesionales.ts";
+import { marcarAtendida, tomarTurno } from "../src/reservas.ts";
+import { anularVenta, obtenerVenta, registrarCobro, registrarVenta } from "../src/ventas.ts";
+import { crearFixture } from "../prisma/fixture.ts";
+
+const TZ = "America/Argentina/Buenos_Aires";
+const FECHA = "2099-10-13"; // martes
+const en = (hhmm: string) => { const [h, m] = hhmm.split(":").map(Number); return aUtc(FECHA, h! * 60 + m!, TZ); };
+const ahora = new Date("2099-10-01T12:00:00Z");
+const $ = (pesos: number) => BigInt(pesos) * 100n;
+
+test("comisiones de las profesionales (L01, doc 33)", async (t) => {
+  if (!process.env.TEST_DATABASE_URL) throw new Error("TEST_DATABASE_URL es obligatoria");
+  const db = createDatabase(process.env.TEST_DATABASE_URL);
+  try {
+    const a = await crearFixture(db);
+    const M = a.master.id, O = a.org.id, R = a.recepcion.id, ADM = a.admin.id, centro = a.centro.id;
+    const nails = (await crearCategoria(db, M, O, "Nails"))!.id;
+    const nuevoServicio = async (nombre: string) => (await guardarServicio(db, M, O, { categoriaId: nails, nombre, duracionMinutos: 60, bufferAntesMinutos: 0, bufferDespuesMinutos: 0, sena: { tipo: "NINGUNA", valor: null }, activo: true, consentimientos: [], skillIds: [], recursos: [] }))!.id;
+    const semi = await nuevoServicio("Semi"), kapping = await nuevoServicio("Kapping");
+    // Efectivo −10 % con redondeo a $100 hacia abajo; Kapping tiene precio fijo en efectivo.
+    const medios = (await listarMediosPago(db, M, O, centro)).medios;
+    await guardarMediosPago(db, M, O, centro, { medios: medios.map((m, i) => ({ id: m.id, nombre: m.nombre, ajuste: m.tipo === "EFECTIVO" ? "-10" : "0", habilitado: m.habilitado, orden: i + 1 })), redondeo: { paso: "100", sentido: "ABAJO" } });
+    const efectivo = medios.find(m => m.tipo === "EFECTIVO")!.id;
+    const sinSena = { habilitado: true, duracionMinutos: null, sena: null, reservableOnline: true };
+    await guardarServicioSede(db, M, O, centro, semi, { ...sinSena, precio: "15500" });
+    await guardarServicioSede(db, M, O, centro, kapping, { ...sinSena, precio: "10000", preciosMedio: [{ medioPagoId: efectivo, precio: "8000" }] });
+    await guardarHorarioSede(db, M, O, centro, semanaDesdeTextos({ 2: "09:00-20:00" }));
+    await actualizarConfiguracionOrganizacion(db, M, O, { pasoGrillaMinutos: 60 });
+    const ana = (await crearProfesional(db, M, O, centro, { nombre: "Ana", apellido: "Pérez" })).id;
+    const bea = (await crearProfesional(db, M, O, centro, { nombre: "Bea" })).id;
+    for (const p of [ana, bea]) {
+      await guardarHabilidades(db, M, O, p, { skillIds: [], servicioIds: [semi, kapping] });
+      await guardarHorarioProfesional(db, M, O, p, centro, semanaDesdeTextos({ 2: "09:00-18:00" }));
+    }
+    const turno = async (hhmm: string, items: { servicioId: string; profesionalId: string }[]) => {
+      const { reservaId } = await tomarTurno(db, R, O, { sedeId: centro, fecha: FECHA, canal: "RECEPCION", clienteProvisional: "Lucía", items, inicio: en(hhmm) }, ahora);
+      await marcarAtendida(db, R, O, reservaId, en(hhmm));
+      return reservaId;
+    };
+    const hoy = aLocal(new Date(), TZ).fecha;
+    const periodo = { desde: hoy, hasta: hoy };
+
+    await t.test("reglas: por categoría y por servicio; solo la administración las configura", async () => {
+      await guardarReglaComision(db, ADM, O, ana, { objetivo: `categoria:${nails}`, porcentaje: "30" });
+      const r = await guardarReglaComision(db, ADM, O, ana, { objetivo: `servicio:${kapping}`, porcentaje: "40" });
+      assert.equal(r.nueva, true);
+      assert.equal((await guardarReglaComision(db, ADM, O, ana, { objetivo: `servicio:${kapping}`, porcentaje: "40" })).nueva, false, "guardar de nuevo actualiza");
+      await assert.rejects(guardarReglaComision(db, R, O, ana, { objetivo: `servicio:${semi}`, porcentaje: "30" }), AccesoDenegado, "recepción");
+      await assert.rejects(guardarReglaComision(db, a.profesional.id, O, ana, { objetivo: `servicio:${semi}`, porcentaje: "30" }), AccesoDenegado, "la profesional");
+      await assert.rejects(guardarReglaComision(db, ADM, O, ana, { objetivo: `servicio:${semi}`, porcentaje: "0" }), DatosInvalidos);
+      await assert.rejects(guardarReglaComision(db, ADM, O, ana, { objetivo: `servicio:${randomUUID()}`, porcentaje: "30" }), AccesoDenegado, "servicio inexistente");
+      const otra = await crearFixture(db);
+      await assert.rejects(guardarReglaComision(db, otra.master.id, otra.org.id, ana, { objetivo: `servicio:${semi}`, porcentaje: "30" }), AccesoDenegado, "otra organización");
+      const reglas = await obtenerReglasComision(db, ADM, O, ana);
+      assert.deepEqual(reglas.reglas.map(x => [x.nombre, x.tipo, x.porcentaje]), [["Nails", "categoria", 3000n], ["Kapping", "servicio", 4000n]]);
+      assert.equal(reglas.editable, true);
+    });
+
+    let cobrada = "", pendiente = "";
+    await t.test("al vender se congela el precio en efectivo y el porcentaje, aunque se pague con tarjeta", async () => {
+      const r1 = await turno("10:00", [{ servicioId: semi, profesionalId: ana }]);
+      cobrada = (await registrarVenta(db, R, O, { sedeId: centro, reservaId: r1, productos: [], cobros: [{ medio: "TARJETA_DEBITO", monto: "15500" }], claveIdempotencia: randomUUID() })).id;
+      const items = await db.ventaItem.findMany({ where: { ventaId: cobrada } });
+      assert.equal(items[0]!.precioEfectivo!.toFixed(2), "13900.00", "15.500 −10 % = 13.950 → 13.900");
+      assert.equal(items[0]!.comisionPct!.toFixed(2), "30.00");
+    });
+
+    await t.test("bonificado: precio 0 con motivo, no paga comisión; la profesional sin regla no va a comisión", async () => {
+      const r2 = await turno("12:00", [{ servicioId: kapping, profesionalId: ana }, { servicioId: semi, profesionalId: bea }]);
+      const base = { sedeId: centro, reservaId: r2, productos: [], cobros: [], claveIdempotencia: randomUUID() };
+      await assert.rejects(registrarVenta(db, R, O, { ...base, servicios: [{ servicioId: kapping, profesionalId: ana }, { servicioId: semi, profesionalId: ana, bonificado: true, motivoBonificacion: "" }] }), /motivo de la bonificación/);
+      await assert.rejects(registrarVenta(db, R, O, { ...base, servicios: [{ servicioId: semi, profesionalId: ana, bonificado: true, motivoBonificacion: "Mal hecho", bonificaProfesionalId: randomUUID() }] }), AccesoDenegado);
+      const v = await registrarVenta(db, R, O, { ...base, servicios: [
+        { servicioId: kapping, profesionalId: ana },
+        { servicioId: semi, profesionalId: ana, precio: "9999", bonificado: true, motivoBonificacion: "Trabajo mal realizado por otra profesional", bonificaProfesionalId: bea },
+        { servicioId: semi, profesionalId: bea },
+      ] });
+      pendiente = v.id;
+      assert.equal(v.saldo, "25500.00", "el bonificado no se cobra: 10.000 + 15.500");
+      const detalle = await obtenerVenta(db, R, O, v.id);
+      assert.deepEqual(detalle.items[1]!.bonificacion, { motivo: "Trabajo mal realizado por otra profesional", trabajoDe: "Bea" });
+      assert.equal(detalle.items[1]!.precioUnitario, "0.00");
+    });
+
+    await t.test("comisiones de una profesional: a cobrar, pendientes y bonificados", async () => {
+      const c = await comisionesProfesional(db, ADM, O, { profesionalId: ana, ...periodo });
+      assert.equal(c.resumen.realizados, 3);
+      assert.deepEqual(c.resumen.aCobrar, { servicios: 1, base: $(13_900), comision: $(4_170) });
+      assert.deepEqual(c.resumen.pendientes, { servicios: 1, comision: $(3_200) }, "Kapping: fijo en efectivo 8.000 × 40 %");
+      assert.equal(c.resumen.bonificados, 1);
+      assert.deepEqual(c.servicios.map(s => [s.servicio, s.estado, s.comision]).sort(), [["Kapping", "PENDIENTE", $(3_200)], ["Semi", "A_COBRAR", $(4_170)], ["Semi", "BONIFICADO", 0n]]);
+      assert.ok(c.servicios.every(s => s.ventaId), "la administración ve el vínculo a la venta");
+      const b = await comisionesProfesional(db, ADM, O, { profesionalId: bea, ...periodo });
+      assert.deepEqual([b.resumen.realizados, b.resumen.sinComision, b.resumen.aCobrar.comision], [1, 1, 0n]);
+    });
+
+    await t.test("cobrar el saldo pasa lo pendiente a cobrar; anular la saca", async () => {
+      await registrarCobro(db, R, O, pendiente, { medio: "TARJETA_CREDITO", monto: "25500", claveIdempotencia: randomUUID() });
+      assert.equal((await comisionesProfesional(db, ADM, O, { profesionalId: ana, ...periodo })).resumen.aCobrar.comision, $(7_370));
+      // Cambiar la regla no toca lo ya vendido.
+      await guardarReglaComision(db, ADM, O, ana, { objetivo: `categoria:${nails}`, porcentaje: "50" });
+      assert.equal((await comisionesProfesional(db, ADM, O, { profesionalId: ana, ...periodo })).resumen.aCobrar.comision, $(7_370));
+      await anularVenta(db, R, O, cobrada, { motivo: "Cargada por error", reponerStock: false });
+      const c = await comisionesProfesional(db, ADM, O, { profesionalId: ana, ...periodo });
+      assert.deepEqual([c.resumen.realizados, c.resumen.aCobrar.comision], [2, $(3_200)]);
+    });
+
+    await t.test("resumen de la sede", async () => {
+      const r = await resumenComisionesSede(db, ADM, O, { sedeId: centro, ...periodo });
+      assert.deepEqual(r.profesionales.map(p => [p.nombre, p.resumen.aCobrar.comision, p.resumen.bonificados]), [["Ana Pérez", $(3_200), 1], ["Bea", 0n, 0]]);
+      assert.equal(r.total.aCobrar, $(3_200));
+      await assert.rejects(resumenComisionesSede(db, R, O, { sedeId: centro, ...periodo }), AccesoDenegado, "recepción no ve comisiones");
+      await assert.rejects(resumenComisionesSede(db, ADM, O, { sedeId: a.norte.id, ...periodo }), AccesoDenegado, "admin de Centro en Norte");
+      await assert.rejects(resumenComisionesSede(db, ADM, O, { sedeId: centro, desde: hoy, hasta: "2000-01-01" }), DatosInvalidos);
+    });
+
+    await t.test("la profesional con usuario ve solo las suyas", async () => {
+      const P = a.profesional.id;
+      await assert.rejects(comisionesProfesional(db, P, O, periodo), AccesoDenegado, "sin ficha vinculada");
+      await assert.rejects(vincularUsuarioProfesional(db, ADM, O, ana, a.profesional.email), /Solo el master/);
+      await vincularUsuarioProfesional(db, M, O, ana, a.profesional.email);
+      const propia = await comisionesProfesional(db, P, O, periodo);
+      assert.equal(propia.profesional.nombre, "Ana Pérez");
+      assert.equal(propia.propia, true);
+      assert.ok(propia.servicios.every(s => s.ventaId === null), "la profesional no abre la venta");
+      assert.equal((await comisionesProfesional(db, P, O, { profesionalId: ana, ...periodo })).propia, true);
+      await assert.rejects(comisionesProfesional(db, P, O, { profesionalId: bea, ...periodo }), AccesoDenegado, "la de otra");
+      await assert.rejects(vincularUsuarioProfesional(db, M, O, bea, a.profesional.email), /ya está vinculado a Ana Pérez/);
+      // Un email nuevo crea el usuario con el rol Profesional.
+      const { usuarioId } = await vincularUsuarioProfesional(db, M, O, bea, `bea-${O}@example.invalid`);
+      assert.equal((await db.asignacionRol.findFirst({ where: { organizacionId: O, usuarioId } }))?.rol, "PROFESIONAL");
+      assert.equal((await obtenerReglasComision(db, M, O, bea)).usuario?.activado, false);
+      await desvincularUsuarioProfesional(db, M, O, ana);
+      await assert.rejects(comisionesProfesional(db, P, O, periodo), AccesoDenegado);
+    });
+
+    await t.test("eliminar una regla", async () => {
+      const [regla] = (await obtenerReglasComision(db, M, O, ana)).reglas;
+      await assert.rejects(eliminarReglaComision(db, R, O, regla!.id), AccesoDenegado);
+      await eliminarReglaComision(db, ADM, O, regla!.id);
+      assert.equal((await obtenerReglasComision(db, M, O, ana)).reglas.length, 1);
+    });
+
+    await t.test("la base rechaza un bonificado con precio o sin motivo", async () => {
+      const item = await db.ventaItem.findFirstOrThrow({ where: { ventaId: pendiente, bonificado: false, tipo: "SERVICIO" } });
+      const copia = { organizacionId: O, ventaId: pendiente, posicion: 90, tipo: "SERVICIO" as const, servicioId: item.servicioId, profesionalId: item.profesionalId, descripcion: "x", cantidad: "1", precioUnitario: "100", subtotal: "100" };
+      await assert.rejects(db.ventaItem.create({ data: { ...copia, bonificado: true, motivoBonificacion: "Mal hecho" } }), /VentaItem_bonificacion/);
+      await assert.rejects(db.ventaItem.create({ data: { ...copia, precioUnitario: "0", subtotal: "0", bonificado: true } }), /VentaItem_bonificacion/);
+      await assert.rejects(db.ventaItem.create({ data: { ...copia, motivoBonificacion: "sin marcar" } }), /VentaItem_bonificacion/);
+    });
+  } finally {
+    await db.$disconnect();
+  }
+});

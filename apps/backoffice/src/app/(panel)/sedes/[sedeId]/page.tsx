@@ -18,7 +18,7 @@ import { db } from "@/lib/db";
 import { requerirOrganizacion } from "@/lib/contexto";
 import { aplicacionMercadoPago } from "@/lib/mercadopago";
 import { urlPortal } from "@/lib/publico";
-import { accionActualizarSede, accionConectarMercadoPago, accionConfiguracionOrganizacion, accionConfiguracionSede, accionCrearExcepcion, accionCrearRecurso, accionEliminarCredencial, accionEliminarExcepcion, accionEstadoRecurso, accionEstadoSede, accionGuardarCredencial, accionHorarioSede, accionSenaRecepcion, accionSlugSede } from "../../acciones";
+import { accionActualizarSede, accionConectarMercadoPago, accionConfiguracionOrganizacion, accionConfiguracionSede, accionCrearExcepcion, accionCrearRecurso, accionEliminarCredencial, accionEliminarExcepcion, accionEstadoRecurso, accionEstadoSede, accionGuardarCredencial, accionHorarioSede, accionSenaRecepcion, accionSlugSede, accionCancelacionOnline } from "../../acciones";
 
 export const metadata: Metadata = { title: "Configuración de sede · Sicurella" };
 const AMBIENTES = { PRUEBA: "Prueba", PRODUCCION: "Producción" } as const;
@@ -209,6 +209,16 @@ export default async function ConfiguracionSede({ params, searchParams }: { para
           <select name="valor" defaultValue={config.senaRecepcion.sede === null ? "" : String(config.senaRecepcion.sede)} aria-label="Seña en recepción">
             <option value="">Heredar de la organización</option><option value="false">Confirmar sin seña</option><option value="true">Exigir seña por Mercado Pago</option>
           </select>
+        </Formulario>}
+      </article>
+
+      <article>
+        <h2>Cancelación desde el portal</h2>
+        <p><strong>Hasta {config.cancelacionOnline.efectiva} h antes del turno</strong> · {config.cancelacionOnline.organizacion !== null ? "definido para la organización" : "valor por defecto"}</p>
+        <p className="ayuda">Las clientas con cuenta cancelan sus turnos desde el portal hasta ese plazo; después, el portal les pide comunicarse con la sede. Cancelar nunca devuelve la seña automáticamente: queda para devolver a mano.</p>
+        {config.puedeEditarOrganizacion && <Formulario accion={accionCancelacionOnline} boton="Guardar para la organización" className="en-linea">
+          <input type="hidden" name="sedeId" value={sede.id} />
+          <label>Horas antes<input name="horas" type="number" min={0} max={168} step={1} defaultValue={config.cancelacionOnline.organizacion ?? ""} placeholder="24" /></label>
         </Formulario>}
       </article>
 

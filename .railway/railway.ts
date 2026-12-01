@@ -47,6 +47,7 @@ export default defineRailway((ctx) => {
       // recién cuando el worker tiene RESEND_API_KEY y el dominio del remitente está verificado).
       RESEND_WEBHOOK_SECRET: preserve(),
       RECUPERACION_POR_EMAIL: preserve(),
+      CUENTA_CLIENTE_POR_EMAIL: preserve(),
       PORTAL_ORIGIN: dominio("booking"),
       // Railway pone la IP real del cliente en X-Real-IP; X-Forwarded-For la puede inventar el cliente.
       TRUST_PROXY: "true",

@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createHmac } from "node:crypto";
-import { emailRecuperacion, emailReservaCancelada, emailReservaConfirmada, emailReservaReprogramada, enlaceSeguro, escaparHtml, fechaHora, limpiarLinea } from "../src/emails.ts";
+import { emailCodigoAcceso, emailRecuperacion, emailReservaCancelada, emailReservaConfirmada, emailReservaReprogramada, enlaceSeguro, escaparHtml, fechaHora, limpiarLinea } from "../src/emails.ts";
 import { RANGO_ENVIO, estadoEntregaResend, verificarFirmaResend } from "../src/resend.ts";
 
 const TZ = "America/Argentina/Buenos_Aires";
@@ -99,4 +99,12 @@ test("estados de entrega", () => {
   assert.equal(estadoEntregaResend("email.delivery_delayed"), "DEMORADO");
   assert.equal(estadoEntregaResend("email.opened"), null);
   assert.ok(RANGO_ENVIO.ENTREGADO! > RANGO_ENVIO.DEMORADO! && RANGO_ENVIO.QUEJA! > RANGO_ENVIO.ENTREGADO!);
+});
+
+test("código de acceso al portal (doc 33): en el asunto y en el cuerpo; solo 6 dígitos", () => {
+  const m = emailCodigoAcceso({ marca: "Sicurella", codigo: "042917", minutos: 10 });
+  assert.equal(m.asunto, "042917 es tu código para entrar a Sicurella");
+  assert.ok(m.html.includes("042917") && m.texto.includes("Código: 042917"));
+  assert.match(m.texto, /Vence en 10 minutos/);
+  assert.throws(() => emailCodigoAcceso({ marca: "S", codigo: "<b>1</b>", minutos: 10 }));
 });

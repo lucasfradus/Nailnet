@@ -1,4 +1,4 @@
-import { emailRecuperacion, emailReservaCancelada, emailReservaConfirmada, emailReservaReprogramada, type DatosEmailReserva, type MensajeEmail } from "@nailnet/domain/emails";
+import { emailCodigoAcceso, emailRecuperacion, emailReservaCancelada, emailReservaConfirmada, emailReservaReprogramada, type DatosEmailReserva, type MensajeEmail } from "@nailnet/domain/emails";
 import { RANGO_ENVIO, type EstadoEntrega } from "@nailnet/domain/resend";
 import { cifrar, descifrar, type Llavero } from "@nailnet/domain/secretos";
 import type { Database } from "./client.ts";
@@ -24,6 +24,7 @@ export const TIPO_EMAIL = {
   cancelada: "email.reserva_cancelada",
   reprogramada: "email.reserva_reprogramada",
   recuperacion: "email.recuperacion",
+  codigoCliente: "email.codigo_cliente",
 } as const;
 export const TIPOS_EMAIL: readonly string[] = Object.values(TIPO_EMAIL);
 
@@ -72,6 +73,19 @@ export async function encolarEmailRecuperacion(tx: Tx, datos: { usuarioId: strin
   return encolarJob(tx, {
     tipo: TIPO_EMAIL.recuperacion, clave: `${TIPO_EMAIL.recuperacion}:${datos.tokenId}`, maxIntentos: 5,
     payload: { tokenId: datos.tokenId, usuarioId: datos.usuarioId, enlace: cifrar(datos.llavero, datos.enlace, contextoRecuperacion(datos.tokenId)) },
+  });
+}
+
+const contextoCodigo = (codigoId: string) => `email.codigo_cliente|${codigoId}`;
+
+/**
+ * Código de acceso al portal (doc 33), en la transacción que lo emite. Como el enlace de recuperación,
+ * viaja cifrado: en la base el código solo existe como hash. Pocos intentos: vence a los 10 minutos.
+ */
+export async function encolarEmailCodigoCliente(tx: Tx, datos: { organizacionId: string; codigoId: string; codigo: string; llavero: Llavero }) {
+  return encolarJob(tx, {
+    tipo: TIPO_EMAIL.codigoCliente, clave: `${TIPO_EMAIL.codigoCliente}:${datos.codigoId}`, maxIntentos: 3, organizacionId: datos.organizacionId,
+    payload: { codigoId: datos.codigoId, codigo: cifrar(datos.llavero, datos.codigo, contextoCodigo(datos.codigoId)) },
   });
 }
 
@@ -136,7 +150,21 @@ async function armarRecuperacion(db: Database, job: Pick<JobTomado, "payload">, 
   return { ...ref, para: t.usuario.email, mensaje: emailRecuperacion({ marca: org.nombre, nombre: t.usuario.nombre, enlace, minutos }) };
 }
 
-export type ResultadoEmail = { envioId: string; estado: string; proveedorId?: string | null; motivo?: string; repetido?: boolean };
+async function armarCodigoCliente(db: Database, job: Pick<JobTomado, "payload">, ahora: Date, llavero: () => Llavero): Promise<Armado> {
+  const p = (job.payload ?? {}) as Record<string, unknown>;
+  const codigoId = texto(p.codigoId), cifrado = texto(p.codigo);
+  if (!codigoId || !cifrado) throw new ErrorPermanente("Payload de email inválido");
+  const c = await db.codigoAccesoCliente.findUnique({ where: { id: codigoId }, select: { email: true, usadoEn: true, expiraEn: true, organizacion: { select: { id: true, nombre: true } } } });
+  if (!c) throw new ErrorPermanente("El código de acceso no existe");
+  const ref: Referencias = { organizacionId: c.organizacion.id };
+  // Usado, vencido o anulado por un pedido posterior: mandarlo solo confundiría.
+  if (c.usadoEn || c.expiraEn <= ahora) return { ...ref, omitir: "El código ya se usó, venció o fue reemplazado" };
+  const codigo = descifrar(llavero(), cifrado, contextoCodigo(codigoId));
+  const minutos = Math.max(1, Math.floor((c.expiraEn.getTime() - ahora.getTime()) / 60_000));
+  return { ...ref, para: c.email, mensaje: emailCodigoAcceso({ marca: c.organizacion.nombre, codigo, minutos }) };
+}
+
+export type ResultadoEmail ={ envioId: string; estado: string; proveedorId?: string | null; motivo?: string; repetido?: boolean };
 
 /**
  * Manejador de los trabajos `email.*`. Idempotente: si la evidencia ya registra el envío aceptado (el
@@ -155,6 +183,7 @@ export async function procesarEmail(db: Database, transporte: TransporteEmail, j
 
   let armado: Armado;
   if (job.tipo === TIPO_EMAIL.recuperacion) armado = await armarRecuperacion(db, job, ahora, contexto.llavero ?? llaveroEntorno);
+  else if (job.tipo === TIPO_EMAIL.codigoCliente) armado = await armarCodigoCliente(db, job, ahora, contexto.llavero ?? llaveroEntorno);
   else if (TIPOS_EMAIL.includes(job.tipo)) armado = await armarReserva(db, job, ahora);
   else throw new ErrorPermanente(`Tipo de email desconocido: ${job.tipo}`);
 

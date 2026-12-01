@@ -164,9 +164,13 @@ export type Contacto = { nombre: string; apellido: string; email: string; telefo
  * Datos del invitado y envío. La Idempotency-Key se conserva mientras el contenido no cambie: reintentar
  * tras un corte de red no duplica la reserva. Si el contenido cambia, es un intento nuevo con otra clave.
  */
-export function PasoDatos({ sede, servicio, profesional, turno, contacto, onContacto, onReservada, onNoDisponible }: {
+export function PasoDatos({ sede, servicio, profesional, turno, contacto, onContacto, onReservada, onNoDisponible, sesion, onEntrar }: {
   sede: SedePublica; servicio: ServicioPublico; profesional: ProfesionalPublico | null; turno: TurnoPublico;
   contacto: Contacto; onContacto: (c: Contacto) => void;
+  /** Cuenta de cliente (doc 33): con sesión, el email queda fijo (es el verificado) y la reserva actualiza su ficha. */
+  sesion?: { token: string; email: string } | null;
+  /** Si el portal ofrece cuenta y no hay sesión: invita a entrar para no cargar los datos. */
+  onEntrar?: (() => void) | null;
   onReservada: (r: ReservaPublicaRespuesta) => void; onNoDisponible: (mensaje: string) => void;
 }) {
   const terminos = useCarga(s => api.terminos(s), []);
@@ -183,7 +187,7 @@ export function PasoDatos({ sede, servicio, profesional, turno, contacto, onCont
     const validacion = validarReservaPublica({
       sedeId: sede.id, fecha: fechaEn(sede.timezone, turno.inicio), inicio: turno.inicio,
       items: [{ servicioId: servicio.id, profesionalId: profesional?.id ?? null }],
-      cliente: { nombre: contacto.nombre, apellido: contacto.apellido || null, email: contacto.email, telefono: contacto.telefono },
+      cliente: { nombre: contacto.nombre, apellido: contacto.apellido || null, email: sesion?.email ?? contacto.email, telefono: contacto.telefono },
       aceptaTerminos: acepta,
     });
     if (!validacion.ok) { setError(validacion.mensaje); return; }
@@ -191,7 +195,7 @@ export function PasoDatos({ sede, servicio, profesional, turno, contacto, onCont
     if (intento.current?.cuerpo !== cuerpo) intento.current = { cuerpo, clave: crypto.randomUUID() };
     setEnviando(true); setError(null);
     try {
-      onReservada(await api.reservar(validacion.valor, intento.current.clave));
+      onReservada(await api.reservar(validacion.valor, intento.current.clave, sesion?.token));
     } catch (err) {
       const e = err instanceof ErrorApi ? err : new ErrorApi(0, "INTERNO", "Error inesperado. Probá de nuevo.");
       if (e.codigo === "NO_DISPONIBLE") { onNoDisponible("Ese horario se acaba de ocupar. Elegí otro, por favor."); return; }
@@ -202,10 +206,13 @@ export function PasoDatos({ sede, servicio, profesional, turno, contacto, onCont
   }
 
   return <Paso titulo="Tus datos" ayuda="Los usamos solo para gestionar el turno y avisarte cambios.">
+    {onEntrar && !sesion && <p className="aviso">¿Ya reservaste antes? <button type="button" className="enlace" onClick={onEntrar}>Entrá con tu email</button> y tus datos quedan cargados.</p>}
     <form className="datos" onSubmit={enviar} noValidate>
       <label>Nombre<input required maxLength={80} autoComplete="given-name" {...campo("nombre")} /></label>
       <label>Apellido<input maxLength={80} autoComplete="family-name" {...campo("apellido")} /></label>
-      <label>Email<input required type="email" maxLength={254} autoComplete="email" inputMode="email" {...campo("email")} /></label>
+      {sesion
+        ? <label>Email<input type="email" value={sesion.email} readOnly /><small>Es el email de tu cuenta.</small></label>
+        : <label>Email<input required type="email" maxLength={254} autoComplete="email" inputMode="email" {...campo("email")} /></label>}
       <label>Teléfono<input required type="tel" maxLength={30} autoComplete="tel" inputMode="tel" {...campo("telefono")} /></label>
       {terminos.error && <p className="error" role="alert">No pudimos cargar los términos. <button type="button" className="enlace" onClick={terminos.recargar}>Reintentar</button></p>}
       {terminos.datos?.map(t => <details key={t.clave} className="terminos"><summary>{t.titulo}</summary><p>{t.texto}</p></details>)}

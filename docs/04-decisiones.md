@@ -5,7 +5,7 @@ Las propuestas siguen pendientes salvo donde se registra una confirmación expl�
 | ID | Decisión/pregunta | Propuesta o dato necesario | Bloquea |
 |---|---|---|---|
 | D1 | Nombre del repositorio | Confirmado: repositorio creado por el usuario en https://github.com/lucasfradus/Nailnet; nombre del proyecto NailNet | Resuelto |
-| D2 | Cuenta del cliente | Invitado con enlace seguro por email; cuenta posterior opcional | Identidad y portal |
+| D2 | Cuenta del cliente | Invitado con enlace seguro por email; cuenta posterior opcional. Cuenta implementada el 2026-12-01: acceso con código por email, Mis turnos de todas las sedes y cancelación hasta 24 h antes (configurable), sin devolución automática. Ver 33-cuenta-cliente.md | Identidad y portal |
 | D3 | Tipo e importe de seña | Confirmado el 2026-10-01: porcentaje por servicio, definido por el master; la sede puede usar otro valor (o monto fijo como excepción). Sin porcentaje general: un servicio sin seña definida no se ofrece online | Resuelto el mecanismo; valores por servicio a cargar |
 | D4 | Retención | Confirmado el 2026-10-01: 15 minutos por defecto, sin extensión por reintento; configurable por organización/sede (`retencionMinutos`) | Resuelto |
 | D5 | Cancelación/reprogramación | Pendiente (2026-10-01: «lo definimos después»). Se implementan cancelar y reprogramar sin reembolso automático; devoluciones manuales hasta definir horas y porcentaje | Reembolsos automáticos |

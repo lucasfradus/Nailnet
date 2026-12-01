@@ -147,6 +147,8 @@ model Organizacion {
   imagenes        Imagen[]
   categoriasGasto CategoriaGasto[]
   productos       Producto[]
+  codigosCliente  CodigoAccesoCliente[]
+  sesionesCliente SesionCliente[]
 }
 
 model Franquiciado {
@@ -344,6 +346,9 @@ model ConfiguracionOrganizacion {
   retencionMinutos          Int?
   // D6: si recepción exige seña por Mercado Pago. null = heredar; sin valor en ningún nivel = no exige.
   recepcionExigeSena        Boolean?
+  // Cuenta de cliente (doc 33): hasta cuántas horas antes del turno la clienta puede cancelarlo desde el
+  // portal. null = 24 h. Pasado ese plazo, el portal la deriva a la sede.
+  cancelacionOnlineHoras    Int?
   updatedAt                 DateTime     @updatedAt
   organizacion              Organizacion @relation(fields: [organizacionId], references: [id], onDelete: Restrict)
 }
@@ -941,6 +946,38 @@ model TokenReserva {
   reserva        Reserva   @relation(fields: [organizacionId, reservaId], references: [organizacionId, id], onDelete: Restrict)
 
   @@index([reservaId])
+}
+
+// Cuenta de cliente en el portal (doc 33): código de 6 dígitos enviado por email. Solo se guarda su hash;
+// vence a los 10 minutos, admite 5 intentos y pedir uno nuevo anula los anteriores.
+model CodigoAccesoCliente {
+  id             String       @id @default(uuid()) @db.Uuid
+  organizacionId String       @db.Uuid
+  email          String
+  codigoHash     String       @db.Char(64)
+  intentos       Int          @default(0)
+  expiraEn       DateTime
+  usadoEn        DateTime?
+  createdAt      DateTime     @default(now())
+  organizacion   Organizacion @relation(fields: [organizacionId], references: [id], onDelete: Restrict)
+
+  @@index([organizacionId, email, createdAt])
+}
+
+// Sesión de la clienta en el portal (doc 33). Atada al email verificado y no a la ficha: la ficha se busca
+// por email en cada operación (puede no existir todavía). Token opaco; solo se guarda su hash.
+model SesionCliente {
+  id             String       @id @default(uuid()) @db.Uuid
+  organizacionId String       @db.Uuid
+  email          String
+  tokenHash      String       @unique @db.Char(64)
+  expiraEn       DateTime
+  ultimoUsoEn    DateTime     @default(now())
+  revocadaEn     DateTime?
+  createdAt      DateTime     @default(now())
+  organizacion   Organizacion @relation(fields: [organizacionId], references: [id], onDelete: Restrict)
+
+  @@index([organizacionId, email])
 }
 
 // Idempotencia de operaciones públicas: misma clave + mismo contenido = misma respuesta.

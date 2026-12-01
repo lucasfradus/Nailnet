@@ -1,5 +1,7 @@
 import { useEffect, useState, type MouseEvent } from "react";
-import { api, useCarga } from "./api";
+import type { TurnoCliente } from "@nailnet/contracts/publico";
+import { api, ErrorApi, useCarga } from "./api";
+import { Entrar, MiCuenta, guardarSesion, leerSesion, type Sesion } from "./cuenta";
 import { fechaEn } from "./formato";
 import { entradaHistorial, leerEntrada, NOMBRES, ORDEN, pasoVisible, rutaDeSede, slugDeRuta, type NombrePaso, type Seleccion } from "./navegacion";
 import { PasoDatos, PasoHorario, PasoProfesional, PasoSede, PasoServicio, Resumen, type Contacto } from "./pasos";
@@ -19,6 +21,30 @@ export function App() {
   // Sede pedida en el link (`/lomada`). Se olvida al elegir otra a mano.
   const [slugPedido, setSlugPedido] = useState(() => slugDeRuta(window.location.pathname));
   const sedes = useCarga(s => api.sedes(s), []);
+
+  // Cuenta de cliente (doc 33). `vista` se superpone al recorrido: entrar o ver la cuenta no pierde lo elegido.
+  const [sesion, setSesion] = useState<Sesion | null>(leerSesion);
+  const [vista, setVista] = useState<"reserva" | "entrar" | "cuenta">("reserva");
+  const acceso = useCarga(s => api.acceso(s).catch(() => ({ disponible: false })), []);
+  const cuentaDisponible = !!acceso.datos?.disponible;
+  function cambiarSesion(s: Sesion | null) {
+    guardarSesion(s); setSesion(s);
+    if (!s) setContacto(CONTACTO_VACIO);
+  }
+  /** Con sesión, los datos de contacto salen de la ficha (sin pisar lo que ya se escribió en esta visita). */
+  useEffect(() => {
+    if (!sesion) return;
+    const control = new AbortController();
+    api.perfil(sesion.token, control.signal).then(
+      p => setContacto(c => ({ nombre: c.nombre || p.nombre || "", apellido: c.apellido || p.apellido || "", email: p.email, telefono: c.telefono || p.telefono || "" })),
+      e => { if (e instanceof ErrorApi && e.codigo === "NO_ENCONTRADO") cambiarSesion(null); },
+    );
+    return () => control.abort();
+  }, [sesion?.token]);
+  async function salir() {
+    if (sesion) api.salir(sesion.token).catch(() => { /* se borra igual del navegador */ });
+    cambiarSesion(null); setVista("reserva");
+  }
 
   const primerPaso: NombrePaso = sel.sedeFija ? "servicio" : "sede";
   const visible = pasoVisible(paso, sel, primerPaso);
@@ -75,7 +101,26 @@ export function App() {
     terminar(descartar || !reserva ? null : { ...reserva, oculta: true });
     irA(primerPaso, sel.sedeFija ? { sede: sel.sede, sedeFija: true } : {});
   }
-  const verReserva = () => { if (reserva) terminar({ ...reserva, oculta: false }); };
+  const verReserva = () => { setVista("reserva"); if (reserva) terminar({ ...reserva, oculta: false }); };
+
+  /**
+   * «Reservar de nuevo» desde Mis turnos: misma sede, servicio y profesional, directo a elegir horario. Si el
+   * servicio ya no se ofrece online devuelve el aviso; si la profesional ya no lo hace, se elige otra.
+   */
+  async function repetir(t: TurnoCliente): Promise<string | null> {
+    const sede = sedes.datos?.find(s => s.id === t.sede.id);
+    if (!sede) return `La sede ${t.sede.nombre} no tiene reservas online por ahora.`;
+    const item = t.items[0]!;
+    try {
+      const servicio = (await api.servicios(sede.id)).find(s => s.id === item.servicioId);
+      if (!servicio) return `«${item.servicio}» ya no se reserva online en ${sede.nombre}. Elegí otro servicio desde «Reservar».`;
+      const profesional = (await api.profesionales(sede.id, servicio.id)).find(p => p.id === item.profesionalId);
+      if (reserva && !reserva.oculta) terminar({ ...reserva, oculta: true });
+      setSlugPedido(null); setVista("reserva");
+      irA(profesional ? "horario" : "profesional", { sede, sedeFija: sedes.datos?.length === 1, servicio, profesional, fecha: undefined, turno: undefined });
+      return null;
+    } catch (e) { return e instanceof Error ? e.message : "No pudimos armar la reserva. Probá de nuevo."; }
+  }
   const viendoReserva = !!reserva && !reserva.oculta;
   /** El logo vuelve al primer paso conservando lo elegido (como «atrás» varias veces). */
   function alInicio(e: MouseEvent) {
@@ -86,7 +131,12 @@ export function App() {
   // Repetir una elección ya hecha conserva lo elegido después; cambiarla lo descarta.
   const { sede, servicio, profesional, turno } = sel;
   let contenido;
-  if (reserva && viendoReserva) {
+  if (vista === "entrar" && !sesion) {
+    contenido = <Entrar onEntrar={s => { cambiarSesion(s); setVista(paso === "datos" ? "reserva" : "cuenta"); }} />;
+  } else if (vista === "cuenta" && sesion) {
+    contenido = <MiCuenta sesion={sesion} onSalir={salir} onRepetir={repetir} onVencida={() => { cambiarSesion(null); setVista("entrar"); }}
+      onPerfil={p => setContacto({ nombre: p.nombre ?? "", apellido: p.apellido ?? "", email: p.email, telefono: p.telefono ?? "" })} />;
+  } else if (reserva && viendoReserva) {
     // Tras una reserva vencida se puede volver a los horarios con la misma elección, si sigue en memoria.
     const puedeVolver = !!(sede && servicio && profesional !== undefined);
     contenido = <EstadoReserva reserva={reserva} onNueva={reiniciar} onOtroHorario={puedeVolver ? () => { terminar(null); irA("horario", { ...sel, turno: undefined }); } : null} />;
@@ -105,6 +155,7 @@ export function App() {
       onFecha={fecha => setSel(s => ({ ...s, fecha }))} onElegir={t => irA("datos", { ...sel, turno: t })} />;
   } else {
     contenido = <PasoDatos sede={sede} servicio={servicio} profesional={profesional} turno={turno} contacto={contacto} onContacto={setContacto}
+      sesion={sesion} onEntrar={cuentaDisponible ? () => setVista("entrar") : null}
       onReservada={r => {
         terminar({ token: r.token, timezone: sede.timezone });
         // Con la reserva hecha, los pasos del historial ya no sirven: se vuelve al primero para que «atrás» no reabra el formulario.
@@ -114,7 +165,8 @@ export function App() {
   }
 
   // El contador aparece cuando ya se sabe cuántos pasos hay (depende de si la sede es fija).
-  const conBarra = !viendoReserva && !fijando && (!!sede || (sedes.datos?.length ?? 0) > 1);
+  const enCuenta = vista !== "reserva" && (vista === "entrar" ? !sesion : !!sesion);
+  const conBarra = !enCuenta && !viendoReserva && !fijando && (!!sede || (sedes.datos?.length ?? 0) > 1);
   const numero = posicion(visible) + 1, total = ORDEN.length - ORDEN.indexOf(primerPaso);
   // El resumen muestra solo lo elegido en pasos anteriores al visible.
   const antes = (p: NombrePaso) => ORDEN.indexOf(p) < ORDEN.indexOf(visible);
@@ -123,18 +175,22 @@ export function App() {
       <a className="marca" href={rutaDeSede(sel.sedeFija ? sede : undefined)} onClick={alInicio} aria-label="Sicurella, ir al inicio">
         <img src="/sicurella-logo-teal.svg" alt="" width={153} height={28} />
       </a>
-      {reserva?.oculta && <button type="button" className="mi-reserva" onClick={verReserva}>Ver mi reserva</button>}
+      <div className="encabezado-acciones">
+        {reserva?.oculta && <button type="button" className="mi-reserva" onClick={verReserva}>Ver mi reserva</button>}
+        {enCuenta && <button type="button" className="mi-reserva" onClick={() => setVista("reserva")}>Reservar</button>}
+        {!enCuenta && cuentaDisponible && <button type="button" className="mi-reserva" onClick={() => setVista(sesion ? "cuenta" : "entrar")}>{sesion ? "Mi cuenta" : "Entrar"}</button>}
+      </div>
     </header>
     {conBarra && <nav className="barra" aria-label="Pasos de la reserva">
       {visible !== primerPaso && <button type="button" className="volver" onClick={volver} aria-label="Volver al paso anterior">←</button>}
       <p className="etapa"><small>Paso {numero} de {total}</small><strong>{NOMBRES[visible]}</strong></p>
       <span className="segmentos" aria-hidden="true">{Array.from({ length: total }, (_, i) => <span key={i} className={i < numero ? "hecho" : undefined} />)}</span>
     </nav>}
-    {!viendoReserva && !fijando && visible === primerPaso && <div className="portada">
+    {!enCuenta && !viendoReserva && !fijando && visible === primerPaso && <div className="portada">
       <img src="/portada.webp" alt="" width={1600} height={800} />
       <div><p className="etiqueta">{sede && sel.sedeFija ? `Sicurella ${sede.nombre}` : "Tu momento, a tu tiempo"}</p><p className="lema">Reservá tu turno en un minuto.</p></div>
     </div>}
-    {!viendoReserva && <Resumen sede={antes("sede") ? sede : undefined} servicio={antes("servicio") ? servicio : undefined}
+    {!enCuenta && !viendoReserva && <Resumen sede={antes("sede") ? sede : undefined} servicio={antes("servicio") ? servicio : undefined}
       profesional={antes("profesional") ? profesional : undefined} turno={antes("horario") ? turno : undefined}
       cambiarSede={!sel.sedeFija} onCambiar={p => irA(p)} />}
     {contenido}

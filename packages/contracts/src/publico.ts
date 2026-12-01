@@ -65,6 +65,38 @@ export function validarReservaPublica(cuerpo: unknown): { ok: true; valor: Reser
   } };
 }
 
+// ─── Cuenta de cliente (doc 33) ──────────────────────────────────────────────
+// La clienta entra con un código de 6 dígitos que recibe por email. La sesión es un token opaco que va en
+// `Authorization: Bearer`, igual que el token de invitado. Reservar como invitada sigue funcionando igual.
+
+/** Si el portal ofrece «Entrar» (en producción depende de que haya envío de emails). */
+export type AccesoClienteDisponible = { disponible: boolean };
+export type SesionClienteRespuesta = { token: string; expiraEn: string };
+/** Datos de la clienta logueada. Sin ficha todavía (nunca reservó), todo menos el email llega en null. */
+export type PerfilCliente = { email: string; nombre: string | null; apellido: string | null; telefono: string | null };
+export type PerfilClienteSolicitud = { nombre: string; apellido: string | null; telefono: string };
+export type TurnoCliente = {
+  id: string; estado: EstadoReservaPublico; sena: string; pago: EstadoPagoPublico | null;
+  sede: { id: string; slug: string; nombre: string; timezone: string };
+  items: { servicioId: string; servicio: string; imagenUrl: string | null; profesionalId: string; profesional: string; fotoUrl: string | null; inicio: string; fin: string }[];
+  /** Hasta cuándo se puede cancelar desde el portal (null si ya no aplica: pasado, cancelado, atendido). */
+  cancelableHasta: string | null;
+  puedeCancelar: boolean;
+};
+export type TurnosCliente = { proximos: TurnoCliente[]; anteriores: TurnoCliente[]; plazoCancelacionHoras: number };
+
+export const validarEmail = (email: unknown): email is string => typeof email === "string" && email.length <= 254 && EMAIL.test(email.trim());
+export const codigoAccesoValido = (codigo: unknown): codigo is string => typeof codigo === "string" && /^\d{6}$/.test(codigo);
+
+export function validarPerfilCliente(cuerpo: unknown): { ok: true; valor: PerfilClienteSolicitud } | { ok: false; mensaje: string } {
+  if (!cuerpo || typeof cuerpo !== "object") return { ok: false, mensaje: "Cuerpo inválido" };
+  const c = cuerpo as Record<string, unknown>;
+  if (!esTexto(c.nombre, 80)) return { ok: false, mensaje: "Nombre obligatorio" };
+  if (c.apellido != null && (typeof c.apellido !== "string" || c.apellido.length > 80)) return { ok: false, mensaje: "Apellido inválido" };
+  if (!esTexto(c.telefono, 30)) return { ok: false, mensaje: "Teléfono obligatorio" };
+  return { ok: true, valor: { nombre: c.nombre.trim(), apellido: typeof c.apellido === "string" ? c.apellido.trim() || null : null, telefono: c.telefono.trim() } };
+}
+
 /** Idempotency-Key: 16 a 100 caracteres seguros (p. ej. un UUID generado por el portal por intento de reserva). */
 export function claveIdempotenciaValida(clave: string | null): clave is string {
   return !!clave && /^[A-Za-z0-9_-]{16,100}$/.test(clave);

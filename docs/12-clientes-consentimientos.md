@@ -9,7 +9,7 @@ Implementa C01. Migración `202610010003_clientes`. Pantallas: Clientes, ficha d
   - Email o teléfono es obligatorio, también por `CHECK` en la base.
   - Email y documento son únicos dentro de la organización.
 - **Sin datos de salud ni fotos.** El campo de observaciones advierte no registrarlos.
-- **Cliente sin cuenta:** no hay login de clientes. D2 (invitado con enlace) se resuelve con el portal.
+- **Cuenta de cliente:** opcional desde el 2026-12-01 (D2): la clienta entra al portal con un código por email; ver [33-cuenta-cliente.md](33-cuenta-cliente.md).
 - **Relación con cada sede:** `ClienteSede` guarda cuándo empezó y las **observaciones de esa sede**.
 
 ## Qué ve cada uno

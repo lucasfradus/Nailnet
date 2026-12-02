@@ -1,4 +1,4 @@
-import { emailCodigoAcceso, emailRecuperacion, emailReservaCancelada, emailReservaConfirmada, emailReservaReprogramada, type DatosEmailReserva, type MensajeEmail } from "@nailnet/domain/emails";
+import { emailCodigoAcceso, emailInvitacion, emailRecuperacion, emailReservaCancelada, emailReservaConfirmada, emailReservaReprogramada, type DatosEmailReserva, type MensajeEmail } from "@nailnet/domain/emails";
 import { RANGO_ENVIO, type EstadoEntrega } from "@nailnet/domain/resend";
 import { cifrar, descifrar, type Llavero } from "@nailnet/domain/secretos";
 import type { Database } from "./client.ts";
@@ -24,6 +24,7 @@ export const TIPO_EMAIL = {
   cancelada: "email.reserva_cancelada",
   reprogramada: "email.reserva_reprogramada",
   recuperacion: "email.recuperacion",
+  invitacion: "email.invitacion",
   codigoCliente: "email.codigo_cliente",
 } as const;
 export const TIPOS_EMAIL: readonly string[] = Object.values(TIPO_EMAIL);
@@ -76,7 +77,7 @@ export async function encolarEmailRecuperacion(tx: Tx, datos: { usuarioId: strin
   });
 }
 
-const contextoCodigo = (codigoId: string) => `email.codigo_cliente|${codigoId}`;
+const contextoCodigo =(codigoId: string) => `email.codigo_cliente|${codigoId}`;
 
 /**
  * Código de acceso al portal (doc 33), en la transacción que lo emite. Como el enlace de recuperación,
@@ -86,6 +87,20 @@ export async function encolarEmailCodigoCliente(tx: Tx, datos: { organizacionId:
   return encolarJob(tx, {
     tipo: TIPO_EMAIL.codigoCliente, clave: `${TIPO_EMAIL.codigoCliente}:${datos.codigoId}`, maxIntentos: 3, organizacionId: datos.organizacionId,
     payload: { codigoId: datos.codigoId, codigo: cifrar(datos.llavero, datos.codigo, contextoCodigo(datos.codigoId)) },
+  });
+}
+
+const contextoInvitacion = (tokenId: string) => `email.invitacion|${tokenId}`;
+
+/**
+ * Encola el email con el enlace de activación, en la transacción que emite el token. Mismo cuidado que
+ * la recuperación (enlace cifrado). Lleva la organización que invita: es la marca del email, aunque el
+ * usuario ya pertenezca a otra. El enlace vale 72 h, así que se usan los intentos normales de la cola.
+ */
+export async function encolarEmailInvitacion(tx: Tx, datos: { organizacionId: string; usuarioId: string; tokenId: string; enlace: string; llavero: Llavero }) {
+  return encolarJob(tx, {
+    tipo: TIPO_EMAIL.invitacion, clave: `${TIPO_EMAIL.invitacion}:${datos.tokenId}`, organizacionId: datos.organizacionId,
+    payload: { tokenId: datos.tokenId, usuarioId: datos.usuarioId, organizacionId: datos.organizacionId, enlace: cifrar(datos.llavero, datos.enlace, contextoInvitacion(datos.tokenId)) },
   });
 }
 
@@ -164,7 +179,26 @@ async function armarCodigoCliente(db: Database, job: Pick<JobTomado, "payload">,
   return { ...ref, para: c.email, mensaje: emailCodigoAcceso({ marca: c.organizacion.nombre, codigo, minutos }) };
 }
 
-export type ResultadoEmail ={ envioId: string; estado: string; proveedorId?: string | null; motivo?: string; repetido?: boolean };
+async function armarInvitacion(db: Database, job: Pick<JobTomado, "payload">, ahora: Date, llavero: () => Llavero): Promise<Armado> {
+  const p = (job.payload ?? {}) as Record<string, unknown>;
+  const tokenId = texto(p.tokenId), cifrado = texto(p.enlace), organizacionId = texto(p.organizacionId);
+  if (!tokenId || !cifrado || !organizacionId) throw new ErrorPermanente("Payload de email inválido");
+  const t = await db.tokenRecuperacion.findUnique({
+    where: { id: tokenId },
+    select: { usadoEn: true, expiraEn: true, usuario: { select: { id: true, email: true, nombre: true, activo: true, passwordHash: true, membresias: { where: { organizacionId }, select: { activo: true, organizacion: { select: { nombre: true, activo: true } } } } } } },
+  });
+  if (!t) throw new ErrorPermanente("El token de activación no existe");
+  const ref: Referencias = { organizacionId, usuarioId: t.usuario.id };
+  // Usado, vencido o reemplazado por otro enlace (emitir uno nuevo consume los anteriores).
+  if (t.usadoEn || t.expiraEn <= ahora) return { ...ref, omitir: "El enlace ya se usó, venció o fue reemplazado" };
+  if (t.usuario.passwordHash) return { ...ref, omitir: "El usuario ya activó su cuenta" };
+  const m = t.usuario.membresias[0];
+  if (!t.usuario.activo || !m?.activo || !m.organizacion.activo) return { ...ref, omitir: "Usuario deshabilitado" };
+  const enlace = descifrar(llavero(), cifrado, contextoInvitacion(tokenId));
+  return { ...ref, para: t.usuario.email, mensaje: emailInvitacion({ marca: m.organizacion.nombre, nombre: t.usuario.nombre, enlace, restanteMs: t.expiraEn.getTime() - ahora.getTime() }) };
+}
+
+export type ResultadoEmail = { envioId: string; estado: string; proveedorId?: string | null; motivo?: string; repetido?: boolean };
 
 /**
  * Manejador de los trabajos `email.*`. Idempotente: si la evidencia ya registra el envío aceptado (el
@@ -184,6 +218,7 @@ export async function procesarEmail(db: Database, transporte: TransporteEmail, j
   let armado: Armado;
   if (job.tipo === TIPO_EMAIL.recuperacion) armado = await armarRecuperacion(db, job, ahora, contexto.llavero ?? llaveroEntorno);
   else if (job.tipo === TIPO_EMAIL.codigoCliente) armado = await armarCodigoCliente(db, job, ahora, contexto.llavero ?? llaveroEntorno);
+  else if (job.tipo === TIPO_EMAIL.invitacion) armado = await armarInvitacion(db, job, ahora, contexto.llavero ?? llaveroEntorno);
   else if (TIPOS_EMAIL.includes(job.tipo)) armado = await armarReserva(db, job, ahora);
   else throw new ErrorPermanente(`Tipo de email desconocido: ${job.tipo}`);
 

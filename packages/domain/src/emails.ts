@@ -162,3 +162,17 @@ export function emailRecuperacion(d: { marca: string; nombre: string; enlace: st
     nota: `El enlace vale una sola vez y vence en ${d.minutos} minutos. Si no lo pediste, ignorá este mensaje: tu contraseña no cambia.`,
   });
 }
+
+/** «72 horas» o, si falta menos de una hora, «40 minutos». */
+const plazo = (ms: number) => ms >= 3_600_000 ? `${Math.floor(ms / 3_600_000)} horas` : `${Math.max(1, Math.floor(ms / 60_000))} minutos`;
+
+export function emailInvitacion(d: { marca: string; nombre: string; enlace: string; restanteMs: number }): MensajeEmail {
+  const url = enlaceSeguro(d.enlace);
+  if (!url) throw new Error("Enlace de activación inválido");
+  return armar(d.marca, `Activá tu usuario en ${d.marca}`, {
+    titulo: "Activá tu usuario",
+    parrafos: [saludo(d.nombre), `Te crearon un usuario en el sistema de gestión de ${d.marca}. Para empezar a usarlo, elegí tu contraseña con este enlace:`],
+    boton: { texto: "Elegir mi contraseña", url },
+    nota: `El enlace vale una sola vez y vence en ${plazo(d.restanteMs)}. Si no esperabas este mensaje, ignoralo.`,
+  });
+}

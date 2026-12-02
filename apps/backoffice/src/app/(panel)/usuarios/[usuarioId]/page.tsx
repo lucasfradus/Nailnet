@@ -63,7 +63,8 @@ export default async function Usuario({ params }: { params: Promise<{ usuarioId:
     {u.administrable && <>
       <h2 className="subtitulo">Acceso</h2>
       <div className="acciones">
-        {u.activo && !u.tienePassword && <Formulario accion={accionInvitar} boton="Generar enlace de activación" className="en-linea" secundario>
+        {u.activo && !u.tienePassword && <Formulario accion={accionInvitar} boton={recuperacionPorEmail() ? "Enviar enlace de activación" : "Generar enlace de activación"} className="en-linea" secundario
+          confirmar={recuperacionPorEmail() ? `¿Enviar a ${u.email} el enlace para activar su usuario?` : undefined}>
           <input type="hidden" name="usuarioId" value={u.id} />
         </Formulario>}
         {u.activo && u.tienePassword && recuperacionPorEmail() && <Formulario accion={accionRestablecer} boton="Restablecer contraseña" className="en-linea" secundario

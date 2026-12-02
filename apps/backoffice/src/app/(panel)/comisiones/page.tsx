@@ -1,0 +1,97 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { AccesoDenegado } from "@nailnet/domain";
+import { aLocal } from "@nailnet/domain/agenda";
+import { periodosRapidos } from "@nailnet/domain/comisiones";
+import { formatoPesos } from "@nailnet/domain/ventas";
+import { DatosInvalidos } from "@nailnet/database/access";
+import { comisionesProfesional, resumenComisionesSede } from "@nailnet/database/comisiones";
+import { db } from "@/lib/db";
+import { requerirOrganizacion } from "@/lib/contexto";
+import { SelectorPeriodo, VistaComisiones, fechaCorta } from "./vista";
+
+export const metadata: Metadata = { title: "Comisiones · Sicurella" };
+type Params = { desde?: string; hasta?: string };
+const TZ_POR_DEFECTO = "America/Argentina/Buenos_Aires";
+
+/** Un período inválido no rompe la pantalla: avisa y muestra el mes en curso. */
+async function conPeriodo<T>(q: Params, hoy: string, pedir: (desde: string, hasta: string) => Promise<T>) {
+  const mes = periodosRapidos(hoy).find(p => p.clave === "mes")!;
+  try {
+    return { r: await pedir(q.desde || mes.desde, q.hasta || mes.hasta), error: null };
+  } catch (e) {
+    if (e instanceof DatosInvalidos) return { r: await pedir(mes.desde, mes.hasta), error: e.message };
+    throw e;
+  }
+}
+
+/**
+ * L01 (doc 33). La administración ve el resumen de la sede elegida arriba: cuánto cobra cada profesional.
+ * La profesional que entra con su usuario ve directamente lo suyo.
+ */
+export default async function Comisiones({ searchParams }: { searchParams: Promise<Params> }) {
+  const q = await searchParams;
+  const { sesion, organizacion, sede, puede } = await requerirOrganizacion();
+  const actorId = sesion.usuario.id;
+
+  if (!puede.verComisiones) {
+    if (!puede.misComisiones) notFound();
+    const hoy = aLocal(new Date(), sede?.timezone ?? TZ_POR_DEFECTO).fecha;
+    const consulta = await conPeriodo(q, hoy, (desde, hasta) => comisionesProfesional(db(), actorId, organizacion.id, { desde, hasta })).catch(e => {
+      if (e instanceof AccesoDenegado) return null;
+      throw e;
+    });
+    return <section className="panel comisiones">
+      <p className="eyebrow">MIS COMISIONES</p>
+      <h1>{consulta ? `Hola, ${consulta.r.profesional.nombre.split(" ")[0]}` : "Mis comisiones"}</h1>
+      {!consulta ? <p className="alerta aviso">Tu usuario todavía no está vinculado a tu ficha de profesional. Pedíselo a la administración del local.</p> : <>
+        <SelectorPeriodo ruta="/comisiones" hoy={hoy} desde={consulta.r.desde} hasta={consulta.r.hasta} />
+        {consulta.error && <p className="alerta error" role="alert">{consulta.error}. Se muestra el mes en curso.</p>}
+        <VistaComisiones c={consulta.r} />
+      </>}
+    </section>;
+  }
+
+  if (!sede) return <section className="panel"><h1>Comisiones</h1><p className="intro">No tenés sedes asignadas.</p></section>;
+  const hoy = aLocal(new Date(), sede.timezone).fecha;
+  const consulta = await conPeriodo(q, hoy, (desde, hasta) => resumenComisionesSede(db(), actorId, organizacion.id, { sedeId: sede.id, desde, hasta })).catch(e => {
+    if (e instanceof AccesoDenegado) notFound();
+    throw e;
+  });
+  const r = consulta.r;
+  const periodo = new URLSearchParams({ desde: r.desde, hasta: r.hasta }).toString();
+
+  return <section className="panel comisiones">
+    <p className="eyebrow">COMISIONES · {sede.nombre.toUpperCase()}</p>
+    <h1>Comisiones</h1>
+    <SelectorPeriodo ruta="/comisiones" hoy={hoy} desde={r.desde} hasta={r.hasta} />
+    {consulta.error && <p className="alerta error" role="alert">{consulta.error}. Se muestra el mes en curso.</p>}
+
+    <div className="resumen indicadores">
+      <article className="fila"><p>A pagar</p><strong>{formatoPesos(r.total.aCobrar)}</strong><small>Servicios cobrados del {fechaCorta(r.desde)} al {fechaCorta(r.hasta)}</small></article>
+      <article className="fila"><p>Pendiente de cobro</p><strong>{formatoPesos(r.total.pendiente)}</strong><small>Se suma cuando la clienta termine de pagar</small></article>
+      <article className="fila"><p>Bonificados</p><strong>{r.total.bonificados}</strong><small>Servicios rehechos sin cargo: no pagan comisión</small></article>
+    </div>
+
+    <h2 className="subtitulo">Por profesional</h2>
+    {r.profesionales.length ? <div className="reporte-tabla"><table>
+      <thead><tr>
+        <th scope="col">Profesional</th><th scope="col" className="num">Servicios</th><th scope="col" className="num">A pagar</th>
+        <th scope="col" className="num">Pendiente</th><th scope="col" className="num">Bonificados</th>
+      </tr></thead>
+      <tbody>{r.profesionales.map(p => <tr key={p.id}>
+        <th scope="row">
+          <Link href={`/comisiones/${p.id}?${periodo}`}>{p.nombre}</Link>
+          {!p.reglas && <> <Link className="tag sin-comision" href={`/profesionales/${p.id}#comisiones`}>Sin reglas</Link></>}
+          {p.reglas > 0 && !p.conUsuario && <> <span className="tag" title="No tiene usuario para ver sus comisiones">Sin acceso</span></>}
+        </th>
+        <td className="num">{p.resumen.realizados}</td>
+        <td className="num"><strong>{formatoPesos(p.resumen.aCobrar.comision)}</strong></td>
+        <td className="num">{formatoPesos(p.resumen.pendientes.comision)}</td>
+        <td className="num">{p.resumen.bonificados}</td>
+      </tr>)}</tbody>
+    </table></div> : <p className="intro">Nadie hizo servicios en el período y ninguna profesional de la sede tiene reglas de comisión. Configuralas desde la ficha de cada profesional.</p>}
+    <p className="ayuda pie-tabla">Qué servicios van a comisión y con qué porcentaje se configura en la ficha de cada profesional (Profesionales › nombre › Comisiones). La base es el precio en efectivo del servicio al momento de la venta; los bonificados no pagan comisión.</p>
+  </section>;
+}

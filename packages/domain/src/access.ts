@@ -64,6 +64,17 @@ export type PermisoReporte = "reporte:leer";
 const permisosReporte: Partial<Record<Rol, readonly PermisoReporte[]>> = {
   MASTER_FRANQUICIADOR: ["reporte:leer"], FRANQUICIADO: ["reporte:leer"], ADMIN_SEDE: ["reporte:leer"],
 };
+/**
+ * L01 · Comisiones de las profesionales (doc 33). Tabla propia, como reportes. Las de las profesionales
+ * de sus sedes las ven y configuran el master, el franquiciado y la administración de sede (los mismos
+ * que administran profesionales). La profesional ve solo las suyas (`comision:propia`, alcance PROPIO, por
+ * su ficha vinculada al usuario). Recepción no: no ve totales del período.
+ */
+export type PermisoComision = "comision:leer" | "comision:configurar" | "comision:propia";
+const COMISIONES_ADMIN: readonly PermisoComision[] = ["comision:leer", "comision:configurar"];
+const permisosComision: Partial<Record<Rol, readonly PermisoComision[]>> = {
+  MASTER_FRANQUICIADOR: COMISIONES_ADMIN, FRANQUICIADO: COMISIONES_ADMIN, ADMIN_SEDE: COMISIONES_ADMIN, PROFESIONAL: ["comision:propia"],
+};
 export function asignacionValida(a: Asignacion): boolean {
   switch (a.rol) {
     case "MASTER_FRANQUICIADOR": return a.alcance === "ORGANIZACION" && a.franquiciadoId === null && a.sedeId === null;
@@ -74,8 +85,9 @@ export function asignacionValida(a: Asignacion): boolean {
     default: return false;
   }
 }
-export function tienePermiso(a: Asignacion, permiso: Permiso | PermisoGasto | PermisoVenta | PermisoReporte): boolean {
+export function tienePermiso(a: Asignacion, permiso: Permiso | PermisoGasto | PermisoVenta | PermisoReporte | PermisoComision): boolean {
   if (!asignacionValida(a)) return false;
+  if (permiso.startsWith("comision:")) return permisosComision[a.rol]?.includes(permiso as PermisoComision) ?? false;
   if (permiso.startsWith("reporte:")) return permisosReporte[a.rol]?.includes(permiso as PermisoReporte) ?? false;
   if (permiso.startsWith("gasto:")) return permisosGasto[a.rol]?.includes(permiso as PermisoGasto) ?? false;
   if (permiso.startsWith("venta:") || permiso.startsWith("caja:")) return permisosVenta[a.rol]?.includes(permiso as PermisoVenta) ?? false;

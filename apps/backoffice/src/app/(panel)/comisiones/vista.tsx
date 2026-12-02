@@ -1,0 +1,89 @@
+import Link from "next/link";
+import { periodosRapidos, textoPorcentaje, type EstadoComision } from "@nailnet/domain/comisiones";
+import { formatoPesos } from "@nailnet/domain/ventas";
+import type { comisionesProfesional } from "@nailnet/database/comisiones";
+
+type Comisiones = Awaited<ReturnType<typeof comisionesProfesional>>;
+
+export const fechaCorta = (f: string) => f.split("-").reverse().join("/");
+const DIAS = ["Domingo", "Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sábado"];
+const diaLargo = (f: string) => {
+  const d = new Date(`${f}T00:00:00Z`);
+  return `${DIAS[d.getUTCDay()]} ${d.getUTCDate()}/${d.getUTCMonth() + 1}`;
+};
+const plural = (n: number, uno: string, varios: string) => `${n} ${n === 1 ? uno : varios}`;
+
+const ESTADO: Record<EstadoComision, { etiqueta: string; clase: string }> = {
+  A_COBRAR: { etiqueta: "Cobrado", clase: "estado-completada" },
+  PENDIENTE: { etiqueta: "Pendiente de cobro", clase: "estado-pendiente" },
+  BONIFICADO: { etiqueta: "Bonificado", clase: "bonificado" },
+  SIN_COMISION: { etiqueta: "Sin comisión", clase: "sin-comision" },
+};
+
+/** Atajos de período y fechas a mano. `ruta` es la página a la que vuelven. */
+export function SelectorPeriodo({ ruta, hoy, desde, hasta }: { ruta: string; hoy: string; desde: string; hasta: string }) {
+  const enlace = (d: string, h: string) => `${ruta}?${new URLSearchParams({ desde: d, hasta: h })}`;
+  const rapidos = periodosRapidos(hoy);
+  // Si dos atajos dan el mismo rango (el día 1, quincena y mes), se marca solo el primero.
+  const elegido = rapidos.find(p => p.desde === desde && p.hasta === hasta)?.clave;
+  return <>
+    <nav className="pestanas periodo" aria-label="Período">
+      {rapidos.map(p => <Link key={p.clave} href={enlace(p.desde, p.hasta)} aria-current={p.clave === elegido ? "page" : undefined}>{p.etiqueta}</Link>)}
+    </nav>
+    <details className="desplegable" open={!elegido}>
+      <summary>Otras fechas</summary>
+      <form className="en-linea" action={ruta}>
+        <label>Desde<input type="date" name="desde" defaultValue={desde} /></label>
+        <label>Hasta<input type="date" name="hasta" defaultValue={hasta} /></label>
+        <button className="secundario">Ver</button>
+      </form>
+    </details>
+  </>;
+}
+
+/**
+ * Lo que ve la profesional (y la administración cuando abre a una profesional): cuánto va a cobrar en el
+ * período, lo pendiente, los bonificados y el detalle por día.
+ */
+export function VistaComisiones({ c }: { c: Comisiones }) {
+  const r = c.resumen;
+  const porDia = new Map<string, Comisiones["servicios"]>();
+  for (const s of c.servicios) porDia.set(s.fecha, [...porDia.get(s.fecha) ?? [], s]);
+  const variasSedes = new Set(c.servicios.map(s => s.sede)).size > 1;
+
+  return <>
+    <div className="comision-total">
+      <p>{c.propia ? "Vas a cobrar" : "A cobrar"}</p>
+      <strong>{formatoPesos(r.aCobrar.comision)}</strong>
+      <small>Por {plural(r.aCobrar.servicios, "servicio cobrado", "servicios cobrados")} del {fechaCorta(c.desde)} al {fechaCorta(c.hasta)}</small>
+    </div>
+    <div className="resumen indicadores comision-datos">
+      <article className="fila"><p>Servicios realizados</p><strong>{r.realizados}</strong><small>En el período, sin las ventas anuladas</small></article>
+      <article className="fila"><p>Pendiente de cobro</p><strong>{formatoPesos(r.pendientes.comision)}</strong><small>{r.pendientes.servicios ? `${plural(r.pendientes.servicios, "servicio", "servicios")}: la clienta todavía debe parte. Se suma cuando se cobre.` : "Nada pendiente"}</small></article>
+      <article className="fila"><p>Bonificados</p><strong>{r.bonificados}</strong><small>Rehechos sin cargo para la clienta: no suman comisión</small></article>
+      {r.sinComision > 0 && <article className="fila"><p>Sin comisión</p><strong>{r.sinComision}</strong><small>Servicios que no van a comisión</small></article>}
+    </div>
+
+    <h2 className="subtitulo">Detalle por día</h2>
+    {!c.servicios.length && <p className="intro">No hay servicios en el período.</p>}
+    {[...porDia].map(([fecha, servicios]) => {
+      const delDia = servicios.reduce((s, x) => s + (x.estado === "A_COBRAR" ? x.comision : 0n), 0n);
+      return <section key={fecha} className="comision-dia" aria-label={diaLargo(fecha)}>
+        <div className="fila-cabecera comision-dia-titulo"><h3>{diaLargo(fecha)}</h3><span>{formatoPesos(delDia)}</span></div>
+        <div className="tabla">{servicios.map(s => <article key={s.id} className={`fila comision-servicio${s.estado === "BONIFICADO" || s.estado === "SIN_COMISION" ? " apagada" : ""}`}>
+          <div>
+            <h2>{s.ventaId ? <Link href={`/ventas/${s.ventaId}`}>{s.servicio}</Link> : s.servicio}</h2>
+            <p>{s.clienta}{variasSedes ? ` · ${s.sede}` : ""}</p>
+            {s.estado === "BONIFICADO" && <p className="ayuda">{s.motivo}{s.trabajoDe ? ` · trabajo original de ${s.trabajoDe}` : ""}</p>}
+          </div>
+          <div className="comision-importe">
+            <strong>{formatoPesos(s.comision)}</strong>
+            {s.porcentaje !== null && s.base !== null && s.estado !== "BONIFICADO" && <small>{textoPorcentaje(s.porcentaje)} de {formatoPesos(s.base)}</small>}
+            <span className={`tag ${ESTADO[s.estado].clase}`}>{ESTADO[s.estado].etiqueta}</span>
+          </div>
+        </article>)}</div>
+      </section>;
+    })}
+    <p className="ayuda pie-tabla">La comisión se calcula sobre el precio en efectivo del servicio, aunque la clienta haya pagado con otro medio o con descuento. Cuenta cuando la venta queda cobrada por completo; si se anula, deja de contar.</p>
+  </>;
+}

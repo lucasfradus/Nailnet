@@ -1,0 +1,90 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { aPorcentajeComision, comisionDe, comisionServicio, desdePorcentajeDecimal, estadoComision, periodosRapidos, porcentajeAplicable, porcentajeDecimal, porcentajeEditable, resumirComisiones, textoPorcentaje, validarMotivoBonificacion, validarPeriodo, type ServicioRealizado } from "../src/comisiones.ts";
+import { tienePermiso, type Asignacion } from "../src/access.ts";
+
+const $ = (pesos: number) => BigInt(pesos) * 100n;
+
+test("porcentaje: lectura, Decimal y texto", () => {
+  assert.equal(aPorcentajeComision("30"), 3000n);
+  assert.equal(aPorcentajeComision("27,5"), 2750n);
+  assert.equal(aPorcentajeComision(" 30 % "), 3000n);
+  assert.equal(aPorcentajeComision("100"), 10000n);
+  for (const malo of ["", "0", "-10", "100,01", "abc", "30,123"]) assert.equal(aPorcentajeComision(malo), null, malo);
+  assert.equal(porcentajeDecimal(2750n), "27.50");
+  assert.equal(desdePorcentajeDecimal("27.50"), 2750n);
+  assert.equal(desdePorcentajeDecimal("30"), 3000n);
+  assert.equal(textoPorcentaje(3000n), "30 %");
+  assert.equal(textoPorcentaje(2750n), "27,5 %");
+  assert.equal(porcentajeEditable(2725n), "27,25");
+});
+
+test("regla aplicable: la del servicio pisa a la de la categoría; sin regla no va a comisión", () => {
+  const reglas = [{ servicioId: null, categoriaId: "manos", porcentaje: 3000n }, { servicioId: "kapping", categoriaId: null, porcentaje: 3500n }];
+  assert.equal(porcentajeAplicable(reglas, "kapping", "manos"), 3500n);
+  assert.equal(porcentajeAplicable(reglas, "semi", "manos"), 3000n);
+  assert.equal(porcentajeAplicable(reglas, "masaje", "tratamientos"), null);
+  assert.equal(porcentajeAplicable([], "semi", "manos"), null);
+});
+
+test("comisión: el ejemplo del usuario (sale 100, se lleva 30) y redondeo al centavo", () => {
+  assert.equal(comisionDe($(100), 3000n), $(30));
+  assert.equal(comisionDe($(13_900), 3000n), $(4_170));
+  assert.equal(comisionDe(333n, 3000n), 100n, "99,9 centavos → 1 peso");
+  assert.equal(comisionDe(0n, 3000n), 0n);
+});
+
+test("estado y comisión de cada servicio", () => {
+  const base: ServicioRealizado = { estadoVenta: "COMPLETADA", bonificado: false, base: $(10_000), porcentaje: 3000n };
+  assert.equal(estadoComision(base), "A_COBRAR");
+  assert.equal(comisionServicio(base), $(3_000));
+  assert.equal(estadoComision({ ...base, estadoVenta: "PENDIENTE" }), "PENDIENTE");
+  assert.equal(comisionServicio({ ...base, estadoVenta: "PENDIENTE" }), $(3_000), "se informa lo que va a cobrar");
+  assert.equal(estadoComision({ ...base, bonificado: true }), "BONIFICADO");
+  assert.equal(comisionServicio({ ...base, bonificado: true }), 0n, "un bonificado no paga comisión");
+  assert.equal(estadoComision({ ...base, porcentaje: null }), "SIN_COMISION");
+  assert.equal(estadoComision({ ...base, base: null }), "SIN_COMISION", "ventas anteriores a las comisiones");
+});
+
+test("resumen del período: solo suma lo cobrado; pendientes y bonificados aparte", () => {
+  const r = resumirComisiones([
+    { estadoVenta: "COMPLETADA", bonificado: false, base: $(10_000), porcentaje: 3000n },
+    { estadoVenta: "COMPLETADA", bonificado: false, base: $(9_000), porcentaje: 3000n },
+    { estadoVenta: "PENDIENTE", bonificado: false, base: $(5_000), porcentaje: 3000n },
+    { estadoVenta: "COMPLETADA", bonificado: true, base: $(10_000), porcentaje: 3000n },
+    { estadoVenta: "COMPLETADA", bonificado: false, base: $(8_000), porcentaje: null },
+  ]);
+  assert.equal(r.realizados, 5);
+  assert.deepEqual(r.aCobrar, { servicios: 2, base: $(19_000), comision: $(5_700) });
+  assert.deepEqual(r.pendientes, { servicios: 1, comision: $(1_500) });
+  assert.equal(r.bonificados, 1);
+  assert.equal(r.sinComision, 1);
+});
+
+test("motivo de la bonificación y período de consulta", () => {
+  assert.deepEqual(validarMotivoBonificacion("  Trabajo mal   hecho  "), { motivo: "Trabajo mal hecho" });
+  assert.ok("error" in validarMotivoBonificacion("no"));
+  assert.ok("error" in validarMotivoBonificacion(null));
+  assert.deepEqual(validarPeriodo("2026-11-01", "2026-11-30"), { desde: "2026-11-01", hasta: "2026-11-30" });
+  assert.ok("error" in validarPeriodo("2026-11-30", "2026-11-01"));
+  assert.ok("error" in validarPeriodo("2026-02-30", "2026-03-01"));
+  assert.ok("error" in validarPeriodo("2026-01-01", "2026-06-01"), "más de 93 días");
+});
+
+test("períodos rápidos", () => {
+  const p = Object.fromEntries(periodosRapidos("2026-12-17").map(x => [x.clave, [x.desde, x.hasta]]));
+  assert.deepEqual(p.semana, ["2026-12-14", "2026-12-17"], "lunes a hoy");
+  assert.deepEqual(p.quincena, ["2026-12-16", "2026-12-17"]);
+  assert.deepEqual(p.mes, ["2026-12-01", "2026-12-17"]);
+  assert.deepEqual(p.anterior, ["2026-11-01", "2026-11-30"]);
+  assert.deepEqual(Object.fromEntries(periodosRapidos("2026-03-05").map(x => [x.clave, [x.desde, x.hasta]])).anterior, ["2026-02-01", "2026-02-28"]);
+});
+
+test("permisos de comisiones por rol", () => {
+  const a = (rol: Asignacion["rol"], alcance: Asignacion["alcance"], extra: Partial<Asignacion> = {}): Asignacion => ({ rol, alcance, franquiciadoId: null, sedeId: null, ...extra });
+  const master = a("MASTER_FRANQUICIADOR", "ORGANIZACION"), admin = a("ADMIN_SEDE", "SEDE", { sedeId: "s" }), recepcion = a("RECEPCIONISTA", "SEDE", { sedeId: "s" }), profesional = a("PROFESIONAL", "PROPIO");
+  assert.ok(tienePermiso(master, "comision:configurar") && tienePermiso(admin, "comision:leer") && tienePermiso(admin, "comision:configurar"));
+  assert.ok(!tienePermiso(recepcion, "comision:leer"), "recepción no ve comisiones");
+  assert.ok(tienePermiso(profesional, "comision:propia") && !tienePermiso(profesional, "comision:leer"));
+  assert.ok(!tienePermiso(master, "comision:propia"));
+});

@@ -488,3 +488,29 @@ input.corto{flex:0 1 150px!important}
 .lt-leyenda i.lt-demora{border-left:1px solid var(--texto-error);border-radius:3px}
 .tabla .fila{scroll-margin-top:calc(var(--alto-barra) + 16px)}.tabla .fila:target{box-shadow:0 0 0 2px var(--color-primary)}
 .lt-leyenda i.lt-fuera{border:1px solid var(--color-border)}
+
+/* L01 · Comisiones (doc 33). Pensado también para el celular de la profesional. */
+.comisiones .pestanas.periodo{margin-bottom:8px}
+.comisiones .desplegable{margin-bottom:16px}
+.comision-total{margin:8px 0 12px;padding:20px 22px;border-radius:var(--radius);background:var(--color-success-soft);border:1px solid #BFE3CF;color:var(--color-success)}
+.comision-total p{margin:0;font-size:14px;font-weight:500}
+.comision-total strong{display:block;margin:4px 0 2px;font-size:34px;line-height:1.15;font-weight:700;font-variant-numeric:tabular-nums;color:var(--color-foreground)}
+.comision-total small{font-size:13px;color:var(--color-secondary-foreground)}
+.comision-datos{margin-top:0}
+.comision-dia{margin:0 0 16px}
+.comision-dia-titulo{margin:0 2px 6px}.comision-dia-titulo h3{margin:0;font-size:13px;font-weight:600;color:var(--color-secondary-foreground)}.comision-dia-titulo span{font-size:13px;font-weight:600;font-variant-numeric:tabular-nums}
+.comision-servicio{display:flex;justify-content:space-between;gap:12px;align-items:flex-start}
+.comision-importe{display:grid;justify-items:end;gap:2px;text-align:right;flex:none}
+.comision-importe strong{font-size:15px;font-variant-numeric:tabular-nums}.comision-importe small{font-size:12px;color:var(--color-muted-foreground)}
+.comision-servicio.apagada h2,.comision-servicio.apagada .comision-importe strong{color:var(--color-muted-foreground)}
+.tag.bonificado{background:#F4F3FF;border-color:#D9D6FE;color:#5925DC}
+.tag.sin-comision{background:var(--gris-100);color:var(--color-muted-foreground);text-decoration:none}
+.campo-porcentaje{display:inline-flex!important;align-items:center;gap:4px;font-weight:500}.campo-porcentaje input{width:72px;flex:none!important;text-align:right}
+.comision-reglas{margin:12px 0 4px}.comision-reglas .en-linea{margin:0}
+.linea-comanda+.linea-comanda{margin-top:8px}
+.bonif-check{align-self:center}
+.bonif-detalle{display:none;gap:8px;margin-top:6px;padding:8px 10px;border-radius:var(--radius-md);background:#F4F3FF;border:1px solid #D9D6FE}
+.bonif-detalle input{flex:1 1 260px}.bonif-detalle select{flex:0 1 240px}
+.linea-comanda:has(.bonif-check input:checked) .bonif-detalle{display:flex;flex-wrap:wrap}
+.linea-comanda:has(.bonif-check input:checked) input[name^=precio_]{opacity:.4;text-decoration:line-through}
+@media(max-width:640px){.comision-total strong{font-size:28px}.comision-datos{grid-template-columns:1fr 1fr;gap:8px}.comision-datos .fila{padding:10px 12px}.comision-datos strong{font-size:18px}.comision-datos small{display:none}}

@@ -1,0 +1,69 @@
+import Link from "next/link";
+import { PORCENTAJE_POR_DEFECTO, porcentajeEditable, textoPorcentaje } from "@nailnet/domain/comisiones";
+import type { obtenerReglasComision } from "@nailnet/database/comisiones";
+import { Formulario } from "@/components/formulario";
+import { accionDesvincularUsuario, accionEliminarRegla, accionGuardarRegla, accionVincularUsuario } from "../../comisiones/acciones";
+
+type Reglas = Awaited<ReturnType<typeof obtenerReglasComision>>;
+
+/**
+ * L01 (doc 33). En qué servicios va a comisión la profesional y con qué porcentaje, y el usuario con el que
+ * entra a ver «Mis comisiones». Una regla por categoría cubre todos sus servicios; la de un servicio la pisa.
+ */
+export function SeccionComisiones({ r }: { r: Reglas }) {
+  const p = r.profesional.id;
+  const tieneRegla = new Set(r.reglas.map(x => x.servicioId ?? x.categoriaId));
+  return <>
+    <div className="fila-cabecera"><h2 className="subtitulo" id="comisiones">Comisiones</h2><Link href={`/comisiones/${p}`}>Ver sus comisiones →</Link></div>
+    <p className="ayuda">Cobra el porcentaje sobre el precio en efectivo de cada servicio que hace. Una regla para una categoría vale para todos sus servicios; la de un servicio pisa a la de su categoría. Sin regla, ese servicio no va a comisión. Un cambio rige para las ventas que se registren desde ahora.</p>
+
+    <div className="tabla comision-reglas">
+      {r.reglas.map(x => <article key={x.id} className="fila fila-cabecera">
+        <div><h2>{x.tipo === "categoria" ? `Todo ${x.nombre}` : x.nombre}</h2><p className="ayuda">{x.tipo === "categoria" ? "Categoría completa" : "Servicio"}</p></div>
+        {r.editable ? <div className="en-linea">
+          <Formulario accion={accionGuardarRegla} boton="Guardar" className="en-linea porcentaje" secundario>
+            <input type="hidden" name="profesionalId" value={p} />
+            <input type="hidden" name="objetivo" value={x.tipo === "categoria" ? `categoria:${x.categoriaId}` : `servicio:${x.servicioId}`} />
+            <label className="campo-porcentaje"><input name="porcentaje" inputMode="decimal" defaultValue={porcentajeEditable(x.porcentaje)} required pattern="\d{1,3}([.,]\d{1,2})?" aria-label={`Porcentaje para ${x.nombre}`} />%</label>
+          </Formulario>
+          <Formulario accion={accionEliminarRegla} boton="Quitar" className="en-linea" secundario confirmar={`¿Quitar la comisión de ${x.nombre}?`}>
+            <input type="hidden" name="profesionalId" value={p} /><input type="hidden" name="reglaId" value={x.id} />
+          </Formulario>
+        </div> : <span className="tag">{textoPorcentaje(x.porcentaje)}</span>}
+      </article>)}
+      {!r.reglas.length && <p>No va a comisión en ningún servicio.</p>}
+    </div>
+
+    {r.editable && <Formulario accion={accionGuardarRegla} boton="Agregar comisión" className="en-linea">
+      <input type="hidden" name="profesionalId" value={p} />
+      <select name="objetivo" required aria-label="Servicio o categoría" defaultValue="">
+        <option value="" disabled>Elegí un servicio o una categoría</option>
+        {r.categorias.map(c => <optgroup key={c.id} label={c.nombre}>
+          {!tieneRegla.has(c.id) && <option value={`categoria:${c.id}`}>Todos los servicios de {c.nombre}</option>}
+          {c.servicios.filter(s => !tieneRegla.has(s.id)).map(s => <option key={s.id} value={`servicio:${s.id}`}>{s.nombre}{r.serviciosHabilitados.includes(s.id) ? "" : " (no habilitada)"}</option>)}
+        </optgroup>)}
+      </select>
+      <label className="campo-porcentaje"><input name="porcentaje" inputMode="decimal" defaultValue={porcentajeEditable(PORCENTAJE_POR_DEFECTO)} required pattern="\d{1,3}([.,]\d{1,2})?" aria-label="Porcentaje" />%</label>
+    </Formulario>}
+
+    {r.editable && <>
+      <h3 className="reporte-titulo">Acceso a «Mis comisiones»</h3>
+      {r.usuario ? <div className="tabla"><article className="fila fila-cabecera">
+        <div>
+          <h2>{r.usuario.email}</h2>
+          <p className="ayuda">{r.usuario.activado ? "Ya entra con su usuario y ve solo sus comisiones." : "Todavía no eligió su contraseña: generale la invitación desde su usuario y mandásela."}</p>
+        </div>
+        <div className="en-linea">
+          <Link className="boton secundario" href={`/usuarios/${r.usuario.id}`}>{r.usuario.activado ? "Ver usuario" : "Generar invitación"}</Link>
+          <Formulario accion={accionDesvincularUsuario} boton="Quitar acceso" className="en-linea" secundario confirmar="¿Quitar el acceso? El usuario queda, pero deja de ver estas comisiones.">
+            <input type="hidden" name="profesionalId" value={p} />
+          </Formulario>
+        </div>
+      </article></div> : <Formulario accion={accionVincularUsuario} boton="Dar acceso" className="en-linea">
+        <input type="hidden" name="profesionalId" value={p} />
+        <input name="email" type="email" required placeholder="Email de la profesional" aria-label="Email de la profesional" autoComplete="off" />
+      </Formulario>}
+      {!r.usuario && <p className="ayuda">Con su email se le crea un usuario con el rol Profesional, que solo ve sus comisiones. Después le generás la invitación para que elija la contraseña.</p>}
+    </>}
+  </>;
+}

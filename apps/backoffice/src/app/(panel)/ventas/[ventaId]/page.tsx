@@ -30,7 +30,8 @@ export default async function Venta({ params }: { params: Promise<{ ventaId: str
 
     <div className="tabla">
       {v.items.map((i, n) => <article key={n} className="fila fila-cabecera">
-        <span>{i.descripcion}{i.tipo === "PRODUCTO" && i.unidad ? ` × ${cantidad(i.cantidad, i.unidad)} a ${pesos(i.precioUnitario)}` : ""}{i.tipo === "SERVICIO" && i.precioLista && i.precioLista !== i.precioUnitario ? ` (lista ${pesos(i.precioLista)})` : ""}</span>
+        <span>{i.descripcion}{i.tipo === "PRODUCTO" && i.unidad ? ` × ${cantidad(i.cantidad, i.unidad)} a ${pesos(i.precioUnitario)}` : ""}{i.tipo === "SERVICIO" && !i.bonificacion && i.precioLista && i.precioLista !== i.precioUnitario ? ` (lista ${pesos(i.precioLista)})` : ""}
+          {i.bonificacion && <> <span className="tag bonificado">Bonificado</span> <small className="ayuda">{i.bonificacion.motivo}{i.bonificacion.trabajoDe ? ` · trabajo de ${i.bonificacion.trabajoDe}` : ""}</small></>}</span>
         <span className="tag">{pesos(i.subtotal)}</span>
       </article>)}
     </div>

@@ -5,6 +5,7 @@ import { randomUUID } from "node:crypto";
 import { AccesoDenegado } from "@nailnet/domain";
 import { listarClientes } from "@nailnet/database/clientes";
 import { prepararVenta } from "@nailnet/database/ventas";
+import { MOTIVOS_BONIFICACION } from "@nailnet/domain/comisiones";
 import { Formulario } from "@/components/formulario";
 import { db } from "@/lib/db";
 import { requerirOrganizacion } from "@/lib/contexto";
@@ -95,7 +96,7 @@ export default async function NuevaVenta({ searchParams }: { searchParams: Promi
         <input type="hidden" name="clave" value={randomUUID()} />
 
         {turno && <fieldset className="servicios"><legend>Comanda: servicios realizados</legend>
-          {filas.map((f, i) => <div key={i} className="grilla">
+          {filas.map((f, i) => <div key={i} className="linea-comanda"><div className="grilla">
             {f && <input type="hidden" name={`reservaItem_${i}`} value={f.reservaItemId} />}
             <select name={`servicio_${i}`} aria-label={`Servicio ${i + 1}`} defaultValue={f?.servicioId ?? ""}>
               <option value="">{f ? "— no se hizo (quitar)" : "— agregar servicio"}</option>
@@ -106,8 +107,19 @@ export default async function NuevaVenta({ searchParams }: { searchParams: Promi
               {datos.profesionales.map(p => <option key={p.id} value={p.id}>{p.nombre}</option>)}
             </select>
             <input name={`precio_${i}`} inputMode="decimal" defaultValue={f?.precio ?? ""} placeholder="Precio de lista" aria-label={`Precio cobrado del servicio ${i + 1}`} pattern="\d{1,10}([.,]\d{1,2})?" />
-          </div>)}
+            <label className="check bonif-check"><input type="checkbox" name={`bonificado_${i}`} />Bonificado</label>
+          </div>
+          {/* Doc 33: se ve al marcar «Bonificado» (CSS :has). Precio 0 y sin comisión para la profesional. */}
+          <div className="bonif-detalle">
+            <input name={`motivoBonif_${i}`} list="motivos-bonificacion" maxLength={200} placeholder="Motivo (obligatorio)" aria-label={`Motivo de la bonificación del servicio ${i + 1}`} />
+            <select name={`trabajoDe_${i}`} aria-label={`Profesional del trabajo original del servicio ${i + 1}`} defaultValue="">
+              <option value="">Trabajo original de… (opcional)</option>
+              {datos.profesionales.map(p => <option key={p.id} value={p.id}>{p.nombre}</option>)}
+            </select>
+          </div></div>)}
+          <datalist id="motivos-bonificacion">{MOTIVOS_BONIFICACION.map(m => <option key={m} value={m} />)}</datalist>
           <p className="ayuda">Cargá lo que figura en la comanda de la profesional. El precio se puede editar: vacío = precio de lista de la sede (en los servicios del turno se propone el pactado). Quedan guardados el de lista y el cobrado. Agregar un servicio no ocupa agenda: ya se hizo.</p>
+          <p className="ayuda">«Bonificado»: el servicio no se le cobra a la clienta (por ejemplo, se rehízo un trabajo mal hecho) y la profesional no cobra comisión por él. Indicá el motivo y, si sabés, quién hizo el trabajo original.</p>
         </fieldset>}
 
         <fieldset className="servicios"><legend>Productos {turno ? "(opcional)" : ""}</legend>

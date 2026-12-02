@@ -17,6 +17,8 @@ import { SIN_CAJA, asentarMovimiento, cajaAbiertaBloqueada, centavos, exigirSede
 import { conReintento } from "./reservas.ts";
 import { egresarPorVenta, reponerPorAnulacionVenta, type ItemCantidad } from "./stock.ts";
 import { mediosHabilitados } from "./medios-pago.ts";
+import { congelarComisiones } from "./comisiones.ts";
+import { porcentajeDecimal, validarMotivoBonificacion } from "@nailnet/domain/comisiones";
 
 type Tx = Prisma.TransactionClient;
 const esUnico = (e: unknown) => e instanceof Prisma.PrismaClientKnownRequestError && e.code === "P2002";
@@ -99,7 +101,14 @@ async function completarSiCorresponde(tx: Tx, venta: VentaBloqueada) {
  * la vincula con el ítem del turno (si el servicio coincide); una línea sin él es un servicio agregado al
  * cobrar, que no vuelve a reservar agenda (ya terminó). `precio` vacío = el propuesto.
  */
-export type ServicioComanda = { servicioId: string; profesionalId: string; precio?: string | null; reservaItemId?: string | null };
+export type ServicioComanda = {
+  servicioId: string; profesionalId: string; precio?: string | null; reservaItemId?: string | null;
+  /**
+   * Bonificado (doc 33): no se le cobra a la clienta (precio 0, lo escrito en precio se ignora) y no paga
+   * comisión. Motivo obligatorio; opcional, la profesional que hizo el trabajo que se rehízo.
+   */
+  bonificado?: boolean; motivoBonificacion?: string | null; bonificaProfesionalId?: string | null;
+};
 
 export type DatosVenta = {
   sedeId: string;
@@ -122,6 +131,7 @@ export type VentaRegistrada = { id: string; estado: string; saldo: string; repet
 type Linea = LineaVenta & {
   tipo: "SERVICIO" | "PRODUCTO"; descripcion: string; precioLista: bigint | null;
   reservaItemId?: string | null; servicioId?: string; profesionalId?: string; productoId?: string;
+  bonificacion?: { motivo: string; profesionalId: string | null } | null;
 };
 
 /**
@@ -143,6 +153,10 @@ async function lineasDeComanda(tx: Tx, organizacionId: string, sedeId: string, i
   });
   const servicio = new Map(servicios.map(s => [s.id, s]));
   const profesional = new Map(profesionales.map(p => [p.id, p]));
+  // La profesional del trabajo original de un bonificado puede ser de cualquier sede (o ya no estar).
+  const originales = new Set((await tx.profesional.findMany({
+    where: { organizacionId, id: { in: [...new Set(comanda.flatMap(c => c.bonificado && c.bonificaProfesionalId ? [c.bonificaProfesionalId] : []))] } }, select: { id: true },
+  })).map(p => p.id));
   const delTurno = new Map(itemsTurno.map(i => [i.id, i]));
   const usados = new Set<string>();
   return comanda.map(c => {
@@ -158,10 +172,21 @@ async function lineasDeComanda(tx: Tx, organizacionId: string, sedeId: string, i
     if (item) usados.add(item.id);
     else if (!s.activo || !enSede?.habilitado) throw new DatosInvalidos(`«${s.nombre}» no está habilitado en la sede`);
     const lista = item ? centavos(item.precio) : enSede?.precio ? centavos(enSede.precio) : null;
-    const precio = precioCobrado(c.precio, lista);
+    let bonificacion: Linea["bonificacion"] = null;
+    if (c.bonificado) {
+      const motivo = validarMotivoBonificacion(c.motivoBonificacion);
+      if ("error" in motivo) throw new DatosInvalidos(`«${s.nombre}»: ${motivo.error}`);
+      if (c.bonificaProfesionalId && !originales.has(c.bonificaProfesionalId)) throw new AccesoDenegado();
+      bonificacion = { motivo: motivo.motivo, profesionalId: c.bonificaProfesionalId || null };
+    }
+    const precio = bonificacion ? { precio: 0n } : precioCobrado(c.precio, lista);
     if ("error" in precio) throw new DatosInvalidos(`«${s.nombre}»: ${precio.error}`);
-    return { tipo: "SERVICIO" as const, reservaItemId: item?.id ?? null, servicioId: s.id, profesionalId: p.id, cantidad: 1000n, precioLista: lista, precioUnitario: precio.precio, descripcion: `${s.nombre} · ${nombreCompleto(p)}` };
+    return { tipo: "SERVICIO" as const, reservaItemId: item?.id ?? null, servicioId: s.id, profesionalId: p.id, cantidad: 1000n, precioLista: lista, precioUnitario: precio.precio, descripcion: `${s.nombre} · ${nombreCompleto(p)}`, bonificacion };
   });
+}
+
+function comisionCongelada(c: { precioEfectivo: bigint | null; comisionPct: bigint | null } | undefined) {
+  return { precioEfectivo: c?.precioEfectivo == null ? null : importe(c.precioEfectivo), comisionPct: c?.comisionPct == null ? null : porcentajeDecimal(c.comisionPct) };
 }
 
 async function ventaPorClave(db: Database | Tx, actorId: string, organizacionId: string, clave: string): Promise<VentaRegistrada | null> {
@@ -180,7 +205,7 @@ async function ventaPorClave(db: Database | Tx, actorId: string, organizacionId:
  * → venta de $30.000, anticipo $9.000, se cobran $21.000.
  */
 export async function registrarVenta(db: Database, actorId: string, organizacionId: string, datos: DatosVenta): Promise<VentaRegistrada> {
-  exigirIds(datos.sedeId, datos.reservaId, ...datos.productos.map(p => p.productoId), ...(datos.servicios ?? []).flatMap(s => [s.servicioId, s.profesionalId, s.reservaItemId]));
+  exigirIds(datos.sedeId, datos.reservaId, ...datos.productos.map(p => p.productoId), ...(datos.servicios ?? []).flatMap(s => [s.servicioId, s.profesionalId, s.reservaItemId, s.bonificado ? s.bonificaProfesionalId : null]));
   if (!claveValida(datos.claveIdempotencia)) throw new DatosInvalidos("El formulario venció: recargá la página e intentá de nuevo");
   const descuento = descuentoDe(datos.descuento);
   if (descuento === null) throw new DatosInvalidos("Descuento inválido: pesos con hasta 2 decimales");
@@ -246,10 +271,15 @@ export async function registrarVenta(db: Database, actorId: string, organizacion
         },
         select: { id: true },
       });
+      // L01 (doc 33): base (precio en efectivo) y porcentaje de comisión, congelados en cada servicio.
+      const deServicio = lineas.flatMap((l, i) => l.tipo === "SERVICIO" ? [i] : []);
+      const congelados = new Map((await congelarComisiones(tx, organizacionId, datos.sedeId, deServicio.map(i => ({ servicioId: lineas[i]!.servicioId!, profesionalId: lineas[i]!.profesionalId!, precioLista: lineas[i]!.precioLista })))).map((c, n) => [deServicio[n]!, c]));
       await tx.ventaItem.createMany({ data: lineas.map((l, posicion) => ({
         organizacionId, ventaId: creada.id, posicion, tipo: l.tipo, reservaItemId: l.reservaItemId ?? null, servicioId: l.servicioId ?? null, profesionalId: l.profesionalId ?? null,
         productoId: l.productoId ?? null, descripcion: l.descripcion.slice(0, 300), cantidad: decimal(l.cantidad),
         precioLista: l.precioLista === null ? null : importe(l.precioLista), precioUnitario: importe(l.precioUnitario), subtotal: importe(subtotalCentavos(l.cantidad, l.precioUnitario)),
+        ...comisionCongelada(congelados.get(posicion)),
+        bonificado: !!l.bonificacion, motivoBonificacion: l.bonificacion?.motivo ?? null, bonificaProfesionalId: l.bonificacion?.profesionalId ?? null,
       })) });
       // Orden de locks: venta → saldos de stock → caja.
       if (productos.length) await egresarPorVenta(tx, actorId, organizacionId, { sedeId: datos.sedeId, ventaId: creada.id, items: productos.map(p => ({ productoId: p.productoId, cantidad: cantidadTexto(p.cantidad) })) });
@@ -415,7 +445,7 @@ export async function prepararVenta(db: Database, actorId: string, organizacionI
 }
 
 const incluirVenta = {
-  items: { orderBy: { posicion: "asc" as const }, select: { tipo: true, descripcion: true, cantidad: true, precioLista: true, precioUnitario: true, profesionalId: true, subtotal: true, productoId: true, producto: { select: { unidad: true } } } },
+  items: { orderBy: { posicion: "asc" as const }, select: { tipo: true, descripcion: true, cantidad: true, precioLista: true, precioUnitario: true, profesionalId: true, subtotal: true, productoId: true, producto: { select: { unidad: true } }, bonificado: true, motivoBonificacion: true, bonificaA: { select: { nombre: true, apellido: true } } } },
   cobros: { orderBy: { createdAt: "asc" as const }, select: { id: true, tipo: true, medio: true, medioNombre: true, monto: true, referencia: true, motivo: true, revierteId: true, registradoPorId: true, createdAt: true } },
   reserva: { select: { id: true, clienteProvisional: true, cliente: { select: { id: true, nombre: true, apellido: true } } } },
 } satisfies Prisma.VentaInclude;
@@ -429,7 +459,8 @@ function presentar(v: VentaConDetalle, nombre: Map<string, string>) {
     reservaId: v.reservaId, cliente: v.reserva?.cliente ?? null, clienteProvisional: v.reserva?.clienteProvisional ?? null,
     subtotal: v.subtotal.toFixed(2), descuento: v.descuento.toFixed(2), total: v.total.toFixed(2), anticipo: v.anticipo.toFixed(2),
     cobrado: importe(cobrado), saldo: importe(v.estado === "ANULADA" ? 0n : saldoVenta(centavos(v.total), centavos(v.anticipo), cobrado)),
-    items: v.items.map(i => ({ tipo: i.tipo, descripcion: i.descripcion, cantidad: cantidadTexto(desdeDecimal(i.cantidad.toFixed(3))), unidad: i.producto?.unidad ?? null, precioLista: i.precioLista?.toFixed(2) ?? null, precioUnitario: i.precioUnitario.toFixed(2), profesionalId: i.profesionalId, subtotal: i.subtotal.toFixed(2) })),
+    items: v.items.map(i => ({ tipo: i.tipo, descripcion: i.descripcion, cantidad: cantidadTexto(desdeDecimal(i.cantidad.toFixed(3))), unidad: i.producto?.unidad ?? null, precioLista: i.precioLista?.toFixed(2) ?? null, precioUnitario: i.precioUnitario.toFixed(2), profesionalId: i.profesionalId, subtotal: i.subtotal.toFixed(2),
+      bonificacion: i.bonificado ? { motivo: i.motivoBonificacion ?? "", trabajoDe: i.bonificaA ? nombreCompleto(i.bonificaA) : null } : null })),
     cobros: v.cobros.map(c => ({ id: c.id, tipo: c.tipo, medio: MEDIO(c.medio), medioNombre: c.medioNombre, monto: c.monto.toFixed(2), referencia: c.referencia, motivo: c.motivo, por: nombre.get(c.registradoPorId) ?? "—", en: c.createdAt, revertido: revertidos.has(c.id) })),
     anulacion: v.estado === "ANULADA" ? { motivo: v.motivoAnulacion!, por: nombre.get(v.anuladaPorId!) ?? "—", en: v.anuladaEn! } : null,
   };

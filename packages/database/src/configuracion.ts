@@ -40,6 +40,7 @@ export async function obtenerConfiguracion(db: Database, actorId: string, organi
     sede: soloValores(sede),
     efectiva: resolverConfiguracion(organizacion, sede),
     senaRecepcion: { sede: sede?.recepcionExigeSena ?? null, organizacion: organizacion?.recepcionExigeSena ?? null, efectiva: sede?.recepcionExigeSena ?? organizacion?.recepcionExigeSena ?? false },
+    cancelacionOnline: { organizacion: organizacion?.cancelacionOnlineHoras ?? null, efectiva: organizacion?.cancelacionOnlineHoras ?? CANCELACION_ONLINE_HORAS },
     puedeEditarSede: permitido(actor, "sede:administrar", sedeId, franquiciadoDe),
     puedeEditarOrganizacion: actor.some(a => tienePermiso(a, "organizacion:configurar")),
     puedeCredenciales: permitido(actor, "sede:credenciales", sedeId, franquiciadoDe),
@@ -70,6 +71,21 @@ export async function configurarSenaRecepcion(db: Database, actorId: string, org
       await tx.configuracionOrganizacion.upsert({ where: { organizacionId }, create: { organizacionId, recepcionExigeSena: valor }, update: { recepcionExigeSena: valor } });
     }
     await auditar(tx, organizacionId, actorId, "configuracion.senaRecepcion", sedeId ? "Sede" : "Organizacion", sedeId ?? organizacionId, { valor });
+  });
+}
+
+/** Cuenta de cliente (doc 33): plazo por defecto para cancelar desde el portal, en horas antes del turno. */
+export const CANCELACION_ONLINE_HORAS = 24;
+
+/** Plazo de la organización para cancelar desde el portal. null = por defecto (24 h). Solo master. */
+export async function configurarCancelacionOnline(db: Database, actorId: string, organizacionId: string, horas: number | null) {
+  if (horas !== null && (!Number.isInteger(horas) || horas < 0 || horas > 168)) throw new DatosInvalidos("El plazo de cancelación va de 0 a 168 horas");
+  await db.$transaction(async tx => {
+    await bloquearOrganizacion(tx, organizacionId);
+    const actor = await asignacionesActor(tx, actorId, organizacionId);
+    if (!actor.some(a => tienePermiso(a, "organizacion:configurar"))) throw new AccesoDenegado();
+    await tx.configuracionOrganizacion.upsert({ where: { organizacionId }, create: { organizacionId, cancelacionOnlineHoras: horas }, update: { cancelacionOnlineHoras: horas } });
+    await auditar(tx, organizacionId, actorId, "configuracion.cancelacionOnline", "Organizacion", organizacionId, { horas });
   });
 }
 

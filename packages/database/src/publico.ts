@@ -36,7 +36,7 @@ async function sedePublica(db: Database | Tx, sedeId: string) {
   return sede;
 }
 
-async function organizacionPublica(db: Database, slug: string) {
+export async function organizacionPublica(db: Database, slug: string) {
   if (!/^[a-z0-9]+(-[a-z0-9]+)*$/.test(slug)) throw new AccesoDenegado();
   const org = await db.organizacion.findFirst({ where: { slug, activo: true }, select: { id: true } });
   if (!org) throw new AccesoDenegado();
@@ -85,7 +85,7 @@ export async function disponibilidadPublica(db: Database, sedeId: string, fecha:
   return turnos.map(t => ({ inicio: t.inicio, fin: t.fin, items: t.items.map(i => ({ servicioId: i.servicioId, profesionalId: i.profesionalId, profesional: i.profesional.split(" ")[0]!, inicio: i.inicio, fin: i.fin })) }));
 }
 
-async function bloquearClave(tx: Tx, clave: string) {
+export async function bloquearClave(tx: Tx, clave: string) {
   await tx.$queryRaw`SELECT 1 AS ok FROM (SELECT pg_advisory_xact_lock(hashtextextended(${clave}, 0))) AS l`;
 }
 
@@ -95,7 +95,7 @@ async function bloquearClave(tx: Tx, clave: string) {
  * guarda un token en claro); con otro contenido, ConflictoIdempotencia. Límites durables por IP y por
  * contacto contra el acaparamiento de turnos.
  */
-export async function crearReservaPublica(db: Database, entrada: { solicitud: ReservaPublicaSolicitud; claveIdempotencia: string; ip?: string | null }, ahora = new Date()): Promise<{ codigo: number; cuerpo: ReservaPublicaRespuesta | { error: { codigo: string; mensaje: string } } }> {
+export async function crearReservaPublica(db: Database, entrada: { solicitud: ReservaPublicaSolicitud; claveIdempotencia: string; ip?: string | null; emailVerificado?: string | null }, ahora = new Date()): Promise<{ codigo: number; cuerpo: ReservaPublicaRespuesta | { error: { codigo: string; mensaje: string } } }> {
   const { solicitud: s } = entrada;
   const sede = await sedePublica(db, s.sedeId);
   const org = sede.organizacionId;
@@ -137,8 +137,12 @@ export async function crearReservaPublica(db: Database, entrada: { solicitud: Re
       antes: async tx => {
         await bloquearClave(tx, `contacto:${org}:${email}`);
         // La identidad existente no se modifica desde el portal: solo se usa (D13, sin datos de terceros).
-        const cliente = await tx.cliente.findUnique({ where: { organizacionId_email: { organizacionId: org, email } }, select: { id: true } })
-          ?? await tx.cliente.create({ data: { organizacionId: org, ...datos.datos }, select: { id: true } });
+        // Excepción (doc 33): con sesión de cliente el email está verificado y es suyo; nombre y teléfono
+        // se actualizan con lo que cargó.
+        const existente = await tx.cliente.findUnique({ where: { organizacionId_email: { organizacionId: org, email } }, select: { id: true } });
+        const verificado = !!entrada.emailVerificado && normalizarEmail(entrada.emailVerificado) === email;
+        if (existente && verificado) await tx.cliente.update({ where: { id: existente.id }, data: { nombre: datos.datos.nombre, apellido: datos.datos.apellido, telefono: datos.datos.telefono } });
+        const cliente = existente ?? await tx.cliente.create({ data: { organizacionId: org, ...datos.datos }, select: { id: true } });
         const pendientes = await tx.reserva.count({ where: { organizacionId: org, clienteId: cliente.id, estado: { in: ["PENDIENTE_PAGO", "PAGO_EN_REVISION"] }, expiraEn: { gt: ahora } } });
         if (pendientes >= POLITICA_PUBLICA.pendientesPorContacto) throw new LimiteExcedido("Ya tenés turnos pendientes de pago. Completá o esperá a que venzan antes de reservar otro.");
         const terminos = await tx.consentimientoVersion.findMany({ where: { organizacionId: org, tipo: "TERMINOS" }, orderBy: [{ clave: "asc" }, { version: "desc" }], distinct: ["clave"] });
@@ -200,10 +204,14 @@ export async function consultarReservaPublica(db: Database, token: string | null
  */
 export async function limpiarDatosPublicos(db: Database, ahora = new Date()) {
   const dia = 86_400_000;
-  const [claves, eventos, tokens] = await Promise.all([
+  const mes = new Date(ahora.getTime() - 30 * dia);
+  const [claves, eventos, tokens, codigos, sesiones] = await Promise.all([
     db.claveIdempotencia.deleteMany({ where: { expiraEn: { lt: ahora } } }),
     db.eventoPublico.deleteMany({ where: { createdAt: { lt: new Date(ahora.getTime() - dia) } } }),
-    db.tokenReserva.deleteMany({ where: { OR: [{ expiraEn: { lt: new Date(ahora.getTime() - 30 * dia) } }, { revocadoEn: { lt: new Date(ahora.getTime() - 30 * dia) } }] } }),
+    db.tokenReserva.deleteMany({ where: { OR: [{ expiraEn: { lt: mes } }, { revocadoEn: { lt: mes } }] } }),
+    // Cuenta de cliente (doc 33): códigos vencidos hace más de un día y sesiones terminadas hace un mes.
+    db.codigoAccesoCliente.deleteMany({ where: { expiraEn: { lt: new Date(ahora.getTime() - dia) } } }),
+    db.sesionCliente.deleteMany({ where: { OR: [{ expiraEn: { lt: mes } }, { revocadaEn: { lt: mes } }] } }),
   ]);
-  return { claves: claves.count, eventos: eventos.count, tokens: tokens.count };
+  return { claves: claves.count, eventos: eventos.count, tokens: tokens.count, codigos: codigos.count, sesiones: sesiones.count };
 }

@@ -84,3 +84,7 @@ Para cargarlo en una base Docker existente: `docker compose run --rm setup` (o `
 - `npm run lint`, `npm run typecheck` y build del portal.
 - `npm run test:database`: 105 tests; el de R05 suma términos públicos (solo última versión, solo `TERMINOS`, slug inexistente). El seed se ejecuta dos veces: la segunda no modifica el catálogo.
 - Recorrido en Chrome headless (390 px y 1280 px) contra Docker: catálogo sin el servicio sin seña, profesionales aptos según skill, horarios con anticipación, términos obligatorios, reserva `PENDIENTE_PAGO` con cuenta regresiva de 15:00, recarga conserva la reserva, sede sin catálogo, y carrera con otra persona que toma el mismo horario → aviso y lista actualizada. Sin scroll horizontal a 360 px.
+
+## Cuenta de cliente
+
+Desde el 2026-12-01 la clienta puede entrar con un código por email: datos precargados, Mis turnos, repetir y cancelar. Ver [33-cuenta-cliente.md](33-cuenta-cliente.md).

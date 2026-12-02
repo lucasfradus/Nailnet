@@ -137,6 +137,19 @@ export function emailReservaReprogramada(d: DatosEmailReserva & { anterior: Date
   });
 }
 
+// ─── Cuenta de cliente en el portal (doc 33) ─────────────────────────────────
+
+/** Código de 6 dígitos para entrar al portal. Va también en el asunto: se lee sin abrir el email. */
+export function emailCodigoAcceso(d: { marca: string; codigo: string; minutos: number }): MensajeEmail {
+  if (!/^\d{6}$/.test(d.codigo)) throw new Error("Código de acceso inválido");
+  return armar(d.marca, `${d.codigo} es tu código para entrar a ${d.marca}`, {
+    titulo: "Tu código para entrar",
+    parrafos: ["Hola.", `Usá este código para entrar a tu cuenta de ${d.marca} y ver tus turnos:`],
+    detalle: [["Código", d.codigo]],
+    nota: `Vence en ${d.minutos} minutos y vale una sola vez. Si no lo pediste, ignorá este mensaje: nadie puede entrar sin el código.`,
+  });
+}
+
 // ─── Acceso al backoffice ────────────────────────────────────────────────────
 
 export function emailRecuperacion(d: { marca: string; nombre: string; enlace: string; minutos: number }): MensajeEmail {

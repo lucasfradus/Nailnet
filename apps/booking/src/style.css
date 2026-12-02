@@ -132,3 +132,29 @@ a.marca{border-radius:var(--radius-md)}a.marca:focus-visible{outline:2px solid v
 .calendario span{flex-basis:100%}
 a.secundario{display:inline-flex;align-items:center;text-decoration:none}
 .calendario .secundario{padding:8px 14px;font-size:14px}
+/* Cuenta de cliente (doc 33) */
+.encabezado-acciones{display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end}
+.datos input[readonly]{background:var(--color-secondary);color:var(--suave)}
+.datos label small{font-size:12px}
+.codigo{font-size:28px!important;letter-spacing:.4em;text-align:center;font-variant-numeric:tabular-nums}
+.pestanas{display:flex;gap:4px;border-bottom:1px solid var(--borde);margin-bottom:8px}
+.pestanas button{background:none;border:0;border-bottom:2px solid transparent;padding:10px 14px;font-weight:500;color:var(--suave);margin-bottom:-1px}
+.pestanas button[aria-selected=true]{color:var(--acento);border-bottom-color:var(--acento)}
+.turnos{list-style:none;margin:0;padding:0;display:grid;gap:12px}
+.turno{display:grid;grid-template-columns:88px 1fr;border:1px solid var(--borde);border-radius:var(--radius);background:var(--superficie);overflow:hidden}
+.turno-foto{width:100%;height:100%;min-height:120px;object-fit:cover;display:block;font-size:28px}
+.sin-foto.turno-foto{display:grid}
+.turno-cuerpo{display:flex;flex-direction:column;gap:4px;padding:14px 16px;min-width:0}
+.turno-cuerpo strong{font-size:16px;font-weight:600}
+.turno-cuerpo .ticket-cuando{font-size:16px}
+.turno-detalle{color:var(--suave);font-size:14px}
+.turno-acciones{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;margin-top:8px}
+.turno-acciones small{color:var(--suave);font-size:13px}
+.turno-acciones .secundario{padding:8px 14px;font-size:14px}
+.etiqueta-estado{align-self:flex-start;font-size:11px;font-weight:600;letter-spacing:1px;text-transform:uppercase;padding:2px 8px;border-radius:999px;background:var(--color-secondary);color:var(--suave)}
+.etiqueta-estado.estado-confirmada{background:var(--teal-50);color:var(--ok)}
+.etiqueta-estado.estado-cancelada,.etiqueta-estado.estado-ausente{background:#FEF2F2;color:var(--error)}
+.confirmar{margin-top:8px;padding:12px;border-radius:var(--radius-md);background:#FEF2F2}
+.confirmar p{margin:0;font-size:14px}
+.confirmar .acciones{margin-top:10px}
+.peligro{background:var(--error);color:#fff;border:0;border-radius:var(--radius-md);padding:10px 16px;font-weight:500}

@@ -285,7 +285,7 @@ async function reservaParaOperar(tx: Tx, actorId: string, organizacionId: string
   return { ...reserva, estado: actual.estado as Estado, expiraEn: actual.expiraEn, iniciadaEn: actual.iniciadaEn };
 }
 
-async function transicion(tx: Tx, organizacionId: string, reservaId: string, de: Estado, a: Estado, tipo: Parameters<typeof registrarEvento>[3], actorId: string, detalle?: Prisma.InputJsonValue) {
+async function transicion(tx: Tx, organizacionId: string, reservaId: string, de: Estado, a: Estado, tipo: Parameters<typeof registrarEvento>[3], actorId: string | null, detalle?: Prisma.InputJsonValue) {
   const { count } = await tx.reserva.updateMany({ where: { id: reservaId, estado: de }, data: { estado: a, ...(a === "CANCELADA" || a === "CONFIRMADA" ? { expiraEn: null } : {}) } });
   if (count !== 1) throw new DatosInvalidos("El turno cambió mientras tanto; actualizá la agenda");
   await registrarEvento(tx, organizacionId, reservaId, tipo, de, a, actorId, detalle);
@@ -303,6 +303,29 @@ export async function cancelarReserva(db: Database, actorId: string, organizacio
     const vigentePendiente = PENDIENTES.includes(r.estado) && r.expiraEn !== null && r.expiraEn > ahora;
     if (r.estado !== "CONFIRMADA" && !vigentePendiente) throw new DatosInvalidos(`No se puede cancelar un turno ${ETIQUETA[r.estado]}`);
     await transicion(tx, organizacionId, reservaId, r.estado, "CANCELADA", "CANCELADA", actorId, { motivo: texto, reembolso: "sin reembolso automático (D5 pendiente)" });
+  });
+}
+
+/**
+ * Cancelación por la propia clienta desde el portal (doc 33). Sin actor del backoffice: la identidad la
+ * probó la sesión de cliente, y acá solo se verifica que la reserva sea suya. Mismas reglas de estado que
+ * `cancelarReserva` más el plazo de la organización (`limiteMs` antes del primer servicio). Sin reembolso
+ * automático (D5): si hubo seña, la devolución sigue siendo manual y queda anotada en el evento.
+ */
+export async function cancelarReservaDeCliente(db: Database, organizacionId: string, clienteId: string, reservaId: string, limiteMs: number, ahora = new Date()) {
+  exigirIds(reservaId);
+  await db.$transaction(async tx => {
+    const reserva = await tx.reserva.findFirst({ where: { id: reservaId, organizacionId, clienteId }, include: { items: { orderBy: { posicion: "asc" }, select: { profesionalId: true, inicio: true } } } });
+    if (!reserva) throw new AccesoDenegado();
+    await bloquearAgenda(tx, ordenar(reserva.items.map(i => i.profesionalId)), []);
+    // Releer después del lock: recepción pudo cambiarla mientras tanto.
+    const actual = await tx.reserva.findUniqueOrThrow({ where: { id: reservaId }, select: { estado: true, expiraEn: true, iniciadaEn: true, llegoEn: true } });
+    const estado = actual.estado as Estado;
+    const vigentePendiente = PENDIENTES.includes(estado) && actual.expiraEn !== null && actual.expiraEn > ahora;
+    if ((estado !== "CONFIRMADA" && !vigentePendiente) || actual.iniciadaEn || actual.llegoEn) throw new DatosInvalidos(`No se puede cancelar un turno ${actual.iniciadaEn || actual.llegoEn ? "en curso" : ETIQUETA[estado]}`);
+    // Una retención sin pagar se puede soltar siempre; un turno confirmado, solo dentro del plazo.
+    if (estado === "CONFIRMADA" && reserva.items[0]!.inicio.getTime() - limiteMs < ahora.getTime()) throw new DatosInvalidos("Ya pasó el plazo para cancelar online. Comunicate con la sede.");
+    await transicion(tx, organizacionId, reservaId, estado, "CANCELADA", "CANCELADA", null, { motivo: "Cancelado por la clienta desde el portal", canal: "PORTAL", reembolso: "sin reembolso automático (D5 pendiente)" });
   });
 }
 

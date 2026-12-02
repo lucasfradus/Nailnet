@@ -8,7 +8,7 @@ import { cambiarEstadoUsuario, cambiarRol, crearUsuario, editarUsuario, emitirIn
 import { llaveroEntorno } from "@nailnet/database/configuracion";
 import type { Llavero } from "@nailnet/domain/secretos";
 import { recuperacionPorEmail } from "@/lib/emails";
-import { actualizarConfiguracionOrganizacion, actualizarConfiguracionSede, configurarSenaRecepcion, eliminarCredencial, exigirGestionCredenciales, guardarCredencial } from "@nailnet/database/configuracion";
+import { actualizarConfiguracionOrganizacion, actualizarConfiguracionSede, configurarCancelacionOnline, configurarSenaRecepcion, eliminarCredencial, exigirGestionCredenciales, guardarCredencial } from "@nailnet/database/configuracion";
 import { ambientePagos } from "@nailnet/database/pagos";
 import { crearMedioPago, guardarMediosPago } from "@nailnet/database/medios-pago";
 import { CifradoNoConfigurado } from "@nailnet/domain/secretos";
@@ -391,6 +391,14 @@ export async function accionSenaRecepcion(_: Estado, form: FormData) {
   const sedeId = texto(form, "sedeId");
   const valor = texto(form, "valor");
   return ejecutar(`/sedes/${sedeId}`, (actor, org) => configurarSenaRecepcion(db(), actor, org, texto(form, "nivel") === "organizacion" ? null : sedeId, valor === "" ? null : valor === "true"), "Política de seña en recepción guardada");
+}
+
+/** Cuenta de cliente (doc 33): plazo para cancelar desde el portal. Vacío = por defecto (24 h). */
+export async function accionCancelacionOnline(_: Estado, form: FormData) {
+  const sedeId = texto(form, "sedeId");
+  const valor = texto(form, "horas").trim();
+  const horas = valor === "" ? null : Number(valor);
+  return ejecutar(`/sedes/${sedeId}`, (actor, org) => configurarCancelacionOnline(db(), actor, org, horas), "Plazo de cancelación online guardado");
 }
 
 // Operación del turno (R03).

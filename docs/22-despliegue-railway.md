@@ -56,6 +56,7 @@ Las que no figuran las pone Railway (`PORT`, `RAILWAY_PUBLIC_DOMAIN`, etc.).
 | `MP_WEBHOOK_SECRET` | Clave de notificaciones de la aplicación | **Secreto: cargar a mano.** Firma del webhook |
 | `RESEND_WEBHOOK_SECRET` | `whsec_…` del webhook de Resend | **Secreto: cargar a mano.** Eventos de entrega de emails (doc 24) |
 | `RECUPERACION_POR_EMAIL` | `true` | Ofrece «Recuperar acceso». Activar recién con Resend configurado en el worker y el dominio verificado (doc 24) |
+| `CUENTA_CLIENTE_POR_EMAIL` | `true` | Ofrece «Entrar» en el portal (cuenta de cliente, doc 33). Activar con el mismo criterio que la anterior: si no salen emails, nadie recibe el código |
 
 ### booking
 

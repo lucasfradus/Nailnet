@@ -16,6 +16,7 @@
     "./disponibilidad": "./src/disponibilidad.ts",
     "./reservas": "./src/reservas.ts",
     "./publico": "./src/publico.ts",
+    "./cuenta-cliente": "./src/cuenta-cliente.ts",
     "./jobs": "./src/jobs.ts",
     "./pagos": "./src/pagos.ts",
     "./emails": "./src/emails.ts",

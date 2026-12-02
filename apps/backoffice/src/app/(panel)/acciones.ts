@@ -118,10 +118,17 @@ export async function accionEstadoUsuario(_: Estado, form: FormData) {
 }
 export async function accionInvitar(_: Estado, form: FormData) {
   return ejecutarUsuarios(async (actor, org) => {
-    const { token, expiraEn } = await emitirInvitacion(db(), actor, org, texto(form, "usuarioId"));
     const base = urlBackoffice();
-    // Se muestra una sola vez a quien lo generó; no se guarda ni se registra.
-    return `Enlace de activación (vence ${expiraEn.toLocaleString("es-AR", { timeZone: "America/Argentina/Buenos_Aires" })}): ${base}/restablecer#${token}`;
+    const enlace = (token: string) => `${base}/restablecer#${token}`;
+    // Con envío de emails el enlace va solo al usuario. Sin envío (apagado, o desarrollo sin llavero) se
+    // muestra una sola vez a quien lo generó; no se guarda ni se registra. En producción con envío y sin
+    // llavero, falla cerrado como la recuperación.
+    let llavero: Llavero | null = null;
+    if (recuperacionPorEmail()) try { llavero = llaveroEntorno(); } catch (e) { if (!(e instanceof CifradoNoConfigurado) || produccion) throw e; }
+    const r = await emitirInvitacion(db(), actor, org, texto(form, "usuarioId"), llavero ? { enlace, llavero } : undefined);
+    const vence = r.expiraEn.toLocaleString("es-AR", { timeZone: "America/Argentina/Buenos_Aires" });
+    if (r.token) return `Enlace de activación (vence ${vence}): ${enlace(r.token)}`;
+    return `Le enviamos a ${r.email} el enlace de activación (vence ${vence}). Si generás otro, el anterior deja de valer.`;
   }, "");
 }
 export async function accionRestablecer(_: Estado, form: FormData) {

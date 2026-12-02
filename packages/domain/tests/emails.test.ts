@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createHmac } from "node:crypto";
-import { emailRecuperacion, emailReservaCancelada, emailReservaConfirmada, emailReservaReprogramada, enlaceSeguro, escaparHtml, fechaHora, limpiarLinea } from "../src/emails.ts";
+import { emailInvitacion, emailRecuperacion,emailReservaCancelada, emailReservaConfirmada, emailReservaReprogramada, enlaceSeguro, escaparHtml, fechaHora, limpiarLinea } from "../src/emails.ts";
 import { RANGO_ENVIO, estadoEntregaResend, verificarFirmaResend } from "../src/resend.ts";
 
 const TZ = "America/Argentina/Buenos_Aires";
@@ -66,6 +66,16 @@ test("recuperación de contraseña", () => {
   assert.throws(() => emailRecuperacion({ marca: "S", nombre: "A", enlace: "javascript:alert(1)", minutos: 30 }));
   // Sin nombre: saludo genérico.
   assert.ok(emailRecuperacion({ marca: "S", nombre: " ", enlace: "https://x.example/r", minutos: 30 }).texto.includes("Hola.\n"));
+});
+
+test("invitación (enlace de activación)", () => {
+  const m = emailInvitacion({ marca: "Sicurella", nombre: "Recep <b>", enlace: "https://backoffice.example/restablecer#tok_en-123", restanteMs: 72 * 3_600_000 - 5_000 });
+  assert.equal(m.asunto, "Activá tu usuario en Sicurella");
+  assert.ok(m.html.includes('href="https://backoffice.example/restablecer#tok_en-123"'));
+  assert.ok(m.html.includes("Recep &lt;b&gt;") && !m.html.includes("<b>"));
+  assert.ok(m.texto.includes("vence en 71 horas"));
+  assert.ok(emailInvitacion({ marca: "S", nombre: "A", enlace: "https://x.example/r", restanteMs: 40 * 60_000 }).texto.includes("vence en 40 minutos"));
+  assert.throws(() => emailInvitacion({ marca: "S", nombre: "A", enlace: "http://evil.example/r", restanteMs: 1 }));
 });
 
 test("firma de webhooks de Resend (Svix)", () => {

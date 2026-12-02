@@ -12,7 +12,7 @@ import { comisionesProfesional, desvincularUsuarioProfesional, eliminarReglaComi
 import { guardarMediosPago, listarMediosPago } from "../src/medios-pago.ts";
 import { crearProfesional, guardarHabilidades, guardarHorarioProfesional, guardarHorarioSede, semanaDesdeTextos } from "../src/profesionales.ts";
 import { marcarAtendida, tomarTurno } from "../src/reservas.ts";
-import { anularVenta, obtenerVenta, registrarCobro, registrarVenta } from "../src/ventas.ts";
+import { anularVenta, cambiarPrecioVenta, obtenerVenta, registrarCobro, registrarVenta } from "../src/ventas.ts";
 import { crearFixture } from "../prisma/fixture.ts";
 
 const TZ = "America/Argentina/Buenos_Aires";
@@ -160,6 +160,28 @@ test("comisiones de las profesionales (L01, doc 33)", async (t) => {
       await assert.rejects(db.ventaItem.create({ data: { ...copia, bonificado: true, motivoBonificacion: "Mal hecho" } }), /VentaItem_bonificacion/);
       await assert.rejects(db.ventaItem.create({ data: { ...copia, precioUnitario: "0", subtotal: "0", bonificado: true } }), /VentaItem_bonificacion/);
       await assert.rejects(db.ventaItem.create({ data: { ...copia, motivoBonificacion: "sin marcar" } }), /VentaItem_bonificacion/);
+    });
+
+    await t.test("cobro con medio (D22): el precio fijo del servicio gana; un bonificado sigue en 0 al cambiar el precio", async () => {
+      const r = await turno("15:00", [{ servicioId: kapping, profesionalId: ana }, { servicioId: semi, profesionalId: bea }]);
+      const items = await db.reservaItem.findMany({ where: { reservaId: r }, orderBy: { posicion: "asc" } });
+      const venta = await registrarVenta(db, R, O, {
+        sedeId: centro, reservaId: r, productos: [], medioPrecio: efectivo, cobros: [], claveIdempotencia: randomUUID(),
+        servicios: [
+          { servicioId: kapping, profesionalId: ana, reservaItemId: items[0]!.id },
+          { servicioId: semi, profesionalId: bea, reservaItemId: items[1]!.id },
+          { servicioId: semi, profesionalId: ana, bonificado: true, motivoBonificacion: "Retoque en garantía" },
+        ],
+      });
+      const v = await obtenerVenta(db, R, O, venta.id);
+      // Kapping: fijo $8.000 en efectivo (no 10.000 −10 % = 9.000). Semi: 15.500 −10 % → 13.900. Bonificado: 0.
+      assert.deepEqual(v.items.map(i => [i.precioLista, i.precioMedio, i.precioUnitario]), [["10000.00", "8000.00", "8000.00"], ["15500.00", "13900.00", "13900.00"], ["15500.00", "13900.00", "0.00"]]);
+      assert.equal(v.total, "21900.00");
+      assert.equal(v.opcionesPrecio.find(o => o.nombre === "Débito")?.total, "25500.00", "con débito: listas, el bonificado sigue en 0");
+      const otra = await cambiarPrecioVenta(db, R, O, venta.id, { medioPrecio: null, claveIdempotencia: randomUUID() });
+      const l = await obtenerVenta(db, R, O, otra.id);
+      assert.deepEqual(l.items.map(i => [i.precioUnitario, !!i.bonificacion]), [["10000.00", false], ["15500.00", false], ["0.00", true]]);
+      assert.equal(l.items[2]!.bonificacion!.motivo, "Retoque en garantía");
     });
   } finally {
     await db.$disconnect();

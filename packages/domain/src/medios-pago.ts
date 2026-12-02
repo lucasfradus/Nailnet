@@ -1,7 +1,7 @@
 // D22 · Precios por medio de pago (doc 32). Reglas puras: el ajuste de cada medio sobre el precio de
 // lista, el redondeo de la sede y la validación de los medios. Importes en centavos y porcentajes en
 // centésimas de punto (bigint, nunca Number): −10% = −1000n.
-import { MEDIOS_COBRO, type MedioCobro } from "./ventas.ts";
+import { MEDIOS_COBRO, calcularVenta, type LineaVenta, type MedioCobro, type TotalesVenta } from "./ventas.ts";
 import { normalizarTexto } from "./gastos.ts";
 
 export const TIPO_MEDIO_ETIQUETA: Record<MedioCobro, string> = {
@@ -161,4 +161,64 @@ export function gruposPrecioFijo(medios: readonly MedioParaPrecio[], fijos: Read
     g.fijo ??= fijos.get(m.id) ?? null;
   }
   return grupos;
+}
+
+// ─── Venta con el precio de un medio (etapa 2) ────────────────────────────────
+
+/**
+ * Línea de la comanda antes de elegir el medio: cantidad en milésimas, precio de lista (null si el
+ * servicio no tiene), los precios fijos del servicio por medio (id del medio → centavos) y, si recepción
+ * lo editó, el precio cobrado (la excepción, que no se ajusta). Un bonificado llega editado en 0.
+ */
+export type LineaPrecio = { cantidad: bigint; lista: bigint | null; editado: bigint | null; fijos?: Readonly<Record<string, bigint>> };
+
+/** El medio con el que se calcula: su id (para el precio fijo) y su ajuste. */
+export type MedioCalculo = { id: string; ajuste: bigint };
+
+/**
+ * Precio de cada línea con el medio: el editado si lo hay; si no, el precio fijo del servicio para ese
+ * medio o la lista con el ajuste y el redondeo (precioDelMedio).
+ */
+export function preciosConMedio(lineas: readonly LineaPrecio[], m: MedioCalculo, redondeo: Redondeo): { error: string } | { lineas: LineaVenta[]; medio: (bigint | null)[] } {
+  const medio = lineas.map(l => {
+    const fijo = l.fijos?.[m.id] ?? null;
+    return l.lista === null && fijo === null ? null : precioDelMedio(l.lista ?? 0n, m.ajuste, redondeo, fijo);
+  });
+  const resultado: LineaVenta[] = [];
+  for (const [i, l] of lineas.entries()) {
+    const precio = l.editado ?? medio[i];
+    if (precio === null || precio === undefined) return { error: "Un servicio no tiene precio de lista en la sede: indicá el precio cobrado" };
+    resultado.push({ cantidad: l.cantidad, precioUnitario: precio });
+  }
+  return { lineas: resultado, medio };
+}
+
+/**
+ * Totales de la venta si se paga con un medio (doc 32): primero el ajuste del medio en cada ítem,
+ * después el descuento manual y al final la seña, que se calculó sobre la lista. Lo usan la pantalla
+ * (los totales de «¿Cómo paga?») y el repositorio, así los números coinciden.
+ */
+export function totalesConMedio(lineas: readonly LineaPrecio[], m: MedioCalculo, redondeo: Redondeo, descuento: bigint, anticipo: bigint): { error: string } | TotalesVenta {
+  const p = preciosConMedio(lineas, m, redondeo);
+  return "error" in p ? p : calcularVenta(p.lineas, descuento, anticipo);
+}
+
+// ─── Portal (etapa 3) ─────────────────────────────────────────────────────────
+
+/**
+ * Precios con descuento que muestra el portal además de la lista (doc 32, etapa 3): uno por precio
+ * distinto, con los medios que lo dan, en el orden de la sede. Los recargos no se muestran para no
+ * confundir, y un precio igual a la lista tampoco. Ejemplo: lista $15.500 con efectivo y transferencia
+ * en −10 % → [{ precio: $13.900, medios: ["Efectivo", "Transferencia"] }]. Si el servicio tiene precio
+ * fijo para un medio, cuenta ese (y se muestra solo si es menor que la lista).
+ */
+export function preciosPortal(lista: bigint, medios: readonly { nombre: string; ajuste: bigint; fijo?: bigint | null }[], redondeo: Redondeo): { precio: bigint; medios: string[] }[] {
+  const grupos = new Map<bigint, string[]>();
+  for (const m of medios) {
+    if (m.fijo == null && m.ajuste >= 0n) continue;
+    const precio = precioDelMedio(lista, m.ajuste, redondeo, m.fijo);
+    if (precio >= lista) continue;
+    grupos.set(precio, [...(grupos.get(precio) ?? []), m.nombre]);
+  }
+  return [...grupos].map(([precio, nombres]) => ({ precio, medios: nombres }));
 }

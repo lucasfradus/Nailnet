@@ -507,10 +507,48 @@ input.corto{flex:0 1 150px!important}
 .tag.sin-comision{background:var(--gris-100);color:var(--color-muted-foreground);text-decoration:none}
 .campo-porcentaje{display:inline-flex!important;align-items:center;gap:4px;font-weight:500}.campo-porcentaje input{width:72px;flex:none!important;text-align:right}
 .comision-reglas{margin:12px 0 4px}.comision-reglas .en-linea{margin:0}
-.linea-comanda+.linea-comanda{margin-top:8px}
-.bonif-check{align-self:center}
-.bonif-detalle{display:none;gap:8px;margin-top:6px;padding:8px 10px;border-radius:var(--radius-md);background:#F4F3FF;border:1px solid #D9D6FE}
-.bonif-detalle input{flex:1 1 260px}.bonif-detalle select{flex:0 1 240px}
-.linea-comanda:has(.bonif-check input:checked) .bonif-detalle{display:flex;flex-wrap:wrap}
-.linea-comanda:has(.bonif-check input:checked) input[name^=precio_]{opacity:.4;text-decoration:line-through}
 @media(max-width:640px){.comision-total strong{font-size:28px}.comision-datos{grid-template-columns:1fr 1fr;gap:8px}.comision-datos .fila{padding:10px 12px}.comision-datos strong{font-size:18px}.comision-datos small{display:none}}
+/* Cobro (D22, doc 32): comanda en líneas, un botón por medio de pago con su total y el resumen. */
+.cobro-rapido{gap:20px}
+.cobro-bloque{display:grid;gap:10px;padding:16px 18px;border:1px solid var(--color-border);border-radius:var(--radius);background:var(--color-background)}
+.cobro-bloque>.ayuda{margin:0;font-size:12px}
+.cobro-titulo{margin:0;font-size:15px;font-weight:600;color:var(--color-foreground)}.cobro-titulo .opcional{font-weight:400}
+.cobro-titulo-fila{display:flex;justify-content:space-between;align-items:center;gap:12px}
+button.agregar{justify-self:start}
+button.quitar{width:30px;height:30px;padding:0;border:1px solid transparent;background:none;color:var(--color-muted-foreground);font-size:20px;line-height:1;border-radius:var(--radius-md)}
+button.quitar:hover{background:var(--fondo-error);color:var(--texto-error)}
+.comanda{display:grid;grid-template-columns:minmax(180px,2fr) minmax(150px,1.3fr) minmax(110px,auto) auto;column-gap:12px}
+.comanda-cabecera,.comanda-linea{grid-column:1/-1;display:grid;grid-template-columns:subgrid;align-items:center}
+.comanda-cabecera{padding:0 0 6px;font-size:12px;font-weight:500;color:var(--color-muted-foreground);border-bottom:1px solid var(--gris-200)}.comanda-cabecera .num{text-align:right}
+.comanda-linea{padding:10px 0;border-bottom:1px solid var(--gris-100)}
+.comanda-precio{display:grid;justify-items:end;gap:1px;text-align:right}
+.comanda-precio strong{font-size:16px;font-weight:600;font-variant-numeric:tabular-nums}.comanda-precio small{font-size:12px;color:var(--color-muted-foreground)}
+.comanda-precio input{width:100%;text-align:right}
+.comanda-acciones{display:flex;align-items:center;gap:2px;justify-content:flex-end}
+.comanda-linea.bonificada .comanda-precio strong{color:#5925DC}
+.bonif-detalle{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:8px;padding:8px 10px;border-radius:var(--radius-md);background:#F4F3FF;border:1px solid #D9D6FE}
+.bonif-detalle input{flex:1 1 260px}.bonif-detalle select{flex:0 1 240px}
+.producto-linea{display:grid;grid-template-columns:minmax(220px,1fr) 110px auto;gap:10px;align-items:center}
+.cobro-medios{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:10px}
+.cobro-medio{display:grid;gap:4px;text-align:left;padding:12px 14px;height:auto;white-space:normal;background:var(--color-background);color:inherit;border:1px solid var(--color-border);border-radius:var(--radius-md);box-shadow:var(--shadow-card);cursor:pointer}
+.cobro-medio:hover{border-color:var(--color-primary);background:var(--gris-50)}
+.cobro-medio.elegido{border:2px solid var(--color-primary);padding:11px 13px;background:var(--color-primary-soft)}
+.cobro-medio-nombre{font-size:13px;font-weight:500;color:var(--color-secondary-foreground)}.cobro-medio-nombre small{font-weight:400;color:var(--color-muted-foreground);margin-left:4px}
+.cobro-medio-total{font-size:22px;font-weight:600;font-variant-numeric:tabular-nums}
+.dividir{display:grid;gap:10px;max-width:560px}.dividir-parte{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.cobro-cierre{display:grid;grid-template-columns:minmax(0,1fr) minmax(260px,380px);gap:24px;align-items:start;margin-top:6px;padding-top:14px;border-top:1px solid var(--gris-200)}
+.cobro-extras{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px}
+.cobro-resumen{display:grid;gap:8px}
+.cobro-resumen dl{margin:0;display:grid;gap:4px}.cobro-resumen dl>div{display:flex;justify-content:space-between;gap:12px;font-size:14px;color:var(--color-muted-foreground)}
+.cobro-resumen dl>div.total{font-size:20px;font-weight:700;color:var(--color-foreground);border-top:1px solid var(--gris-200);padding-top:8px;margin-top:2px}.cobro-resumen dd{margin:0;font-variant-numeric:tabular-nums}
+.cobro-rapido>.acciones{border-top:0;margin-top:0;padding-top:0}.cobro-rapido>.acciones button[value=cobrar]{padding:9px 20px;font-size:15px}
+@media(max-width:760px){
+  .comanda-cabecera{display:none}
+  .comanda{grid-template-columns:1fr auto}
+  .comanda-linea{row-gap:8px}
+  .comanda-linea>select{grid-column:1/-1}
+  .comanda-precio{justify-items:start;text-align:left}
+  .cobro-cierre{grid-template-columns:1fr}
+  .producto-linea{grid-template-columns:1fr 80px auto}
+}
+@media(max-width:420px){.cobro-medio{padding:10px 12px}.cobro-medio.elegido{padding:9px 11px}.cobro-medio-total{font-size:19px}}

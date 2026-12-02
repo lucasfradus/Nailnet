@@ -1,0 +1,255 @@
+"use client";
+import { useActionState, useMemo, useRef, useState } from "react";
+import { aCentavos, importe } from "@nailnet/domain/catalogo";
+import { MOTIVOS_BONIFICACION } from "@nailnet/domain/comisiones";
+import { totalesConMedio, preciosConMedio, textoAjuste, type LineaPrecio, type MedioCalculo, type Redondeo } from "@nailnet/domain/medios-pago";
+import { aMilesimas } from "@nailnet/domain/stock";
+import type { Estado } from "@/components/formulario";
+
+/**
+ * Cobro rápido (D22, doc 32, etapa 2). Arriba la comanda, una línea por servicio (se agregan con «+ Agregar
+ * servicio»); abajo «¿Cómo paga?»: un botón por medio de la sede con el total a cobrar ya calculado (precio
+ * fijo del servicio o ajuste del medio por ítem, redondeo, descuento manual y seña). Al elegir el medio,
+ * cada línea muestra su precio con ese medio. El caso normal son dos toques: el medio y «Cobrar».
+ * «Paga con dos medios» reparte el total con el precio que elija el mostrador (por defecto, la lista).
+ * Los números salen de las mismas funciones de dominio que usa el servidor, así que lo que se ve es lo
+ * que se registra.
+ */
+
+export type MedioCobroRapido = { id: string; nombre: string; tipo: string; ajuste: string };
+type ItemTurno = { reservaItemId: string; servicioId: string; profesionalId: string; precio: string };
+type Props = {
+  accion: (estado: Estado, form: FormData) => Promise<Estado>;
+  sedeId: string; reservaId: string | null; clave: string;
+  turnoItems: ItemTurno[];
+  /** `fijos`: precio fijo del servicio por medio (id del medio → importe). */
+  servicios: { id: string; nombre: string; precioLista: string | null; fijos: Record<string, string> }[];
+  profesionales: { id: string; nombre: string }[];
+  productos: { id: string; nombre: string; precio: string; stock: string }[];
+  medios: MedioCobroRapido[]; redondeo: Redondeo; anticipo: string; cajaAbierta: boolean;
+  maxServicios: number; maxProductos: number;
+};
+type FilaServicio = {
+  clave: number; servicioId: string; profesionalId: string; reservaItemId: string | null;
+  /** Precio escrito a mano (la excepción). `editando`: se muestra el campo. */
+  precio: string; editando: boolean;
+  bonificado: boolean; motivo: string; trabajoDe: string;
+};
+type FilaProducto = { clave: number; productoId: string; cantidad: string };
+
+const $ = (c: bigint) => `$${(c / 100n).toLocaleString("es-AR")}${c % 100n ? `,${(c % 100n).toString().padStart(2, "0")}` : ""}`;
+const centavos = (s: string) => aCentavos(s) ?? 0n;
+const PATRON_IMPORTE = "\\d{1,10}([.,]\\d{1,2})?";
+const LISTA: MedioCalculo = { id: "", ajuste: 0n };
+
+export function CobroRapido(p: Props) {
+  const [estado, enviar, pendiente] = useActionState(p.accion, undefined);
+  const contador = useRef(0);
+  const nueva = () => ++contador.current;
+  const filaServicio = (x: Partial<FilaServicio> = {}): FilaServicio => ({ clave: nueva(), servicioId: "", profesionalId: "", reservaItemId: null, precio: "", editando: false, bonificado: false, motivo: "", trabajoDe: "", ...x });
+  const [servicios, setServicios] = useState<FilaServicio[]>(() => p.turnoItems.map(i => filaServicio({ servicioId: i.servicioId, profesionalId: i.profesionalId, reservaItemId: i.reservaItemId })));
+  const [productos, setProductos] = useState<FilaProducto[]>(() => p.reservaId ? [] : [{ clave: nueva(), productoId: "", cantidad: "1" }]);
+  const [descuento, setDescuento] = useState("");
+  const [medioId, setMedioId] = useState<string | null>(null);
+  const [dividir, setDividir] = useState(false);
+  const [precioDividir, setPrecioDividir] = useState("");
+  const [partes, setPartes] = useState([
+    { medio: p.medios.find(m => m.tipo === "EFECTIVO")?.id ?? p.medios[0]?.id ?? "", monto: "" },
+    { medio: p.medios.find(m => m.tipo === "TARJETA_DEBITO")?.id ?? p.medios[1]?.id ?? p.medios[0]?.id ?? "", monto: "" },
+  ]);
+  const [referencia, setReferencia] = useState("");
+
+  const anticipo = centavos(p.anticipo);
+  const servicioPorId = useMemo(() => new Map(p.servicios.map(s => [s.id, s])), [p.servicios]);
+  const productoPorId = useMemo(() => new Map(p.productos.map(x => [x.id, x])), [p.productos]);
+  const itemTurno = useMemo(() => new Map(p.turnoItems.map(i => [i.reservaItemId, i])), [p.turnoItems]);
+  const medioPorId = useMemo(() => new Map(p.medios.map(m => [m.id, { ...m, ajusteN: BigInt(m.ajuste) }])), [p.medios]);
+
+  // Líneas antes de elegir el medio, con el mismo criterio que el repositorio: el ítem del turno con el
+  // mismo servicio va al precio pactado; un servicio agregado, a la lista de la sede. Un bonificado se cobra 0.
+  const filasServicio = servicios.filter(f => f.servicioId);
+  const filasProducto = productos.filter(f => f.productoId);
+  const listaServicio = (f: FilaServicio) => {
+    const t = f.reservaItemId ? itemTurno.get(f.reservaItemId) : undefined;
+    if (t && t.servicioId === f.servicioId) return centavos(t.precio);
+    const lista = servicioPorId.get(f.servicioId)?.precioLista;
+    return lista ? centavos(lista) : null;
+  };
+  const fijosServicio = (id: string) => Object.fromEntries(Object.entries(servicioPorId.get(id)?.fijos ?? {}).map(([m, v]) => [m, centavos(v)]));
+  const lineas: LineaPrecio[] = [
+    ...filasServicio.map(f => ({ cantidad: 1000n, lista: listaServicio(f), fijos: fijosServicio(f.servicioId), editado: f.bonificado ? 0n : f.precio.trim() ? aCentavos(f.precio) : null })),
+    ...filasProducto.map(f => ({ cantidad: aMilesimas(f.cantidad || "1") ?? 1000n, lista: centavos(productoPorId.get(f.productoId)?.precio ?? "0"), editado: null })),
+  ];
+  const desc = descuento.trim() ? aCentavos(descuento) : 0n;
+  const calculo = (id: string): MedioCalculo => { const m = medioPorId.get(id); return m ? { id: m.id, ajuste: m.ajusteN } : LISTA; };
+  const totales = (m: MedioCalculo) => lineas.length && desc !== null ? totalesConMedio(lineas, m, p.redondeo, desc, anticipo) : null;
+
+  const elegido = medioId ? medioPorId.get(medioId) ?? null : null;
+  // Precio aplicado: el del medio elegido; al dividir, el que elija el mostrador (vacío = lista).
+  const medioPrecio = dividir ? precioDividir : medioId ?? "";
+  const aplicado = calculo(medioPrecio);
+  const t = totales(aplicado);
+  const precios = lineas.length ? preciosConMedio(lineas, aplicado, p.redondeo) : null;
+  const aCobrar = t && !("error" in t) ? t.aCobrar : null;
+  const primera = centavos(partes[0]!.monto);
+  const parte1 = aCobrar === null ? 0n : primera > aCobrar ? aCobrar : primera;
+  const resto = aCobrar === null ? 0n : aCobrar - parte1;
+  const tipoDe = (id: string) => medioPorId.get(id)?.tipo;
+  const efectivoSinCaja = !p.cajaAbierta && (dividir
+    ? (tipoDe(partes[0]!.medio) === "EFECTIVO" && parte1 > 0n) || (tipoDe(partes[1]!.medio) === "EFECTIVO" && resto > 0n)
+    : elegido?.tipo === "EFECTIVO");
+  const nombreAplicado = dividir ? (medioPrecio ? `precio de ${medioPorId.get(medioPrecio)?.nombre}` : "lista") : elegido ? `con ${elegido.nombre}` : "lista";
+
+  const cambiarServicio = (clave: number, cambio: Partial<FilaServicio>) => setServicios(s => s.map(f => f.clave === clave ? { ...f, ...cambio } : f));
+  const cambiarProducto = (clave: number, cambio: Partial<FilaProducto>) => setProductos(s => s.map(f => f.clave === clave ? { ...f, ...cambio } : f));
+  const textoBoton = pendiente ? "Registrando…" : aCobrar === 0n ? "Registrar venta" : aCobrar === null ? "Cobrar" : dividir || elegido ? `Cobrar ${$(aCobrar)}` : "Elegí cómo paga";
+
+  return <form action={enviar} className="formulario cobro-rapido">
+    <input type="hidden" name="sedeId" value={p.sedeId} />
+    {p.reservaId && <input type="hidden" name="reservaId" value={p.reservaId} />}
+    <input type="hidden" name="clave" value={p.clave} />
+    <input type="hidden" name="medioPrecio" value={medioPrecio} />
+
+    {p.reservaId && <section className="cobro-bloque" aria-labelledby="c-comanda">
+      <h2 id="c-comanda" className="cobro-titulo">Servicios realizados</h2>
+      {servicios.length > 0 ? <div className="comanda">
+        <div className="comanda-cabecera" aria-hidden="true"><span>Servicio</span><span>Profesional</span><span className="num">Precio</span><span /></div>
+        {servicios.map((f, i) => {
+          const n = filasServicio.indexOf(f);
+          const lista = n >= 0 ? lineas[n]!.lista : null;
+          const conMedio = n >= 0 && precios && !("error" in precios) ? precios.medio[n] ?? null : null;
+          const cobrado = f.bonificado ? 0n : f.precio.trim() ? aCentavos(f.precio) : conMedio;
+          return <div key={f.clave} className={`comanda-linea${f.bonificado ? " bonificada" : ""}`}>
+            {f.reservaItemId && <input type="hidden" name={`reservaItem_${i}`} value={f.reservaItemId} />}
+            <select name={`servicio_${i}`} aria-label={`Servicio ${i + 1}`} value={f.servicioId} onChange={e => cambiarServicio(f.clave, { servicioId: e.target.value, precio: "", editando: false })} required>
+              <option value="">Elegí el servicio</option>
+              {p.servicios.map(s => <option key={s.id} value={s.id}>{s.nombre}</option>)}
+            </select>
+            <select name={`profesional_${i}`} aria-label={`Profesional del servicio ${i + 1}`} value={f.profesionalId} onChange={e => cambiarServicio(f.clave, { profesionalId: e.target.value })} required>
+              <option value="">Elegí la profesional</option>
+              {p.profesionales.map(x => <option key={x.id} value={x.id}>{x.nombre}</option>)}
+            </select>
+            <div className="comanda-precio">
+              {f.editando && !f.bonificado
+                ? <input name={`precio_${i}`} inputMode="decimal" value={f.precio} autoFocus onChange={e => cambiarServicio(f.clave, { precio: e.target.value })} pattern={PATRON_IMPORTE}
+                  placeholder={conMedio !== null ? importe(conMedio).replace(".", ",") : "Precio"} aria-label={`Precio cobrado del servicio ${i + 1}`} />
+                : <>
+                  {!f.bonificado && f.precio && <input type="hidden" name={`precio_${i}`} value={f.precio} />}
+                  <strong>{!f.servicioId ? "—" : cobrado === null ? "Sin precio" : $(cobrado)}</strong>
+                </>}
+              {f.servicioId && <small>
+                {f.bonificado ? "bonificado: no se cobra"
+                  : f.precio.trim() ? "precio a mano"
+                  : lista === null && conMedio === null ? "sin lista: indicá el precio"
+                  : conMedio !== null && lista !== null && conMedio !== lista ? <>lista <s>{$(lista)}</s></>
+                  : "precio de lista"}
+              </small>}
+            </div>
+            <div className="comanda-acciones">
+              {f.servicioId && !f.bonificado && (f.editando || f.precio
+                ? <button type="button" className="enlace" onClick={() => cambiarServicio(f.clave, { precio: "", editando: false })}>Usar el calculado</button>
+                : <button type="button" className="enlace" onClick={() => cambiarServicio(f.clave, { editando: true })}>Cambiar precio</button>)}
+              {f.servicioId && <button type="button" className="enlace" aria-pressed={f.bonificado} onClick={() => cambiarServicio(f.clave, { bonificado: !f.bonificado })}>{f.bonificado ? "No bonificar" : "Bonificar"}</button>}
+              <button type="button" className="quitar" aria-label={`Quitar el servicio ${i + 1}`} title={f.reservaItemId ? "No se hizo: quitar" : "Quitar"} onClick={() => setServicios(s => s.filter(x => x.clave !== f.clave))}>×</button>
+            </div>
+            {f.bonificado && <div className="bonif-detalle" role="group" aria-label={`Bonificación del servicio ${i + 1}`}>
+              <input type="hidden" name={`bonificado_${i}`} value="on" />
+              <input name={`motivoBonif_${i}`} list="motivos-bonificacion" maxLength={200} value={f.motivo} onChange={e => cambiarServicio(f.clave, { motivo: e.target.value })} placeholder="Motivo (obligatorio)" aria-label={`Motivo de la bonificación del servicio ${i + 1}`} required minLength={3} />
+              <select name={`trabajoDe_${i}`} value={f.trabajoDe} onChange={e => cambiarServicio(f.clave, { trabajoDe: e.target.value })} aria-label={`Profesional del trabajo original del servicio ${i + 1}`}>
+                <option value="">Trabajo original de… (opcional)</option>
+                {p.profesionales.map(x => <option key={x.id} value={x.id}>{x.nombre}</option>)}
+              </select>
+            </div>}
+          </div>;
+        })}
+      </div> : <p className="ayuda">No hay servicios en la comanda.</p>}
+      {servicios.length < p.maxServicios && <button type="button" className="secundario agregar" onClick={() => setServicios(s => [...s, filaServicio()])}>+ Agregar servicio</button>}
+      <datalist id="motivos-bonificacion">{MOTIVOS_BONIFICACION.map(m => <option key={m} value={m} />)}</datalist>
+      <p className="ayuda">El precio sale de cómo paga. «Cambiar precio» es para una excepción: ese precio no se ajusta. «Bonificar»: no se le cobra a la clienta y la profesional no cobra comisión. Agregar un servicio no ocupa agenda.</p>
+    </section>}
+
+    <section className="cobro-bloque" aria-labelledby="c-productos">
+      <h2 id="c-productos" className="cobro-titulo">Productos {p.reservaId && <span className="opcional">(opcional)</span>}</h2>
+      {p.productos.length ? <>
+        {productos.map((f, i) => <div key={f.clave} className="producto-linea">
+          <select name={`producto_${i}`} aria-label={`Producto ${i + 1}`} value={f.productoId} onChange={e => cambiarProducto(f.clave, { productoId: e.target.value })}>
+            <option value="">Elegí un producto</option>
+            {p.productos.map(x => <option key={x.id} value={x.id}>{x.nombre} · lista {$(centavos(x.precio))} (hay {x.stock})</option>)}
+          </select>
+          <input name={`cantidad_${i}`} inputMode="decimal" value={f.cantidad} onChange={e => cambiarProducto(f.clave, { cantidad: e.target.value })} placeholder="Cantidad" aria-label={`Cantidad ${i + 1}`} />
+          <button type="button" className="quitar" aria-label={`Quitar el producto ${i + 1}`} title="Quitar" onClick={() => setProductos(s => s.filter(x => x.clave !== f.clave))}>×</button>
+        </div>)}
+        {productos.length < p.maxProductos && <button type="button" className="secundario agregar" onClick={() => setProductos(s => [...s, { clave: nueva(), productoId: "", cantidad: "1" }])}>+ Agregar producto</button>}
+      </> : <p className="ayuda">No hay productos vendibles con precio en esta sede.</p>}
+    </section>
+
+    <section className="cobro-bloque" aria-labelledby="c-pago">
+      <div className="cobro-titulo-fila">
+        <h2 id="c-pago" className="cobro-titulo">¿Cómo paga?</h2>
+        <button type="button" className="enlace" onClick={() => { setDividir(d => !d); setMedioId(null); }}>{dividir ? "Paga con un solo medio" : "Paga con dos medios"}</button>
+      </div>
+      {!dividir && <div className="cobro-medios" role="radiogroup" aria-label="Medio de pago">
+        {p.medios.map(m => {
+          const tm = totales(calculo(m.id));
+          const total = !tm ? "—" : "error" in tm ? "revisar" : $(tm.aCobrar);
+          return <button key={m.id} type="button" role="radio" aria-checked={medioId === m.id} aria-label={`${m.nombre}: ${total}`} className={`cobro-medio${medioId === m.id ? " elegido" : ""}`} onClick={() => setMedioId(m.id)}>
+            <span className="cobro-medio-nombre">{m.nombre} <small>{textoAjuste(BigInt(m.ajuste))}</small></span>
+            <span className="cobro-medio-total">{total}</span>
+          </button>;
+        })}
+      </div>}
+
+      {dividir && <div className="dividir">
+        <label className="campo">Precio que se aplica
+          <select value={precioDividir} onChange={e => setPrecioDividir(e.target.value)}>
+            <option value="">Lista</option>
+            {p.medios.map(m => <option key={m.id} value={m.id}>El de {m.nombre} ({textoAjuste(BigInt(m.ajuste))})</option>)}
+          </select>
+        </label>
+        {partes.map((x, i) => <div key={i} className="dividir-parte">
+          <select name={`medio_${i}`} aria-label={`Medio ${i + 1}`} value={x.medio} onChange={e => setPartes(s => s.map((y, j) => j === i ? { ...y, medio: e.target.value } : y))}>
+            {p.medios.map(m => <option key={m.id} value={m.id}>{m.nombre}</option>)}
+          </select>
+          {i === 0
+            ? <input name="monto_0" inputMode="decimal" value={x.monto} onChange={e => setPartes(s => s.map((y, j) => j === 0 ? { ...y, monto: e.target.value } : y))} placeholder="Monto $" pattern={PATRON_IMPORTE} aria-label="Monto del primer medio" />
+            : <input name="monto_1" readOnly value={resto > 0n ? importe(resto) : ""} placeholder="El resto" aria-label="Monto del segundo medio (lo que falta)" />}
+        </div>)}
+        <p className="ayuda">Escribí cuánto paga con el primer medio: el segundo completa lo que falta.</p>
+      </div>}
+
+      {!dividir && elegido && aCobrar !== null && aCobrar > 0n && <>
+        <input type="hidden" name="medio_0" value={elegido.id} />
+        <input type="hidden" name="monto_0" value={importe(aCobrar)} />
+      </>}
+      <input type="hidden" name="referencia_0" value={referencia} />
+
+      <div className="cobro-cierre">
+        <div className="cobro-extras">
+          <label className="campo">Descuento manual ($)
+            <input name="descuento" inputMode="decimal" value={descuento} onChange={e => setDescuento(e.target.value)} placeholder="0" pattern={PATRON_IMPORTE} title="Pesos, con hasta 2 decimales y sin separador de miles" />
+          </label>
+          <label className="campo"><span>Referencia <span className="opcional">(n.º de operación, cupón…)</span></span>
+            <input value={referencia} onChange={e => setReferencia(e.target.value)} maxLength={120} />
+          </label>
+        </div>
+        <div className="cobro-resumen" aria-live="polite">
+          {t && "error" in t ? <p className="alerta error">{t.error}</p>
+            : !t ? <p className="ayuda">{desc === null ? "Revisá el descuento: pesos con hasta 2 decimales." : p.reservaId ? "Agregá al menos un servicio." : "Elegí al menos un producto."}</p>
+            : <dl>
+              <div><dt>Subtotal ({nombreAplicado})</dt><dd>{$(t.subtotal)}</dd></div>
+              {t.descuento > 0n && <div><dt>Descuento</dt><dd>−{$(t.descuento)}</dd></div>}
+              {anticipo > 0n && <div><dt>Seña ya cobrada</dt><dd>−{$(anticipo)}</dd></div>}
+              <div className="total"><dt>A cobrar</dt><dd>{$(t.aCobrar)}</dd></div>
+            </dl>}
+          {efectivoSinCaja && <p className="alerta aviso">La caja está cerrada: para cobrar en efectivo, abrila primero desde Caja.</p>}
+        </div>
+      </div>
+    </section>
+
+    <div className="acciones">
+      <button name="enviar" value="cobrar" disabled={pendiente || aCobrar === null || (!dividir && !elegido && aCobrar > 0n)}>{textoBoton}</button>
+      <button name="enviar" value="pendiente" className="secundario" disabled={pendiente || aCobrar === null}>Registrar sin cobrar</button>
+    </div>
+    {estado?.error && <p className="alerta error" role="alert">{estado.error}</p>}
+  </form>;
+}

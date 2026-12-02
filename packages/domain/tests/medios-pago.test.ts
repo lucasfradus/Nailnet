@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { aAjuste, ajusteDecimal, ajusteEditable, gruposPrecioFijo, nombreRepetido, precioConAjuste, precioDelMedio, redondeoDe, textoAjuste, textoRedondeo, validarMedio, validarRedondeo, REDONDEO_POR_DEFECTO } from "../src/medios-pago.ts";
+import { aAjuste, ajusteDecimal, ajusteEditable, gruposPrecioFijo, nombreRepetido, precioConAjuste, precioDelMedio, preciosConMedio, preciosPortal, redondeoDe, textoAjuste, textoRedondeo, totalesConMedio, validarMedio, validarRedondeo, REDONDEO_POR_DEFECTO } from "../src/medios-pago.ts";
 import { validarCobro, validarCobros, type MedioDisponible } from "../src/ventas.ts";
 
 const $ = (pesos: number) => BigInt(pesos) * 100n;
@@ -75,9 +75,9 @@ test("medio: nombre, tipo solo al alta y rango del ajuste", () => {
 
 test("cobro con los medios de la sede: por id, por tipo (compatibilidad) y deshabilitados", () => {
   const medios: MedioDisponible[] = [
-    { id: "m-ef", tipo: "EFECTIVO", nombre: "Efectivo" },
-    { id: "m-dni", tipo: "TRANSFERENCIA", nombre: "Cuenta DNI" },
-    { id: "m-tr", tipo: "TRANSFERENCIA", nombre: "Transferencia" },
+    { id: "m-ef", tipo: "EFECTIVO", nombre: "Efectivo", ajuste: -1000n },
+    { id: "m-dni", tipo: "TRANSFERENCIA", nombre: "Cuenta DNI", ajuste: -1000n },
+    { id: "m-tr", tipo: "TRANSFERENCIA", nombre: "Transferencia", ajuste: 0n },
   ];
   assert.deepEqual(validarCobro({ medio: "m-tr", monto: "100" }, medios),
     { cobro: { medio: "TRANSFERENCIA", medioPagoId: "m-tr", medioNombre: "Transferencia", monto: 10_000n, referencia: null } });
@@ -110,4 +110,48 @@ test("grupos de precio fijo: medios con el mismo ajuste juntos, la lista solo si
   ]);
   const conFijos = gruposPrecioFijo(medios, new Map([["tr", $(84_000)], ["db", $(95_000)]]));
   assert.deepEqual(conFijos.map(g => [g.medios.map(m => m.id), g.fijo]), [[["ef", "tr"], $(84_000)], [["db"], $(95_000)], [["cr"], null]]);
+});
+
+test("venta con medio: ajuste por ítem, después descuento y al final la seña (doc 32)", () => {
+  const servicio = (lista: number, editado: number | null = null) => ({ cantidad: 1000n, lista: $(lista), editado: editado === null ? null : $(editado) });
+  // Ejemplo del doc: lista 15.500, seña 30% sobre la lista (4.650), resto en efectivo −10% → 13.900 − 4.650 = 9.250.
+  assert.deepEqual(totalesConMedio([servicio(15_500)], { id: "m", ajuste: -1000n }, REDONDEO_POR_DEFECTO, 0n, $(4_650)),
+    { subtotal: $(13_900), descuento: 0n, total: $(13_900), anticipo: $(4_650), aCobrar: $(9_250) });
+  assert.equal((totalesConMedio([servicio(15_500)], { id: "m", ajuste: 0n }, REDONDEO_POR_DEFECTO, 0n, $(4_650)) as { aCobrar: bigint }).aCobrar, $(10_850), "con tarjeta: la lista");
+  // El descuento manual va después del ajuste del medio.
+  assert.equal((totalesConMedio([servicio(15_500), servicio(9_000)], { id: "m", ajuste: -1000n }, REDONDEO_POR_DEFECTO, $(1_000), 0n) as { total: bigint }).total, $(21_000), "13.900 + 8.100 − 1.000");
+  // Un precio editado es la excepción: no se ajusta.
+  const p = preciosConMedio([servicio(15_500, 12_000), servicio(9_000)], { id: "m", ajuste: -1000n }, REDONDEO_POR_DEFECTO);
+  assert.ok("lineas" in p);
+  assert.deepEqual(p.lineas.map(l => l.precioUnitario), [$(12_000), $(8_100)]);
+  assert.deepEqual(p.medio, [$(13_900), $(8_100)], "se guarda igual el precio del medio");
+  // Productos con cantidad: el precio unitario se ajusta y el subtotal queda al centavo.
+  assert.equal((totalesConMedio([{ cantidad: 2500n, lista: $(1_000), editado: null }], { id: "m", ajuste: -1000n }, REDONDEO_POR_DEFECTO, 0n, 0n) as { total: bigint }).total, $(2_250));
+  assert.ok("error" in totalesConMedio([{ cantidad: 1000n, lista: null, editado: null }], { id: "m", ajuste: 0n }, REDONDEO_POR_DEFECTO, 0n, 0n), "sin lista hay que indicar el precio");
+  assert.ok("error" in totalesConMedio([servicio(10_000)], { id: "m", ajuste: -5000n }, REDONDEO_POR_DEFECTO, 0n, $(6_000)), "la seña no puede superar el total con descuento");
+});
+
+test("venta con medio: el precio fijo del servicio para ese medio gana sobre el ajuste", () => {
+  // Tratamiento de Sicurella: lista 100.000, efectivo −20 % pero con precio fijo 84.000 (−16 %).
+  const linea = { cantidad: 1000n, lista: $(100_000), editado: null, fijos: { ef: $(84_000) } };
+  assert.equal((totalesConMedio([linea], { id: "ef", ajuste: -2000n }, REDONDEO_POR_DEFECTO, 0n, 0n) as { total: bigint }).total, $(84_000));
+  assert.equal((totalesConMedio([linea], { id: "tr", ajuste: -2000n }, REDONDEO_POR_DEFECTO, 0n, 0n) as { total: bigint }).total, $(80_000), "otro medio sin fijo: la lista con su ajuste");
+  assert.equal((totalesConMedio([{ ...linea, lista: null }], { id: "ef", ajuste: -2000n }, REDONDEO_POR_DEFECTO, 0n, 0n) as { total: bigint }).total, $(84_000), "sin lista, el fijo alcanza");
+  assert.equal((totalesConMedio([{ ...linea, editado: 0n }], { id: "ef", ajuste: -2000n }, REDONDEO_POR_DEFECTO, 0n, 0n) as { total: bigint }).total, 0n, "bonificado: editado en 0");
+});
+
+test("portal: precios con descuento agrupados, sin recargos ni iguales a la lista", () => {
+  const medios = [
+    { nombre: "Efectivo", ajuste: -1000n }, { nombre: "Transferencia", ajuste: -1000n }, { nombre: "Débito", ajuste: 0n },
+    { nombre: "Crédito 3 cuotas", ajuste: 1500n }, { nombre: "Cuenta DNI", ajuste: -500n }, { nombre: "Promo", ajuste: -1n },
+  ];
+  assert.deepEqual(preciosPortal($(15_500), medios, REDONDEO_POR_DEFECTO), [
+    { precio: $(13_900), medios: ["Efectivo", "Transferencia"] },
+    { precio: $(14_700), medios: ["Cuenta DNI"] },
+    { precio: $(15_400), medios: ["Promo"] },
+  ]);
+  assert.deepEqual(preciosPortal($(15_500), [{ nombre: "Promo", ajuste: -1n }], { paso: 100, sentido: "CERCANO" }), [], "15.498,45 redondeado da la lista: no se muestra");
+  assert.deepEqual(preciosPortal($(15_500), [{ nombre: "Débito", ajuste: 0n }], REDONDEO_POR_DEFECTO), []);
+  assert.deepEqual(preciosPortal($(100_000), [{ nombre: "Efectivo", ajuste: -2000n, fijo: $(84_000) }, { nombre: "Débito", ajuste: 0n, fijo: $(110_000) }], REDONDEO_POR_DEFECTO),
+    [{ precio: $(84_000), medios: ["Efectivo"] }], "precio fijo: cuenta ese, y uno mayor que la lista no se muestra");
 });

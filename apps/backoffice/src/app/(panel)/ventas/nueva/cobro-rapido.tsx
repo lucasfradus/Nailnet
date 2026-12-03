@@ -5,6 +5,7 @@ import { MOTIVOS_BONIFICACION } from "@nailnet/domain/comisiones";
 import { totalesConMedio, preciosConMedio, textoAjuste, type LineaPrecio, type MedioCalculo, type Redondeo } from "@nailnet/domain/medios-pago";
 import { aMilesimas } from "@nailnet/domain/stock";
 import type { Estado } from "@/components/formulario";
+import { BuscadorServicio } from "@/components/buscador-servicio";
 
 /**
  * Cobro rápido (D22, doc 32, etapa 2). Arriba la comanda, una línea por servicio (se agregan con «+ Agregar
@@ -23,7 +24,7 @@ type Props = {
   sedeId: string; reservaId: string | null; clave: string;
   turnoItems: ItemTurno[];
   /** `fijos`: precio fijo del servicio por medio (id del medio → importe). */
-  servicios: { id: string; nombre: string; precioLista: string | null; fijos: Record<string, string> }[];
+  servicios: { id: string; nombre: string; categoria: string; duracionMinutos: number; precioLista: string | null; fijos: Record<string, string> }[];
   profesionales: { id: string; nombre: string }[];
   productos: { id: string; nombre: string; precio: string; stock: string }[];
   medios: MedioCobroRapido[]; redondeo: Redondeo; anticipo: string; cajaAbierta: boolean;
@@ -121,10 +122,10 @@ export function CobroRapido(p: Props) {
           const cobrado = f.bonificado ? 0n : f.precio.trim() ? aCentavos(f.precio) : conMedio;
           return <div key={f.clave} className={`comanda-linea${f.bonificado ? " bonificada" : ""}`}>
             {f.reservaItemId && <input type="hidden" name={`reservaItem_${i}`} value={f.reservaItemId} />}
-            <select name={`servicio_${i}`} aria-label={`Servicio ${i + 1}`} value={f.servicioId} onChange={e => cambiarServicio(f.clave, { servicioId: e.target.value, precio: "", editando: false })} required>
-              <option value="">Elegí el servicio</option>
-              {p.servicios.map(s => <option key={s.id} value={s.id}>{s.nombre}</option>)}
-            </select>
+            {/* Reunión con Sicurella (2026-12-02): buscador en vez de un desplegable largo. */}
+            <BuscadorServicio id={`servicio_${i}`} servicios={p.servicios} valor={f.servicioId} placeholder="Buscá el servicio"
+              pista={id => { const l = servicioPorId.get(id)?.precioLista; return l ? `lista ${$(centavos(l))}` : "sin lista"; }}
+              onElegir={id => cambiarServicio(f.clave, { servicioId: id, precio: "", editando: false })} />
             <select name={`profesional_${i}`} aria-label={`Profesional del servicio ${i + 1}`} value={f.profesionalId} onChange={e => cambiarServicio(f.clave, { profesionalId: e.target.value })} required>
               <option value="">Elegí la profesional</option>
               {p.profesionales.map(x => <option key={x.id} value={x.id}>{x.nombre}</option>)}
@@ -172,10 +173,9 @@ export function CobroRapido(p: Props) {
       <h2 id="c-productos" className="cobro-titulo">Productos {p.reservaId && <span className="opcional">(opcional)</span>}</h2>
       {p.productos.length ? <>
         {productos.map((f, i) => <div key={f.clave} className="producto-linea">
-          <select name={`producto_${i}`} aria-label={`Producto ${i + 1}`} value={f.productoId} onChange={e => cambiarProducto(f.clave, { productoId: e.target.value })}>
-            <option value="">Elegí un producto</option>
-            {p.productos.map(x => <option key={x.id} value={x.id}>{x.nombre} · lista {$(centavos(x.precio))} (hay {x.stock})</option>)}
-          </select>
+          <BuscadorServicio id={`producto_${i}`} servicios={p.productos} valor={f.productoId} placeholder="Buscá el producto" sustantivo="producto"
+            pista={id => { const x = productoPorId.get(id); return x ? `lista ${$(centavos(x.precio))} · hay ${x.stock}` : ""; }}
+            onElegir={id => cambiarProducto(f.clave, { productoId: id })} />
           <input name={`cantidad_${i}`} inputMode="decimal" value={f.cantidad} onChange={e => cambiarProducto(f.clave, { cantidad: e.target.value })} placeholder="Cantidad" aria-label={`Cantidad ${i + 1}`} />
           <button type="button" className="quitar" aria-label={`Quitar el producto ${i + 1}`} title="Quitar" onClick={() => setProductos(s => s.filter(x => x.clave !== f.clave))}>×</button>
         </div>)}

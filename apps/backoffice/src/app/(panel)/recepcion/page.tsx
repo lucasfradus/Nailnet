@@ -65,6 +65,8 @@ export default async function Recepcion({ searchParams }: { searchParams: Promis
         {tratamientos && <Link className="boton" href="/agenda/nuevo">Nuevo turno</Link>}
         <Link className={tratamientos ? "boton secundario" : "boton"} href="/agenda/ahora?volver=recepcion">Atender ahora</Link>
         <Link className="boton secundario" href="/agenda">Agenda</Link>
+        {/* Venta de mostrador sin turno (reunión con Sicurella, 2026-12-02): ya existía, ahora a mano desde recepción. */}
+        {puede.verVentas && <Link className="boton secundario" href="/ventas/nueva">Vender productos</Link>}
       </div></div>
     {universo && <nav className="universos" aria-label="Universo">{tablero.universos.map(x =>
       <Link key={x.universo} href={`/recepcion?u=${UNIVERSO_SLUG[x.universo]}`} aria-current={x.universo === universo ? "page" : undefined}>

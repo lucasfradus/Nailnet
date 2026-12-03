@@ -512,7 +512,9 @@ export async function prepararVenta(db: Database, actorId: string, organizacionI
   // Comanda: servicios habilitados en la sede (con su precio de lista) y profesionales de la sede.
   const servicios = turno ? await db.servicio.findMany({
     where: { organizacionId, activo: true, sedes: { some: { sedeId, habilitado: true } } },
-    select: { id: true, nombre: true, sedes: { where: { sedeId }, select: { precio: true, preciosMedio: { select: { medioPagoId: true, precio: true } } } } }, orderBy: { nombre: "asc" },
+    // Categoría y duración: el buscador del cobro agrupa y muestra como el de recepción.
+    select: { id: true, nombre: true, duracionMinutos: true, categoria: { select: { nombre: true } }, sedes: { where: { sedeId }, select: { precio: true, preciosMedio: { select: { medioPagoId: true, precio: true } } } } },
+    orderBy: [{ categoria: { orden: "asc" } }, { categoria: { nombre: "asc" } }, { nombre: "asc" }],
   }) : [];
   const profesionales = turno ? await db.profesional.findMany({
     where: { organizacionId, activo: true, sedes: { some: { sedeId, activo: true } } },
@@ -526,7 +528,7 @@ export async function prepararVenta(db: Database, actorId: string, organizacionI
     cajaAbierta: await hayCajaAbierta(db, actorId, organizacionId, sedeId).catch(e => { if (e instanceof AccesoDenegado) return false; throw e; }),
     turno,
     // Precios fijos por medio (id del medio → importe), para que la pantalla calcule como el repositorio.
-    servicios: servicios.map(s => ({ id: s.id, nombre: s.nombre, precioLista: s.sedes[0]?.precio?.toFixed(2) ?? null, fijos: Object.fromEntries((s.sedes[0]?.preciosMedio ?? []).map(f => [f.medioPagoId, f.precio.toFixed(2)])) })),
+    servicios: servicios.map(s => ({ id: s.id, nombre: s.nombre, categoria: s.categoria.nombre, duracionMinutos: s.duracionMinutos, precioLista: s.sedes[0]?.precio?.toFixed(2) ?? null, fijos: Object.fromEntries((s.sedes[0]?.preciosMedio ?? []).map(f => [f.medioPagoId, f.precio.toFixed(2)])) })),
     profesionales: profesionales.map(p => ({ id: p.id, nombre: nombreCompleto(p) })),
     productos: productos.map(p => ({ id: p.id, nombre: p.nombre, unidad: p.unidad, precio: p.sedes[0]!.precio!.toFixed(2), stock: cantidadTexto(desdeDecimal(p.saldos[0]?.cantidad.toFixed(3) ?? "0")) })),
   };

@@ -6,7 +6,8 @@ import { obtenerCliente } from "@nailnet/database/clientes";
 import { Formulario } from "@/components/formulario";
 import { db } from "@/lib/db";
 import { requerirOrganizacion } from "@/lib/contexto";
-import { accionActualizarCliente, accionConsentimiento, accionObservaciones } from "../../acciones";
+import { ALERGIAS, LARGO_MAXIMO_ALERGIAS_DETALLE, textoAlergias } from "@nailnet/contracts/publico";
+import { accionActualizarCliente, accionAlergiasCliente, accionConsentimiento, accionObservaciones } from "../../acciones";
 import { CamposCliente } from "../campos";
 
 export const metadata: Metadata = { title: "Cliente · Sicurella" };
@@ -30,6 +31,21 @@ export default async function Cliente({ params }: { params: Promise<{ clienteId:
         <input type="hidden" name="clienteId" value={cliente.id} /><CamposCliente valores={cliente} />
       </Formulario>
       <p className="ayuda">La ficha es compartida en la organización: los cambios se ven en todas las sedes vinculadas.</p>
+    </details>}
+
+    <h2 className="subtitulo">Alergias y sensibilidades</h2>
+    <p className="ayuda">Las declara la clienta al reservar online o las carga recepción. Se muestran en sus turnos, para quien la atiende.</p>
+    {textoAlergias(cliente.alergias, cliente.alergiasDetalle)
+      ? <p className="aviso-turno">{textoAlergias(cliente.alergias, cliente.alergiasDetalle)}</p>
+      : <p>No declaró alergias ni sensibilidades.</p>}
+    {cliente.editable && <details><summary>Editar alergias</summary>
+      <Formulario accion={accionAlergiasCliente} boton="Guardar alergias">
+        <input type="hidden" name="clienteId" value={cliente.id} />
+        <div className="grilla">{(Object.keys(ALERGIAS) as (keyof typeof ALERGIAS)[]).map(a => <label key={a} className="check">
+          <input type="checkbox" name="alergias" value={a} defaultChecked={cliente.alergias.includes(a)} />{ALERGIAS[a]}
+        </label>)}</div>
+        <label className="campo">Otra<input name="alergiasDetalle" maxLength={LARGO_MAXIMO_ALERGIAS_DETALLE} defaultValue={cliente.alergiasDetalle ?? ""} autoComplete="off" /></label>
+      </Formulario>
     </details>}
 
     <h2 className="subtitulo">Sedes y observaciones</h2>

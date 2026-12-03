@@ -4,7 +4,7 @@ import { aCentavos, importe } from "@nailnet/domain/catalogo";
 import { normalizarTelefono, validarCliente } from "@nailnet/domain/clientes";
 import { generarToken, hashToken, normalizarEmail } from "@nailnet/domain/credenciales";
 import type { Llavero } from "@nailnet/domain/secretos";
-import { rutaImagen, type EstadoReservaPublico, type PerfilCliente, type PerfilClienteSolicitud, type TurnoCliente, type TurnosCliente } from "@nailnet/contracts/publico";
+import { ALERGIAS, rutaImagen, type Alergia, type EstadoReservaPublico, type PerfilCliente, type PerfilClienteSolicitud, type TurnoCliente, type TurnosCliente } from "@nailnet/contracts/publico";
 import type { Database } from "./client.ts";
 import { DatosInvalidos } from "./access.ts";
 import { CANCELACION_ONLINE_HORAS } from "./configuracion.ts";
@@ -119,13 +119,16 @@ export async function cerrarSesionCliente(db: Database, token: string | null, ah
 }
 
 const fichaDe = (db: Database, s: SesionDeCliente) =>
-  db.cliente.findUnique({ where: { organizacionId_email: { organizacionId: s.organizacionId, email: s.email } }, select: { id: true, nombre: true, apellido: true, telefono: true } });
+  db.cliente.findUnique({ where: { organizacionId_email: { organizacionId: s.organizacionId, email: s.email } }, select: { id: true, nombre: true, apellido: true, telefono: true, alergias: true, alergiasDetalle: true } });
 
-/** Solo contacto: nunca documento ni las observaciones que cada sede guarda de la clienta. */
+/** Claves que el portal conoce: una clave vieja guardada en la ficha no rompe el contrato. */
+const alergiasConocidas = (a: readonly string[]) => a.filter((x): x is Alergia => x in ALERGIAS);
+
+/** Contacto y alergias: nunca documento ni las observaciones que cada sede guarda de la clienta. */
 export async function perfilCliente(db: Database, token: string | null, ahora = new Date()): Promise<PerfilCliente> {
   const s = await sesionCliente(db, token, ahora);
   const c = await fichaDe(db, s);
-  return { email: s.email, nombre: c?.nombre ?? null, apellido: c?.apellido ?? null, telefono: c?.telefono ?? null };
+  return { email: s.email, nombre: c?.nombre ?? null, apellido: c?.apellido ?? null, telefono: c?.telefono ?? null, alergias: alergiasConocidas(c?.alergias ?? []), alergiasDetalle: c?.alergiasDetalle ?? null };
 }
 
 /** Crea o actualiza la ficha con el email verificado. El email no se cambia: es la identidad de la cuenta. */
@@ -134,14 +137,17 @@ export async function actualizarPerfilCliente(db: Database, token: string | null
   if (!normalizarTelefono(datos.telefono)) throw new DatosInvalidos("Teléfono inválido: entre 8 y 15 dígitos");
   const v = validarCliente({ nombre: datos.nombre, apellido: datos.apellido, email: s.email, telefono: datos.telefono });
   if ("error" in v) throw new DatosInvalidos(v.error);
-  const campos = { nombre: v.datos.nombre, apellido: v.datos.apellido, telefono: v.datos.telefono };
+  // Alergias: solo si vienen (un portal viejo no las manda y no tiene que borrarlas).
+  const alergias = datos.alergias !== undefined || datos.alergiasDetalle !== undefined
+    ? { alergias: alergiasConocidas(datos.alergias ?? []), alergiasDetalle: datos.alergiasDetalle?.trim() || null } : {};
+  const campos = { nombre: v.datos.nombre, apellido: v.datos.apellido, telefono: v.datos.telefono, ...alergias };
   const c = await db.cliente.upsert({
     where: { organizacionId_email: { organizacionId: s.organizacionId, email: s.email } },
     create: { organizacionId: s.organizacionId, email: s.email, ...campos },
     update: campos,
-    select: { nombre: true, apellido: true, telefono: true },
+    select: { nombre: true, apellido: true, telefono: true, alergias: true, alergiasDetalle: true },
   });
-  return { email: s.email, ...c };
+  return { email: s.email, ...c, alergias: alergiasConocidas(c.alergias) };
 }
 
 const VIGENTES: readonly string[] = ["PENDIENTE_PAGO", "PAGO_EN_REVISION", "CONFIRMADA"];

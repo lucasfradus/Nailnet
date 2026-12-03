@@ -13,7 +13,10 @@ export type TurnoGrilla = {
   profesionalId: string; recursoIds: string[]; servicioId: string; servicio: string;
   inicio: number; fin: number; ocupaDesde: number; ocupaHasta: number;
   cliente: { id: string; nombre: string; telefono: string | null } | null;
-  notas: string | null; online: boolean; estado: EstadoGrilla; expira: number | null; terminado: boolean;
+  notas: string | null;
+  /** Alergias de la ficha y preferencia de conversación del turno («Prefiere un momento tranquilo»). */
+  avisos: string[];
+  online: boolean; estado: EstadoGrilla; expira: number | null; terminado: boolean;
 };
 
 export type DestinoGrilla = {

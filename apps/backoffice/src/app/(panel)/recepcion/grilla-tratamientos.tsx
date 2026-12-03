@@ -286,6 +286,7 @@ export function GrillaTratamientos({ datos: d }: { datos: DatosGrilla }) {
       {(cliente?.telefono || t.online || (t.estado === "PENDIENTE_PAGO" && t.expira !== null)) && <p className="ayuda">
         {[cliente?.telefono && `Tel. ${cliente.telefono}`, t.online && "Reservó online", t.estado === "PENDIENTE_PAGO" && t.expira !== null && `Si no se acredita la seña, se libera a las ${hora(t.expira)}`].filter(Boolean).join(" · ")}
       </p>}
+      {t.avisos.map(a => <p key={a} className="aviso-turno">{a}</p>)}
       {t.notas && <p className="trat-nota">{t.notas}</p>}
       {alerta()}
       {cancelando === reservaId ? <form className="trat-cancelar" onSubmit={ev => {

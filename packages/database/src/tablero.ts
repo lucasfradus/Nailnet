@@ -1,6 +1,7 @@
 import { AccesoDenegado } from "@nailnet/domain";
 import { aLocal, aUtc } from "@nailnet/domain/agenda";
 import { UNIVERSOS, type Universo } from "@nailnet/domain/catalogo";
+import { avisosTurno } from "@nailnet/contracts/publico";
 import type { Database } from "./client.ts";
 import { Prisma } from "../generated/client/client.ts";
 import { DatosInvalidos, exigirIds, sedesConPermiso } from "./access.ts";
@@ -274,18 +275,18 @@ export async function tableroSede(db: Database, actorId: string, organizacionId:
   // Se traen los turnos hasta el fin del día: Tratamientos los muestra todos; el resto, solo los cercanos.
   const porLlegar = await db.reserva.findMany({
     where: { organizacionId, sedeId, estado: "CONFIRMADA", iniciadaEn: null, llegoEn: null, items: { some: { posicion: 0, inicio: { lt: finDia > cerca ? finDia : cerca, gte: new Date(ahora.getTime() - POR_LLEGAR_MS) } } } },
-    select: { id: true, clienteProvisional: true, cliente: { select: { id: true, nombre: true, apellido: true } }, items: { orderBy: { posicion: "asc" }, select: { inicio: true, fin: true, servicioId: true, profesionalId: true, servicio: { select: { nombre: true, categoria: { select: { universo: true } } } }, profesional: { select: { nombre: true, apellido: true } } } } },
+    select: { id: true, clienteProvisional: true, conversacion: true, cliente: { select: { id: true, nombre: true, apellido: true, alergias: true, alergiasDetalle: true } }, items: { orderBy: { posicion: "asc" }, select: { inicio: true, fin: true, servicioId: true, profesionalId: true, servicio: { select: { nombre: true, categoria: { select: { universo: true } } } }, profesional: { select: { nombre: true, apellido: true } } } } },
   });
   // Etapa 3b (doc 31): las clientas con turno de hoy que llegaron y esperan a su profesional, por orden de
   // llegada. Salen de los turnos por llegar.
   const llegados = await db.reserva.findMany({
     where: { organizacionId, sedeId, estado: "CONFIRMADA", iniciadaEn: null, llegoEn: { not: null }, items: { some: { posicion: 0, inicio: { gte: inicioDia, lt: finDia } } } },
-    select: { id: true, llegoEn: true, clienteProvisional: true, cliente: { select: { id: true, nombre: true, apellido: true } }, items: { orderBy: { posicion: "asc" }, select: { inicio: true, servicioId: true, profesionalId: true, servicio: { select: { nombre: true, categoria: { select: { universo: true } } } }, profesional: { select: { nombre: true, apellido: true } } } } },
+    select: { id: true, llegoEn: true, clienteProvisional: true, conversacion: true, cliente: { select: { id: true, nombre: true, apellido: true, alergias: true, alergiasDetalle: true } }, items: { orderBy: { posicion: "asc" }, select: { inicio: true, servicioId: true, profesionalId: true, servicio: { select: { nombre: true, categoria: { select: { universo: true } } } }, profesional: { select: { nombre: true, apellido: true } } } } },
     orderBy: [{ llegoEn: "asc" }, { id: "asc" }],
   });
   const porCobrar = await db.reserva.findMany({
     where: { organizacionId, sedeId, estado: "ATENDIDA", ventas: { none: { estado: { not: "ANULADA" } } }, items: { some: { posicion: 0, inicio: { gte: new Date(ahora.getTime() - POR_COBRAR_DIAS * 86_400_000) } } } },
-    select: { id: true, terminadaEn: true, clienteProvisional: true, cliente: { select: { id: true, nombre: true, apellido: true } }, items: { orderBy: { posicion: "asc" }, select: { inicio: true, fin: true, servicioId: true, profesionalId: true, servicio: { select: { nombre: true, categoria: { select: { universo: true } } } }, profesional: { select: { nombre: true, apellido: true } } } } },
+    select: { id: true, terminadaEn: true, clienteProvisional: true, conversacion: true, cliente: { select: { id: true, nombre: true, apellido: true, alergias: true, alergiasDetalle: true } }, items: { orderBy: { posicion: "asc" }, select: { inicio: true, fin: true, servicioId: true, profesionalId: true, servicio: { select: { nombre: true, categoria: { select: { universo: true } } } }, profesional: { select: { nombre: true, apellido: true } } } } },
     take: 100,
   });
   // Etapa 3: la lista de espera de hoy, por orden de llegada. Una espera olvidada de otro día no se muestra.
@@ -294,8 +295,11 @@ export async function tableroSede(db: Database, actorId: string, organizacionId:
     select: { id: true, nombre: true, telefono: true, servicioIds: true, profesionalId: true, notas: true, llegada: true, cliente: { select: { id: true, nombre: true, apellido: true } } }, orderBy: { llegada: "asc" },
   });
   const nombre = (p: { nombre: string; apellido: string | null }) => [p.nombre, p.apellido].filter(Boolean).join(" ");
+  const breve = (c: { id: string; nombre: string; apellido: string | null } | null): ClienteBreve => (c && { id: c.id, nombre: c.nombre, apellido: c.apellido }) as ClienteBreve;
   const resumen = (r: (typeof porLlegar)[number]) => ({
-    reservaId: r.id, cliente: r.cliente as ClienteBreve, clienteProvisional: r.clienteProvisional, inicio: r.items[0]!.inicio,
+    reservaId: r.id, cliente: breve(r.cliente), clienteProvisional: r.clienteProvisional, inicio: r.items[0]!.inicio,
+    // Alergias de la ficha y preferencia de conversación del turno, para quien la recibe.
+    avisos: avisosTurno(r.cliente, r.conversacion),
     servicios: r.items.map(i => `${i.servicio.nombre} · ${nombre(i.profesional)}`),
     // Etapa 3 (doc 31): servicio y profesional de cada uno, para «Cambiar de profesional» en el salón.
     items: r.items.map(i => ({ servicioId: i.servicioId, profesionalId: i.profesionalId })),
@@ -318,7 +322,8 @@ export async function tableroSede(db: Database, actorId: string, organizacionId:
   });
   const llegan = porLlegar.map(r => ({ ...resumen(r), riesgos: riesgos(r) })).sort((a, b) => a.inicio.getTime() - b.inicio.getTime());
   const llegaron = llegados.map(r => ({
-    reservaId: r.id, cliente: r.cliente as ClienteBreve, clienteProvisional: r.clienteProvisional, llegoEn: r.llegoEn!, inicio: r.items[0]!.inicio,
+    reservaId: r.id, cliente: breve(r.cliente), clienteProvisional: r.clienteProvisional, llegoEn: r.llegoEn!, inicio: r.items[0]!.inicio,
+    avisos: avisosTurno(r.cliente, r.conversacion),
     items: r.items.map(i => ({ servicioId: i.servicioId, servicio: i.servicio.nombre, profesionalId: i.profesionalId, profesional: nombre(i.profesional) })),
   }));
   // Como los turnos por llegar: es del universo si tiene algún servicio suyo. Ya están en el local, así que sin ventana de horario.

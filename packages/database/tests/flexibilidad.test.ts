@@ -255,7 +255,7 @@ test("flexibilidad en Manos y pies (doc 31, etapa 3)", async (t) => {
     await t.test("tablero: `llegaron` por orden de llegada, fuera de `porLlegar`, con el filtro de universo", async () => {
       const x = await tablero2("10:05");
       assert.deepEqual(x.llegaron, [{
-        reservaId: tBea10, cliente: { id: marta, nombre: "Marta", apellido: null }, clienteProvisional: null, llegoEn: e2("10:02"), inicio: e2("10:00"),
+        reservaId: tBea10, cliente: { id: marta, nombre: "Marta", apellido: null }, clienteProvisional: null, llegoEn: e2("10:02"), inicio: e2("10:00"), avisos: [],
         items: [{ servicioId: manos, servicio: "Manos", profesionalId: bea, profesional: "Bea" }],
       }]);
       assert.equal(x.porLlegar.some(r => r.reservaId === tBea10), false);

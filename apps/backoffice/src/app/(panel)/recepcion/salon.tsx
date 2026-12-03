@@ -310,6 +310,7 @@ export function TableroSalon({ tablero, disponibles, ahora, sedeId, categorias, 
             <button type="button" className="espera-elegir" aria-pressed={elegida} onClick={() => elegirLlegada(l)} aria-label={`${elegida ? "Dejar de elegir" : "Elegir"} a ${nombreDeLlegada(l)} para sentarla`}>
               <span className="espera-nota">Con turno {hora(l.inicio)} · con {con}</span>
               <span className="espera-pide">{l.items.map(i => i.servicio).join(" + ")}</span>
+              {l.avisos.map(a => <span key={a} className="aviso-turno">{a}</span>)}
               {l.items.map((it, n) => <span key={n} className="ayuda">{l.items.length > 1 ? `${it.servicio}: ` : ""}{quienPuede(it.servicioId, l.reservaId)}</span>)}
             </button>
           </div>;
@@ -344,6 +345,7 @@ export function TableroSalon({ tablero, disponibles, ahora, sedeId, categorias, 
               {t.inicio.getTime() - ahora <= ANTICIPO_LLEGADA_MS && <button type="button" className="secundario" disabled={pendiente} onClick={() => llego(t)}>Llegó</button>}</div>
             <p>{t.servicios.join(" · ")}{tarde > 0 && <> <span className="tag estado-pendiente">{tarde} min tarde</span></>}</p>
             {riesgo.length > 0 && <p className="turno-riesgo"><strong>En riesgo:</strong> {riesgo.join(" · ")}</p>}
+            {t.avisos.map(a => <p key={a} className="aviso-turno">{a}</p>)}
             <div className="acciones">{t.items.length === 1
               ? <button type="button" className="secundario" aria-pressed={cambiando} disabled={pendiente && !cambiando} onClick={() => cambiarTurno(t)}>Cambiar de profesional</button>
               : <Link className="boton secundario" href={`/agenda/nuevo?fecha=${fechaLocal(t.inicio)}&reprogramar=${t.reservaId}`}>Cambiar en la agenda</Link>}</div>

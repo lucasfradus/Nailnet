@@ -101,11 +101,19 @@ export async function bloquearClave(tx: Tx, clave: string) {
  * guarda un token en claro); con otro contenido, ConflictoIdempotencia. Límites durables por IP y por
  * contacto contra el acaparamiento de turnos.
  */
-export async function crearReservaPublica(db: Database, entrada: { solicitud: ReservaPublicaSolicitud; claveIdempotencia: string; ip?: string | null; emailVerificado?: string | null }, ahora = new Date()): Promise<{ codigo: number; cuerpo: ReservaPublicaRespuesta | { error: { codigo: string; mensaje: string } } }> {
+/**
+ * `exigirEmailVerificado` (reunión con Sicurella, 2026-12-02): sin una sesión de cliente con el mismo email,
+ * responde 422 EMAIL_NO_VERIFICADO sin tomar el turno. La ruta lo activa cuando el portal ofrece la cuenta
+ * (hay envío de códigos); si no, se reserva como invitada igual que antes.
+ */
+export async function crearReservaPublica(db: Database, entrada: { solicitud: ReservaPublicaSolicitud; claveIdempotencia: string; ip?: string | null; emailVerificado?: string | null; exigirEmailVerificado?: boolean }, ahora = new Date()): Promise<{ codigo: number; cuerpo: ReservaPublicaRespuesta | { error: { codigo: string; mensaje: string } } }> {
   const { solicitud: s } = entrada;
   const sede = await sedePublica(db, s.sedeId);
   const org = sede.organizacionId;
-  const hashSolicitud = sha(JSON.stringify([s.sedeId, s.fecha, s.inicio, s.items, normalizarEmail(s.cliente.email), s.cliente.telefono, s.cliente.nombre, s.cliente.apellido ?? null]));
+  const verificado = !!entrada.emailVerificado && normalizarEmail(entrada.emailVerificado) === normalizarEmail(s.cliente.email);
+  // Antes de la idempotencia: no consume la clave, así el mismo intento sirve después de validar el email.
+  if (entrada.exigirEmailVerificado && !verificado) return { codigo: 422, cuerpo: { error: { codigo: "EMAIL_NO_VERIFICADO", mensaje: "Confirmá tu email con el código que te mandamos para poder reservar." } } };
+  const hashSolicitud = sha(JSON.stringify([s.sedeId, s.fecha, s.inicio, s.items, normalizarEmail(s.cliente.email), s.cliente.telefono, s.cliente.nombre, s.cliente.apellido ?? null, s.preferencias ?? null]));
   const ambito = "reserva_publica";
 
   // 1. Idempotencia: reservar la clave (EN_CURSO) o reutilizar el resultado anterior.
@@ -138,17 +146,18 @@ export async function crearReservaPublica(db: Database, entrada: { solicitud: Re
     if ("error" in datos) throw new DatosInvalidos(datos.error);
     if (!normalizarTelefono(s.cliente.telefono)) throw new DatosInvalidos("Teléfono inválido");
 
-    const turno = await tomarTurno(db, null, org, { sedeId: s.sedeId, fecha: s.fecha, canal: "ONLINE", items: s.items, inicio: new Date(s.inicio) }, ahora, {
+    const p = s.preferencias;
+    const alergias = p ? { alergias: p.alergias, alergiasDetalle: p.alergiasDetalle } : {};
+    const turno = await tomarTurno(db, null, org, { sedeId: s.sedeId, fecha: s.fecha, canal: "ONLINE", items: s.items, inicio: new Date(s.inicio), conversacion: p?.conversacion ?? null }, ahora, {
       // 3. Dentro de la transacción del turno: cliente invitado, términos y límite por contacto.
       antes: async tx => {
         await bloquearClave(tx, `contacto:${org}:${email}`);
         // La identidad existente no se modifica desde el portal: solo se usa (D13, sin datos de terceros).
-        // Excepción (doc 33): con sesión de cliente el email está verificado y es suyo; nombre y teléfono
-        // se actualizan con lo que cargó.
+        // Excepción (doc 33): con sesión de cliente el email está verificado y es suyo; nombre, teléfono y
+        // alergias se actualizan con lo que cargó. Una ficha nueva nace con sus alergias.
         const existente = await tx.cliente.findUnique({ where: { organizacionId_email: { organizacionId: org, email } }, select: { id: true } });
-        const verificado = !!entrada.emailVerificado && normalizarEmail(entrada.emailVerificado) === email;
-        if (existente && verificado) await tx.cliente.update({ where: { id: existente.id }, data: { nombre: datos.datos.nombre, apellido: datos.datos.apellido, telefono: datos.datos.telefono } });
-        const cliente = existente ?? await tx.cliente.create({ data: { organizacionId: org, ...datos.datos }, select: { id: true } });
+        if (existente && verificado) await tx.cliente.update({ where: { id: existente.id }, data: { nombre: datos.datos.nombre, apellido: datos.datos.apellido, telefono: datos.datos.telefono, ...alergias } });
+        const cliente = existente ?? await tx.cliente.create({ data: { organizacionId: org, ...datos.datos, ...alergias }, select: { id: true } });
         const pendientes = await tx.reserva.count({ where: { organizacionId: org, clienteId: cliente.id, estado: { in: ["PENDIENTE_PAGO", "PAGO_EN_REVISION"] }, expiraEn: { gt: ahora } } });
         if (pendientes >= POLITICA_PUBLICA.pendientesPorContacto) throw new LimiteExcedido("Ya tenés turnos pendientes de pago. Completá o esperá a que venzan antes de reservar otro.");
         const terminos = await tx.consentimientoVersion.findMany({ where: { organizacionId: org, tipo: "TERMINOS" }, orderBy: [{ clave: "asc" }, { version: "desc" }], distinct: ["clave"] });

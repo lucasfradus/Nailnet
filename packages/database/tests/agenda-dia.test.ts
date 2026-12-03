@@ -243,7 +243,7 @@ test("grilla del día de Tratamientos (doc 31, etapa 4)", async (t) => {
       assert.deepEqual({ ...t19, inicio: t19.inicio.toISOString(), fin: t19.fin.toISOString(), ocupaDesde: t19.ocupaDesde.toISOString(), ocupaHasta: t19.ocupaHasta.toISOString(), iniciadaEn: null }, {
         reservaId: deEva19, itemId: t19.itemId, posicion: 0, itemsDeLaReserva: 1, profesionalId: eva, recursoIds: [cab1],
         inicio: iso("18:30"), fin: iso("19:30"), ocupaDesde: iso("18:30"), ocupaHasta: iso("19:30"), servicioId: facial, servicio: "Limpieza facial",
-        cliente: { id: lucia, nombre: "Lucía", apellido: null, telefono: "1144445555" }, notas: null, canal: "RECEPCION", expiraEn: null, estado: "EN_SESION", iniciadaEn: null, terminadoEn: null,
+        cliente: { id: lucia, nombre: "Lucía", apellido: null, telefono: "1144445555" }, avisos: [], notas: null, canal: "RECEPCION", expiraEn: null, estado: "EN_SESION", iniciadaEn: null, terminadoEn: null,
       });
       assert.ok(tr.turnos.every((x, i, xs) => i === 0 || xs[i - 1]!.inicio <= x.inicio), "ordenados por inicio");
 

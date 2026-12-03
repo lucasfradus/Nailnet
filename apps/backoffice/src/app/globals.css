@@ -534,6 +534,9 @@ button.quitar:hover{background:var(--fondo-error);color:var(--texto-error)}
 .bonif-detalle{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:8px;padding:8px 10px;border-radius:var(--radius-md);background:#F4F3FF;border:1px solid #D9D6FE}
 .bonif-detalle input{flex:1 1 260px}.bonif-detalle select{flex:0 1 240px}
 .producto-linea{display:grid;grid-template-columns:minmax(220px,1fr) 110px auto;gap:10px;align-items:center}
+/* En el cobro la columna del servicio es angosta: la lista del buscador se abre más ancha que el campo. */
+.cobro-rapido .buscador{position:relative}
+.cobro-rapido .buscador-lista{right:auto;min-width:min(380px,90vw)}
 .cobro-medios{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:10px}
 .cobro-medio{display:grid;gap:4px;text-align:left;padding:12px 14px;height:auto;white-space:normal;background:var(--color-background);color:inherit;border:1px solid var(--color-border);border-radius:var(--radius-md);box-shadow:var(--shadow-card);cursor:pointer}
 .cobro-medio:hover{border-color:var(--color-primary);background:var(--gris-50)}

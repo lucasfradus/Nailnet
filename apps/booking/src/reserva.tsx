@@ -141,7 +141,8 @@ export function EstadoReserva({ reserva, onNueva, onOtroHorario }: {
   const primero = estado.items[0], ultimo = estado.items.at(-1);
   const evento: EventoTurno | null = primero && ultimo && (estado.estado === "CONFIRMADA" || estado.estado === "PAGO_EN_REVISION") ? {
     titulo: `${estado.items.map(i => i.servicio).join(" + ")} · Sicurella`,
-    inicio: primero.inicio, fin: ultimo.fin, lugar: estado.direccion ? `Sicurella ${estado.sede}, ${estado.direccion}` : `Sicurella ${estado.sede}`,
+    // Con servicios a la vez el turno termina con el más largo, que no siempre es el último.
+    inicio: primero.inicio, fin: estado.items.reduce((f, i) => (i.fin > f ? i.fin : f), ultimo.fin), lugar: estado.direccion ? `Sicurella ${estado.sede}, ${estado.direccion}` : `Sicurella ${estado.sede}`,
     detalle: estado.items.map(i => `${i.servicio} con ${i.profesional}, ${hora(i.inicio, tz)} h`).join("\n"),
   } : null;
   return <Paso titulo={texto.titulo}>

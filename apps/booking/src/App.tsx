@@ -149,12 +149,16 @@ export function App() {
     contenido = <PasoSede carga={sedes} elegida={sede?.id} aviso={rutaDesconocida ? `No encontramos la sede «${slugPedido}». Elegí una de la lista.` : null}
       onElegir={s => { setSlugPedido(null); irA("servicio", s.id === sede?.id ? sel : { sede: s, sedeFija: false }); }} />;
   } else if (visible === "servicio" || !servicio) {
-    contenido = <PasoServicio sede={sede} elegido={servicio?.id} onElegir={s => irA("profesional", s.id === servicio?.id ? sel : { ...sel, servicio: s, profesional: undefined, turno: undefined })} />;
+    contenido = <PasoServicio sede={sede} elegido={servicio?.id} onElegir={s => irA("profesional", s.id === servicio?.id ? sel : { ...sel, servicio: s, profesional: undefined, aLaVez: undefined, turno: undefined })} />;
   } else if (visible === "profesional" || profesional === undefined) {
-    contenido = <PasoProfesional sede={sede} servicio={servicio} elegido={profesional}
-      onElegir={p => irA("horario", p?.id === profesional?.id && profesional !== undefined ? sel : { ...sel, profesional: p, turno: undefined })} />;
+    contenido = <PasoProfesional sede={sede} servicio={servicio} elegido={profesional} aLaVez={sel.aLaVez}
+      onElegir={(p, aLaVez) => {
+        // Misma elección: se conserva el horario; cualquier cambio (profesional o servicio a la vez) lo descarta.
+        const igual = profesional !== undefined && p?.id === profesional?.id && aLaVez?.servicio.id === sel.aLaVez?.servicio.id && aLaVez?.profesional?.id === sel.aLaVez?.profesional?.id;
+        irA("horario", igual ? sel : { ...sel, profesional: p, aLaVez, turno: undefined });
+      }} />;
   } else if (visible === "horario" || !turno) {
-    contenido = <PasoHorario sede={sede} servicio={servicio} profesional={profesional} fecha={sel.fecha ?? fechaEn(sede.timezone)} fechaElegida={!!sel.fecha} elegido={turno} aviso={aviso}
+    contenido = <PasoHorario sede={sede} servicio={servicio} profesional={profesional} aLaVez={sel.aLaVez} fecha={sel.fecha ?? fechaEn(sede.timezone)} fechaElegida={!!sel.fecha} elegido={turno} aviso={aviso}
       onFecha={fecha => setSel(s => ({ ...s, fecha }))} onElegir={t => irA("datos", { ...sel, turno: t })} />;
   } else if (acceso.cargando && !acceso.datos) {
     contenido = <p className="cargando" role="status">Cargando…</p>;
@@ -165,7 +169,7 @@ export function App() {
       ayuda="Te mandamos un código de 6 números para confirmar que el email es tuyo. Así cuidamos tu turno y queda creada tu cuenta, sin contraseñas."
       onEntrar={cambiarSesion} />;
   } else {
-    contenido = <PasoDatos sede={sede} servicio={servicio} profesional={profesional} turno={turno} contacto={contacto} onContacto={setContacto}
+    contenido = <PasoDatos sede={sede} servicio={servicio} profesional={profesional} aLaVez={sel.aLaVez} turno={turno} contacto={contacto} onContacto={setContacto}
       sesion={sesion} onVerificar={() => cambiarSesion(null)}
       onReservada={r => {
         terminar({ token: r.token, timezone: sede.timezone });
@@ -202,7 +206,7 @@ export function App() {
       <div><p className="etiqueta">{sede && sel.sedeFija ? `Sicurella ${sede.nombre}` : "Tu momento, a tu tiempo"}</p><p className="lema">Reservá tu turno en un minuto.</p></div>
     </div>}
     {!enCuenta && !viendoReserva && <Resumen sede={antes("sede") ? sede : undefined} servicio={antes("servicio") ? servicio : undefined}
-      profesional={antes("profesional") ? profesional : undefined} turno={antes("horario") ? turno : undefined}
+      profesional={antes("profesional") ? profesional : undefined} aLaVez={antes("profesional") ? sel.aLaVez : undefined} turno={antes("horario") ? turno : undefined}
       cambiarSede={!sel.sedeFija} onCambiar={p => irA(p)} />}
     {contenido}
     <footer>Reservá online en pocos pasos. Los horarios se muestran en la hora de la sede.</footer>

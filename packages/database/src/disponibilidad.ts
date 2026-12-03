@@ -6,6 +6,7 @@ import type { Database } from "./client.ts";
 import type { Prisma } from "../generated/client/client.ts";
 import { DatosInvalidos, exigirIds, sedesConPermiso } from "./access.ts";
 import { configuracionEfectiva } from "./configuracion.ts";
+import { paresSimultaneos } from "./catalogo.ts";
 
 type Db = Database | Prisma.TransactionClient;
 export type Canal = "ONLINE" | "RECEPCION";
@@ -52,13 +53,19 @@ export async function cargarConsulta(db: Db, organizacionId: string, pedido: Ped
   const { sedeId, canal } = pedido;
   if (!validarFecha(pedido.fecha)) throw new DatosInvalidos("Fecha inválida");
   if (!pedido.items.length || pedido.items.length > 4) throw new DatosInvalidos("Elegí entre 1 y 4 servicios");
-  if (canal === "ONLINE" && pedido.items.some(i => i.conAnterior)) throw new DatosInvalidos("Los servicios a la vez se toman en recepción");
+  if (pedido.items[0]?.conAnterior) throw new DatosInvalidos("El primer servicio no puede ir «a la vez» con uno anterior");
   // El portal no elige cabina: el motor asigna cualquiera libre (doc 31, etapa 4).
   if (canal === "ONLINE" && pedido.items.some(i => i.recursoIds?.length)) throw new DatosInvalidos("La cabina se elige en recepción");
   const pisar = [...new Set(opciones.pisar ?? [])];
   exigirIds(sedeId, opciones.ignorarReservaId, ...pisar, ...pedido.items.flatMap(i => [i.servicioId, i.profesionalId, ...(i.recursoIds ?? [])]));
   const sede = await db.sede.findFirst({ where: { id: sedeId, organizacionId, activo: true, franquiciado: { activo: true } }, select: { timezone: true } });
   if (!sede) throw new AccesoDenegado();
+  // Servicios a la vez desde el portal (reunión con Sicurella, 2026-12-02): solo los pares configurados en el
+  // catálogo. Recepción puede combinar cualquiera: conoce el local y decide en el momento.
+  if (canal === "ONLINE" && pedido.items.some(i => i.conAnterior)) {
+    const pares = await paresSimultaneos(db, organizacionId);
+    if (pedido.items.some((it, i) => it.conAnterior && !pares.get(pedido.items[i - 1]!.servicioId)?.has(it.servicioId))) throw new DatosInvalidos("Esos servicios no se pueden reservar a la vez");
+  }
   const tz = sede.timezone;
 
   const config = await configuracionEfectiva(db, organizacionId, sedeId);

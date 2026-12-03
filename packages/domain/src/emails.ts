@@ -159,6 +159,34 @@ export function emailCodigoAcceso(d: { marca: string; codigo: string; minutos: n
   });
 }
 
+// ─── Gift cards (doc 35) ─────────────────────────────────────────────────────
+
+/**
+ * El código de una gift card, para quien la recibe. El código es al portador: el email lo advierte para que
+ * no se comparta. Vale solo en la sede que la vendió y hasta su vencimiento.
+ */
+export function emailGiftCard(d: { marca: string; sede: string; direccion?: string | null; timezone: string; codigo: string; de: string; para: string | null; mensaje: string | null; servicios: string[]; vence: Date }): MensajeEmail {
+  if (!/^SIC-[A-Z2-9]{4}-[A-Z2-9]{4}$/.test(d.codigo)) throw new Error("Código de gift card inválido");
+  const vence = new Intl.DateTimeFormat("es-AR", { timeZone: d.timezone, day: "numeric", month: "long", year: "numeric" }).format(d.vence);
+  const de = limpiarLinea(d.de, 80);
+  return armar(d.marca, `${de} te regaló una gift card de ${d.marca}`, {
+    titulo: "Te regalaron una gift card",
+    parrafos: [
+      saludo(d.para ?? ""),
+      `${de} te regaló ${d.servicios.length > 1 ? "estos servicios" : "este servicio"} en ${d.marca} ${d.sede}.`,
+      ...(d.mensaje ? [`«${d.mensaje}»`] : []),
+    ],
+    detalle: [
+      ["Código", d.codigo],
+      [d.servicios.length > 1 ? "Servicios" : "Servicio", d.servicios.join(" + ")],
+      ["Sede", d.sede],
+      ...(d.direccion ? [["Dirección", d.direccion] as [string, string]] : []),
+      ["Vence", vence],
+    ],
+    nota: `Reservá tu turno y mostrá el código al pagar: cada servicio se usa una vez. Vale solo en ${d.marca} ${d.sede} hasta el ${vence}. Cuidá el código: lo puede usar quien lo tenga.`,
+  });
+}
+
 // ─── Acceso al backoffice ────────────────────────────────────────────────────
 
 export function emailRecuperacion(d: { marca: string; nombre: string; enlace: string; minutos: number }): MensajeEmail {

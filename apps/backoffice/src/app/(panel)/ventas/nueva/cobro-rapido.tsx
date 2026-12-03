@@ -29,13 +29,19 @@ type Props = {
   productos: { id: string; nombre: string; precio: string; stock: string }[];
   medios: MedioCobroRapido[]; redondeo: Redondeo; anticipo: string; cajaAbierta: boolean;
   maxServicios: number; maxProductos: number;
+  /** Doc 35: busca una gift card por código (server action). Sin ella, el cobro no ofrece canjear. */
+  buscarGiftCard?: (sedeId: string, codigo: string) => Promise<{ ok?: GiftCardBuscada; error?: string }>;
 };
 type FilaServicio = {
   clave: number; servicioId: string; profesionalId: string; reservaItemId: string | null;
   /** Precio escrito a mano (la excepción). `editando`: se muestra el campo. */
   precio: string; editando: boolean;
   bonificado: boolean; motivo: string; trabajoDe: string;
+  /** Doc 35: el servicio de la gift card que se canjea en esta línea (vacío = se cobra). */
+  giftCardItemId: string;
 };
+/** Gift card buscada por código para canjear sus servicios en este cobro. */
+export type GiftCardBuscada = { codigo: string; estado: string; problema: string | null; para: string | null; vence: string; items: { id: string; servicioId: string; servicio: string; canjeado: boolean }[] };
 type FilaProducto = { clave: number; productoId: string; cantidad: string };
 
 const $ = (c: bigint) => `$${(c / 100n).toLocaleString("es-AR")}${c % 100n ? `,${(c % 100n).toString().padStart(2, "0")}` : ""}`;
@@ -47,7 +53,7 @@ export function CobroRapido(p: Props) {
   const [estado, enviar, pendiente] = useActionState(p.accion, undefined);
   const contador = useRef(0);
   const nueva = () => ++contador.current;
-  const filaServicio = (x: Partial<FilaServicio> = {}): FilaServicio => ({ clave: nueva(), servicioId: "", profesionalId: "", reservaItemId: null, precio: "", editando: false, bonificado: false, motivo: "", trabajoDe: "", ...x });
+  const filaServicio = (x: Partial<FilaServicio> = {}): FilaServicio => ({ clave: nueva(), servicioId: "", profesionalId: "", reservaItemId: null, precio: "", editando: false, bonificado: false, motivo: "", trabajoDe: "", giftCardItemId: "", ...x });
   const [servicios, setServicios] = useState<FilaServicio[]>(() => p.turnoItems.map(i => filaServicio({ servicioId: i.servicioId, profesionalId: i.profesionalId, reservaItemId: i.reservaItemId })));
   const [productos, setProductos] = useState<FilaProducto[]>(() => p.reservaId ? [] : [{ clave: nueva(), productoId: "", cantidad: "1" }]);
   const [descuento, setDescuento] = useState("");
@@ -59,6 +65,21 @@ export function CobroRapido(p: Props) {
     { medio: p.medios.find(m => m.tipo === "TARJETA_DEBITO")?.id ?? p.medios[1]?.id ?? p.medios[0]?.id ?? "", monto: "" },
   ]);
   const [referencia, setReferencia] = useState("");
+  // Doc 35: gift card para canjear. Cada servicio suyo disponible se puede usar en una línea del mismo servicio.
+  const [codigoGc, setCodigoGc] = useState("");
+  const [gc, setGc] = useState<{ tarjeta?: GiftCardBuscada; error?: string; buscando?: boolean }>({});
+  const usables = gc.tarjeta && !gc.tarjeta.problema ? gc.tarjeta.items.filter(i => !i.canjeado) : [];
+  /** El servicio de la tarjeta que puede usar la línea: el ya elegido, o uno del mismo servicio libre. */
+  const canjePara = (f: FilaServicio) => f.giftCardItemId ? usables.find(i => i.id === f.giftCardItemId)
+    : usables.find(i => i.servicioId === f.servicioId && !servicios.some(x => x.giftCardItemId === i.id));
+  async function buscarGc() {
+    if (!p.buscarGiftCard || !codigoGc.trim()) return;
+    setGc({ buscando: true });
+    const r = await p.buscarGiftCard(p.sedeId, codigoGc);
+    setGc(r.ok ? { tarjeta: r.ok } : { error: r.error ?? "No pudimos buscar la gift card" });
+    // Una tarjeta nueva reemplaza a la anterior: sus canjes se desmarcan.
+    setServicios(s => s.map(f => ({ ...f, giftCardItemId: "" })));
+  }
 
   const anticipo = centavos(p.anticipo);
   const servicioPorId = useMemo(() => new Map(p.servicios.map(s => [s.id, s])), [p.servicios]);
@@ -78,7 +99,7 @@ export function CobroRapido(p: Props) {
   };
   const fijosServicio = (id: string) => Object.fromEntries(Object.entries(servicioPorId.get(id)?.fijos ?? {}).map(([m, v]) => [m, centavos(v)]));
   const lineas: LineaPrecio[] = [
-    ...filasServicio.map(f => ({ cantidad: 1000n, lista: listaServicio(f), fijos: fijosServicio(f.servicioId), editado: f.bonificado ? 0n : f.precio.trim() ? aCentavos(f.precio) : null })),
+    ...filasServicio.map(f => ({ cantidad: 1000n, lista: listaServicio(f), fijos: fijosServicio(f.servicioId), editado: f.bonificado || f.giftCardItemId ? 0n : f.precio.trim() ? aCentavos(f.precio) : null })),
     ...filasProducto.map(f => ({ cantidad: aMilesimas(f.cantidad || "1") ?? 1000n, lista: centavos(productoPorId.get(f.productoId)?.precio ?? "0"), editado: null })),
   ];
   const desc = descuento.trim() ? aCentavos(descuento) : 0n;
@@ -119,7 +140,8 @@ export function CobroRapido(p: Props) {
           const n = filasServicio.indexOf(f);
           const lista = n >= 0 ? lineas[n]!.lista : null;
           const conMedio = n >= 0 && precios && !("error" in precios) ? precios.medio[n] ?? null : null;
-          const cobrado = f.bonificado ? 0n : f.precio.trim() ? aCentavos(f.precio) : conMedio;
+          const cobrado = f.bonificado || f.giftCardItemId ? 0n : f.precio.trim() ? aCentavos(f.precio) : conMedio;
+          const canje = f.servicioId && !f.bonificado ? canjePara(f) : undefined;
           return <div key={f.clave} className={`comanda-linea${f.bonificado ? " bonificada" : ""}`}>
             {f.reservaItemId && <input type="hidden" name={`reservaItem_${i}`} value={f.reservaItemId} />}
             {/* Reunión con Sicurella (2026-12-02): buscador en vez de un desplegable largo. */}
@@ -139,7 +161,8 @@ export function CobroRapido(p: Props) {
                   <strong>{!f.servicioId ? "—" : cobrado === null ? "Sin precio" : $(cobrado)}</strong>
                 </>}
               {f.servicioId && <small>
-                {f.bonificado ? "bonificado: no se cobra"
+                {f.giftCardItemId ? "con gift card: no se cobra"
+                  : f.bonificado ? "bonificado: no se cobra"
                   : f.precio.trim() ? "precio a mano"
                   : lista === null && conMedio === null ? "sin lista: indicá el precio"
                   : conMedio !== null && lista !== null && conMedio !== lista ? <>lista <s>{$(lista)}</s></>
@@ -150,7 +173,9 @@ export function CobroRapido(p: Props) {
               {f.servicioId && !f.bonificado && (f.editando || f.precio
                 ? <button type="button" className="enlace" onClick={() => cambiarServicio(f.clave, { precio: "", editando: false })}>Usar el calculado</button>
                 : <button type="button" className="enlace" onClick={() => cambiarServicio(f.clave, { editando: true })}>Cambiar precio</button>)}
-              {f.servicioId && <button type="button" className="enlace" aria-pressed={f.bonificado} onClick={() => cambiarServicio(f.clave, { bonificado: !f.bonificado })}>{f.bonificado ? "No bonificar" : "Bonificar"}</button>}
+              {f.servicioId && !f.giftCardItemId && <button type="button" className="enlace" aria-pressed={f.bonificado} onClick={() => cambiarServicio(f.clave, { bonificado: !f.bonificado })}>{f.bonificado ? "No bonificar" : "Bonificar"}</button>}
+              {canje && <button type="button" className="enlace" aria-pressed={!!f.giftCardItemId} onClick={() => cambiarServicio(f.clave, { giftCardItemId: f.giftCardItemId ? "" : canje.id, precio: "", editando: false })}>{f.giftCardItemId ? "Sin gift card" : "Con gift card"}</button>}
+              {f.giftCardItemId && <input type="hidden" name={`giftCard_${i}`} value={f.giftCardItemId} />}
               <button type="button" className="quitar" aria-label={`Quitar el servicio ${i + 1}`} title={f.reservaItemId ? "No se hizo: quitar" : "Quitar"} onClick={() => setServicios(s => s.filter(x => x.clave !== f.clave))}>×</button>
             </div>
             {f.bonificado && <div className="bonif-detalle" role="group" aria-label={`Bonificación del servicio ${i + 1}`}>
@@ -166,6 +191,17 @@ export function CobroRapido(p: Props) {
       </div> : <p className="ayuda">No hay servicios en la comanda.</p>}
       {servicios.length < p.maxServicios && <button type="button" className="secundario agregar" onClick={() => setServicios(s => [...s, filaServicio()])}>+ Agregar servicio</button>}
       <datalist id="motivos-bonificacion">{MOTIVOS_BONIFICACION.map(m => <option key={m} value={m} />)}</datalist>
+      {p.buscarGiftCard && <div className="gift-card-canje">
+        <label className="en-linea sin-margen">¿Trae gift card?
+          <input value={codigoGc} onChange={e => setCodigoGc(e.target.value)} placeholder="SIC-XXXX-XXXX" maxLength={20} autoComplete="off" aria-label="Código de la gift card"
+            onKeyDown={e => { if (e.key === "Enter") { e.preventDefault(); void buscarGc(); } }} />
+          <button type="button" className="secundario" onClick={() => void buscarGc()} disabled={gc.buscando || !codigoGc.trim()}>{gc.buscando ? "Buscando…" : "Buscar"}</button>
+        </label>
+        {gc.error && <p className="alerta error" role="alert">{gc.error}</p>}
+        {gc.tarjeta && <p className={`alerta ${gc.tarjeta.problema ? "error" : "ok"}`} role="status">
+          <strong>{gc.tarjeta.codigo}</strong>{gc.tarjeta.para ? ` · para ${gc.tarjeta.para}` : ""}: {gc.tarjeta.problema ?? `disponible ${usables.map(i => i.servicio).join(", ") || "nada"}. Tocá «Con gift card» en la línea del servicio.`}
+        </p>}
+      </div>}
       <p className="ayuda">El precio sale de cómo paga. «Cambiar precio» es para una excepción: ese precio no se ajusta. «Bonificar»: no se le cobra a la clienta y la profesional no cobra comisión. Agregar un servicio no ocupa agenda.</p>
     </section>}
 

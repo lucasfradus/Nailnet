@@ -16,9 +16,10 @@ export const ESTADOS_VENTA: Record<string, string> = { PENDIENTE: "Pendiente de 
 export const instante = (d: Date, tz: string) => d.toLocaleString("es-AR", { timeZone: tz, day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
 export const fechaCorta = (f: string) => f.split("-").reverse().join("/");
 
-export function PestanasVentas({ actual }: { actual: "ventas" | "nueva" }) {
+export function PestanasVentas({ actual }: { actual: "ventas" | "nueva" | "giftcards" }) {
   return <nav className="pestanas" aria-label="Secciones de ventas">
     <Link href="/ventas" aria-current={actual === "ventas" ? "page" : undefined}>Ventas del día</Link>
     <Link href="/ventas/nueva" aria-current={actual === "nueva" ? "page" : undefined}>Venta de productos</Link>
+    <Link href="/ventas/gift-cards" aria-current={actual === "giftcards" ? "page" : undefined}>Gift cards</Link>
   </nav>;
 }

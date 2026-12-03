@@ -124,9 +124,11 @@ async function ventas(db: Database, base: Base, desde: string, hasta: string, un
   const descuentos = (xs: typeof filas) => xs.reduce((m, v) => m + (universo ? lineas(v).reduce((a, l) => a + l.descuento, 0n) : centavos(v.descuento)), 0n);
   const porServicio = new Map<string, { nombre: string; cantidad: number; neto: bigint }>();
   const porProfesional = new Map<string, { nombre: string; servicios: number; neto: bigint }>();
-  let servicios = 0n, productos = 0n;
+  let servicios = 0n, productos = 0n, giftCards = 0n;
   for (const v of vigentes) for (const { item, neto } of lineas(v)) {
     if (item.tipo === "PRODUCTO") { productos += neto; continue; }
+    // Venta de gift cards (doc 35): plata cobrada por servicios que todavía no se hicieron; no es de ningún servicio.
+    if (item.tipo === "GIFT_CARD") { giftCards += neto; continue; }
     servicios += neto;
     const s = porServicio.get(item.servicioId!) ?? { nombre: item.servicio?.nombre ?? item.descripcion, cantidad: 0, neto: 0n };
     porServicio.set(item.servicioId!, { ...s, cantidad: s.cantidad + 1, neto: s.neto + neto });
@@ -137,7 +139,7 @@ async function ventas(db: Database, base: Base, desde: string, hasta: string, un
   const porNeto = <T extends { neto: bigint }>(a: T, b: T) => (a.neto === b.neto ? 0 : a.neto > b.neto ? -1 : 1);
   return {
     cantidad: vigentes.length, completadas: completadas.length, pendientes: vigentes.length - completadas.length,
-    total: total(vigentes), descuentos: descuentos(vigentes), servicios, productos: universo ? null : productos,
+    total: total(vigentes), descuentos: descuentos(vigentes), servicios, productos: universo ? null : productos, giftCards: universo ? null : giftCards,
     // Ticket promedio (doc 02): ventas completadas, netas de descuento, sobre la cantidad de ventas completadas.
     // Es de la venta completa: con universo no se calcula.
     ticketPromedio: !universo && completadas.length ? totalCompletadas / BigInt(completadas.length) : null,

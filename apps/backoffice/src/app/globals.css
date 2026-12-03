@@ -541,6 +541,17 @@ button.quitar:hover{background:var(--fondo-error);color:var(--texto-error)}
 .tabla-categoria-cabecera .tabla-pct{margin-left:auto;font-size:13px;display:flex;align-items:center;gap:6px}
 .tabla-servicio{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:4px 0 4px 26px;border-top:1px solid var(--gris-100)}
 .tabla-servicios .campo-porcentaje input{width:64px}
+/* Gift cards (doc 35): canje en el cobro y la tarjeta para imprimir */
+.gift-card-canje{margin-top:12px;display:grid;gap:8px}
+.gift-card-canje input{max-width:180px;text-transform:uppercase}
+.gift-card-canje .en-linea{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.gift-card-canje button{width:auto}
+.gift-card{border:2px dashed var(--color-primary);border-radius:var(--radius);padding:24px;max-width:520px;text-align:center;margin:16px 0}
+.gift-card-marca{margin:0;font-size:13px;letter-spacing:2px;text-transform:uppercase;color:var(--color-primary)}
+.gift-card-titulo{margin:8px 0;font-size:22px;font-weight:600}
+.gift-card-codigo code{font-size:28px;letter-spacing:3px;font-weight:700}
+.gift-card-mensaje{font-style:italic}
+@media print{aside,nav,header,.no-imprimir{display:none!important}.gift-card{margin:0 auto}}
 .producto-linea{display:grid;grid-template-columns:minmax(220px,1fr) 110px auto;gap:10px;align-items:center}
 /* En el cobro la columna del servicio es angosta: la lista del buscador se abre más ancha que el campo. */
 .cobro-rapido .buscador{position:relative}

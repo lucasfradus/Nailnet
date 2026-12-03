@@ -24,7 +24,8 @@
     "./caja": "./src/caja.ts",
     "./incidencias": "./src/incidencias.ts",
     "./reportes": "./src/reportes.ts",
-    "./sedes": "./src/sedes.ts"
+    "./sedes": "./src/sedes.ts",
+    "./fiscal": "./src/fiscal.ts"
   },
   "scripts": {
     "typecheck": "tsc --noEmit",

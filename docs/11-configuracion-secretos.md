@@ -35,6 +35,15 @@ Cada sede tiene sus credenciales por proveedor (Mercado Pago, Facturante) y ambi
 - **Lectura interna:** `leerCredencial` descifra solo para adaptadores de servidor (worker y webhooks). No recibe actor y nunca debe usarse con datos de un formulario.
 - **Redacción:** `auditar()` pasa todo por `redactar()`. Claves con nombres como token, secret, password o key quedan como `[redactado]`, aunque alguien las incluya por error.
 
+## Datos fiscales de la sede
+
+Pestaña *Cobros y facturación* de la configuración de la sede. Por ambiente, la sede define el CUIT emisor (`EmisorFiscal`, único por CUIT dentro de la organización) y su punto de venta (`ConfiguracionFiscalSede`).
+
+- **Quién:** el mismo permiso que las credenciales (`sede:credenciales`), y la pestaña solo se muestra con ese permiso. `configuracionFiscal` acepta a cualquiera que lea la sede (CUIT, razón social y punto de venta figuran en los comprobantes), pero solo le lista emisores a quien puede editar.
+- **CUIT:** se valida el dígito verificador (`packages/domain/src/fiscal.ts`). Si el CUIT no existe, se crea el emisor con la razón social cargada. Si ya existe, se reutiliza: la razón social vacía conserva la registrada y solo el master puede cambiarla, porque la comparten todas las sedes que usan ese CUIT.
+- **Punto de venta:** entre 1 y 99999, y no se puede repetir con el mismo CUIT y ambiente (lo impide un único en la base).
+- **Sugerencias:** el formulario solo sugiere CUITs que ya usan sedes que el actor administra. No se listan los de otros franquiciados.
+
 ## Claves y rotación
 
 Variables solo de servidor (backoffice y worker; nunca con prefijo `VITE_`):
@@ -62,5 +71,5 @@ La pantalla marca las credenciales pendientes de rotación.
 ## Verificación
 
 - `npm run test:domain`: cifrado ligado al contexto, alteración detectada, rotación, llavero inválido, redacción, validación por proveedor, herencia y rangos.
-- `npm run test:database`: 6 escenarios de configuración y credenciales en PostgreSQL. Cubren herencia y aislamiento entre organizaciones, permisos y `CHECK`, secretos ausentes en base, respuestas y auditoría, cuenta no compartida, secreto copiado ilegible y rotación idempotente.
+- `npm run test:database`: escenarios de configuración y credenciales en PostgreSQL. Cubren herencia y aislamiento entre organizaciones, permisos y `CHECK`, secretos ausentes en base, respuestas y auditoría, cuenta no compartida, secreto copiado ilegible, rotación idempotente e identidad fiscal (CUIT compartido, punto de venta propio, razón social solo la cambia el master, emisores ajenos ocultos).
 - Prueba E2E manual (fuera de CI) con `next dev`: el franquiciado guarda una credencial y el HTML muestra solo la pista; el admin de sede configura parámetros sin ver credenciales; una sede ajena o un ID inválido devuelven 404. No se probó en un navegador real.

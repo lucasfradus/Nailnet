@@ -38,8 +38,12 @@ export const api = {
   servicios: (sedeId: string, signal?: AbortSignal) => pedir<{ servicios: ServicioPublico[] }>(`/sedes/${segmento(sedeId)}/servicios`, {}, signal).then(r => r.servicios),
   profesionales: (sedeId: string, servicioId: string, signal?: AbortSignal) =>
     pedir<{ profesionales: ProfesionalPublico[] }>(`/sedes/${segmento(sedeId)}/profesionales?${new URLSearchParams({ servicioId })}`, {}, signal).then(r => r.profesionales),
-  disponibilidad: (sedeId: string, fecha: string, servicioId: string, profesionalId: string | null, signal?: AbortSignal) =>
-    pedir<{ turnos: TurnoPublico[] }>(`/sedes/${segmento(sedeId)}/disponibilidad?${new URLSearchParams({ fecha, servicio: servicioId, profesional: profesionalId ?? "" })}`, {}, signal).then(r => r.turnos),
+  /** Varios servicios en orden; `conAnterior` marca el que empieza junto con el anterior (`aLaVez=<posición>`). */
+  disponibilidad: (sedeId: string, fecha: string, items: { servicioId: string; profesionalId: string | null; conAnterior?: boolean }[], signal?: AbortSignal) => {
+    const q = new URLSearchParams({ fecha });
+    items.forEach((i, n) => { q.append("servicio", i.servicioId); q.append("profesional", i.profesionalId ?? ""); if (i.conAnterior) q.append("aLaVez", String(n)); });
+    return pedir<{ turnos: TurnoPublico[] }>(`/sedes/${segmento(sedeId)}/disponibilidad?${q}`, {}, signal).then(r => r.turnos);
+  },
   /** Con `sesion` (cuenta de cliente, doc 33) el backend actualiza los datos de su ficha. */
   reservar: (solicitud: ReservaPublicaSolicitud, claveIdempotencia: string, sesion?: string | null) =>
     pedir<ReservaPublicaRespuesta>("/reservas", { method: "POST", headers: { "Content-Type": "application/json", "Idempotency-Key": claveIdempotencia, ...(sesion ? autorizacion(sesion) : {}) }, body: JSON.stringify(solicitud) }),

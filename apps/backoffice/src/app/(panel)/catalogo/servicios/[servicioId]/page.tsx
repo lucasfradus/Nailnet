@@ -4,7 +4,8 @@ import { notFound } from "next/navigation";
 import { CabeceraFicha, FormServicio } from "@/components/catalogo";
 import { EditorImagen } from "@/components/imagen";
 import { cargarCatalogo } from "@/lib/catalogo";
-import { accionImagenServicio } from "../../../acciones";
+import { Formulario } from "@/components/formulario";
+import { accionImagenServicio, accionSimultaneos } from "../../../acciones";
 
 export const metadata: Metadata = { title: "Servicio · Sicurella" };
 
@@ -20,5 +21,18 @@ export default async function EditarServicio({ params, searchParams }: { params:
       <EditorImagen accion={accionImagenServicio} ocultos={{ servicioId: servicio.id }} imagenId={servicio.imagenId} titulo={`Imagen de ${servicio.nombre}`} />
     </section>
     <FormServicio cat={cat} servicio={servicio} />
+    {/* Reunión con Sicurella (2026-12-02): pares que el portal ofrece «a la vez», con dos profesionales. */}
+    <section className="form-seccion ficha-form"><h2>A la vez con</h2>
+      <p className="ayuda">Servicios que la clienta puede reservar online al mismo tiempo que {servicio.nombre}, con otra profesional (por ejemplo, manos y pies). Arrancan juntos y el turno dura lo que el más largo. Recepción puede combinar cualquier servicio.</p>
+      <Formulario accion={accionSimultaneos} boton="Guardar">
+        <input type="hidden" name="servicioId" value={servicio.id} />
+        {cat.categorias.map(c => c.servicios.some(s => s.id !== servicio.id) && <fieldset key={c.id} className="grupo-checks">
+          <legend>{c.nombre}</legend>
+          {c.servicios.filter(s => s.id !== servicio.id).map(s => <label key={s.id} className="check">
+            <input type="checkbox" name="simultaneos" value={s.id} defaultChecked={servicio.simultaneos.includes(s.id)} />{s.nombre}{s.activo ? "" : " (inactivo)"}
+          </label>)}
+        </fieldset>)}
+      </Formulario>
+    </section>
   </section>;
 }

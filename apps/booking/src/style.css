@@ -156,6 +156,14 @@ a.secundario{display:inline-flex;align-items:center;text-decoration:none}
 .casillas,.opciones-conversacion{display:grid;gap:8px}
 @media(min-width:640px){.casillas{grid-template-columns:1fr 1fr}}
 .preferencia label.check{color:var(--texto)}
+/* Servicios a la vez: opción para sumar uno y profesional por servicio */
+.preferencia .check{display:flex;align-items:flex-start;gap:10px;font-size:14px}
+.preferencia+.preferencia{margin-top:12px}
+.a-la-vez{margin-bottom:16px}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{border:1px solid var(--borde-fuerte);background:var(--superficie);color:var(--texto);border-radius:999px;padding:8px 14px;font:inherit;font-size:14px;cursor:pointer}
+.chip[aria-pressed=true]{background:var(--acento);border-color:var(--acento);color:var(--acento-texto)}
+.preferencia~.principal{margin-top:16px;width:100%}
 /* El radio no toma el ancho y el relleno de los campos de texto */
 .preferencia .check input{width:20px;height:20px;padding:0;border:0;flex:none}
 .codigo{font-size:28px!important;letter-spacing:.4em;text-align:center;font-variant-numeric:tabular-nums}

@@ -3,7 +3,7 @@ import { CamposAlergias, CampoConversacion } from "./preferencias";
 import { validarReservaPublica, type Alergia, type Conversacion, type ProfesionalPublico, type ReservaPublicaRespuesta, type SedePublica, type ServicioPublico, type TurnoPublico } from "@nailnet/contracts/publico";
 import { api, ErrorApi, urlImagen, useCarga, type Carga } from "./api";
 import { conjuncion, dinero, duracion, fechaEn, fechaLarga, hora, partesDia, sumarDias } from "./formato";
-import type { NombrePaso } from "./navegacion";
+import { itemsDe, type ALaVez, type NombrePaso } from "./navegacion";
 
 /** Días que ofrece el selector. El horizonte real lo aplica el backend por sede: un día fuera de él viene sin turnos. */
 const DIAS_VISIBLES = 14;
@@ -72,24 +72,65 @@ export function PasoServicio({ sede, elegido, onElegir }: { sede: SedePublica; e
   </Paso>;
 }
 
-export function PasoProfesional({ sede, servicio, elegido, onElegir }: {
-  sede: SedePublica; servicio: ServicioPublico; elegido: ProfesionalPublico | null | undefined; onElegir: (profesional: ProfesionalPublico | null) => void;
+/**
+ * Servicios a la vez (reunión con Sicurella, 2026-12-02): si el servicio tiene pares en el catálogo, se ofrece
+ * sumar uno, con otra profesional al mismo tiempo. Con uno sumado se elige profesional para cada servicio
+ * (o «cualquiera») y se sigue con «Continuar»; sin sumar, elegir la profesional avanza como siempre.
+ */
+export function PasoProfesional({ sede, servicio, elegido, aLaVez, onElegir }: {
+  sede: SedePublica; servicio: ServicioPublico; elegido: ProfesionalPublico | null | undefined; aLaVez: ALaVez | null | undefined;
+  onElegir: (profesional: ProfesionalPublico | null, aLaVez: ALaVez | null) => void;
 }) {
   const carga = useCarga(s => api.profesionales(sede.id, servicio.id, s), [sede.id, servicio.id]);
-  return <Paso titulo="¿Con quién?" ayuda="Si te da lo mismo, te mostramos todos los horarios disponibles.">
-    <Cargado carga={carga} vacio="No hay profesionales disponibles para este servicio en esta sede.">
+  const combinables = useCarga(s => servicio.simultaneos?.length ? api.servicios(sede.id, s).then(l => l.filter(x => servicio.simultaneos.includes(x.id))) : Promise.resolve([]), [sede.id, servicio.id]);
+  const [extra, setExtra] = useState<ServicioPublico | null>(aLaVez?.servicio ?? null);
+  const delExtra = useCarga(s => (extra ? api.profesionales(sede.id, extra.id, s) : Promise.resolve([])), [sede.id, extra?.id]);
+  const [p1, setP1] = useState<ProfesionalPublico | null>(elegido ?? null);
+  const [p2, setP2] = useState<ProfesionalPublico | null>(aLaVez?.profesional ?? null);
+  return <Paso titulo="¿Con quién?" ayuda={extra ? "Elegí quién te atiende en cada servicio, o dejá «cualquiera» para ver más horarios." : "Si te da lo mismo, te mostramos todos los horarios disponibles."}>
+    {!!combinables.datos?.length && <fieldset className="preferencia a-la-vez">
+      <legend>¿Sumás algo a la vez?</legend>
+      <p className="ayuda">Con otra profesional, al mismo tiempo: arrancan juntas y terminás antes.</p>
+      <div className="chips">
+        <button type="button" className="chip" aria-pressed={!extra} onClick={() => setExtra(null)}>Solo {servicio.nombre}</button>
+        {combinables.datos.map(s => <button type="button" key={s.id} className="chip" aria-pressed={extra?.id === s.id} onClick={() => { setExtra(s); setP2(null); }}>+ {s.nombre} · {dinero(s.precio)}</button>)}
+      </div>
+    </fieldset>}
+    {extra ? <>
+      <ElegirProfesional servicio={servicio} carga={carga} elegido={p1} ocupado={p2} onElegir={setP1} />
+      <ElegirProfesional servicio={extra} carga={delExtra} elegido={p2} ocupado={p1} onElegir={setP2} />
+      <button type="button" className="principal" onClick={() => onElegir(p1, { servicio: extra, profesional: p2 })}>Continuar</button>
+    </> : <Cargado carga={carga} vacio="No hay profesionales disponibles para este servicio en esta sede.">
       {lista => <ul className="profesionales">
-        <li><button type="button" className="profesional cualquiera" aria-current={marcada(elegido === null)} onClick={() => onElegir(null)}>
+        <li><button type="button" className="profesional cualquiera" aria-current={marcada(elegido === null)} onClick={() => onElegir(null, null)}>
           <span className="grupo-fotos" aria-hidden="true">{lista.slice(0, 3).map(p => <Foto key={p.id} ruta={p.fotoUrl} nombre={p.nombre} className="avatar" />)}</span>
           <span><strong>Cualquier profesional</strong><small>Más horarios disponibles</small></span>
         </button></li>
-        {lista.map(p => <li key={p.id}><button type="button" className="profesional" aria-current={marcada(p.id === elegido?.id)} onClick={() => onElegir(p)}>
+        {lista.map(p => <li key={p.id}><button type="button" className="profesional" aria-current={marcada(p.id === elegido?.id)} onClick={() => onElegir(p, null)}>
           <Foto ruta={p.fotoUrl} nombre={p.nombre} className="avatar grande" />
           <strong>{p.nombre}</strong>
         </button></li>)}
       </ul>}
-    </Cargado>
+    </Cargado>}
   </Paso>;
+}
+
+/** Profesional para uno de los servicios a la vez. La que ya hace el otro servicio no puede hacer los dos. */
+function ElegirProfesional({ servicio, carga, elegido, ocupado, onElegir }: {
+  servicio: ServicioPublico; carga: Carga<ProfesionalPublico[]>; elegido: ProfesionalPublico | null; ocupado: ProfesionalPublico | null; onElegir: (p: ProfesionalPublico | null) => void;
+}) {
+  return <fieldset className="preferencia">
+    <legend>Para {servicio.nombre}</legend>
+    <Cargado carga={carga} vacio="No hay profesionales para este servicio en esta sede.">
+      {lista => <div className="opciones-conversacion" role="radiogroup">
+        <label className="check"><input type="radio" name={`pro-${servicio.id}`} checked={elegido === null} onChange={() => onElegir(null)} /><span>Cualquier profesional</span></label>
+        {lista.map(p => <label key={p.id} className="check">
+          <input type="radio" name={`pro-${servicio.id}`} checked={elegido?.id === p.id} disabled={ocupado?.id === p.id} onChange={() => onElegir(p)} />
+          <span>{p.nombre}{ocupado?.id === p.id ? " (ya te atiende en el otro servicio)" : ""}</span>
+        </label>)}
+      </div>}
+    </Cargado>
+  </fieldset>;
 }
 
 /**
@@ -113,8 +154,8 @@ function useProximoConTurnos(buscar: boolean, dias: string[], desde: string, con
   return buscar && resultado?.desde === desde ? resultado.fecha : undefined;
 }
 
-export function PasoHorario({ sede, servicio, profesional, fecha, fechaElegida, elegido, aviso, onFecha, onElegir }: {
-  sede: SedePublica; servicio: ServicioPublico; profesional: ProfesionalPublico | null; fecha: string;
+export function PasoHorario({ sede, servicio, profesional, aLaVez, fecha, fechaElegida, elegido, aviso, onFecha, onElegir }: {
+  sede: SedePublica; servicio: ServicioPublico; profesional: ProfesionalPublico | null; aLaVez: ALaVez | null | undefined; fecha: string;
   /** false si `fecha` es la de hoy por defecto: si no tiene turnos, se salta solo al próximo día que tenga. */
   fechaElegida: boolean;
   elegido?: TurnoPublico; aviso: string | null;
@@ -129,12 +170,14 @@ export function PasoHorario({ sede, servicio, profesional, fecha, fechaElegida, 
     if (t && dia) t.scrollLeft = dia.offsetLeft - (t.clientWidth - dia.offsetWidth) / 2;
   }, [fecha]);
   const desplazar = (sentido: 1 | -1) => tira.current?.scrollBy({ left: sentido * tira.current.clientWidth * 0.8 });
-  const carga = useCarga(s => api.disponibilidad(sede.id, fecha, servicio.id, profesional?.id ?? null, s), [sede.id, servicio.id, profesional?.id, fecha]);
+  // Con un servicio a la vez, los horarios son los que tienen a las dos profesionales libres al mismo tiempo.
+  const items = itemsDe(servicio, profesional, aLaVez);
+  const carga = useCarga(s => api.disponibilidad(sede.id, fecha, items, s), [sede.id, servicio.id, profesional?.id, aLaVez?.servicio.id, aLaVez?.profesional?.id, fecha]);
 
   const vacio = !carga.cargando && !carga.error && carga.datos?.length === 0;
   const [pedido, setPedido] = useState<string | null>(null);
   const buscando = vacio && (!fechaElegida || pedido === fecha);
-  const proximo = useProximoConTurnos(buscando, dias, fecha, (d, s) => api.disponibilidad(sede.id, d, servicio.id, profesional?.id ?? null, s));
+  const proximo = useProximoConTurnos(buscando, dias, fecha, (d, s) => api.disponibilidad(sede.id, d, items, s));
   // La búsqueda automática (sin día elegido) salta directo; la pedida también.
   useEffect(() => { if (proximo) onFecha(proximo); }, [proximo]);
 
@@ -168,8 +211,8 @@ export type Contacto = { nombre: string; apellido: string; email: string; telefo
  * Datos del invitado y envío. La Idempotency-Key se conserva mientras el contenido no cambie: reintentar
  * tras un corte de red no duplica la reserva. Si el contenido cambia, es un intento nuevo con otra clave.
  */
-export function PasoDatos({ sede, servicio, profesional, turno, contacto, onContacto, onReservada, onNoDisponible, sesion, onVerificar }: {
-  sede: SedePublica; servicio: ServicioPublico; profesional: ProfesionalPublico | null; turno: TurnoPublico;
+export function PasoDatos({ sede, servicio, profesional, aLaVez, turno, contacto, onContacto, onReservada, onNoDisponible, sesion, onVerificar }: {
+  sede: SedePublica; servicio: ServicioPublico; profesional: ProfesionalPublico | null; aLaVez: ALaVez | null | undefined; turno: TurnoPublico;
   contacto: Contacto; onContacto: (c: Contacto) => void;
   /**
    * Cuenta de cliente (doc 33): con sesión, el email queda fijo (es el verificado) y la reserva actualiza su ficha.
@@ -194,7 +237,7 @@ export function PasoDatos({ sede, servicio, profesional, turno, contacto, onCont
     // Con «cualquiera» no se fija el profesional: el backend vuelve a asignar uno libre al tomar el turno.
     const validacion = validarReservaPublica({
       sedeId: sede.id, fecha: fechaEn(sede.timezone, turno.inicio), inicio: turno.inicio,
-      items: [{ servicioId: servicio.id, profesionalId: profesional?.id ?? null }],
+      items: itemsDe(servicio, profesional, aLaVez),
       cliente: { nombre: contacto.nombre, apellido: contacto.apellido || null, email: sesion?.email ?? contacto.email, telefono: contacto.telefono },
       preferencias: { conversacion, alergias: contacto.alergias, alergiasDetalle: contacto.alergiasDetalle || null },
       aceptaTerminos: acepta,
@@ -231,7 +274,7 @@ export function PasoDatos({ sede, servicio, profesional, turno, contacto, onCont
       <label className="check"><input type="checkbox" checked={acepta} onChange={e => setAcepta(e.target.checked)} disabled={!terminos.datos} />
         <span>Leí y acepto {terminos.datos?.length ? "los términos de la reserva" : "las condiciones de la reserva"}.</span></label>
       {error && <p className="error" role="alert">{error}</p>}
-      <button type="submit" className="principal" disabled={enviando || !terminos.datos}>{enviando ? "Reservando…" : `Reservar · seña ${dinero(servicio.sena)}`}</button>
+      <button type="submit" className="principal" disabled={enviando || !terminos.datos}>{enviando ? "Reservando…" : `Reservar · seña ${dinero(String(Number(servicio.sena) + Number(aLaVez?.servicio.sena ?? 0)))}`}</button>
     </form>
   </Paso>;
 }
@@ -239,8 +282,8 @@ export function PasoDatos({ sede, servicio, profesional, turno, contacto, onCont
 type Cambiable = Exclude<NombrePaso, "datos">;
 
 /** Lo elegido hasta ahora; cada dato lleva a su paso para cambiarlo sin retroceder de a uno. */
-export function Resumen({ sede, servicio, profesional, turno, cambiarSede, onCambiar }: {
-  sede?: SedePublica; servicio?: ServicioPublico; profesional?: ProfesionalPublico | null; turno?: TurnoPublico;
+export function Resumen({ sede, servicio, profesional, aLaVez, turno, cambiarSede, onCambiar }: {
+  sede?: SedePublica; servicio?: ServicioPublico; profesional?: ProfesionalPublico | null; aLaVez?: ALaVez | null; turno?: TurnoPublico;
   cambiarSede: boolean; onCambiar: (paso: Cambiable) => void;
 }) {
   if (!sede) return null;
@@ -253,7 +296,10 @@ export function Resumen({ sede, servicio, profesional, turno, cambiarSede, onCam
     <dl>
       {dato("sede", "Sede", sede.nombre, cambiarSede)}
       {servicio && dato("servicio", "Servicio", `${servicio.nombre} · ${dinero(servicio.precio)}${(servicio.preciosMedio ?? []).map(p => ` (${dinero(p.precio)} con ${conjuncion(p.medios)})`).join("")}`)}
-      {profesional !== undefined && dato("profesional", "Profesional", <>{profesional && <Foto ruta={profesional.fotoUrl} nombre={profesional.nombre} className="avatar mini" />}{profesional?.nombre ?? "Cualquiera"}</>)}
+      {aLaVez && dato("profesional", "A la vez", `${aLaVez.servicio.nombre} · ${dinero(aLaVez.servicio.precio)}`)}
+      {profesional !== undefined && dato("profesional", "Profesional", aLaVez
+        ? `${profesional?.nombre ?? "Cualquiera"} y ${aLaVez.profesional?.nombre ?? "cualquiera"}`
+        : <>{profesional && <Foto ruta={profesional.fotoUrl} nombre={profesional.nombre} className="avatar mini" />}{profesional?.nombre ?? "Cualquiera"}</>)}
       {turno && dato("horario", "Turno", `${fechaLarga(turno.inicio, sede.timezone)}, ${hora(turno.inicio, sede.timezone)} h`)}
     </dl>
   </div>;

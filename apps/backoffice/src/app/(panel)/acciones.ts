@@ -16,7 +16,7 @@ import { PARAMETROS, type Parametro } from "@nailnet/domain/configuracion";
 import type { DatosCliente, TipoConsentimiento } from "@nailnet/domain/clientes";
 import { actualizarAlergias, actualizarCliente, actualizarObservaciones, crearCliente, publicarConsentimiento, registrarConsentimiento, vincularCliente } from "@nailnet/database/clientes";
 import type { Sena, TipoSena, Universo } from "@nailnet/domain/catalogo";
-import { guardarCategoria, guardarSkill, guardarTipoRecurso, guardarImagenServicio, guardarServicio, guardarServicioSede } from "@nailnet/database/catalogo";
+import { guardarCategoria, guardarSkill, guardarTipoRecurso, guardarImagenServicio, guardarServicio, guardarServicioSede, guardarSimultaneos } from "@nailnet/database/catalogo";
 import { aMinutos, aUtc, validarFecha } from "@nailnet/domain/agenda";
 import { actualizarProfesional, guardarFotoProfesional, cambiarEstadoRecurso, crearBloqueo, crearExcepcion, crearProfesional, crearRecurso, eliminarBloqueo, eliminarExcepcion, guardarHabilidades, guardarHorarioProfesional, guardarHorarioSede, semanaDesdeTextos, vincularSede } from "@nailnet/database/profesionales";
 import { ConfiguracionIncompleta } from "@nailnet/database/disponibilidad";
@@ -306,6 +306,12 @@ async function archivoImagen(form: FormData) {
   const archivo = form.get("imagen");
   if (!(archivo instanceof File) || !archivo.size) throw new DatosInvalidos("Elegí una imagen");
   return new Uint8Array(await archivo.arrayBuffer());
+}
+/** Servicios que se pueden reservar online a la vez con este (pares simultáneos). */
+export async function accionSimultaneos(_: Estado, form: FormData) {
+  const servicioId = texto(form, "servicioId");
+  const otros = form.getAll("simultaneos").filter((v): v is string => typeof v === "string");
+  return ejecutar(`/catalogo/servicios/${servicioId}`, (actor, org) => guardarSimultaneos(db(), actor, org, servicioId, otros), "Guardado");
 }
 export async function accionImagenServicio(_: Estado, form: FormData) {
   const quitar = texto(form, "quitar") === "1";

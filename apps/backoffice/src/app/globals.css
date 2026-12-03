@@ -414,6 +414,9 @@ a.fila-enlace:focus-visible{outline:2px solid var(--color-ring);outline-offset:-
 .trat-panel-cabecera{display:flex;justify-content:space-between;align-items:flex-start;gap:8px}.trat-panel-cabecera h2{font-size:16px;outline:none}.trat-panel-cabecera h2 a{color:inherit}.trat-panel-cabecera .ayuda{margin-top:4px}
 .trat-cerrar{padding:0 10px;font-size:18px;line-height:28px}
 .trat-items{list-style:none;margin:0;padding:0;display:grid;gap:6px}.trat-items li{display:grid;font-size:13px}.trat-items span{color:var(--color-muted-foreground)}
+/* Servicios «a la vez»: casillas agrupadas por categoría */
+.grupo-checks{border:1px solid var(--gris-200);border-radius:var(--radius-md);padding:8px 12px;margin:0 0 8px;display:flex;flex-wrap:wrap;gap:6px 16px}
+.grupo-checks legend{padding:0 4px;font-size:13px;font-weight:600}
 /* Alergias y preferencia de conversación del turno: a la vista de quien atiende */
 .aviso-turno{margin:4px 0 0;padding:6px 10px;border-radius:var(--radius-md);background:#FFF7E6;border:1px solid #F5C26B;color:#7A4B00;font-size:13px}
 .trat-nota{margin:0;padding:8px 10px;border-radius:var(--radius-md);background:var(--gris-50);border:1px solid var(--gris-200);font-size:13px}

@@ -9,7 +9,11 @@ export type SedePublica = { id: string; slug: string; nombre: string; timezone: 
  * `precio` es el de lista. `preciosMedio`: los precios con descuento por medio de pago (D22, doc 32), uno
  * por precio distinto, con los medios que lo dan. Vacío si la sede no tiene descuentos.
  */
-export type ServicioPublico = { id: string; nombre: string; categoria: string; descripcion: string | null; imagenUrl: string | null; duracionMinutos: number; precio: string; sena: string; preciosMedio: { precio: string; medios: string[] }[] };
+export type ServicioPublico = {
+  id: string; nombre: string; categoria: string; descripcion: string | null; imagenUrl: string | null; duracionMinutos: number; precio: string; sena: string; preciosMedio: { precio: string; medios: string[] }[];
+  /** Servicios de la misma sede que se pueden reservar a la vez con este (dos profesionales). Vacío si ninguno. */
+  simultaneos: string[];
+};
 /** Términos vigentes que el invitado acepta al reservar (uno por clave, última versión). */
 export type TerminoPublico = { clave: string; version: number; titulo: string; texto: string };
 export type ProfesionalPublico = { id: string; nombre: string; fotoUrl: string | null };
@@ -51,7 +55,8 @@ export function avisosTurno(cliente: { alergias: readonly string[]; alergiasDeta
 
 export type PreferenciasReserva ={ conversacion: Conversacion | null; alergias: Alergia[]; alergiasDetalle: string | null };
 
-export type ItemSolicitado = { servicioId: string; profesionalId?: string | null };
+/** `conAnterior`: empieza junto con el servicio anterior, con otra profesional (solo pares de `simultaneos`). */
+export type ItemSolicitado = { servicioId: string; profesionalId?: string | null; conAnterior?: boolean };
 export type ReservaPublicaSolicitud = {
   sedeId: string; fecha: string; inicio: string; items: ItemSolicitado[];
   cliente: { nombre: string; apellido?: string | null; email: string; telefono: string };
@@ -94,7 +99,9 @@ export function validarReservaPublica(cuerpo: unknown): { ok: true; valor: Reser
   for (const i of c.items as Record<string, unknown>[]) {
     if (!i || typeof i.servicioId !== "string" || !UUID.test(i.servicioId)) return { ok: false, mensaje: "servicioId inválido" };
     if (i.profesionalId != null && (typeof i.profesionalId !== "string" || !UUID.test(i.profesionalId))) return { ok: false, mensaje: "profesionalId inválido" };
+    if (i.conAnterior != null && typeof i.conAnterior !== "boolean") return { ok: false, mensaje: "conAnterior inválido" };
   }
+  if ((c.items as Record<string, unknown>[])[0]!.conAnterior === true) return { ok: false, mensaje: "El primer servicio no puede ir a la vez con uno anterior" };
   const cl = c.cliente as Record<string, unknown> | undefined;
   if (!cl || !esTexto(cl.nombre, 80)) return { ok: false, mensaje: "Nombre obligatorio" };
   if (cl.apellido != null && (typeof cl.apellido !== "string" || cl.apellido.length > 80)) return { ok: false, mensaje: "Apellido inválido" };
@@ -112,7 +119,7 @@ export function validarReservaPublica(cuerpo: unknown): { ok: true; valor: Reser
   }
   return { ok: true, valor: {
     sedeId: c.sedeId, fecha: c.fecha, inicio: new Date(c.inicio).toISOString(),
-    items: (c.items as ItemSolicitado[]).map(i => ({ servicioId: i.servicioId, profesionalId: i.profesionalId ?? null })),
+    items: (c.items as ItemSolicitado[]).map(i => ({ servicioId: i.servicioId, profesionalId: i.profesionalId ?? null, ...(i.conAnterior ? { conAnterior: true } : {}) })),
     cliente: { nombre: cl.nombre.trim(), apellido: typeof cl.apellido === "string" ? cl.apellido.trim() || null : null, email: cl.email.trim(), telefono: (cl.telefono as string).trim() },
     ...(preferencias ? { preferencias } : {}),
     aceptaTerminos: true,

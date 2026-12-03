@@ -11,6 +11,7 @@ import { ConfiguracionIncompleta, consultarDisponibilidad } from "./disponibilid
 import { mediosHabilitados, redondeoSede } from "./medios-pago.ts";
 import { preciosPortal } from "@nailnet/domain/medios-pago";
 import { enlaceWhatsapp, whatsappLegible } from "@nailnet/domain/sedes";
+import { paresSimultaneos } from "./catalogo.ts";
 import { TurnoNoDisponible, tomarTurno, type Tx } from "./reservas.ts";
 
 /** Valores técnicos anti-abuso (propuesta; ajustables cuando haya tráfico real). */
@@ -62,14 +63,17 @@ export async function serviciosPublicos(db: Database, sedeId: string): Promise<S
   const sede = await sedePublica(db, sedeId);
   const servicios = await db.servicio.findMany({ where: { organizacionId: sede.organizacionId, activo: true, sedes: { some: { sedeId, habilitado: true } } }, include: { categoria: true, sedes: { where: { sedeId }, include: { preciosMedio: { select: { medioPagoId: true, precio: true } } } } }, orderBy: [{ categoria: { orden: "asc" } }, { nombre: "asc" }] });
   // D22: precios con descuento por medio de pago (los mismos que cobra recepción).
-  const [medios, redondeo] = await Promise.all([mediosHabilitados(db, sede.organizacionId, sedeId), redondeoSede(db, sede.organizacionId, sedeId)]);
-  return servicios.flatMap(s => {
+  const [medios, redondeo, pares] = await Promise.all([mediosHabilitados(db, sede.organizacionId, sedeId), redondeoSede(db, sede.organizacionId, sedeId), paresSimultaneos(db, sede.organizacionId)]);
+  const lista = servicios.flatMap(s => {
     const ss = s.sedes[0]!;
     const e = servicioEfectivo({ duracionMinutos: s.duracionMinutos, bufferAntesMinutos: s.bufferAntesMinutos, bufferDespuesMinutos: s.bufferDespuesMinutos, sena: senaDe(s.senaTipo, s.senaValor), activo: s.activo },
       { habilitado: ss.habilitado, precio: ss.precio?.toFixed(2) ?? null, duracionMinutos: ss.duracionMinutos, sena: senaDe(ss.senaTipo, ss.senaValor), reservableOnline: ss.reservableOnline });
     return e.reservableOnline ? [{ id: s.id, nombre: s.nombre, categoria: s.categoria.nombre, descripcion: s.descripcion, imagenUrl: rutaImagen(s.imagenId), duracionMinutos: e.duracionMinutos, precio: e.precio!, sena: e.sena!,
-      preciosMedio: preciosPortal(aCentavos(e.precio!)!, medios.map(m => ({ ...m, fijo: aCentavos(ss.preciosMedio.find(f => f.medioPagoId === m.id)?.precio.toFixed(2) ?? "") })), redondeo).map(p => ({ precio: importe(p.precio), medios: p.medios })) }] : [];
+      preciosMedio: preciosPortal(aCentavos(e.precio!)!, medios.map(m => ({ ...m, fijo: aCentavos(ss.preciosMedio.find(f => f.medioPagoId === m.id)?.precio.toFixed(2) ?? "") })), redondeo).map(p => ({ precio: importe(p.precio), medios: p.medios })), simultaneos: [] as string[] }] : [];
   });
+  // Servicios a la vez (pares del catálogo), solo entre los que esta sede ofrece online.
+  const online = new Set(lista.map(s => s.id));
+  return lista.map(s => ({ ...s, simultaneos: [...(pares.get(s.id) ?? [])].filter(id => online.has(id)) }));
 }
 
 /** Profesionales aptos para el servicio en la sede. Solo nombre e inicial del apellido. */
@@ -84,7 +88,7 @@ export async function profesionalesPublicos(db: Database, sedeId: string, servic
   return pros.filter(p => requeridas.every(r => p.skills.some(s => s.skillId === r))).map(p => ({ id: p.id, nombre: p.apellido ? `${p.nombre} ${p.apellido[0]}.` : p.nombre, fotoUrl: rutaImagen(p.fotoId) }));
 }
 
-export async function disponibilidadPublica(db: Database, sedeId: string, fecha: string, items: { servicioId: string; profesionalId?: string | null }[], ahora = new Date()): Promise<TurnoPublico[]> {
+export async function disponibilidadPublica(db: Database, sedeId: string, fecha: string, items: { servicioId: string; profesionalId?: string | null; conAnterior?: boolean }[], ahora = new Date()): Promise<TurnoPublico[]> {
   const sede = await sedePublica(db, sedeId);
   const turnos = await consultarDisponibilidad(db, null, sede.organizacionId, { sedeId, fecha, canal: "ONLINE", items }, ahora);
   // Sin IDs de recursos ni apellidos: solo lo que el portal necesita mostrar.

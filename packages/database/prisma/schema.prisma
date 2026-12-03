@@ -535,9 +535,26 @@ model Servicio {
   reservaItems         ReservaItem[]
   ventaItems           VentaItem[]
   reglasComision       ReglaComision[]
+  simultaneosA         ServicioSimultaneo[]       @relation("SimultaneoA")
+  simultaneosB         ServicioSimultaneo[]       @relation("SimultaneoB")
 
   @@unique([organizacionId, id])
   @@unique([organizacionId, nombre])
+}
+
+/// Par de servicios que se pueden hacer a la vez sobre la misma clienta, con dos profesionales (manos + pies).
+/// Sin orden: se guarda con servicioAId < servicioBId (CHECK en la migración). Lo usa el portal para ofrecerlo.
+model ServicioSimultaneo {
+  organizacionId String   @db.Uuid
+  servicioAId    String   @db.Uuid
+  servicioBId    String   @db.Uuid
+  createdAt      DateTime @default(now())
+  servicioA      Servicio @relation("SimultaneoA", fields: [organizacionId, servicioAId], references: [organizacionId, id], onDelete: Cascade)
+  servicioB      Servicio @relation("SimultaneoB", fields: [organizacionId, servicioBId], references: [organizacionId, id], onDelete: Cascade)
+
+  @@id([servicioAId, servicioBId])
+  @@index([organizacionId])
+  @@index([servicioBId])
 }
 
 model Skill {

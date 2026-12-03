@@ -49,6 +49,23 @@ La sesión queda guardada (60 días, doc 33). La ficha se crea con el primer tur
 
 La ficha decía «No registrar datos de salud» para las observaciones por sede. Las alergias son otra cosa: las pidió Sicurella explícitamente, las declara la propia clienta y van en un campo propio, no en las observaciones.
 
+## PR 3 · Servicios en simultáneo
+
+El motor ya sabía hacerlo: `conAnterior` hace que un ítem empiece junto con el anterior, siempre con otra profesional (doc 29). Recepción lo usaba y el portal lo tenía bloqueado. Este PR lo abre para el portal, pero solo para los pares configurados.
+
+- **Configuración.** Tabla `ServicioSimultaneo` (migración `202612030020_servicios_simultaneos`).
+  - Cada par se guarda una sola vez, sin orden (`servicioAId < servicioBId`, con CHECK).
+  - Se edita en Catálogo › servicio › «A la vez con» (`guardarSimultaneos`, permiso `catalogo:administrar`, auditado).
+  - Recepción puede seguir combinando cualquier servicio, porque decide en el momento.
+- **Backend.** Con canal `ONLINE`, `cargarConsulta` acepta `conAnterior` solo si el par está configurado. Si no, responde «Esos servicios no se pueden reservar a la vez».
+  - `ServicioPublico.simultaneos` lista los servicios combinables que la sede ofrece online.
+  - La disponibilidad pública acepta `aLaVez=<posición>`.
+  - La reserva acepta `conAnterior` en el segundo ítem.
+- **Portal.** Si el servicio tiene pares, «¿Con quién?» ofrece «¿Sumás algo a la vez?».
+  - Al sumar uno, se elige profesional para cada servicio («cualquiera» incluida). La que ya atiende el otro servicio aparece deshabilitada.
+  - Los horarios son los que tienen a las dos libres al mismo tiempo, y la seña suma las dos.
+  - El evento de calendario termina con el servicio más largo.
+
 ## Verificación
 
 - `npm run test:domain` (123) y `npm run test:database` (298). `cuenta-cliente.test.ts` suma estos casos:
@@ -60,3 +77,11 @@ La ficha decía «No registrar datos de salud» para las observaciones por sede.
   - edición y permisos de las alergias;
   - las alergias en «Mis datos».
 - Recorrido en el navegador con base local: validación por código antes del formulario, reserva con preferencias, avisos en la agenda y edición en la ficha.
+- PR 3: `tablero.test.ts` («a la vez») cubre estos casos:
+  - el portal lo rechaza sin el par configurado;
+  - solo el master configura los pares, y el par no tiene orden;
+  - el catálogo y el portal ven el par;
+  - los horarios tienen dos profesionales distintas que empiezan juntas;
+  - el primer servicio no puede ir «a la vez»;
+  - el par se quita desde cualquiera de los dos servicios.
+- En el navegador: par Esmaltado + Belleza de pies configurado desde el catálogo, y reserva online a la vez a las 13:00 con Ana y Bea y seña de $10.400.

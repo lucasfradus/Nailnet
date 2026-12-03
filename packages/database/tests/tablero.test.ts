@@ -6,7 +6,8 @@ import { AccesoDenegado } from "@nailnet/domain";
 import { aUtc } from "@nailnet/domain/agenda";
 import { createDatabase } from "../src/client.ts";
 import { DatosInvalidos } from "../src/access.ts";
-import { crearCategoria, crearTipoRecurso, guardarServicio, guardarServicioSede } from "../src/catalogo.ts";
+import { crearCategoria, crearTipoRecurso, guardarServicio, guardarServicioSede, guardarSimultaneos, listarCatalogo } from "../src/catalogo.ts";
+import { disponibilidadPublica, serviciosPublicos } from "../src/publico.ts";
 import { crearCliente } from "../src/clientes.ts";
 import { actualizarConfiguracionOrganizacion } from "../src/configuracion.ts";
 import { crearProfesional, crearRecurso, guardarHabilidades, guardarHorarioProfesional, guardarHorarioSede, semanaDesdeTextos } from "../src/profesionales.ts";
@@ -202,8 +203,23 @@ test("tablero de recepción (doc 29)", async (t) => {
       await terminarAtencion(db, R, O, otra.reservaId, en("19:20"));
     });
 
-    await t.test("a la vez: el portal no lo ofrece y reprogramar lo conserva", async () => {
-      await assert.rejects(tomarTurno(db, null, O, { sedeId: centro, fecha: FECHA, canal: "ONLINE", items: [{ servicioId: manos }, { servicioId: pies, conAnterior: true }], inicio: en("20:00") }, en("08:00")), /en recepción/);
+    await t.test("a la vez: el portal solo lo ofrece para pares del catálogo y reprogramar lo conserva", async () => {
+      const items = [{ servicioId: manos }, { servicioId: pies, conAnterior: true }];
+      // Sin el par configurado, el portal no puede pedirlo.
+      await assert.rejects(disponibilidadPublica(db, centro, FECHA, items, en("08:00")), /no se pueden reservar a la vez/);
+      // Solo el master configura los pares; el par no tiene orden y uno consigo mismo se ignora.
+      await assert.rejects(guardarSimultaneos(db, R, O, pies, [manos]), AccesoDenegado);
+      await guardarSimultaneos(db, M, O, pies, [manos, pies]);
+      const delCatalogo = async (id: string) => (await listarCatalogo(db, M, O)).categorias.flatMap(c => c.servicios).find(s => s.id === id)?.simultaneos;
+      assert.deepEqual(await delCatalogo(manos), [pies]);
+      assert.deepEqual((await serviciosPublicos(db, centro)).find(s => s.id === manos)?.simultaneos, [pies], "el portal ve el par");
+      // Con el par, los horarios tienen a dos profesionales distintas empezando juntas.
+      const turnos = await disponibilidadPublica(db, centro, FECHA, items, en("08:00"));
+      assert.ok(turnos.length > 0);
+      assert.ok(turnos.every(t => t.items[0]!.inicio === t.items[1]!.inicio && t.items[0]!.profesionalId !== t.items[1]!.profesionalId));
+      await assert.rejects(disponibilidadPublica(db, centro, FECHA, [{ servicioId: manos, conAnterior: true }], en("08:00")), /primer servicio/);
+      await guardarSimultaneos(db, M, O, manos, []);
+      assert.deepEqual(await delCatalogo(pies), [], "se quita desde cualquiera de los dos");
       const turno = await tomarTurno(db, R, O, { sedeId: centro, fecha: FECHA, canal: "RECEPCION", clienteId: lucia, items: [{ servicioId: manos }, { servicioId: pies, conAnterior: true }], inicio: en("20:00") }, en("08:00"));
       assert.equal(new Set(turno.items.map(i => i.profesionalId)).size, 2, "«cualquiera» elige dos profesionales distintas");
       const nueva = await reprogramarReserva(db, R, O, turno.reservaId, { fecha: FECHA, inicio: en("20:30") }, en("08:00"));

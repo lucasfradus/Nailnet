@@ -5,8 +5,17 @@ export type Seleccion = {
   sede?: SedePublica; sedeFija?: boolean; servicio?: ServicioPublico;
   /** `null` es «cualquier profesional» (D16); `undefined`, todavía sin elegir. */
   profesional?: ProfesionalPublico | null;
+  /** Otro servicio a la vez, con otra profesional (pares del catálogo, doc 34). `null`: solo el servicio elegido. */
+  aLaVez?: ALaVez | null;
   fecha?: string; turno?: TurnoPublico;
 };
+export type ALaVez = { servicio: ServicioPublico; profesional: ProfesionalPublico | null };
+
+/** Los servicios a pedir: el elegido y, si hay, el que va a la vez (empieza junto con el primero). */
+export const itemsDe = (servicio: ServicioPublico, profesional: ProfesionalPublico | null, aLaVez: ALaVez | null | undefined) => [
+  { servicioId: servicio.id, profesionalId: profesional?.id ?? null },
+  ...(aLaVez ? [{ servicioId: aLaVez.servicio.id, profesionalId: aLaVez.profesional?.id ?? null, conAnterior: true }] : []),
+];
 export type NombrePaso = "sede" | "servicio" | "profesional" | "horario" | "datos";
 export const ORDEN: NombrePaso[] = ["sede", "servicio", "profesional", "horario", "datos"];
 export const NOMBRES: Record<NombrePaso, string> = { sede: "Sede", servicio: "Servicio", profesional: "Profesional", horario: "Día y horario", datos: "Tus datos" };

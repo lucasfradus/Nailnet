@@ -54,8 +54,9 @@ export async function listarCatalogo(db: Database, actorId: string, organizacion
     db.tipoRecurso.findMany({ where: { organizacionId }, orderBy: { nombre: "asc" }, include: { requisitos: { select: { servicioId: true, cantidad: true } }, _count: { select: { recursos: true } } } }),
     db.consentimientoVersion.findMany({ where: { organizacionId, tipo: "PRACTICA" }, distinct: ["clave"], select: { clave: true, titulo: true }, orderBy: [{ clave: "asc" }, { version: "desc" }] }),
   ]);
+  const pares = await paresSimultaneos(db, organizacionId);
   return {
-    categorias: categorias.map(c => ({ ...c, servicios: c.servicios.map(s => ({ ...s, sena: senaDe(s.senaTipo, s.senaValor), senaValor: undefined, senaTipo: undefined })) })),
+    categorias: categorias.map(c => ({ ...c, servicios: c.servicios.map(s => ({ ...s, sena: senaDe(s.senaTipo, s.senaValor), senaValor: undefined, senaTipo: undefined, simultaneos: [...(pares.get(s.id) ?? [])] })) })),
     skills, tiposRecurso, consentimientos: claves,
   };
 }
@@ -183,6 +184,32 @@ export async function guardarServicio(db: Database, actorId: string, organizacio
     if (e instanceof Prisma.PrismaClientKnownRequestError && e.code === "P2003") throw new AccesoDenegado();
     unico(e, "Ya existe un servicio con ese nombre");
   }
+}
+
+/**
+ * Servicios en simultáneo (reunión con Sicurella, 2026-12-02): con qué otros servicios se puede hacer este
+ * a la vez (dos profesionales sobre la misma clienta). Reemplaza todos los pares del servicio. El par no
+ * tiene orden: se guarda con el menor id primero.
+ */
+export async function guardarSimultaneos(db: Database, actorId: string, organizacionId: string, servicioId: string, otros: string[]) {
+  const ids = [...new Set(otros)].filter(id => id !== servicioId);
+  exigirIds(servicioId, ...ids);
+  await db.$transaction(async tx => {
+    await exigirOrganizacional(tx, actorId, organizacionId, "catalogo:administrar");
+    if (await tx.servicio.count({ where: { organizacionId, id: { in: [servicioId, ...ids] } } }) !== ids.length + 1) throw new AccesoDenegado();
+    await tx.servicioSimultaneo.deleteMany({ where: { organizacionId, OR: [{ servicioAId: servicioId }, { servicioBId: servicioId }] } });
+    await tx.servicioSimultaneo.createMany({ data: ids.map(id => (id < servicioId ? { organizacionId, servicioAId: id, servicioBId: servicioId } : { organizacionId, servicioAId: servicioId, servicioBId: id })) });
+    await auditar(tx, organizacionId, actorId, "catalogo.servicio.simultaneos", "Servicio", servicioId, { con: ids });
+  });
+}
+
+/** Pares de servicios simultáneos de la organización, como mapa servicio → servicios con los que combina. */
+export async function paresSimultaneos(db: Database | Tx, organizacionId: string): Promise<Map<string, Set<string>>> {
+  const pares = await db.servicioSimultaneo.findMany({ where: { organizacionId }, select: { servicioAId: true, servicioBId: true } });
+  const mapa = new Map<string, Set<string>>();
+  const sumar = (a: string, b: string) => { if (!mapa.has(a)) mapa.set(a, new Set()); mapa.get(a)!.add(b); };
+  for (const p of pares) { sumar(p.servicioAId, p.servicioBId); sumar(p.servicioBId, p.servicioAId); }
+  return mapa;
 }
 
 /** Reemplaza (o quita, con null) la imagen del servicio. Se procesa antes de abrir la transacción. */

@@ -6,7 +6,7 @@ import type { Database } from "./client.ts";
 import type { Prisma } from "../generated/client/client.ts";
 import { DatosInvalidos, exigirIds, sedesConPermiso } from "./access.ts";
 import { configuracionEfectiva } from "./configuracion.ts";
-import { paresSimultaneos } from "./catalogo.ts";
+import { paresSimultaneos } from "./simultaneos.ts";
 
 type Db = Database | Prisma.TransactionClient;
 export type Canal = "ONLINE" | "RECEPCION";

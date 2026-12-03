@@ -4,8 +4,9 @@ import { notFound } from "next/navigation";
 import { AccesoDenegado } from "@nailnet/domain";
 import { PARAMETROS, type Parametro } from "@nailnet/domain/configuracion";
 import { ESQUEMAS } from "@nailnet/domain/secretos";
+import { formatearCuit } from "@nailnet/domain/fiscal";
 import { listarSedes } from "@nailnet/database/access";
-import { listarCredenciales, obtenerConfiguracion } from "@nailnet/database/configuracion";
+import { configuracionFiscal, listarCredenciales, obtenerConfiguracion } from "@nailnet/database/configuracion";
 import { ambientePagos } from "@nailnet/database/pagos";
 import { aHora } from "@nailnet/domain/agenda";
 import { listarCatalogo } from "@nailnet/database/catalogo";
@@ -18,7 +19,7 @@ import { db } from "@/lib/db";
 import { requerirOrganizacion } from "@/lib/contexto";
 import { aplicacionMercadoPago } from "@/lib/mercadopago";
 import { urlPortal } from "@/lib/publico";
-import { accionActualizarSede, accionConectarMercadoPago, accionConfiguracionOrganizacion, accionConfiguracionSede, accionCrearExcepcion, accionCrearRecurso, accionEliminarCredencial, accionEliminarExcepcion, accionEstadoRecurso, accionEstadoSede, accionGuardarCredencial, accionHorarioSede, accionSenaRecepcion, accionSlugSede, accionCancelacionOnline } from "../../acciones";
+import { accionActualizarSede, accionConectarMercadoPago, accionConfiguracionOrganizacion, accionConfiguracionSede, accionCrearExcepcion, accionCrearRecurso, accionEliminarCredencial, accionEliminarExcepcion, accionEliminarFiscal, accionEstadoRecurso, accionEstadoSede, accionGuardarCredencial, accionGuardarFiscal, accionHorarioSede, accionSenaRecepcion, accionSlugSede, accionCancelacionOnline } from "../../acciones";
 
 export const metadata: Metadata = { title: "Configuración de sede · Sicurella" };
 const AMBIENTES = { PRUEBA: "Prueba", PRODUCCION: "Producción" } as const;
@@ -81,6 +82,7 @@ export default async function ConfiguracionSede({ params, searchParams }: { para
   const tiposRecurso = seccion === "recursos" && cal?.editable ? (await listarCatalogo(db(), actorId, organizacion.id)).tiposRecurso : [];
   const credenciales = config.puedeCredenciales ? await listarCredenciales(db(), actorId, organizacion.id, sedeId) : [];
   const cuentaMp = credenciales.find(c => c.proveedor === "MERCADO_PAGO" && c.ambiente === ambienteMp);
+  const fiscal = seccion === "cobros" ? await configuracionFiscal(db(), actorId, organizacion.id, sedeId) : null;
   const medios = seccion === "medios" ? await listarMediosPago(db(), actorId, organizacion.id, sedeId) : null;
   const sinDefinir = (Object.keys(PARAMETROS) as Parametro[]).filter(p => config.efectiva[p].origen === "SIN_DEFINIR");
   const conHorario = !!cal && Object.values(cal.semana).some(r => r?.length);
@@ -298,6 +300,33 @@ export default async function ConfiguracionSede({ params, searchParams }: { para
           </div>;
         })}</div>
       </article>
+
+      {fiscal && <article>
+        <h2>Datos fiscales</h2>
+        <p className="ayuda">CUIT emisor y punto de venta con los que factura la sede (D8). Varias sedes pueden compartir CUIT, cada una con su propio punto de venta.</p>
+        <div className="tabla">{(Object.keys(AMBIENTES) as (keyof typeof AMBIENTES)[]).map(ambiente => {
+          const actual = fiscal.porAmbiente[ambiente];
+          return <div key={ambiente} className="fila">
+            <div className="fila-cabecera"><h2>{AMBIENTES[ambiente]}</h2>
+              <span className={`tag${actual ? " estado-confirmada" : ""}`}>{actual ? `PV ${String(actual.puntoVenta).padStart(5, "0")}` : "Sin configurar"}</span></div>
+            {actual && <p>{actual.razonSocial} · CUIT {formatearCuit(actual.cuit)} · punto de venta {actual.puntoVenta}</p>}
+            {fiscal.puedeEditar && <>
+              <details><summary>{actual ? "Cambiar" : "Configurar"}</summary>
+                <Formulario accion={accionGuardarFiscal} boton="Guardar datos fiscales" className="en-linea">
+                  <input type="hidden" name="sedeId" value={sede.id} /><input type="hidden" name="ambiente" value={ambiente} />
+                  <label className="campo">CUIT<input name="cuit" defaultValue={actual ? formatearCuit(actual.cuit) : ""} required inputMode="numeric" placeholder="30-12345678-9" list={`emisores-${ambiente}`} autoComplete="off" /></label>
+                  <label className="campo">Razón social<input name="razonSocial" defaultValue={actual?.razonSocial ?? ""} maxLength={200} placeholder="La registrada, si el CUIT ya existe" /></label>
+                  <label className="campo">Punto de venta<input name="puntoVenta" type="number" min={1} max={99999} required defaultValue={actual?.puntoVenta ?? ""} /></label>
+                  <datalist id={`emisores-${ambiente}`}>{fiscal.emisores.map(e => <option key={e.cuit} value={formatearCuit(e.cuit)}>{e.razonSocial}</option>)}</datalist>
+                </Formulario>
+              </details>
+              {actual && <Formulario accion={accionEliminarFiscal} boton="Quitar" className="en-linea" secundario confirmar={`¿Quitar los datos fiscales de ${AMBIENTES[ambiente].toLowerCase()}? La sede no podrá facturar en ese ambiente.`}>
+                <input type="hidden" name="sedeId" value={sede.id} /><input type="hidden" name="ambiente" value={ambiente} />
+              </Formulario>}
+            </>}
+          </div>;
+        })}</div>
+      </article>}
     </div>}
   </section>;
 }

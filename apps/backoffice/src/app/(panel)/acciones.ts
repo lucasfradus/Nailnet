@@ -8,7 +8,7 @@ import { cambiarEstadoUsuario, cambiarRol, crearUsuario, editarUsuario, emitirIn
 import { llaveroEntorno } from "@nailnet/database/configuracion";
 import type { Llavero } from "@nailnet/domain/secretos";
 import { recuperacionPorEmail } from "@/lib/emails";
-import { actualizarConfiguracionOrganizacion, actualizarConfiguracionSede, configurarCancelacionOnline, configurarSenaRecepcion, eliminarCredencial, exigirGestionCredenciales, guardarCredencial } from "@nailnet/database/configuracion";
+import { actualizarConfiguracionOrganizacion, actualizarConfiguracionSede, configurarCancelacionOnline, configurarSenaRecepcion, eliminarConfiguracionFiscal, eliminarCredencial, exigirGestionCredenciales, guardarConfiguracionFiscal, guardarCredencial } from "@nailnet/database/configuracion";
 import { ambientePagos } from "@nailnet/database/pagos";
 import { crearMedioPago, guardarMediosPago } from "@nailnet/database/medios-pago";
 import { CifradoNoConfigurado } from "@nailnet/domain/secretos";
@@ -180,6 +180,17 @@ export async function accionGuardarCredencial(_: Estado, form: FormData) {
 export async function accionEliminarCredencial(_: Estado, form: FormData) {
   const sedeId = texto(form, "sedeId");
   return ejecutar(`/sedes/${sedeId}`, (actor, org) => eliminarCredencial(db(), actor, org, sedeId, texto(form, "proveedor"), texto(form, "ambiente")), "Credencial eliminada");
+}
+// Identidad fiscal de la sede (D8): CUIT emisor y punto de venta por ambiente.
+export async function accionGuardarFiscal(_: Estado, form: FormData) {
+  const sedeId = texto(form, "sedeId");
+  return ejecutar(`/sedes/${sedeId}`, (actor, org) => guardarConfiguracionFiscal(db(), actor, org, sedeId, texto(form, "ambiente"), {
+    cuit: texto(form, "cuit"), razonSocial: texto(form, "razonSocial"), puntoVenta: entero(form, "puntoVenta"),
+  }), "Datos fiscales guardados");
+}
+export async function accionEliminarFiscal(_: Estado, form: FormData) {
+  const sedeId = texto(form, "sedeId");
+  return ejecutar(`/sedes/${sedeId}`, (actor, org) => eliminarConfiguracionFiscal(db(), actor, org, sedeId, texto(form, "ambiente")), "Datos fiscales quitados");
 }
 /**
  * Lleva a Mercado Pago para que la sede autorice su cuenta; vuelve por /api/mercadopago/callback.

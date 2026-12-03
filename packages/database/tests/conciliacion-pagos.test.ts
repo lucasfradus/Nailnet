@@ -60,7 +60,7 @@ test("conciliación de pagos de Mercado Pago (doc 23)", async (t) => {
     const { compra, checkout } = await comprar();
 
     await t.test("sin búsqueda en la pasarela no concilia", async () => {
-      const { buscarPagos: _, ...sinBuscar } = pasarela;
+      const sinBuscar: PasarelaMercadoPago = { crearPreferencia: pasarela.crearPreferencia, obtenerPago: pasarela.obtenerPago };
       assert.deepEqual(await conciliarPagos(db, sinBuscar, mas(10), llavero), { revisados: 0, encolados: 0, fallas: 0, sedesSinCuenta: 0 });
     });
 

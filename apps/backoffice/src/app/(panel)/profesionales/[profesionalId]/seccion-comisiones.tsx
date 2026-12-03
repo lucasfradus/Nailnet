@@ -10,9 +10,14 @@ type Reglas = Awaited<ReturnType<typeof obtenerReglasComision>>;
  * L01 (doc 33). En qué servicios va a comisión la profesional y con qué porcentaje, y el usuario con el que
  * entra a ver «Mis comisiones». Una regla por categoría cubre todos sus servicios; la de un servicio la pisa.
  */
-export function SeccionComisiones({ r }: { r: Reglas }) {
+export function SeccionComisiones({ r, soloAcceso = false }: { r: Reglas; /** Las reglas se editan en la tabla de servicios (doc 34). */ soloAcceso?: boolean }) {
   const p = r.profesional.id;
   const tieneRegla = new Set(r.reglas.map(x => x.servicioId ?? x.categoriaId));
+  if (soloAcceso) return <>
+    <div className="fila-cabecera"><h2 className="subtitulo" id="comisiones">Comisiones</h2><Link href={`/comisiones/${p}`}>Ver sus comisiones →</Link></div>
+    <p className="ayuda">{r.reglas.length ? "Los porcentajes se editan arriba, en la tabla de servicios." : "No va a comisión en ningún servicio: cargá el % en la tabla de servicios."}</p>
+    <AccesoComisiones r={r} />
+  </>;
   return <>
     <div className="fila-cabecera"><h2 className="subtitulo" id="comisiones">Comisiones</h2><Link href={`/comisiones/${p}`}>Ver sus comisiones →</Link></div>
     <p className="ayuda">Cobra el porcentaje sobre el precio en efectivo de cada servicio que hace. Una regla para una categoría vale para todos sus servicios; la de un servicio pisa a la de su categoría. Sin regla, ese servicio no va a comisión. Un cambio rige para las ventas que se registren desde ahora.</p>
@@ -46,6 +51,14 @@ export function SeccionComisiones({ r }: { r: Reglas }) {
       <label className="campo-porcentaje"><input name="porcentaje" inputMode="decimal" defaultValue={porcentajeEditable(PORCENTAJE_POR_DEFECTO)} required pattern="\d{1,3}([.,]\d{1,2})?" aria-label="Porcentaje" />%</label>
     </Formulario>}
 
+    <AccesoComisiones r={r} />
+  </>;
+}
+
+/** El usuario con el que la profesional entra a ver «Mis comisiones» (solo la administración). */
+function AccesoComisiones({ r }: { r: Reglas }) {
+  const p = r.profesional.id;
+  return <>
     {r.editable && <>
       <h3 className="reporte-titulo">Acceso a «Mis comisiones»</h3>
       {r.usuario ? <div className="tabla"><article className="fila fila-cabecera">

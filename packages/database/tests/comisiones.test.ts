@@ -8,7 +8,7 @@ import { createDatabase } from "../src/client.ts";
 import { DatosInvalidos } from "../src/access.ts";
 import { crearCategoria, guardarServicio, guardarServicioSede } from "../src/catalogo.ts";
 import { actualizarConfiguracionOrganizacion } from "../src/configuracion.ts";
-import { comisionesProfesional, desvincularUsuarioProfesional, eliminarReglaComision, guardarReglaComision, obtenerReglasComision, resumenComisionesSede, vincularUsuarioProfesional } from "../src/comisiones.ts";
+import { comisionesProfesional, desvincularUsuarioProfesional, eliminarReglaComision, guardarReglaComision, obtenerReglasComision, reemplazarReglasComision, resumenComisionesSede, vincularUsuarioProfesional } from "../src/comisiones.ts";
 import { guardarMediosPago, listarMediosPago } from "../src/medios-pago.ts";
 import { crearProfesional, guardarHabilidades, guardarHorarioProfesional, guardarHorarioSede, semanaDesdeTextos } from "../src/profesionales.ts";
 import { marcarAtendida, tomarTurno } from "../src/reservas.ts";
@@ -67,6 +67,22 @@ test("comisiones de las profesionales (L01, doc 33)", async (t) => {
       const reglas = await obtenerReglasComision(db, ADM, O, ana);
       assert.deepEqual(reglas.reglas.map(x => [x.nombre, x.tipo, x.porcentaje]), [["Nails", "categoria", 3000n], ["Kapping", "servicio", 4000n]]);
       assert.equal(reglas.editable, true);
+    });
+
+    await t.test("reemplazar todas las reglas de una vez (tabla por categoría, doc 34)", async () => {
+      const resumen = async () => (await obtenerReglasComision(db, ADM, O, ana)).reglas.map(x => [x.nombre, x.porcentaje]);
+      await reemplazarReglasComision(db, ADM, O, ana, [{ objetivo: `categoria:${nails}`, porcentaje: "25" }, { objetivo: `servicio:${semi}`, porcentaje: "35,5" }]);
+      assert.deepEqual(await resumen(), [["Nails", 2500n], ["Semi", 3550n]], "la de Kapping se fue: no vino en la tabla");
+      // Todo o nada: un error no deja reglas a medias.
+      await assert.rejects(reemplazarReglasComision(db, ADM, O, ana, [{ objetivo: `servicio:${semi}`, porcentaje: "30" }, { objetivo: `servicio:${semi}`, porcentaje: "40" }]), /repetida/);
+      await assert.rejects(reemplazarReglasComision(db, ADM, O, ana, [{ objetivo: `servicio:${kapping}`, porcentaje: "150" }]), DatosInvalidos);
+      await assert.rejects(reemplazarReglasComision(db, ADM, O, ana, [{ objetivo: `servicio:${randomUUID()}`, porcentaje: "30" }]), AccesoDenegado);
+      await assert.rejects(reemplazarReglasComision(db, R, O, ana, []), AccesoDenegado, "recepción no configura comisiones");
+      assert.deepEqual(await resumen(), [["Nails", 2500n], ["Semi", 3550n]]);
+      await reemplazarReglasComision(db, ADM, O, ana, []);
+      assert.deepEqual(await resumen(), [], "sin % no va a comisión");
+      // Las de antes, para los casos que siguen.
+      await reemplazarReglasComision(db, ADM, O, ana, [{ objetivo: `categoria:${nails}`, porcentaje: "30" }, { objetivo: `servicio:${kapping}`, porcentaje: "40" }]);
     });
 
     let cobrada = "", pendiente = "";

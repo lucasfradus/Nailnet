@@ -20,6 +20,7 @@ import { guardarCategoria, guardarSkill, guardarTipoRecurso, guardarImagenServic
 import { aMinutos, aUtc, validarFecha } from "@nailnet/domain/agenda";
 import { actualizarProfesional, guardarFotoProfesional, cambiarEstadoRecurso, crearBloqueo, crearExcepcion, crearProfesional, crearRecurso, eliminarBloqueo, eliminarExcepcion, guardarHabilidades, guardarHorarioProfesional, guardarHorarioSede, semanaDesdeTextos, vincularSede } from "@nailnet/database/profesionales";
 import { ConfiguracionIncompleta } from "@nailnet/database/disponibilidad";
+import { reemplazarReglasComision } from "@nailnet/database/comisiones";
 import { TurnoNoDisponible, cancelarReserva, marcarAtendida, marcarAusente, reprogramarReserva, tomarTurno } from "@nailnet/database/reservas";
 import { db } from "@/lib/db";
 import { urlBackoffice } from "@/lib/red";
@@ -356,9 +357,20 @@ export async function accionVincularSedeProfesional(_: Estado, form: FormData) {
   const id = texto(form, "profesionalId");
   return ejecutar(`/profesionales/${id}`, (actor, org) => vincularSede(db(), actor, org, id, texto(form, "sedeId"), texto(form, "activo") !== "false"), "Sede actualizada");
 }
+/**
+ * Habilidades, servicios y (si quien guarda configura comisiones) los % de la tabla por categoría
+ * (reunión con Sicurella, 2026-12-02). Un % vacío no crea regla: quitarlo quita la comisión.
+ */
 export async function accionHabilidades(_: Estado, form: FormData) {
   const id = texto(form, "profesionalId");
-  return ejecutar(`/profesionales/${id}`, (actor, org) => guardarHabilidades(db(), actor, org, id, { skillIds: form.getAll("skillId").map(String), servicioIds: form.getAll("servicioId").map(String) }), "Habilidades guardadas");
+  return ejecutar(`/profesionales/${id}`, async (actor, org) => {
+    await guardarHabilidades(db(), actor, org, id, { skillIds: form.getAll("skillId").map(String), servicioIds: form.getAll("servicioId").map(String) });
+    if (texto(form, "conComisiones") === "1") {
+      const reglas = [...form.entries()].flatMap(([k, v]) => (k.startsWith("pct:") && typeof v === "string" && v.trim() ? [{ objetivo: k.slice(4), porcentaje: v.trim() }] : []));
+      await reemplazarReglasComision(db(), actor, org, id, reglas);
+      revalidatePath("/comisiones", "layout");
+    }
+  }, "Guardado");
 }
 export async function accionHorarioProfesional(_: Estado, form: FormData) {
   const id = texto(form, "profesionalId");

@@ -533,6 +533,14 @@ button.quitar:hover{background:var(--fondo-error);color:var(--texto-error)}
 .comanda-linea.bonificada .comanda-precio strong{color:#5925DC}
 .bonif-detalle{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:8px;padding:8px 10px;border-radius:var(--radius-md);background:#F4F3FF;border:1px solid #D9D6FE}
 .bonif-detalle input{flex:1 1 260px}.bonif-detalle select{flex:0 1 240px}
+/* Servicios y comisiones de la profesional, por categoría (doc 34) */
+.tabla-servicios{display:grid;gap:10px;margin:8px 0}
+/* El fieldset general es flex con wrap: acá va un servicio por línea. */
+.tabla-categoria{display:block;border:1px solid var(--gris-200);border-radius:var(--radius-md);padding:4px 12px 8px;margin:0}
+.tabla-categoria-cabecera{display:flex;align-items:center;gap:16px;width:100%;padding:6px 4px}
+.tabla-categoria-cabecera .tabla-pct{margin-left:auto;font-size:13px;display:flex;align-items:center;gap:6px}
+.tabla-servicio{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:4px 0 4px 26px;border-top:1px solid var(--gris-100)}
+.tabla-servicios .campo-porcentaje input{width:64px}
 .producto-linea{display:grid;grid-template-columns:minmax(220px,1fr) 110px auto;gap:10px;align-items:center}
 /* En el cobro la columna del servicio es angosta: la lista del buscador se abre más ancha que el campo. */
 .cobro-rapido .buscador{position:relative}

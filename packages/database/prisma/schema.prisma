@@ -213,6 +213,7 @@ model Sede {
   movimientosCaja         MovimientoCaja[]
   presencias              PresenciaProfesional[]
   esperas                 EsperaRecepcion[]
+  giftCards               GiftCard[]
 
   @@unique([organizacionId, id])
   @@unique([organizacionId, slug])
@@ -534,6 +535,7 @@ model Servicio {
   profesionales        ProfesionalServicio[]
   reservaItems         ReservaItem[]
   ventaItems           VentaItem[]
+  giftCardItems        GiftCardItem[]
   reglasComision       ReglaComision[]
   simultaneosA         ServicioSimultaneo[]       @relation("SimultaneoA")
   simultaneosB         ServicioSimultaneo[]       @relation("SimultaneoB")
@@ -1505,6 +1507,55 @@ enum EstadoVenta {
 enum TipoItemVenta {
   SERVICIO
   PRODUCTO
+  // Venta de una gift card (doc 35): un ítem por tarjeta, con el precio de sus servicios.
+  GIFT_CARD
+}
+
+/// Gift card (reunión con Sicurella, 2026-12-02; doc 35). Regala uno o varios servicios de una sede, que se
+/// canjean de a uno en distintas visitas. El código es al portador: lo canjea quien lo tenga, solo en esta sede
+/// y antes de `venceEn`. Nace con la venta que la cobró; anularla (sin canjes) la anula.
+model GiftCard {
+  id                 String         @id @default(uuid()) @db.Uuid
+  organizacionId     String         @db.Uuid
+  sedeId             String         @db.Uuid
+  /// Código al portador (SIC-XXXX-XXXX), único en la organización.
+  codigo             String
+  ventaId            String         @db.Uuid
+  compradorNombre    String
+  destinatarioNombre String?
+  destinatarioEmail  String?
+  mensaje            String?
+  emitidaEn          DateTime       @default(now())
+  venceEn            DateTime
+  anuladaEn          DateTime?
+  sede               Sede           @relation(fields: [organizacionId, sedeId], references: [organizacionId, id], onDelete: Restrict)
+  venta              Venta          @relation(fields: [organizacionId, ventaId], references: [organizacionId, id], onDelete: Restrict)
+  items              GiftCardItem[]
+
+  @@unique([organizacionId, id])
+  @@unique([organizacionId, codigo])
+  @@unique([organizacionId, ventaId])
+  @@index([sedeId, emitidaEn])
+}
+
+/// Un servicio de la gift card. Se canjea una vez: `canjeadoEn` y `ventaItemId` (la línea del cobro que lo usó)
+/// van juntos (CHECK en la migración). Anular ese cobro lo libera.
+model GiftCardItem {
+  id             String     @id @default(uuid()) @db.Uuid
+  organizacionId String     @db.Uuid
+  giftCardId     String     @db.Uuid
+  posicion       Int
+  servicioId     String     @db.Uuid
+  /// Nombre y precio del servicio al venderla: lo que se pagó. Al canjear no se cobra diferencia.
+  servicioNombre String
+  precio         Decimal    @db.Decimal(12, 2)
+  canjeadoEn     DateTime?
+  ventaItemId    String?    @unique @db.Uuid
+  giftCard       GiftCard   @relation(fields: [organizacionId, giftCardId], references: [organizacionId, id], onDelete: Restrict)
+  servicio       Servicio   @relation(fields: [organizacionId, servicioId], references: [organizacionId, id], onDelete: Restrict)
+  ventaItem      VentaItem? @relation(fields: [ventaItemId], references: [id], onDelete: Restrict)
+
+  @@unique([giftCardId, posicion])
 }
 
 enum TipoCobro {
@@ -1563,6 +1614,7 @@ model Venta {
   items             VentaItem[]
   cobros            CobroVenta[]
   movimientosStock  MovimientoStock[]
+  giftCard          GiftCard?
   medioPrecio       MedioPagoSede?    @relation(fields: [organizacionId, sedeId, medioPrecioId], references: [organizacionId, sedeId, id], onDelete: Restrict)
 
   @@unique([organizacionId, id])
@@ -1604,6 +1656,8 @@ model VentaItem {
   bonificado            Boolean      @default(false)
   motivoBonificacion    String?
   bonificaProfesionalId String?      @db.Uuid
+  // Servicio canjeado con gift card (doc 35): se cobra 0 a la clienta, pero la profesional cobra su comisión.
+  canjeGiftCard  GiftCardItem?
   venta          Venta         @relation(fields: [organizacionId, ventaId], references: [organizacionId, id], onDelete: Restrict)
   reservaItem    ReservaItem?  @relation(fields: [organizacionId, reservaItemId], references: [organizacionId, id], onDelete: Restrict)
   servicio       Servicio?     @relation(fields: [organizacionId, servicioId], references: [organizacionId, id], onDelete: Restrict)

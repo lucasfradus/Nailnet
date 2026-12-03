@@ -10,7 +10,7 @@ import { db } from "@/lib/db";
 import { requerirOrganizacion } from "@/lib/contexto";
 import { accionAtendida } from "../../acciones";
 import { cantidad } from "../../stock/formato";
-import { accionAsignarFicha, accionCrearFichaTurno, accionRegistrarVenta } from "../acciones";
+import { accionAsignarFicha, accionBuscarGiftCard, accionCrearFichaTurno, accionRegistrarVenta } from "../acciones";
 import { FILAS_PRODUCTO, FILAS_SERVICIO, PestanasVentas, pesos } from "../comun";
 import { CobroRapido } from "./cobro-rapido";
 
@@ -95,6 +95,6 @@ export default async function NuevaVenta({ searchParams }: { searchParams: Promi
         productos={datos.productos.map(p => ({ id: p.id, nombre: p.nombre, precio: p.precio, stock: cantidad(p.stock, p.unidad) }))}
         medios={datos.medios.map(m => ({ id: m.id, nombre: m.nombre, tipo: m.tipo, ajuste: m.ajuste.toString() }))}
         redondeo={datos.redondeo} anticipo={turno?.anticipo ?? "0.00"} cajaAbierta={datos.cajaAbierta}
-        maxServicios={FILAS_SERVICIO} maxProductos={FILAS_PRODUCTO} />}
+        maxServicios={FILAS_SERVICIO} maxProductos={FILAS_PRODUCTO} buscarGiftCard={turno ? accionBuscarGiftCard : undefined} />}
   </section>;
 }

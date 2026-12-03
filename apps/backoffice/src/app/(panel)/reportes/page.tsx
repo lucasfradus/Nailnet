@@ -89,7 +89,7 @@ export default async function Reportes({ searchParams }: { searchParams: Promise
     </div> : <div className="resumen indicadores">
       <Dato titulo="Vendido" valor={formatoPesos(r.ventas.total)} detalle={`${r.ventas.cantidad} ventas · ${r.ventas.pendientes} con saldo pendiente`} />
       <Dato titulo="Ticket promedio" valor={r.ventas.ticketPromedio === null ? "—" : formatoPesos(r.ventas.ticketPromedio)} detalle={`Sobre ${r.ventas.completadas} ventas cobradas completas`} />
-      <Dato titulo="Servicios / productos" valor={formatoPesos(r.ventas.servicios)} detalle={`Productos: ${formatoPesos(r.ventas.productos)} · descuentos: ${formatoPesos(r.ventas.descuentos)}`} />
+      <Dato titulo="Servicios / productos" valor={formatoPesos(r.ventas.servicios)} detalle={`Productos: ${formatoPesos(r.ventas.productos)}${r.ventas.giftCards ? ` · gift cards: ${formatoPesos(r.ventas.giftCards)}` : ""} · descuentos: ${formatoPesos(r.ventas.descuentos)}`} />
       <Dato titulo="Anuladas" valor={formatoPesos(r.ventas.anuladas.total)} detalle={`${r.ventas.anuladas.cantidad} ventas`} />
     </div>}
     <Tabla seccion="profesionales" vacio="Sin servicios vendidos en el período." />

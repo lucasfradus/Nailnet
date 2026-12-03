@@ -5,6 +5,7 @@ import { notFound } from "next/navigation";
 import { randomUUID } from "node:crypto";
 import { AccesoDenegado } from "@nailnet/domain";
 import { obtenerVenta } from "@nailnet/database/ventas";
+import { giftCardDeVenta } from "@nailnet/database/gift-cards";
 import { Formulario } from "@/components/formulario";
 import { db } from "@/lib/db";
 import { requerirOrganizacion } from "@/lib/contexto";
@@ -23,6 +24,8 @@ export default async function Venta({ params, searchParams }: { params: Promise<
   const v = await obtenerVenta(db(), sesion.usuario.id, organizacion.id, ventaId).catch(e => { if (e instanceof AccesoDenegado) return null; throw e; });
   if (!v) notFound();
   const sede = sedes.find(s => s.id === v.sedeId);
+  // Doc 35: la gift card que emitió esta venta, para ir a su código.
+  const giftCard = v.items.some(i => i.tipo === "GIFT_CARD") ? await giftCardDeVenta(db(), sesion.usuario.id, organizacion.id, v.id) : null;
   const tz = sede?.timezone ?? "America/Argentina/Buenos_Aires";
 
   return <section className="panel">
@@ -33,8 +36,10 @@ export default async function Venta({ params, searchParams }: { params: Promise<
 
     <div className="tabla">
       {v.items.map((i, n) => <article key={n} className="fila fila-cabecera">
-        <span>{i.descripcion}{i.tipo === "PRODUCTO" && i.unidad ? ` × ${cantidad(i.cantidad, i.unidad)} a ${pesos(i.precioUnitario)}` : ""}{!i.bonificacion && i.precioLista && i.precioLista !== i.precioUnitario ? ` (lista ${pesos(i.precioLista)}${i.precioMedio && i.precioMedio !== i.precioUnitario ? `, con ${v.precioAplicado?.nombre ?? "el medio"} ${pesos(i.precioMedio)}: precio editado` : ""})` : ""}
-          {i.bonificacion && <> <span className="tag bonificado">Bonificado</span> <small className="ayuda">{i.bonificacion.motivo}{i.bonificacion.trabajoDe ? ` · trabajo de ${i.bonificacion.trabajoDe}` : ""}</small></>}</span>
+        <span>{i.descripcion}{i.tipo === "PRODUCTO" && i.unidad ? ` × ${cantidad(i.cantidad, i.unidad)} a ${pesos(i.precioUnitario)}` : ""}{!i.bonificacion && !i.giftCard && i.precioLista && i.precioLista !== i.precioUnitario ? ` (lista ${pesos(i.precioLista)}${i.precioMedio && i.precioMedio !== i.precioUnitario ? `, con ${v.precioAplicado?.nombre ?? "el medio"} ${pesos(i.precioMedio)}: precio editado` : ""})` : ""}
+          {i.bonificacion && <> <span className="tag bonificado">Bonificado</span> <small className="ayuda">{i.bonificacion.motivo}{i.bonificacion.trabajoDe ? ` · trabajo de ${i.bonificacion.trabajoDe}` : ""}</small></>}
+          {i.giftCard && <> <span className="tag bonificado">Gift card</span> <small className="ayuda">Canjeado con <Link href={`/ventas/gift-cards/${i.giftCard.id}`}>{i.giftCard.codigo}</Link>: no se le cobra</small></>}
+          {i.tipo === "GIFT_CARD" && giftCard && <> <small className="ayuda"><Link href={`/ventas/gift-cards/${giftCard.id}`}>{giftCard.codigo}</Link></small></>}</span>
         <span className="tag">{pesos(i.subtotal)}</span>
       </article>)}
     </div>

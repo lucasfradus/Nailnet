@@ -18,6 +18,8 @@ import { conReintento } from "./reservas.ts";
 import { egresarPorVenta, reponerPorAnulacionVenta, type ItemCantidad } from "./stock.ts";
 import { mediosHabilitados, redondeoSede } from "./medios-pago.ts";
 import { congelarComisiones } from "./comisiones.ts";
+import { emitirGiftCard } from "./gift-cards.ts";
+import { validarGiftCard, type DatosGiftCard, type GiftCardValida } from "@nailnet/domain/gift-cards";
 import { porcentajeDecimal, validarMotivoBonificacion } from "@nailnet/domain/comisiones";
 import { ajusteDecimal, precioDelMedio, totalesConMedio, type LineaPrecio, type Redondeo } from "@nailnet/domain/medios-pago";
 
@@ -109,6 +111,11 @@ export type ServicioComanda = {
    * comisión. Motivo obligatorio; opcional, la profesional que hizo el trabajo que se rehízo.
    */
   bonificado?: boolean; motivoBonificacion?: string | null; bonificaProfesionalId?: string | null;
+  /**
+   * Canje con gift card (doc 35): el servicio de la tarjeta que se usa. Se cobra 0, pero la profesional cobra
+   * su comisión (el local ya cobró al venderla). No se combina con bonificado.
+   */
+  giftCardItemId?: string | null;
 };
 
 export type DatosVenta = {
@@ -126,16 +133,29 @@ export type DatosVenta = {
   cobros: CobroEntrada[];
   /** D22: medio de pago de la sede cuyo precio se aplica (null = lista). Puede no ser el de los cobros. */
   medioPrecio?: string | null;
+  /**
+   * Venta de una gift card (doc 35): sin turno ni productos. Cuesta lo que sus servicios en la sede, con el
+   * precio del medio, y se emite con un código al portador al registrarse la venta.
+   */
+  giftCard?: DatosGiftCard | null;
+  /**
+   * Cobra todo el saldo con este medio, sin que la pantalla calcule el monto (lo calcula el repositorio con el
+   * precio del medio). Reemplaza a `cobros`. Lo usa la venta de gift cards, que se cobra siempre en el acto.
+   */
+  cobroTotal?: { medio: string; referencia?: string | null } | null;
   /** Clave del formulario: un doble envío devuelve la misma venta. */
   claveIdempotencia: string;
 };
 export type VentaRegistrada = { id: string; estado: string; saldo: string; repetida: boolean };
 
 type Linea = LineaVenta & {
-  tipo: "SERVICIO" | "PRODUCTO"; descripcion: string; precioLista: bigint | null; precioMedio: bigint | null;
+  tipo: "SERVICIO" | "PRODUCTO" | "GIFT_CARD"; descripcion: string; precioLista: bigint | null; precioMedio: bigint | null;
   reservaItemId?: string | null; servicioId?: string; profesionalId?: string; productoId?: string;
   bonificacion?: { motivo: string; profesionalId: string | null } | null;
+  giftCardItemId?: string | null;
 };
+/** La gift card que se vende: datos validados y el precio de cada servicio (con el medio) al venderla. */
+type GiftCardAEmitir = GiftCardValida & { items: { servicioId: string; nombre: string; precio: bigint }[] };
 
 /**
  * Arma las líneas de servicio de la comanda. Cada servicio tiene que estar habilitado en la sede y la
@@ -162,6 +182,15 @@ async function lineasDeComanda(tx: Tx, organizacionId: string, sedeId: string, i
   })).map(p => p.id));
   const delTurno = new Map(itemsTurno.map(i => [i.id, i]));
   const usados = new Set<string>();
+  // Canjes con gift card (doc 35): vigente, de esta sede, sin canjear y del mismo servicio. El canje se
+  // confirma después con una escritura condicional: dos cobros simultáneos no usan el mismo servicio.
+  const idsCanje = comanda.flatMap(c => (c.giftCardItemId ? [c.giftCardItemId] : []));
+  if (new Set(idsCanje).size !== idsCanje.length) throw new DatosInvalidos("Un servicio de la gift card aparece dos veces en la comanda");
+  const canjes = new Map((await tx.giftCardItem.findMany({
+    where: { organizacionId, id: { in: idsCanje } },
+    select: { id: true, servicioId: true, servicioNombre: true, canjeadoEn: true, giftCard: { select: { sedeId: true, codigo: true, anuladaEn: true, venceEn: true, venta: { select: { estado: true } } } } },
+  })).map(i => [i.id, i]));
+  const ahora = new Date();
   return comanda.map(c => {
     const s = servicio.get(c.servicioId), p = profesional.get(c.profesionalId);
     // Un ID de otra organización es, para esta venta, inexistente.
@@ -182,12 +211,26 @@ async function lineasDeComanda(tx: Tx, organizacionId: string, sedeId: string, i
       if (c.bonificaProfesionalId && !originales.has(c.bonificaProfesionalId)) throw new AccesoDenegado();
       bonificacion = { motivo: motivo.motivo, profesionalId: c.bonificaProfesionalId || null };
     }
+    let canje: string | null = null;
+    if (c.giftCardItemId) {
+      const g = canjes.get(c.giftCardItemId);
+      // Un servicio de una tarjeta de otra organización es, para esta venta, inexistente.
+      if (!g) throw new AccesoDenegado();
+      if (bonificacion) throw new DatosInvalidos(`«${s.nombre}»: un servicio bonificado no se canjea con gift card`);
+      if (g.giftCard.sedeId !== sedeId) throw new DatosInvalidos(`La gift card ${g.giftCard.codigo} es de otra sede: solo se canjea donde se compró`);
+      if (g.giftCard.anuladaEn) throw new DatosInvalidos(`La gift card ${g.giftCard.codigo} está anulada`);
+      if (g.giftCard.venceEn <= ahora) throw new DatosInvalidos(`La gift card ${g.giftCard.codigo} está vencida`);
+      if (g.giftCard.venta.estado !== "COMPLETADA") throw new DatosInvalidos(`La gift card ${g.giftCard.codigo} todavía no está cobrada por completo`);
+      if (g.canjeadoEn) throw new DatosInvalidos(`«${g.servicioNombre}» de la gift card ${g.giftCard.codigo} ya se canjeó`);
+      if (g.servicioId !== s.id) throw new DatosInvalidos(`La gift card ${g.giftCard.codigo} no incluye «${s.nombre}»`);
+      canje = g.id;
+    }
     // D22: el precio del medio (fijo del servicio o lista con ajuste); un precio editado es la excepción y
-    // no se ajusta. Un bonificado se cobra 0 pero guarda igual el precio del medio.
+    // no se ajusta. Un bonificado o un canje con gift card se cobran 0 pero guardan igual el precio del medio.
     const medio = conMedio(lista, s.id);
-    const precio = bonificacion ? { precio: 0n } : precioCobrado(c.precio, medio);
+    const precio = bonificacion || canje ? { precio: 0n } : precioCobrado(c.precio, medio);
     if ("error" in precio) throw new DatosInvalidos(`«${s.nombre}»: ${precio.error}`);
-    return { tipo: "SERVICIO" as const, reservaItemId: item?.id ?? null, servicioId: s.id, profesionalId: p.id, cantidad: 1000n, precioLista: lista, precioMedio: medio, precioUnitario: precio.precio, descripcion: `${s.nombre} · ${nombreCompleto(p)}`, bonificacion };
+    return { tipo: "SERVICIO" as const, reservaItemId: item?.id ?? null, servicioId: s.id, profesionalId: p.id, cantidad: 1000n, precioLista: lista, precioMedio: medio, precioUnitario: precio.precio, descripcion: `${s.nombre} · ${nombreCompleto(p)}${canje ? " · gift card" : ""}`, bonificacion, giftCardItemId: canje };
   });
 }
 
@@ -227,7 +270,7 @@ export async function registrarVenta(db: Database, actorId: string, organizacion
 
 /** Validaciones que no necesitan la base: IDs, clave, descuento y cantidades. */
 function validarDatosVenta(datos: DatosVenta) {
-  exigirIds(datos.sedeId, datos.reservaId, datos.medioPrecio, ...datos.productos.map(p => p.productoId), ...(datos.servicios ?? []).flatMap(s => [s.servicioId, s.profesionalId, s.reservaItemId, s.bonificado ? s.bonificaProfesionalId : null]));
+  exigirIds(datos.sedeId, datos.reservaId, datos.medioPrecio, ...datos.productos.map(p => p.productoId), ...(datos.servicios ?? []).flatMap(s => [s.servicioId, s.profesionalId, s.reservaItemId, s.bonificado ? s.bonificaProfesionalId : null, s.giftCardItemId]), ...(datos.giftCard?.servicioIds ?? []));
   if (!claveValida(datos.claveIdempotencia)) throw new DatosInvalidos("El formulario venció: recargá la página e intentá de nuevo");
   const descuento = descuentoDe(datos.descuento);
   if (descuento === null) throw new DatosInvalidos("Descuento inválido: pesos con hasta 2 decimales");
@@ -254,7 +297,7 @@ async function registrarVentaEn(tx: Tx, actorId: string, organizacionId: string,
     precioMedio = { medio, redondeo: await redondeoSede(tx, organizacionId, datos.sedeId) };
   }
   // Precios fijos de los servicios para ese medio en la sede (doc 32, «Precio fijo por servicio»).
-  const fijos = new Map(precioMedio && datos.reservaId ? (await tx.servicioSedePrecioMedio.findMany({
+  const fijos = new Map(precioMedio && (datos.reservaId || datos.giftCard) ? (await tx.servicioSedePrecioMedio.findMany({
     where: { organizacionId, sedeId: datos.sedeId, medioPagoId: precioMedio.medio.id }, select: { servicioId: true, precio: true },
   })).map(f => [f.servicioId, centavos(f.precio)]) : []);
   const conMedio = (lista: bigint | null, servicioId?: string): bigint | null => {
@@ -280,6 +323,29 @@ async function registrarVentaEn(tx: Tx, actorId: string, organizacionId: string,
     lineas.push(...await lineasDeComanda(tx, organizacionId, datos.sedeId, reserva.items, comanda, conMedio));
     anticipo = await anticipoDe(tx, organizacionId, datos.sedeId, datos.reservaId);
   } else if (datos.servicios?.length) throw new DatosInvalidos("Los servicios se cobran desde un turno: usá «Atender ahora» para un cliente sin turno");
+  // Gift card (doc 35): una venta propia, sin turno ni productos, que cuesta lo que sus servicios en la sede.
+  let giftCard: GiftCardAEmitir | null = null;
+  if (datos.giftCard) {
+    if (datos.reservaId || productos.length) throw new DatosInvalidos("La gift card se vende sola, sin turno ni productos");
+    const g = validarGiftCard(datos.giftCard);
+    if ("error" in g) throw new DatosInvalidos(g.error);
+    const encontrados = await tx.servicio.findMany({
+      where: { organizacionId, id: { in: [...new Set(g.datos.servicioIds)] } },
+      select: { id: true, nombre: true, activo: true, sedes: { where: { sedeId: datos.sedeId }, select: { habilitado: true, precio: true } } },
+    });
+    const porId = new Map(encontrados.map(s => [s.id, s]));
+    const items = g.datos.servicioIds.map(id => {
+      const s = porId.get(id);
+      if (!s) throw new AccesoDenegado();
+      const enSede = s.sedes[0];
+      if (!s.activo || !enSede?.habilitado) throw new DatosInvalidos(`«${s.nombre}» no está habilitado en la sede`);
+      if (!enSede.precio) throw new DatosInvalidos(`«${s.nombre}» no tiene precio en la sede: no se puede regalar`);
+      return { servicioId: s.id, nombre: s.nombre, lista: centavos(enSede.precio), precio: conMedio(centavos(enSede.precio), s.id)! };
+    });
+    giftCard = { ...g.datos, items: items.map(i => ({ servicioId: i.servicioId, nombre: i.nombre, precio: i.precio })) };
+    const lista = items.reduce((t, i) => t + i.lista, 0n), conAjuste = items.reduce((t, i) => t + i.precio, 0n);
+    lineas.push({ tipo: "GIFT_CARD", cantidad: 1000n, precioLista: lista, precioMedio: conAjuste, precioUnitario: conAjuste, descripcion: `Gift card · ${items.map(i => i.nombre).join(" + ")}` });
+  }
   if (productos.length) {
     const encontrados = await tx.producto.findMany({
       where: { organizacionId, id: { in: productos.map(p => p.productoId) } },
@@ -300,7 +366,8 @@ async function registrarVentaEn(tx: Tx, actorId: string, organizacionId: string,
   if (!lineas.length) throw new DatosInvalidos("Agregá al menos un producto o cobrá un turno atendido");
   const totales = calcularVenta(lineas, descuento, anticipo?.monto ?? 0n);
   if ("error" in totales) throw new DatosInvalidos(totales.error);
-  const cobros = validarCobros(datos.cobros, totales.aCobrar, await mediosHabilitados(tx, organizacionId, datos.sedeId));
+  const entrada = datos.cobroTotal ? (totales.aCobrar > 0n ? [{ medio: datos.cobroTotal.medio, monto: importe(totales.aCobrar), referencia: datos.cobroTotal.referencia ?? null }] : []) : datos.cobros;
+  const cobros = validarCobros(entrada, totales.aCobrar, await mediosHabilitados(tx, organizacionId, datos.sedeId));
   if ("error" in cobros) throw new DatosInvalidos(cobros.error);
 
   const creada = await tx.venta.create({
@@ -323,6 +390,16 @@ async function registrarVentaEn(tx: Tx, actorId: string, organizacionId: string,
     ...comisionCongelada(congelados.get(posicion)),
     bonificado: !!l.bonificacion, motivoBonificacion: l.bonificacion?.motivo ?? null, bonificaProfesionalId: l.bonificacion?.profesionalId ?? null,
   })) });
+  // Gift cards (doc 35): canjes confirmados con escritura condicional y emisión de la tarjeta vendida.
+  if (lineas.some(l => l.giftCardItemId) || giftCard) {
+    const items = new Map((await tx.ventaItem.findMany({ where: { ventaId: creada.id }, select: { id: true, posicion: true } })).map(i => [i.posicion, i.id]));
+    for (const [posicion, l] of lineas.entries()) {
+      if (!l.giftCardItemId) continue;
+      const usado = await tx.giftCardItem.updateMany({ where: { id: l.giftCardItemId, organizacionId, canjeadoEn: null }, data: { canjeadoEn: new Date(), ventaItemId: items.get(posicion)! } });
+      if (usado.count !== 1) throw new DatosInvalidos("Ese servicio de la gift card se acaba de canjear en otro cobro");
+    }
+    if (giftCard) await emitirGiftCard(tx, organizacionId, datos.sedeId, creada.id, giftCard);
+  }
   // Orden de locks: venta → saldos de stock → caja.
   if (productos.length) await egresarPorVenta(tx, actorId, organizacionId, { sedeId: datos.sedeId, ventaId: creada.id, items: productos.map(p => ({ productoId: p.productoId, cantidad: cantidadTexto(p.cantidad) })) });
   const venta: VentaBloqueada = { id: creada.id, sedeId: datos.sedeId, estado: "PENDIENTE", total: totales.total, anticipo: totales.anticipo, cobrado: 0n };
@@ -405,6 +482,12 @@ async function anularVentaEn(tx: Tx, actorId: string, organizacionId: string, ve
   if (!venta) throw new AccesoDenegado();
   await exigirSedeVenta(tx, actorId, organizacionId, venta.sedeId, "venta:anular");
   if (venta.estado === "ANULADA") throw new DatosInvalidos("La venta ya fue anulada");
+  // Gift cards (doc 35): la tarjeta vendida se anula con su venta, salvo que ya tenga servicios canjeados;
+  // los servicios canjeados en esta venta vuelven a estar disponibles en su tarjeta.
+  const vendida = await tx.giftCard.findFirst({ where: { organizacionId, ventaId }, select: { id: true, codigo: true, items: { where: { canjeadoEn: { not: null } }, select: { id: true } } } });
+  if (vendida?.items.length) throw new DatosInvalidos(`La gift card ${vendida.codigo} ya tiene servicios canjeados: no se puede anular su venta`);
+  if (vendida) await tx.giftCard.update({ where: { id: vendida.id }, data: { anuladaEn: new Date() } });
+  await tx.giftCardItem.updateMany({ where: { organizacionId, ventaItem: { ventaId } }, data: { canjeadoEn: null, ventaItemId: null } });
   // Orden de locks: venta → saldos de stock → caja.
   const repuestos = datos.reponerStock ? await reponerPorAnulacionVenta(tx, actorId, organizacionId, { sedeId: venta.sedeId, ventaId, motivo: `Anulación de venta: ${m.motivo}`.slice(0, 300) }) : 0;
   const cobros = await tx.cobroVenta.findMany({ where: { organizacionId, ventaId, tipo: "COBRO", reverso: null }, orderBy: { createdAt: "asc" }, select: { id: true, medio: true, medioPagoId: true, medioNombre: true, monto: true, movimientoCaja: { select: { id: true } } } });
@@ -449,6 +532,8 @@ export async function cambiarPrecioVenta(db: Database, actorId: string, organiza
       select: { reservaId: true, descuento: true, medioPrecioId: true, items: { orderBy: { posicion: "asc" }, select: { tipo: true, servicioId: true, profesionalId: true, reservaItemId: true, productoId: true, cantidad: true, precioLista: true, precioMedio: true, precioUnitario: true, bonificado: true, motivoBonificacion: true, bonificaProfesionalId: true } } },
     });
     if ((original.medioPrecioId ?? null) === (datos.medioPrecio ?? null)) throw new DatosInvalidos("La venta ya tiene ese precio");
+    // Gift cards (doc 35): volver a registrar emitiría otra tarjeta o perdería el canje.
+    if (original.items.some(i => i.tipo === "GIFT_CARD") || await tx.giftCardItem.count({ where: { organizacionId, ventaItem: { ventaId } } })) throw new DatosInvalidos("Una venta con gift card no cambia de precio: anulala y registrala de nuevo");
     const editado = (i: (typeof original.items)[number]) => {
       const propuesto = i.precioMedio ?? i.precioLista;
       return propuesto === null || !i.precioUnitario.equals(propuesto);
@@ -536,7 +621,7 @@ export async function prepararVenta(db: Database, actorId: string, organizacionI
 
 const incluirVenta = {
   medioPrecio: { select: { nombre: true } },
-  items: { orderBy: { posicion: "asc" as const }, select: { tipo: true, servicioId: true, descripcion: true, cantidad: true, precioLista: true, precioMedio: true, precioUnitario: true, profesionalId: true, subtotal: true, productoId: true, producto: { select: { unidad: true } }, bonificado: true, motivoBonificacion: true, bonificaA: { select: { nombre: true, apellido: true } } } },
+  items: { orderBy: { posicion: "asc" as const }, select: { tipo: true, servicioId: true, descripcion: true, cantidad: true, precioLista: true, precioMedio: true, precioUnitario: true, profesionalId: true, subtotal: true, productoId: true, producto: { select: { unidad: true } }, bonificado: true, motivoBonificacion: true, bonificaA: { select: { nombre: true, apellido: true } }, canjeGiftCard: { select: { giftCard: { select: { id: true, codigo: true } } } } } },
   cobros: { orderBy: { createdAt: "asc" as const }, select: { id: true, tipo: true, medio: true, medioNombre: true, monto: true, referencia: true, motivo: true, revierteId: true, registradoPorId: true, createdAt: true } },
   reserva: { select: { id: true, clienteProvisional: true, cliente: { select: { id: true, nombre: true, apellido: true } } } },
 } satisfies Prisma.VentaInclude;
@@ -553,7 +638,9 @@ function presentar(v: VentaConDetalle, nombre: Map<string, string>) {
     subtotal: v.subtotal.toFixed(2), descuento: v.descuento.toFixed(2), total: v.total.toFixed(2), anticipo: v.anticipo.toFixed(2),
     cobrado: importe(cobrado), saldo: importe(v.estado === "ANULADA" ? 0n : saldoVenta(centavos(v.total), centavos(v.anticipo), cobrado)),
     items: v.items.map(i => ({ tipo: i.tipo, descripcion: i.descripcion, cantidad: cantidadTexto(desdeDecimal(i.cantidad.toFixed(3))), unidad: i.producto?.unidad ?? null, precioLista: i.precioLista?.toFixed(2) ?? null, precioMedio: i.precioMedio?.toFixed(2) ?? null, precioUnitario: i.precioUnitario.toFixed(2), profesionalId: i.profesionalId, subtotal: i.subtotal.toFixed(2),
-      bonificacion: i.bonificado ? { motivo: i.motivoBonificacion ?? "", trabajoDe: i.bonificaA ? nombreCompleto(i.bonificaA) : null } : null })),
+      bonificacion: i.bonificado ? { motivo: i.motivoBonificacion ?? "", trabajoDe: i.bonificaA ? nombreCompleto(i.bonificaA) : null } : null,
+      // Doc 35: servicio canjeado con gift card (se cobró 0) y la tarjeta.
+      giftCard: i.canjeGiftCard?.giftCard ?? null })),
     cobros: v.cobros.map(c => ({ id: c.id, tipo: c.tipo, medio: MEDIO(c.medio), medioNombre: c.medioNombre, monto: c.monto.toFixed(2), referencia: c.referencia, motivo: c.motivo, por: nombre.get(c.registradoPorId) ?? "—", en: c.createdAt, revertido: revertidos.has(c.id) })),
     anulacion: v.estado === "ANULADA" ? { motivo: v.motivoAnulacion!, por: nombre.get(v.anuladaPorId!) ?? "—", en: v.anuladaEn! } : null,
   };

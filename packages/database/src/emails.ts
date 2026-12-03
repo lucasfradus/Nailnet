@@ -1,4 +1,4 @@
-import { emailCodigoAcceso, emailInvitacion, emailRecuperacion, emailReservaCancelada, emailReservaConfirmada, emailReservaReprogramada, type DatosEmailReserva, type MensajeEmail } from "@nailnet/domain/emails";
+import { emailCodigoAcceso, emailGiftCard, emailInvitacion, emailRecuperacion, emailReservaCancelada, emailReservaConfirmada, emailReservaReprogramada, type DatosEmailReserva, type MensajeEmail } from "@nailnet/domain/emails";
 import { RANGO_ENVIO, type EstadoEntrega } from "@nailnet/domain/resend";
 import { cifrar, descifrar, type Llavero } from "@nailnet/domain/secretos";
 import type { Database } from "./client.ts";
@@ -26,6 +26,7 @@ export const TIPO_EMAIL = {
   recuperacion: "email.recuperacion",
   invitacion: "email.invitacion",
   codigoCliente: "email.codigo_cliente",
+  giftCard: "email.gift_card",
 } as const;
 export const TIPOS_EMAIL: readonly string[] = Object.values(TIPO_EMAIL);
 
@@ -88,6 +89,11 @@ export async function encolarEmailCodigoCliente(tx: Tx, datos: { organizacionId:
     tipo: TIPO_EMAIL.codigoCliente, clave: `${TIPO_EMAIL.codigoCliente}:${datos.codigoId}`, maxIntentos: 3, organizacionId: datos.organizacionId,
     payload: { codigoId: datos.codigoId, codigo: cifrar(datos.llavero, datos.codigo, contextoCodigo(datos.codigoId)) },
   });
+}
+
+/** Gift card con email (doc 35): el código se manda a quien la recibe. Se arma al enviar, desde la base. */
+export async function encolarEmailGiftCard(tx: Tx, datos: { organizacionId: string; giftCardId: string }) {
+  return encolarJob(tx, { tipo: TIPO_EMAIL.giftCard, clave: `${TIPO_EMAIL.giftCard}:${datos.giftCardId}`, maxIntentos: 3, organizacionId: datos.organizacionId, payload: { giftCardId: datos.giftCardId } });
 }
 
 const contextoInvitacion = (tokenId: string) => `email.invitacion|${tokenId}`;
@@ -166,6 +172,25 @@ async function armarRecuperacion(db: Database, job: Pick<JobTomado, "payload">, 
   return { ...ref, para: t.usuario.email, mensaje: emailRecuperacion({ marca: org.nombre, nombre: t.usuario.nombre, enlace, minutos }) };
 }
 
+async function armarGiftCard(db: Database, job: Pick<JobTomado, "payload">): Promise<Armado> {
+  const id = texto(((job.payload ?? {}) as Record<string, unknown>).giftCardId);
+  if (!id) throw new ErrorPermanente("Payload de email inválido");
+  const g = await db.giftCard.findUnique({
+    where: { id },
+    select: { organizacionId: true, codigo: true, compradorNombre: true, destinatarioNombre: true, destinatarioEmail: true, mensaje: true, venceEn: true, anuladaEn: true,
+      sede: { select: { nombre: true, timezone: true, direccion: true } }, items: { orderBy: { posicion: "asc" }, select: { servicioNombre: true } } },
+  });
+  if (!g) throw new ErrorPermanente("La gift card no existe");
+  const ref: Referencias = { organizacionId: g.organizacionId };
+  if (!g.destinatarioEmail) return { ...ref, omitir: "La gift card no tiene email" };
+  if (g.anuladaEn) return { ...ref, omitir: "La gift card se anuló" };
+  const org = await db.organizacion.findUniqueOrThrow({ where: { id: g.organizacionId }, select: { nombre: true } });
+  return { ...ref, para: g.destinatarioEmail, mensaje: emailGiftCard({
+    marca: org.nombre, sede: g.sede.nombre, direccion: g.sede.direccion, timezone: g.sede.timezone, codigo: g.codigo,
+    de: g.compradorNombre, para: g.destinatarioNombre, mensaje: g.mensaje, servicios: g.items.map(i => i.servicioNombre), vence: g.venceEn,
+  }) };
+}
+
 async function armarCodigoCliente(db: Database, job: Pick<JobTomado, "payload">, ahora: Date, llavero: () => Llavero): Promise<Armado> {
   const p = (job.payload ?? {}) as Record<string, unknown>;
   const codigoId = texto(p.codigoId), cifrado = texto(p.codigo);
@@ -220,6 +245,7 @@ export async function procesarEmail(db: Database, transporte: TransporteEmail, j
   if (job.tipo === TIPO_EMAIL.recuperacion) armado = await armarRecuperacion(db, job, ahora, contexto.llavero ?? llaveroEntorno);
   else if (job.tipo === TIPO_EMAIL.codigoCliente) armado = await armarCodigoCliente(db, job, ahora, contexto.llavero ?? llaveroEntorno);
   else if (job.tipo === TIPO_EMAIL.invitacion) armado = await armarInvitacion(db, job, ahora, contexto.llavero ?? llaveroEntorno);
+  else if (job.tipo === TIPO_EMAIL.giftCard) armado = await armarGiftCard(db, job);
   else if (TIPOS_EMAIL.includes(job.tipo)) armado = await armarReserva(db, job, ahora);
   else throw new ErrorPermanente(`Tipo de email desconocido: ${job.tipo}`);
 

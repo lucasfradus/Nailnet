@@ -6,6 +6,8 @@ import { DatosInvalidos } from "@nailnet/database/access";
 import { crearCliente } from "@nailnet/database/clientes";
 import { asignarClienteReserva } from "@nailnet/database/reservas";
 import { anularVenta, cambiarPrecioVenta, registrarCobro, registrarVenta, type ServicioComanda } from "@nailnet/database/ventas";
+import { buscarGiftCard, giftCardDeVenta } from "@nailnet/database/gift-cards";
+import { MAX_SERVICIOS_GIFT_CARD } from "@nailnet/domain/gift-cards";
 import { db } from "@/lib/db";
 import { requerirOrganizacion } from "@/lib/contexto";
 import type { Estado } from "@/components/formulario";
@@ -62,6 +64,8 @@ function servicios(form: FormData) {
     lista.push({
       servicioId, profesionalId: texto(form, `profesional_${i}`), precio: texto(form, `precio_${i}`), reservaItemId: texto(form, `reservaItem_${i}`) || null,
       ...bonificado ? { bonificado, motivoBonificacion: texto(form, `motivoBonif_${i}`), bonificaProfesionalId: texto(form, `trabajoDe_${i}`) || null } : {},
+      // Doc 35: el servicio de la gift card que se canjea en esta línea.
+      giftCardItemId: texto(form, `giftCard_${i}`) || null,
     });
   }
   return lista;
@@ -79,6 +83,34 @@ export async function accionRegistrarVenta(_: Estado, form: FormData): Promise<E
   }));
   if ("error" in r) return r;
   redirect(`/ventas/${r.ok.id}`);
+}
+
+/**
+ * Venta de una gift card (doc 35): se cobra todo en el acto con el medio elegido (el monto lo calcula el
+ * repositorio con el precio de ese medio) y se va a la tarjeta emitida, con su código.
+ */
+export async function accionVenderGiftCard(_: Estado, form: FormData): Promise<Estado> {
+  const medio = texto(form, "medio");
+  if (!medio) return { error: "Elegí cómo paga" };
+  const servicioIds = Array.from({ length: MAX_SERVICIOS_GIFT_CARD }, (_, i) => texto(form, `gc_servicio_${i}`)).filter(Boolean);
+  const r = await ejecutar(async (actor, org) => {
+    const venta = await registrarVenta(db(), actor, org, {
+      sedeId: texto(form, "sedeId"), productos: [], cobros: [], claveIdempotencia: texto(form, "clave"),
+      medioPrecio: medio, cobroTotal: { medio, referencia: texto(form, "referencia") || null },
+      giftCard: { servicioIds, comprador: texto(form, "comprador"), destinatario: texto(form, "destinatario"), email: texto(form, "email"), mensaje: texto(form, "mensaje") },
+    });
+    return giftCardDeVenta(db(), actor, org, venta.id);
+  });
+  if ("error" in r) return r;
+  redirect(r.ok ? `/ventas/gift-cards/${r.ok.id}?emitida=1` : "/ventas/gift-cards");
+}
+
+/** Busca una gift card por código para canjearla en el cobro (doc 35). Devuelve datos planos para la pantalla. */
+export async function accionBuscarGiftCard(sedeId: string, codigo: string) {
+  const r = await ejecutar((actor, org) => buscarGiftCard(db(), actor, org, sedeId, codigo));
+  if ("error" in r) return { error: r.error };
+  const g = r.ok;
+  return { ok: { codigo: g.codigo, estado: g.estado, problema: g.problema, para: g.destinatario, vence: g.venceEn.toISOString(), items: g.items.map(i => ({ id: i.id, servicioId: i.servicioId, servicio: i.servicio, canjeado: !!i.canjeadoEn })) } };
 }
 
 export async function accionRegistrarCobro(_: Estado, form: FormData): Promise<Estado> {

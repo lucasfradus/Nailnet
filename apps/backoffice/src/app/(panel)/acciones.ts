@@ -92,6 +92,11 @@ export async function accionSlugSede(_: Estado, form: FormData) {
   const sedeId = texto(form, "sedeId");
   return ejecutar(`/sedes/${sedeId}`, (actor, org) => actualizarSede(db(), actor, org, sedeId, { slug: texto(form, "slug") }), "Dirección actualizada");
 }
+/** Dirección del local y WhatsApp: se muestran a la clienta al confirmar el turno (portal y email). */
+export async function accionContactoSede(_: Estado, form: FormData) {
+  const sedeId = texto(form, "sedeId");
+  return ejecutar(`/sedes/${sedeId}`, (actor, org) => actualizarSede(db(), actor, org, sedeId, { direccion: texto(form, "direccion"), whatsapp: texto(form, "whatsapp") }), "Contacto actualizado");
+}
 export async function accionEstadoSede(_: Estado, form: FormData) {
   const activo = texto(form, "activo") === "true";
   return ejecutar(`/sedes/${texto(form, "sedeId")}`,(actor, org) => cambiarEstadoSede(db(), actor, org, texto(form, "sedeId"), activo), activo ? "Sede reactivada" : "Sede desactivada");

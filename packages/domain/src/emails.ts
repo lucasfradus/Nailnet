@@ -5,6 +5,8 @@
  *
  * Marca: el nombre de la organización (Sicurella) y el teal del kit de marca (brand/tokens).
  */
+import { enlaceWhatsapp, whatsappLegible } from "./sedes.ts";
+
 export type MensajeEmail = { asunto: string; html: string; texto: string };
 
 const COLOR = { primario: "#008094", texto: "#020817", secundario: "#536F73", fondo: "#F2F7F8", borde: "#E0E9EB", sobrePrimario: "#F5FEFF" } as const;
@@ -88,6 +90,9 @@ export type DatosEmailReserva = {
   timezone: string;
   cliente: string;
   items: ItemTurno[];
+  /** Contacto de la sede, si lo cargó. `whatsapp`: solo dígitos con código de país. */
+  direccion?: string | null;
+  whatsapp?: string | null;
 };
 
 function detalleTurno(d: DatosEmailReserva): [string, string][] {
@@ -101,6 +106,7 @@ function detalleTurno(d: DatosEmailReserva): [string, string][] {
     [d.items.length > 1 ? "Servicios" : "Servicio", servicios],
     ...(profesionales ? [["Con", profesionales] as [string, string]] : []),
     ["Sede", d.sede],
+    ...(d.direccion ? [["Dirección", d.direccion] as [string, string]] : []),
   ];
 }
 const saludo = (nombre: string) => { const n = limpiarLinea(nombre, 80); return n ? `Hola, ${n}.` : "Hola."; };
@@ -112,7 +118,10 @@ export function emailReservaConfirmada(d: DatosEmailReserva): MensajeEmail {
     titulo: "Tu turno está confirmado",
     parrafos: [saludo(d.cliente), `Te esperamos en ${d.marca} ${d.sede}. Estos son los datos de tu turno:`],
     detalle: detalleTurno(d),
-    nota: `${CONTACTO} Te pedimos llegar unos minutos antes.`,
+    ...(d.whatsapp ? { boton: { texto: "¿Dudas? Escribinos por WhatsApp", url: enlaceWhatsapp(d.whatsapp) } } : {}),
+    nota: d.whatsapp
+      ? `Si necesitás cancelar o cambiar el turno, escribinos por WhatsApp al ${whatsappLegible(d.whatsapp)}. Te pedimos llegar unos minutos antes.`
+      : `${CONTACTO} Te pedimos llegar unos minutos antes.`,
   });
 }
 

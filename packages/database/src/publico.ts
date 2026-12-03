@@ -11,7 +11,7 @@ import { ConfiguracionIncompleta, consultarDisponibilidad } from "./disponibilid
 import { mediosHabilitados, redondeoSede } from "./medios-pago.ts";
 import { preciosPortal } from "@nailnet/domain/medios-pago";
 import { enlaceWhatsapp, whatsappLegible } from "@nailnet/domain/sedes";
-import { paresSimultaneos } from "./catalogo.ts";
+import { paresSimultaneos } from "./simultaneos.ts";
 import { TurnoNoDisponible, tomarTurno, type Tx } from "./reservas.ts";
 
 /** Valores técnicos anti-abuso (propuesta; ajustables cuando haya tráfico real). */

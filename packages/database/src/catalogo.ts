@@ -6,6 +6,7 @@ import { Prisma } from "../generated/client/client.ts";
 import { DatosInvalidos, asignacionesActor, auditar, bloquearOrganizacion, exigirIds, mapaSedes } from "./access.ts";
 import { borrarImagenHuerfana, insertarImagen, procesarImagen } from "./imagenes.ts";
 import { redondeoSede } from "./medios-pago.ts";
+import { paresSimultaneos } from "./simultaneos.ts";
 
 type Tx = Prisma.TransactionClient;
 const TIPOS_SENA: readonly TipoSena[] = ["NINGUNA", "FIJA", "PORCENTAJE"];
@@ -203,14 +204,8 @@ export async function guardarSimultaneos(db: Database, actorId: string, organiza
   });
 }
 
-/** Pares de servicios simultáneos de la organización, como mapa servicio → servicios con los que combina. */
-export async function paresSimultaneos(db: Database | Tx, organizacionId: string): Promise<Map<string, Set<string>>> {
-  const pares = await db.servicioSimultaneo.findMany({ where: { organizacionId }, select: { servicioAId: true, servicioBId: true } });
-  const mapa = new Map<string, Set<string>>();
-  const sumar = (a: string, b: string) => { if (!mapa.has(a)) mapa.set(a, new Set()); mapa.get(a)!.add(b); };
-  for (const p of pares) { sumar(p.servicioAId, p.servicioBId); sumar(p.servicioBId, p.servicioAId); }
-  return mapa;
-}
+// En su propio módulo para que la disponibilidad y el portal no carguen este (ver simultaneos.ts).
+export { paresSimultaneos };
 
 /** Reemplaza (o quita, con null) la imagen del servicio. Se procesa antes de abrir la transacción. */
 export async function guardarImagenServicio(db: Database, actorId: string, organizacionId: string, servicioId: string, archivo: Uint8Array | null) {

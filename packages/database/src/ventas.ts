@@ -412,6 +412,44 @@ async function registrarVentaEn(tx: Tx, actorId: string, organizacionId: string,
   return { id: creada.id, estado, saldo: importe(saldoVenta(venta.total, venta.anticipo, venta.cobrado)), repetida: false };
 }
 
+// ─── Venta de sistema: gift card comprada online (doc 35, etapa 2) ─────────────
+
+/** Quien «registra» lo que entra solo por el portal (sin usuario). No es un usuario: no hay FK. */
+export const ACTOR_SISTEMA = "00000000-0000-4000-8000-000000000000";
+
+/**
+ * Registra la venta de una gift card comprada online, en la transacción que aplica el pago aprobado de Mercado
+ * Pago (no hay usuario: la autoriza el pago). Venta sin turno con el ítem GIFT_CARD al precio que se cobró, un
+ * cobro por Mercado Pago (sin caja) y la tarjeta emitida. Nace pendiente y se completa con el cobro, como toda
+ * venta. Idempotente por compra: la clave de la venta es la de la compra.
+ */
+export async function registrarVentaGiftCardSistema(tx: Tx, organizacionId: string, sedeId: string, compra: {
+  id: string; items: { servicioId: string; nombre: string; precio: bigint }[]; comprador: string; destinatario: string | null; email: string | null; mensaje: string | null; pagoExternoId: string;
+}) {
+  const sede = await tx.sede.findFirstOrThrow({ where: { id: sedeId, organizacionId }, select: { timezone: true } });
+  const total = compra.items.reduce((t, i) => t + i.precio, 0n);
+  const medio = await tx.medioPagoSede.findFirst({ where: { organizacionId, sedeId, tipo: "MERCADO_PAGO" }, orderBy: [{ habilitado: "desc" }, { orden: "asc" }], select: { id: true, nombre: true } });
+  const creada = await tx.venta.create({
+    data: {
+      organizacionId, sedeId, reservaId: null, fecha: fechaDb(aLocal(new Date(), sede.timezone).fecha),
+      subtotal: importe(total), descuento: importe(0n), total: importe(total), estado: "PENDIENTE",
+      claveIdempotencia: `gift-online-${compra.id}`, registradoPorId: ACTOR_SISTEMA,
+    },
+    select: { id: true },
+  });
+  await tx.ventaItem.create({ data: {
+    organizacionId, ventaId: creada.id, posicion: 0, tipo: "GIFT_CARD", descripcion: `Gift card online · ${compra.items.map(i => i.nombre).join(" + ")}`.slice(0, 300),
+    cantidad: decimal(1000n), precioLista: importe(total), precioMedio: importe(total), precioUnitario: importe(total), subtotal: importe(total),
+  } });
+  const tarjeta = await emitirGiftCard(tx, organizacionId, sedeId, creada.id, {
+    servicioIds: compra.items.map(i => i.servicioId), comprador: compra.comprador, destinatario: compra.destinatario, email: compra.email, mensaje: compra.mensaje, items: compra.items,
+  });
+  const venta: VentaBloqueada = { id: creada.id, sedeId, estado: "PENDIENTE", total, anticipo: 0n, cobrado: 0n };
+  await asentarCobros(tx, organizacionId, ACTOR_SISTEMA, venta, [{ medio: "MERCADO_PAGO", medioPagoId: medio?.id ?? null, medioNombre: medio?.nombre ?? null, monto: total, referencia: `Mercado Pago ${compra.pagoExternoId}`.slice(0, 120) }]);
+  await completarSiCorresponde(tx, venta);
+  return { ventaId: creada.id, giftCard: tarjeta };
+}
+
 // ─── Cobros posteriores ───────────────────────────────────────────────────────
 
 /**
@@ -631,7 +669,7 @@ function presentar(v: VentaConDetalle, nombre: Map<string, string>) {
   const cobrado = v.cobros.reduce((s, c) => s + centavos(c.monto), 0n);
   const revertidos = new Set(v.cobros.filter(c => c.revierteId).map(c => c.revierteId!));
   return {
-    id: v.id, sedeId: v.sedeId, fecha: fechaTexto(v.fecha), estado: v.estado, creadaEn: v.createdAt, registradoPor: nombre.get(v.registradoPorId) ?? "—",
+    id: v.id, sedeId: v.sedeId, fecha: fechaTexto(v.fecha), estado: v.estado, creadaEn: v.createdAt, registradoPor: nombre.get(v.registradoPorId) ?? (v.registradoPorId === ACTOR_SISTEMA ? "compra online" : "—"),
     reservaId: v.reservaId, cliente: v.reserva?.cliente ?? null, clienteProvisional: v.reserva?.clienteProvisional ?? null,
     // D22: precio aplicado (null = lista o venta anterior a D22).
     precioAplicado: v.medioPrecio ? { nombre: v.medioPrecio.nombre, ajuste: v.ajustePct.toFixed(2) } : null,
@@ -641,7 +679,7 @@ function presentar(v: VentaConDetalle, nombre: Map<string, string>) {
       bonificacion: i.bonificado ? { motivo: i.motivoBonificacion ?? "", trabajoDe: i.bonificaA ? nombreCompleto(i.bonificaA) : null } : null,
       // Doc 35: servicio canjeado con gift card (se cobró 0) y la tarjeta.
       giftCard: i.canjeGiftCard?.giftCard ?? null })),
-    cobros: v.cobros.map(c => ({ id: c.id, tipo: c.tipo, medio: MEDIO(c.medio), medioNombre: c.medioNombre, monto: c.monto.toFixed(2), referencia: c.referencia, motivo: c.motivo, por: nombre.get(c.registradoPorId) ?? "—", en: c.createdAt, revertido: revertidos.has(c.id) })),
+    cobros: v.cobros.map(c => ({ id: c.id, tipo: c.tipo, medio: MEDIO(c.medio), medioNombre: c.medioNombre, monto: c.monto.toFixed(2), referencia: c.referencia, motivo: c.motivo, por: nombre.get(c.registradoPorId) ?? (c.registradoPorId === ACTOR_SISTEMA ? "compra online" : "—"), en: c.createdAt, revertido: revertidos.has(c.id) })),
     anulacion: v.estado === "ANULADA" ? { motivo: v.motivoAnulacion!, por: nombre.get(v.anuladaPorId!) ?? "—", en: v.anuladaEn! } : null,
   };
 }

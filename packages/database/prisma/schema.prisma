@@ -214,6 +214,7 @@ model Sede {
   presencias              PresenciaProfesional[]
   esperas                 EsperaRecepcion[]
   giftCards               GiftCard[]
+  comprasGiftCard         CompraGiftCard[]
 
   @@unique([organizacionId, id])
   @@unique([organizacionId, slug])
@@ -1128,20 +1129,61 @@ model CheckoutPago {
   id             String    @id @default(uuid()) @db.Uuid
   organizacionId String    @db.Uuid
   sedeId         String    @db.Uuid
-  reservaId      String    @db.Uuid
-  proveedor      Proveedor
-  ambiente       Ambiente
-  monto          Decimal   @db.Decimal(12, 2)
-  preferenciaId  String?
-  url            String?
-  expiraEn       DateTime
-  createdAt      DateTime  @default(now())
-  updatedAt      DateTime  @updatedAt
-  reserva        Reserva   @relation(fields: [organizacionId, reservaId], references: [organizacionId, id], onDelete: Restrict)
-  pagos          Pago[]
+  /// Lo que se paga: la seña de una reserva o una gift card comprada online (doc 35), uno solo (CHECK).
+  reservaId        String?         @db.Uuid
+  compraGiftCardId String?         @db.Uuid
+  proveedor        Proveedor
+  ambiente         Ambiente
+  monto            Decimal         @db.Decimal(12, 2)
+  preferenciaId    String?
+  url              String?
+  expiraEn         DateTime
+  createdAt        DateTime        @default(now())
+  updatedAt        DateTime        @updatedAt
+  reserva          Reserva?        @relation(fields: [organizacionId, reservaId], references: [organizacionId, id], onDelete: Restrict)
+  compraGiftCard   CompraGiftCard? @relation(fields: [organizacionId, compraGiftCardId], references: [organizacionId, id], onDelete: Restrict)
+  pagos            Pago[]
 
   @@unique([organizacionId, id])
   @@index([reservaId])
+  @@index([compraGiftCardId])
+}
+
+enum EstadoCompraGiftCard {
+  // Esperando el pago en Mercado Pago.
+  PENDIENTE
+  // Pagada: la gift card ya se emitió (con su venta de sistema).
+  PAGADA
+}
+
+/// Gift card comprada online desde el portal (doc 35, etapa 2). Guarda lo elegido y su precio hasta que Mercado
+/// Pago confirma el pago; ahí se registra la venta (sin usuario, cobro por Mercado Pago) y se emite la tarjeta.
+/// El portal la consulta con un token opaco que se muestra una sola vez (solo se guarda su hash).
+model CompraGiftCard {
+  id                 String               @id @default(uuid()) @db.Uuid
+  organizacionId     String               @db.Uuid
+  sedeId             String               @db.Uuid
+  /// [{ servicioId, nombre, precio }] con el precio de lista al iniciar la compra: lo que se cobra.
+  servicios          Json
+  total              Decimal              @db.Decimal(12, 2)
+  compradorNombre    String
+  compradorEmail     String
+  destinatarioNombre String?
+  destinatarioEmail  String?
+  mensaje            String?
+  tokenHash          String               @unique
+  estado             EstadoCompraGiftCard @default(PENDIENTE)
+  expiraEn           DateTime
+  giftCardId         String?              @unique @db.Uuid
+  createdAt          DateTime             @default(now())
+  updatedAt          DateTime             @updatedAt
+  sede               Sede                 @relation(fields: [organizacionId, sedeId], references: [organizacionId, id], onDelete: Restrict)
+  giftCard           GiftCard?            @relation(fields: [giftCardId], references: [id], onDelete: Restrict)
+  checkouts          CheckoutPago[]
+  pagos              Pago[]
+
+  @@unique([organizacionId, id])
+  @@index([sedeId, createdAt])
 }
 
 // R04. Un pago del proveedor (puede haber varios por checkout: rechazado y después aprobado, o duplicado).
@@ -1150,7 +1192,9 @@ model Pago {
   id             String       @id @default(uuid()) @db.Uuid
   organizacionId String       @db.Uuid
   sedeId         String       @db.Uuid
-  reservaId      String       @db.Uuid
+  /// Como su checkout: de una reserva o de una compra de gift card (doc 35), uno solo (CHECK).
+  reservaId        String?      @db.Uuid
+  compraGiftCardId String?      @db.Uuid
   checkoutId     String       @db.Uuid
   proveedor      Proveedor
   ambiente       Ambiente
@@ -1164,7 +1208,8 @@ model Pago {
   aprobadoEn     DateTime?
   createdAt      DateTime     @default(now())
   updatedAt      DateTime     @updatedAt
-  reserva        Reserva      @relation(fields: [organizacionId, reservaId], references: [organizacionId, id], onDelete: Restrict)
+  reserva        Reserva?     @relation(fields: [organizacionId, reservaId], references: [organizacionId, id], onDelete: Restrict)
+  compraGiftCard CompraGiftCard? @relation(fields: [organizacionId, compraGiftCardId], references: [organizacionId, id], onDelete: Restrict)
   checkout       CheckoutPago @relation(fields: [organizacionId, checkoutId], references: [organizacionId, id], onDelete: Restrict)
   ventas         Venta[]
 
@@ -1531,6 +1576,7 @@ model GiftCard {
   sede               Sede           @relation(fields: [organizacionId, sedeId], references: [organizacionId, id], onDelete: Restrict)
   venta              Venta          @relation(fields: [organizacionId, ventaId], references: [organizacionId, id], onDelete: Restrict)
   items              GiftCardItem[]
+  compraOnline       CompraGiftCard?
 
   @@unique([organizacionId, id])
   @@unique([organizacionId, codigo])

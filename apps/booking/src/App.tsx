@@ -5,6 +5,7 @@ import { Entrar, MiCuenta, guardarSesion, leerSesion, type Sesion } from "./cuen
 import { fechaEn } from "./formato";
 import { entradaHistorial, leerEntrada, NOMBRES, ORDEN, pasoVisible, rutaDeSede, slugDeRuta, type NombrePaso, type Seleccion } from "./navegacion";
 import { PasoDatos, PasoHorario, PasoProfesional, PasoSede, PasoServicio, Resumen, type Contacto } from "./pasos";
+import { EstadoCompraGiftCard, Regalar } from "./regalar";
 import { EstadoReserva, guardarReserva, leerReservaGuardada, type ReservaGuardada } from "./reserva";
 
 const CONTACTO_VACIO: Contacto = { nombre: "", apellido: "", email: "", telefono: "", alergias: [], alergiasDetalle: "" };
@@ -24,7 +25,9 @@ export function App() {
 
   // Cuenta de cliente (doc 33). `vista` se superpone al recorrido: entrar o ver la cuenta no pierde lo elegido.
   const [sesion, setSesion] = useState<Sesion | null>(leerSesion);
-  const [vista, setVista] = useState<"reserva" | "entrar" | "cuenta">("reserva");
+  // "regalar" y "giftcard" (vuelta de Mercado Pago tras comprar una gift card, doc 35) también se superponen.
+  const [vista, setVista] = useState<"reserva" | "entrar" | "cuenta" | "regalar" | "giftcard">(
+    () => (new URLSearchParams(window.location.search).get("giftcard") === "retorno" ? "giftcard" : "reserva"));
   const acceso = useCarga(s => api.acceso(s).catch(() => ({ disponible: false })), []);
   const cuentaDisponible = !!acceso.datos?.disponible;
   function cambiarSesion(s: Sesion | null) {
@@ -134,7 +137,11 @@ export function App() {
   // Repetir una elección ya hecha conserva lo elegido después; cambiarla lo descarta.
   const { sede, servicio, profesional, turno } = sel;
   let contenido;
-  if (vista === "entrar" && !sesion) {
+  if (vista === "giftcard") {
+    contenido = <EstadoCompraGiftCard onSalir={() => setVista("reserva")} />;
+  } else if (vista === "regalar") {
+    contenido = <Regalar sedes={sedes} sedeInicial={sede} onVolver={() => setVista("reserva")} />;
+  } else if (vista === "entrar" && !sesion) {
     contenido = <Entrar onEntrar={s => { cambiarSesion(s); setVista(paso === "datos" ? "reserva" : "cuenta"); }} />;
   } else if (vista === "cuenta" && sesion) {
     contenido = <MiCuenta sesion={sesion} onSalir={salir} onRepetir={repetir} onVencida={() => { cambiarSesion(null); setVista("entrar"); }}
@@ -180,7 +187,8 @@ export function App() {
   }
 
   // El contador aparece cuando ya se sabe cuántos pasos hay (depende de si la sede es fija).
-  const enCuenta = vista !== "reserva" && (vista === "entrar" ? !sesion : !!sesion);
+  const regalando = vista === "regalar" || vista === "giftcard";
+  const enCuenta = regalando || (vista !== "reserva" && (vista === "entrar" ? !sesion : !!sesion));
   const conBarra = !enCuenta && !viendoReserva && !fijando && (!!sede || (sedes.datos?.length ?? 0) > 1);
   const numero = posicion(visible) + 1, total = ORDEN.length - ORDEN.indexOf(primerPaso);
   // El resumen muestra solo lo elegido en pasos anteriores al visible.
@@ -193,6 +201,7 @@ export function App() {
       <div className="encabezado-acciones">
         {reserva?.oculta && <button type="button" className="mi-reserva" onClick={verReserva}>Ver mi reserva</button>}
         {enCuenta && <button type="button" className="mi-reserva" onClick={() => setVista("reserva")}>Reservar</button>}
+        {!enCuenta && <button type="button" className="mi-reserva" onClick={() => setVista("regalar")}>Regalar</button>}
         {!enCuenta && cuentaDisponible && <button type="button" className="mi-reserva" onClick={() => setVista(sesion ? "cuenta" : "entrar")}>{sesion ? "Mi cuenta" : "Entrar"}</button>}
       </div>
     </header>

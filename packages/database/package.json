@@ -21,6 +21,7 @@
     "./pagos": "./src/pagos.ts",
     "./emails": "./src/emails.ts",
     "./gift-cards": "./src/gift-cards.ts",
+    "./gift-cards-online": "./src/gift-cards-online.ts",
     "./imagenes": "./src/imagenes.ts",
     "./stock": "./src/stock.ts",
     "./gastos": "./src/gastos.ts",

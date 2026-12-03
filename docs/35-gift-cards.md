@@ -1,6 +1,6 @@
 # Gift cards · 2026-12-03
 
-Pedidas por Sicurella en la reunión del 2026-12-02 y definidas con el usuario el 2026-12-03. Esta etapa cubre la **venta en caja y el canje en el cobro**. La compra online con Mercado Pago queda para la etapa 2.
+Pedidas por Sicurella en la reunión del 2026-12-02 y definidas con el usuario el 2026-12-03. La etapa 1 cubre la **venta en caja y el canje en el cobro**; la etapa 2, la **compra online desde el portal** con Mercado Pago.
 
 ## Lo que se decidió
 
@@ -8,7 +8,7 @@ Pedidas por Sicurella en la reunión del 2026-12-02 y definidas con el usuario e
 |---|---|
 | Qué regala | **Uno o varios servicios**, no un monto. Cubre el servicio aunque después suba de precio: no se cobra diferencia. |
 | Quién la usa | **Código al portador**: la canjea quien lo tenga. |
-| Dónde se vende | En caja (esta etapa) y online (etapa 2). |
+| Dónde se vende | En caja (etapa 1) y online desde el portal (etapa 2). |
 | Vencimiento | **6 meses** desde la emisión (`VIGENCIA_GIFT_CARD_MESES`). |
 | Dónde se canjea | **Solo en la sede que la vendió**. |
 | Cómo se canjea | **De a un servicio**, en distintas visitas, hasta agotarla. |
@@ -62,17 +62,43 @@ Si se puede, cada línea cuyo servicio está disponible en la tarjeta ofrece «C
 - **Anular la venta de una tarjeta** la anula. Si ya tiene servicios canjeados, no se puede.
 - **Cambiar el precio aplicado** (doc 32) no se permite en una venta con gift card, porque volver a registrarla emitiría otra tarjeta o perdería el canje. Se anula y se registra de nuevo.
 
+## Compra online (etapa 2)
+
+En el portal, el botón **Regalar** abre el formulario: sede (si hay más de una), de 1 a 6 servicios, nombre y email de quien compra y, opcional, nombre y email de quien la recibe y un mensaje. Se paga con Mercado Pago (Checkout Pro, la misma cuenta de la sede que cobra las señas).
+
+- **Precio**: el de lista del momento, congelado en la compra (`CompraGiftCard.servicios`). El link de pago vence a los 30 minutos.
+- **Sin cuenta de Mercado Pago** en la sede, el portal responde «Esta sede todavía no vende gift cards online».
+- **Límite**: 10 compras iniciadas por IP y por hora.
+- **Acreditación**: el webhook y el worker son los de las señas. `aplicarPago` reconoce el checkout por `compraGiftCardId` y llama a `aplicarPagoCompra`. Con el pago aprobado, la venta se registra igual que en caja:
+  - la registra el actor sistema (`ACTOR_SISTEMA`; la ficha de la venta dice «compra online»);
+  - el cobro va por Mercado Pago, sin caja;
+  - la tarjeta se emite y el mail con el código va a quien la recibe o, si no hay su email, a quien la compra.
+- **Idempotencia**: un solo pago aprobado por compra (índice único). Un segundo pago aprobado, o uno con montos que no cierran, queda `A_DEVOLVER` en Incidencias de pago.
+- **Pago tardío**: si se acredita después de vencido el link, la tarjeta se emite igual, porque el dinero ya entró.
+- **Vuelta al portal** (`?giftcard=retorno`): el portal guarda el token de la compra en `sessionStorage` y pide al backend que consulte el pago. Después consulta cada 3 segundos, hasta 2 minutos. Cuando se acredita, muestra el código; si no, avisa que llega por email. El estado sale siempre del backend, nunca de los parámetros de la URL.
+- **API pública**:
+  - `POST /sedes/{sedeId}/gift-cards` devuelve el token y la URL de pago;
+  - `GET /gift-cards/compras/actual` (token en `Authorization`) devuelve el estado de la compra;
+  - `POST /gift-cards/compras/actual/verificar` encola la consulta del pago.
+
 ## Reportes
 
 La venta de gift cards va en su propio rubro (`giftCards`), aparte de servicios y productos: es dinero cobrado por servicios que todavía no se hicieron. Cuando se canjea, el servicio cuenta como realizado, con $0 de venta y su comisión.
 
 ## Pendiente
 
-- **Etapa 2: compra online** en el portal con Mercado Pago. El código le llega a quien la compra o a quien la recibe.
 - Vigencia configurable por organización (hoy, una constante de 6 meses).
 - Reenviar el mail del código desde la ficha de la tarjeta.
 
 ## Verificación
+
+- `tests/gift-cards-online.test.ts` (etapa 2) cubre estos casos:
+  - sede sin Mercado Pago;
+  - precio de lista, link de pago y retorno al portal;
+  - pago aprobado: venta de sistema, tarjeta emitida y código en el portal;
+  - pago repetido sin duplicar y segundo pago `A_DEVOLVER`;
+  - monto distinto `A_DEVOLVER` y pago tardío que se emite igual;
+  - retorno del portal y token inválido.
 
 - `npm run test:domain` (127): código, normalización, vencimiento, estado, validación y plantilla del mail.
 - `npm run test:database`: `tests/gift-cards.test.ts` cubre estos casos:

@@ -12,6 +12,7 @@ import { ConfiguracionIncompleta, cargarConsulta, type Pedido } from "./disponib
 import { ErrorPermanente, encolarJob } from "./jobs.ts";
 import { LimiteExcedido, tokenConFormato } from "./publico.ts";
 import { bloquearAgenda, conReintento, registrarEvento, type Tx } from "./reservas.ts";
+import { aplicarPagoCompra } from "./gift-cards-online.ts";
 
 /**
  * Seña online con Mercado Pago Checkout Pro (R04). Ver docs/23-pagos-mercadopago.md.
@@ -149,6 +150,9 @@ export async function aplicarPago(db: Database, cuenta: { sedeId: string; ambien
   if (!ref || !UUID.test(ref)) return { resultado: "AJENO" };
   const checkout = await db.checkoutPago.findFirst({ where: { id: ref, sedeId: cuenta.sedeId, ambiente: cuenta.ambiente } });
   if (!checkout) return { resultado: "AJENO" };
+  // Gift card comprada online (doc 35, etapa 2): mismo pago y mismo trabajo, otra cosa que se paga.
+  if (checkout.compraGiftCardId) return aplicarPagoCompra(db, cuenta, { id: checkout.id, compraGiftCardId: checkout.compraGiftCardId, monto: checkout.monto }, pago, ahora);
+  if (!checkout.reservaId) return { resultado: "AJENO" };
   const reserva = await db.reserva.findUniqueOrThrow({ where: { id: checkout.reservaId }, include: { sede: { select: { timezone: true } }, items: { orderBy: { posicion: "asc" } } } });
   const estadoExterno = estadoPagoMercadoPago(pago.status);
 

@@ -159,7 +159,8 @@ async function cobros(db: Database, base: Base, periodo: { gte: Date; lt: Date }
   const porMedio = medios.map(medio => ({ medio, cobrado: cobrado.get(medio) ?? 0n, revertido: revertido.get(medio) ?? 0n, neto: (cobrado.get(medio) ?? 0n) + (revertido.get(medio) ?? 0n) }))
     .sort((a, b) => (a.neto === b.neto ? 0 : a.neto > b.neto ? -1 : 1));
   // Señas: entran por Mercado Pago antes de la venta; en la venta se aplican como anticipo, no como cobro.
-  const senas = await db.pago.findMany({ where: { ...base, aprobadoEn: periodo }, select: { monto: true } });
+  // Solo señas: el pago de una gift card online (doc 35) ya cuenta como cobro de su venta.
+  const senas = await db.pago.findMany({ where: { ...base, aprobadoEn: periodo, reservaId: { not: null } }, select: { monto: true } });
   return {
     porMedio, neto: porMedio.reduce((m, x) => m + x.neto, 0n), revertido: porMedio.reduce((m, x) => m + x.revertido, 0n),
     senas: { cantidad: senas.length, total: senas.reduce((m, p) => m + centavos(p.monto), 0n) },

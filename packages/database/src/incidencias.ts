@@ -109,20 +109,21 @@ async function cargarPagos(db: Cliente, ctx: Alcance, c: Carga, ahora: Date) {
     { estado: "REEMBOLSADO", motivo: null, reserva: { estado: { in: [...TURNO_VIGENTE] } } },
   ] };
   const pagos = await db.pago.findMany({
-    where: { AND: [{ organizacionId: ctx.organizacionId }, c.ids ? { id: { in: c.ids } } : problema] },
+    // Pagos de señas: los de gift cards online (doc 35) no tienen turno y no entran en estas reglas.
+    where: { AND: [{ organizacionId: ctx.organizacionId, reservaId: { not: null } }, c.ids ? { id: { in: c.ids } } : problema] },
     select: {
       id: true, organizacionId: true, sedeId: true, reservaId: true, estado: true, motivo: true, monto: true, moneda: true, externoId: true, estadoExterno: true, detalleExterno: true, createdAt: true, updatedAt: true,
       reserva: { select: { estado: true, reemplazadaPor: { select: { id: true } }, pagos: { where: { estado: "APROBADO" }, select: { id: true } } } },
     },
     orderBy: [{ updatedAt: "desc" }, { id: "asc" }], take: LIMITE,
   });
-  const filas = pagos.map((p): Fila => ({
+  const filas = pagos.flatMap((p): Fila[] => p.reserva && p.reservaId ? [{
     fuente: "PAGO", id: p.id,
     tipo: clasificarPago({ estado: p.estado, motivo: p.motivo, actualizado: p.updatedAt, reserva: p.reserva, otroAprobado: p.reserva.pagos.some(o => o.id !== p.id) }, ahora),
     organizacionId: p.organizacionId, sedeId: p.sedeId, sede: ctx.mapa.get(p.sedeId)?.nombre ?? null,
     desde: p.updatedAt, creado: p.createdAt, estadoFuente: p.estado, detalle: p.motivo,
     pago: { monto: p.monto.toFixed(2), moneda: p.moneda, externoId: p.externoId, estadoExterno: p.estadoExterno, detalleExterno: p.detalleExterno, reservaId: p.reservaId, estadoReserva: p.reserva.estado, reprogramadaA: p.reserva.reemplazadaPor?.id ?? null },
-  }));
+  }] : []);
   return { filas, truncado: pagos.length === LIMITE };
 }
 

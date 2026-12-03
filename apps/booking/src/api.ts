@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import type { AccesoClienteDisponible, ErrorPublico, PerfilCliente, PerfilClienteSolicitud, SesionClienteRespuesta, TurnosCliente, ProfesionalPublico, ReservaPublicaEstado, ReservaPublicaRespuesta, ReservaPublicaSolicitud, SedePublica, ServicioPublico, TerminoPublico, TurnoPublico } from "@nailnet/contracts/publico";
+import type { AccesoClienteDisponible, CompraGiftCardEstado, CompraGiftCardRespuesta, CompraGiftCardSolicitud, ErrorPublico, PerfilCliente, PerfilClienteSolicitud, SesionClienteRespuesta, TurnosCliente, ProfesionalPublico, ReservaPublicaEstado, ReservaPublicaRespuesta, ReservaPublicaSolicitud, SedePublica, ServicioPublico, TerminoPublico, TurnoPublico } from "@nailnet/contracts/publico";
 
 // Origen completo o solo el dominio (la referencia de Railway a RAILWAY_PUBLIC_DOMAIN no trae esquema).
 const crudo = (import.meta.env.VITE_API_URL ?? "http://localhost:3000").trim().replace(/\/+$/, "");
@@ -61,6 +61,12 @@ export const api = {
   /** Link de Mercado Pago para pagar la seña (R04). */
   pagarSena: (token: string) => pedir<{ url: string }>("/reservas/actual/pago", { method: "POST", headers: { Authorization: `Bearer ${token}` } }),
   /** Al volver de Mercado Pago: pide al backend que consulte el pago. No confirma nada por sí mismo. */
+  // Gift card comprada online (doc 35, etapa 2). El token de la compra va en Authorization, nunca en la URL.
+  comprarGiftCard: (sedeId: string, solicitud: CompraGiftCardSolicitud) =>
+    pedir<CompraGiftCardRespuesta>(`/sedes/${segmento(sedeId)}/gift-cards`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(solicitud) }),
+  compraGiftCard: (token: string, signal?: AbortSignal) => pedir<CompraGiftCardEstado>("/gift-cards/compras/actual", { headers: autorizacion(token) }, signal),
+  verificarCompraGiftCard: (token: string, pagoId: string) =>
+    pedir<{ ok: true }>("/gift-cards/compras/actual/verificar", { method: "POST", headers: { ...autorizacion(token), "Content-Type": "application/json" }, body: JSON.stringify({ pagoId }) }),
   verificarPago: (token: string, pagoId: string) => pedir<{ ok: true }>("/reservas/actual/pago/verificar", { method: "POST", headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" }, body: JSON.stringify({ pagoId }) }),
 };
 

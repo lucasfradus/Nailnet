@@ -188,3 +188,10 @@ a.secundario{display:inline-flex;align-items:center;text-decoration:none}
 .confirmar p{margin:0;font-size:14px}
 .confirmar .acciones{margin-top:10px}
 .peligro{background:var(--error);color:#fff;border:0;border-radius:var(--radius-md);padding:10px 16px;font-weight:500}
+/* Gift card comprada online (doc 35, etapa 2) */
+.regalo-grupo{display:grid;gap:8px}
+@media(min-width:640px){.regalo-grupo{grid-template-columns:1fr 1fr}.regalo-grupo>.ayuda{grid-column:1/-1}}
+.regalo-grupo + .regalo-grupo{border-top:1px solid var(--borde);padding-top:8px}
+.gift-card-portal{padding:16px;display:grid;gap:6px;text-align:center}
+.gift-card-portal p{margin:0}
+.gift-card-codigo{font-size:24px;letter-spacing:.08em;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;color:var(--color-secondary-foreground);padding:8px 0}

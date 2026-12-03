@@ -173,6 +173,32 @@ export function validarPerfilCliente(cuerpo: unknown): { ok: true; valor: Perfil
   return alergias.ok ? { ok: true, valor: { ...base, ...alergias.valor } } : alergias;
 }
 
+// ─── Gift card comprada online (doc 35, etapa 2) ─────────────────────────────
+
+/** Servicios que regala (los que la sede ofrece online), quién la compra (email obligatorio: ahí va el comprobante) y para quién. */
+export type CompraGiftCardSolicitud = { servicioIds: string[]; comprador: { nombre: string; email: string }; destinatario: { nombre: string | null; email: string | null }; mensaje: string | null };
+/** `token`: para consultar la compra al volver de Mercado Pago (se muestra una sola vez). `url`: el link de pago. */
+export type CompraGiftCardRespuesta = { token: string; url: string };
+/** Pagada: con el código, que también le llega por email a `email`. */
+export type CompraGiftCardEstado = { estado: "PENDIENTE" | "PAGADA"; total: string; sede: string; para: string | null; email: string; servicios: string[]; codigo: string | null; venceEn: string | null };
+
+export function validarCompraGiftCard(cuerpo: unknown): { ok: true; valor: CompraGiftCardSolicitud } | { ok: false; mensaje: string } {
+  if (!cuerpo || typeof cuerpo !== "object") return { ok: false, mensaje: "Cuerpo inválido" };
+  const c = cuerpo as Record<string, unknown>;
+  if (!Array.isArray(c.servicioIds) || !c.servicioIds.length || c.servicioIds.length > 6 || c.servicioIds.some(s => typeof s !== "string" || !UUID.test(s))) return { ok: false, mensaje: "Elegí entre 1 y 6 servicios" };
+  const co = c.comprador as Record<string, unknown> | undefined, de = (c.destinatario ?? {}) as Record<string, unknown>;
+  if (!co || !esTexto(co.nombre, 80)) return { ok: false, mensaje: "Tu nombre es obligatorio" };
+  if (!validarEmail(co.email)) return { ok: false, mensaje: "Tu email es inválido" };
+  if (de.nombre != null && (typeof de.nombre !== "string" || de.nombre.length > 80)) return { ok: false, mensaje: "Nombre de quien la recibe inválido" };
+  if (de.email != null && de.email !== "" && !validarEmail(de.email)) return { ok: false, mensaje: "El email de quien la recibe es inválido" };
+  if (c.mensaje != null && (typeof c.mensaje !== "string" || c.mensaje.length > 300)) return { ok: false, mensaje: "El mensaje admite hasta 300 caracteres" };
+  return { ok: true, valor: {
+    servicioIds: c.servicioIds as string[], comprador: { nombre: co.nombre.trim(), email: (co.email as string).trim() },
+    destinatario: { nombre: typeof de.nombre === "string" ? de.nombre.trim() || null : null, email: typeof de.email === "string" ? de.email.trim() || null : null },
+    mensaje: typeof c.mensaje === "string" ? c.mensaje.trim() || null : null,
+  } };
+}
+
 /** Idempotency-Key: 16 a 100 caracteres seguros (p. ej. un UUID generado por el portal por intento de reserva). */
 export function claveIdempotenciaValida(clave: string | null): clave is string {
   return !!clave && /^[A-Za-z0-9_-]{16,100}$/.test(clave);

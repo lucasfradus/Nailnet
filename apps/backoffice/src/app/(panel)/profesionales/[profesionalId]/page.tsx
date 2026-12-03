@@ -5,7 +5,9 @@ import { AccesoDenegado } from "@nailnet/domain";
 import { listarCatalogo } from "@nailnet/database/catalogo";
 import { obtenerProfesional } from "@nailnet/database/profesionales";
 import { obtenerReglasComision } from "@nailnet/database/comisiones";
+import { porcentajeEditable } from "@nailnet/domain/comisiones";
 import { SeccionComisiones } from "./seccion-comisiones";
+import { TablaServicios } from "./tabla-servicios";
 import { Formulario } from "@/components/formulario";
 import { EditorImagen } from "@/components/imagen";
 import { CamposSemana, textoSemana } from "@/components/semana";
@@ -73,19 +75,21 @@ export default async function Profesional({ params }: { params: Promise<{ profes
 
     {catalogo && <>
       <h2 className="subtitulo">Habilidades y servicios</h2>
-      <Formulario accion={accionHabilidades} boton="Guardar habilidades">
+      <p className="ayuda">Tildá una categoría para habilitarla entera. {comisiones ? "La comisión de la categoría vale para todos sus servicios; un % en un servicio la pisa. Sin %, ese servicio no va a comisión (profesional a sueldo). Rige para las ventas que se registren desde ahora." : ""}</p>
+      <Formulario accion={accionHabilidades} boton="Guardar">
         <input type="hidden" name="profesionalId" value={p.id} />
         <fieldset><legend>Habilidades</legend>{catalogo.skills.map(s => <label key={s.id} className="check"><input type="checkbox" name="skillId" value={s.id} defaultChecked={tiene.has(s.id)} />{s.nombre}</label>)}
           {!catalogo.skills.length && <span className="ayuda">El master todavía no cargó habilidades.</span>}</fieldset>
-        <fieldset><legend>Servicios habilitados (además necesita todas las habilidades que el servicio requiere)</legend>
-          {catalogo.categorias.flatMap(c => c.servicios).filter(s => s.activo).map(s => {
-            const faltan = s.skills.filter(x => !tiene.has(x.skillId)).length;
-            return <label key={s.id} className="check"><input type="checkbox" name="servicioId" value={s.id} defaultChecked={p.servicioIds.includes(s.id)} />{s.nombre}{faltan ? ` (le faltan ${faltan} habilidad${faltan > 1 ? "es" : ""})` : ""}</label>;
-          })}</fieldset>
+        {/* Reunión con Sicurella (2026-12-02): servicios agrupados por categoría, con la comisión en la misma tabla. */}
+        <TablaServicios habilitados={p.servicioIds}
+          categorias={catalogo.categorias.map(c => ({ id: c.id, nombre: c.nombre, servicios: c.servicios.filter(s => s.activo).map(s => ({ id: s.id, nombre: s.nombre, faltan: s.skills.filter(x => !tiene.has(x.skillId)).length })) })).filter(c => c.servicios.length)}
+          porcentajes={Object.fromEntries((comisiones?.reglas ?? []).map(r => [r.tipo === "categoria" ? `categoria:${r.categoriaId}` : `servicio:${r.servicioId}`, porcentajeEditable(r.porcentaje)]))}
+          comisiones={comisiones ? (comisiones.editable ? "editar" : "ver") : null} />
       </Formulario>
     </>}
 
-    {comisiones && <SeccionComisiones r={comisiones} />}
+    {/* Con la tabla de servicios a la vista, las reglas se editan ahí: acá queda el acceso a «Mis comisiones». */}
+    {comisiones && <SeccionComisiones r={comisiones} soloAcceso={!!catalogo} />}
 
     <h2 className="subtitulo">Ausencias</h2>
     <p className="ayuda">Valen para todas sus sedes. Horario de {tz.replace(/_/g, " ")}.</p>

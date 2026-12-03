@@ -66,6 +66,16 @@ El motor ya sabía hacerlo: `conAnterior` hace que un ítem empiece junto con el
   - Los horarios son los que tienen a las dos libres al mismo tiempo, y la seña suma las dos.
   - El evento de calendario termina con el servicio más largo.
 
+## Otros pedidos de la reunión (fuera del portal)
+
+- **Buscador en cobros (#55).** En el cobro, el servicio que se agrega y el producto se eligen con el buscador de recepción. La venta sin turno ya existía; ahora se llega también con «Vender productos» desde recepción.
+- **Servicios y comisiones por profesional (#57).** En la ficha de la profesional, una sola tabla por categoría:
+  - casilla para habilitar la categoría entera y su % de comisión;
+  - casilla por servicio y un % propio opcional, que pisa al de la categoría.
+  - Habilitar un servicio **no** crea comisión: el % se carga a mano, porque hay profesionales a sueldo.
+  - Se guarda todo junto: `guardarHabilidades` y `reemplazarReglasComision`. Esta última es todo o nada: un % inválido o repetido no deja reglas a medias.
+  - El acceso a «Mis comisiones» sigue en su sección.
+
 ## Verificación
 
 - `npm run test:domain` (123) y `npm run test:database` (298). `cuenta-cliente.test.ts` suma estos casos:

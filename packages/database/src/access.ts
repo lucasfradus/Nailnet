@@ -2,7 +2,7 @@ import { AccesoDenegado, cubreSede, puedeCrearSede, tienePermiso, type Asignacio
 import { redactar } from "@nailnet/domain/secretos";
 import type { Database } from "./client.ts";
 import { Prisma } from "../generated/client/client.ts";
-import { problemaSlug, slugLibre } from "@nailnet/domain/sedes";
+import { LARGO_MAXIMO_DIRECCION, normalizarWhatsapp, problemaSlug, slugLibre } from "@nailnet/domain/sedes";
 
 type Cliente = Database | Prisma.TransactionClient;
 
@@ -79,7 +79,7 @@ async function filtroAutorizado(db: Database, usuarioId: string, organizacionId:
   return { organizacionId, ...estado, OR: alcances };
 }
 
-const datosSede = { id: true, nombre: true, slug: true, timezone: true, franquiciadoId: true, activo: true, franquiciado: { select: { nombre: true, activo: true } } } as const;
+const datosSede = { id: true, nombre: true, slug: true, timezone: true, direccion: true, whatsapp: true, franquiciadoId: true, activo: true, franquiciado: { select: { nombre: true, activo: true } } } as const;
 
 /**
  * Sedes visibles para el actor. sedeId filtra dentro del alcance y rechaza (no amplía) si no es visible.
@@ -113,7 +113,7 @@ function normalizarNombre(nombre: string, campo = "Nombre") {
  * El slug (dirección en el portal) se cambia solo a pedido: renombrar la sede no lo toca, para no romper
  * los links ya compartidos.
  */
-export async function actualizarSede(db: Database, usuarioId: string, organizacionId: string, sedeId: string, cambios: { nombre?: string; timezone?: string; slug?: string }) {
+export async function actualizarSede(db: Database, usuarioId: string, organizacionId: string, sedeId: string, cambios: { nombre?: string; timezone?: string; slug?: string; direccion?: string; whatsapp?: string }) {
   exigirIds(sedeId);
   const data: Prisma.SedeUpdateManyMutationInput = {};
   if (cambios.nombre !== undefined) data.nombre = normalizarNombre(cambios.nombre);
@@ -126,6 +126,20 @@ export async function actualizarSede(db: Database, usuarioId: string, organizaci
     const problema = problemaSlug(slug);
     if (problema) throw new DatosInvalidos(problema);
     data.slug = slug;
+  }
+  // Contacto para las clientas: vacío borra el dato.
+  if (cambios.direccion !== undefined) {
+    const direccion = cambios.direccion.normalize("NFC").trim().replace(/\s+/g, " ");
+    if (direccion.length > LARGO_MAXIMO_DIRECCION) throw new DatosInvalidos(`La dirección admite hasta ${LARGO_MAXIMO_DIRECCION} caracteres`);
+    data.direccion = direccion || null;
+  }
+  if (cambios.whatsapp !== undefined) {
+    if (!cambios.whatsapp.trim()) data.whatsapp = null;
+    else {
+      const w = normalizarWhatsapp(cambios.whatsapp);
+      if ("error" in w) throw new DatosInvalidos(w.error);
+      data.whatsapp = w.numero;
+    }
   }
   const autorizado = await filtroAutorizado(db, usuarioId, organizacionId, "sede:administrar");
   try {

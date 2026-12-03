@@ -119,7 +119,7 @@ async function armarReserva(db: Database, job: Pick<JobTomado, "tipo" | "payload
     where: { id: reservaId },
     select: {
       organizacionId: true, estado: true,
-      sede: { select: { nombre: true, timezone: true } },
+      sede: { select: { nombre: true, timezone: true, direccion: true, whatsapp: true } },
       cliente: { select: { nombre: true, email: true } },
       items: { orderBy: { posicion: "asc" }, select: { inicio: true, servicio: { select: { nombre: true } }, profesional: { select: { nombre: true } } } },
     },
@@ -135,6 +135,7 @@ async function armarReserva(db: Database, job: Pick<JobTomado, "tipo" | "payload
   const org = await db.organizacion.findUniqueOrThrow({ where: { id: r.organizacionId }, select: { nombre: true } });
   const datos: DatosEmailReserva = {
     marca: org.nombre, sede: r.sede.nombre, timezone: r.sede.timezone, cliente: r.cliente.nombre,
+    direccion: r.sede.direccion, whatsapp: r.sede.whatsapp,
     items: r.items.map(i => ({ servicio: i.servicio.nombre, profesional: i.profesional.nombre, inicio: i.inicio })),
   };
   let mensaje: MensajeEmail;

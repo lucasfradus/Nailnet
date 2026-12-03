@@ -103,6 +103,21 @@ export function EstadoReserva({ reserva, onNueva, onOtroHorario }: {
     return () => clearTimeout(id);
   }, [esperando, carga.cargando, consultas]);
 
+  // Mientras se espera la seña el estado se actualiza solo (antes había un botón «Actualizar estado»): cada
+  // 10 segundos con la pestaña a la vista, y al volver a ella (la clienta suele pagar en otra pestaña o en la app).
+  const pendientePago = estado?.estado === "PENDIENTE_PAGO" && !vencida;
+  useEffect(() => {
+    if (!pendientePago || esperando || carga.cargando) return;
+    const id = setTimeout(() => { if (document.visibilityState === "visible") recargar(); }, 10_000);
+    return () => clearTimeout(id);
+  }, [pendientePago, esperando, carga.cargando]);
+  useEffect(() => {
+    if (!pendientePago) return;
+    const alVolver = () => { if (document.visibilityState === "visible") recargar(); };
+    document.addEventListener("visibilitychange", alVolver);
+    return () => document.removeEventListener("visibilitychange", alVolver);
+  }, [pendientePago]);
+
   const [pagando, setPagando] = useState<{ error?: string; enCurso?: boolean }>({});
   async function pagar() {
     setPagando({ enCurso: true });
@@ -126,7 +141,7 @@ export function EstadoReserva({ reserva, onNueva, onOtroHorario }: {
   const primero = estado.items[0], ultimo = estado.items.at(-1);
   const evento: EventoTurno | null = primero && ultimo && (estado.estado === "CONFIRMADA" || estado.estado === "PAGO_EN_REVISION") ? {
     titulo: `${estado.items.map(i => i.servicio).join(" + ")} · Sicurella`,
-    inicio: primero.inicio, fin: ultimo.fin, lugar: `Sicurella ${estado.sede}`,
+    inicio: primero.inicio, fin: ultimo.fin, lugar: estado.direccion ? `Sicurella ${estado.sede}, ${estado.direccion}` : `Sicurella ${estado.sede}`,
     detalle: estado.items.map(i => `${i.servicio} con ${i.profesional}, ${hora(i.inicio, tz)} h`).join("\n"),
   } : null;
   return <Paso titulo={texto.titulo}>
@@ -145,14 +160,15 @@ export function EstadoReserva({ reserva, onNueva, onOtroHorario }: {
       </div>)}
       <dl>
         <div><dt>Sede</dt><dd>{estado.sede}</dd></div>
+        {estado.direccion && <div><dt>Dirección</dt><dd><a href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(estado.direccion)}`} target="_blank" rel="noreferrer">{estado.direccion}</a></dd></div>}
         <div><dt>Seña</dt><dd>{dinero(estado.sena)}</dd></div>
       </dl>
     </div>
+    {estado.whatsapp && VIGENTES.has(estado.estado) && <p className="contacto-sede">¿Dudas sobre tu turno? <a href={estado.whatsapp.url} target="_blank" rel="noreferrer">Escribinos por WhatsApp</a> al {estado.whatsapp.texto}.</p>}
     {pagando.error && <p className="error" role="alert">{pagando.error}</p>}
     <div className="acciones">
       {puedePagar && <button type="button" className="principal" onClick={pagar} disabled={pagando.enCurso}>{pagando.enCurso ? "Abriendo Mercado Pago…" : `Pagar seña de ${dinero(estado.sena)}`}</button>}
       {estado.estado === "EXPIRADA" && estado.pago !== "A_DEVOLVER" && onOtroHorario &&<button type="button" className="principal" onClick={onOtroHorario}>Elegir otro horario</button>}
-      {estado.estado === "PENDIENTE_PAGO" && <button type="button" className="secundario" onClick={carga.recargar} disabled={carga.cargando}>Actualizar estado</button>}
       <button type="button" className="secundario" onClick={() => onNueva(!VIGENTES.has(estado.estado))}>Hacer otra reserva</button>
     </div>
     {evento && <div className="calendario" role="group" aria-label="Agregar al calendario">

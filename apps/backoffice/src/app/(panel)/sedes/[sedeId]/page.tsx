@@ -5,6 +5,7 @@ import { AccesoDenegado } from "@nailnet/domain";
 import { PARAMETROS, type Parametro } from "@nailnet/domain/configuracion";
 import { ESQUEMAS } from "@nailnet/domain/secretos";
 import { formatearCuit } from "@nailnet/domain/fiscal";
+import { LARGO_MAXIMO_DIRECCION, whatsappLegible } from "@nailnet/domain/sedes";
 import { listarSedes } from "@nailnet/database/access";
 import { configuracionFiscal, listarCredenciales, obtenerConfiguracion } from "@nailnet/database/configuracion";
 import { ambientePagos } from "@nailnet/database/pagos";
@@ -19,7 +20,7 @@ import { db } from "@/lib/db";
 import { requerirOrganizacion } from "@/lib/contexto";
 import { aplicacionMercadoPago } from "@/lib/mercadopago";
 import { urlPortal } from "@/lib/publico";
-import { accionActualizarSede, accionConectarMercadoPago, accionConfiguracionOrganizacion, accionConfiguracionSede, accionCrearExcepcion, accionCrearRecurso, accionEliminarCredencial, accionEliminarExcepcion, accionEliminarFiscal, accionEstadoRecurso, accionEstadoSede, accionGuardarCredencial, accionGuardarFiscal, accionHorarioSede, accionSenaRecepcion, accionSlugSede, accionCancelacionOnline } from "../../acciones";
+import { accionActualizarSede, accionConectarMercadoPago, accionContactoSede, accionConfiguracionOrganizacion, accionConfiguracionSede, accionCrearExcepcion, accionCrearRecurso, accionEliminarCredencial, accionEliminarExcepcion, accionEliminarFiscal, accionEstadoRecurso, accionEstadoSede, accionGuardarCredencial, accionGuardarFiscal, accionHorarioSede, accionSenaRecepcion, accionSlugSede, accionCancelacionOnline } from "../../acciones";
 
 export const metadata: Metadata = { title: "Configuración de sede · Sicurella" };
 const AMBIENTES = { PRUEBA: "Prueba", PRODUCCION: "Producción" } as const;
@@ -137,6 +138,20 @@ export default async function ConfiguracionSede({ params, searchParams }: { para
                 <input name="slug" defaultValue={sede.slug} required maxLength={60} pattern="[a-z0-9]+(-[a-z0-9]+)*" aria-label="Dirección en el portal" />
               </Formulario>
               <p className="ayuda">Minúsculas sin acentos, números y guiones.</p>
+            </details>}
+          </dd></div>
+          <div><dt>Contacto para clientas</dt><dd>
+            {sede.direccion || sede.whatsapp
+              ? <span>{[sede.direccion, sede.whatsapp && `WhatsApp ${whatsappLegible(sede.whatsapp)}`].filter(Boolean).join(" · ")}</span>
+              : <span>Sin cargar</span>}
+            <small>Se muestran en la confirmación del turno, en el portal y en el email.</small>
+            {puede.editarSedes && sede.activo && <details><summary>{sede.direccion || sede.whatsapp ? "Cambiar contacto" : "Cargar contacto"}</summary>
+              <Formulario accion={accionContactoSede} boton="Guardar contacto" className="en-linea sin-margen">
+                <input type="hidden" name="sedeId" value={sede.id} />
+                <label className="campo">Dirección del local<input name="direccion" defaultValue={sede.direccion ?? ""} maxLength={LARGO_MAXIMO_DIRECCION} placeholder="Av. Cabildo 1234, Belgrano" /></label>
+                <label className="campo">WhatsApp<input name="whatsapp" type="tel" inputMode="tel" defaultValue={sede.whatsapp ? whatsappLegible(sede.whatsapp) : ""} maxLength={25} placeholder="+54 9 11 1234-5678" /></label>
+              </Formulario>
+              <p className="ayuda">WhatsApp con código de país, sin el 0 ni el 15. Un campo vacío lo deja de mostrar.</p>
             </details>}
           </dd></div>
           <div><dt>Franquiciado</dt><dd>{sede.franquiciado.nombre}</dd></div>

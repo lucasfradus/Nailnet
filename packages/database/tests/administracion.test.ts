@@ -53,6 +53,14 @@ test("administración de sedes y usuarios con alcance", async (t) => {
       await assert.rejects(actualizarSede(db, a.master.id, a.org.id, segunda.id, { slug: "assets" }), DatosInvalidos);
       await assert.rejects(actualizarSede(db, a.admin.id, a.org.id, segunda.id, { slug: "otra" }), AccesoDenegado);
       assert.equal(await slug(segunda.id), "lomada-nunez-2");
+
+      // Contacto para la confirmación del turno: el WhatsApp se guarda normalizado y vacío borra.
+      const contacto = (id: string) => db.sede.findUniqueOrThrow({ where: { id }, select: { direccion: true, whatsapp: true } });
+      await actualizarSede(db, a.master.id, a.org.id, primera.id, { direccion: "  Av. Cabildo   1234 ", whatsapp: "+54 9 11 1234-5678" });
+      assert.deepEqual(await contacto(primera.id), { direccion: "Av. Cabildo 1234", whatsapp: "5491112345678" });
+      await assert.rejects(actualizarSede(db, a.master.id, a.org.id, primera.id, { whatsapp: "011 15 1234" }), DatosInvalidos);
+      await actualizarSede(db, a.master.id, a.org.id, primera.id, { direccion: "", whatsapp: " " });
+      assert.deepEqual(await contacto(primera.id), { direccion: null, whatsapp: null });
     });
 
     await t.test("sedes inactivas: fuera de la operación, visibles solo para quien puede reactivarlas", async () => {

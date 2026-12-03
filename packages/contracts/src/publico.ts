@@ -31,6 +31,8 @@ export type ReservaPublicaRespuesta = {
 export type EstadoPagoPublico = "EN_PROCESO" | "APROBADO" | "RECHAZADO" | "A_DEVOLVER" | "REEMBOLSADO";
 export type ReservaPublicaEstado = {
   estado: EstadoReservaPublico; expiraEn: string | null; sede: string; sena: string; pago: EstadoPagoPublico | null;
+  /** Contacto de la sede para la confirmación; null si la sede no lo cargó. */
+  direccion: string | null; whatsapp: { texto: string; url: string } | null;
   items: { servicio: string; imagenUrl: string | null; profesional: string; fotoUrl: string | null; inicio: string; fin: string }[];
 };
 /** Ruta pública de una imagen, relativa al origen de la API. */

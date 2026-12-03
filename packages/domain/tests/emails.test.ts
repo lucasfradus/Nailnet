@@ -37,6 +37,18 @@ test("confirmación con datos del turno, marca y texto alternativo", () => {
   assert.ok(m.html.includes("#008094"), "teal de marca");
 });
 
+test("confirmación con dirección y WhatsApp de la sede", () => {
+  const m = emailReservaConfirmada({ ...base, direccion: "Av. Cabildo 1234", whatsapp: "5491112345678" });
+  for (const parte of ["Dirección", "Av. Cabildo 1234", "+54 9 11 1234-5678", "https://wa.me/5491112345678"]) {
+    assert.ok(m.html.includes(parte), parte);
+    assert.ok(m.texto.includes(parte), parte);
+  }
+  // Sin contacto cargado, el email queda como antes.
+  const sin = emailReservaConfirmada(base);
+  assert.ok(!sin.html.includes("Dirección") && !sin.html.includes("wa.me"));
+  assert.ok(sin.texto.includes("comunicate con la sede"));
+});
+
 test("los datos del cliente se escapan y no rompen el asunto", () => {
   const m = emailReservaConfirmada({ ...base, cliente: `<img src=x onerror="alert(1)">`, sede: "Centro\r\nBcc: x@example.com", items: [{ servicio: "<b>Semi</b>", profesional: "Ana & Co", inicio }] });
   assert.ok(!m.html.includes("<img"), "sin HTML inyectado");

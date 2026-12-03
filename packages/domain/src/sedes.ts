@@ -39,3 +39,30 @@ export function slugLibre(nombre: string, ocupados: ReadonlySet<string>): string
     if (libre(candidato)) return candidato;
   }
 }
+
+/** Largo máximo de la dirección del local (texto libre, una línea). */
+export const LARGO_MAXIMO_DIRECCION = 200;
+
+/**
+ * WhatsApp de la sede en formato internacional, solo dígitos (lo que pide wa.me). Acepta el número como
+ * lo escribe alguien en Argentina: con +54 / 54 adelante, o los 10 dígitos de área + número (se completa
+ * a 549…). Rechaza el 0 de larga distancia y el 15 del celular: no se puede saber dónde cortar.
+ * Devuelve el número normalizado, o un mensaje de error.
+ */
+export function normalizarWhatsapp(numero: string): { numero: string } | { error: string } {
+  const digitos = numero.trim().replace(/[\s().+-]/g, "");
+  if (!/^\d+$/.test(digitos)) return { error: "El WhatsApp solo admite números" };
+  if (digitos.startsWith("0")) return { error: "Cargá el WhatsApp con código de país, sin el 0 ni el 15 (ej.: 54 9 11 1234-5678)" };
+  const completo = digitos.length === 10 ? `549${digitos}` : digitos;
+  if (completo.length < 11 || completo.length > 15) return { error: "El WhatsApp no tiene la cantidad de dígitos de un número válido" };
+  return { numero: completo };
+}
+
+/** Enlace para abrir un chat con la sede. */
+export const enlaceWhatsapp = (numero: string) => `https://wa.me/${numero}`;
+
+/** «5491112345678» → «+54 9 11 1234-5678» para mostrar. Otros números: con + y sin separar (el corte del área varía). */
+export function whatsappLegible(numero: string): string {
+  const caba = /^54911(\d{4})(\d{4})$/.exec(numero);
+  return caba ? `+54 9 11 ${caba[1]}-${caba[2]}` : `+${numero}`;
+}

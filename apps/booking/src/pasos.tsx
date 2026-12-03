@@ -51,9 +51,10 @@ export function PasoServicio({ sede, elegido, onElegir }: { sede: SedePublica; e
   const carga = useCarga(s => api.servicios(sede.id, s), [sede.id]);
   return <Paso titulo="Elegí el servicio" ayuda="La seña se descuenta del precio y se abona al reservar.">
     <Cargado carga={carga} vacio="Esta sede todavía no tiene servicios para reservar online.">
-      {lista => [...new Set(lista.map(s => s.categoria))].map(categoria => <div key={categoria} className="grupo">
-        <h3>{categoria}</h3>
-        <ul className="servicios">{lista.filter(s => s.categoria === categoria).map(s => <li key={s.id}>
+      {lista => { const abierta = lista.find(s => s.id === elegido)?.categoria ?? lista[0]!.categoria; return [...new Set(lista.map(s => s.categoria))].map(categoria => { const deCategoria = lista.filter(s => s.categoria === categoria); return <details key={categoria} className="categoria" open={categoria === abierta}>
+        {/* Desplegable por categoría: abierta la del servicio elegido antes, o la primera. `open` se lee solo al montar. */}
+        <summary><span>{categoria}</span><small>{deCategoria.length} {deCategoria.length === 1 ? "servicio" : "servicios"}</small></summary>
+        <ul className="servicios">{deCategoria.map(s => <li key={s.id}>
           <button type="button" className="servicio" aria-current={marcada(s.id === elegido)} onClick={() => onElegir(s)}>
             <Foto ruta={s.imagenUrl} nombre={s.nombre} className="servicio-foto" />
             <span className="servicio-cuerpo">
@@ -65,7 +66,7 @@ export function PasoServicio({ sede, elegido, onElegir }: { sede: SedePublica; e
             </span>
           </button>
         </li>)}</ul>
-      </div>)}
+      </details>; }); }}
     </Cargado>
   </Paso>;
 }

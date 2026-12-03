@@ -173,10 +173,14 @@ model Sede {
   /// Dirección en el portal de reservas (`/lomada`). Única en la organización; no cambia al renombrar.
   slug                    String
   timezone                String                    @default("America/Argentina/Buenos_Aires")
+  /// Dirección del local, para la confirmación del turno (portal y email). Texto libre.
+  direccion               String?
+  /// WhatsApp de la sede para consultas de las clientas: solo dígitos con código de país (5491112345678).
+  whatsapp                String?
   activo                  Boolean                   @default(true)
   createdAt               DateTime                  @default(now())
   updatedAt               DateTime                  @updatedAt
-  franquiciado            Franquiciado              @relation(fields: [organizacionId, franquiciadoId], references: [organizacionId, id], onDelete: Restrict)
+  franquiciado            Franquiciado             @relation(fields: [organizacionId, franquiciadoId], references: [organizacionId, id], onDelete: Restrict)
   asignaciones            AsignacionRol[]
   configuracionesFiscales ConfiguracionFiscalSede[]
   configuracion           ConfiguracionSede?

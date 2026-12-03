@@ -8,13 +8,13 @@ import { llaveroDesde } from "@nailnet/domain/secretos";
 import { createDatabase } from "../src/client.ts";
 import { DatosInvalidos } from "../src/access.ts";
 import { crearCategoria, guardarServicio, guardarServicioSede } from "../src/catalogo.ts";
-import { crearCliente } from "../src/clientes.ts";
+import { actualizarAlergias, crearCliente } from "../src/clientes.ts";
 import { actualizarConfiguracionOrganizacion, configurarCancelacionOnline } from "../src/configuracion.ts";
 import { CodigoInvalido, POLITICA_CUENTA, actualizarPerfilCliente, cancelarTurnoCliente, cerrarSesionCliente, perfilCliente, sesionCliente, solicitarCodigoCliente, turnosCliente, verificarCodigoCliente } from "../src/cuenta-cliente.ts";
 import { TIPO_EMAIL, procesarEmail, type TransporteEmail } from "../src/emails.ts";
 import { crearProfesional, guardarHabilidades, guardarHorarioProfesional, guardarHorarioSede, semanaDesdeTextos } from "../src/profesionales.ts";
 import { LimiteExcedido, crearReservaPublica } from "../src/publico.ts";
-import { reprogramarReserva, tomarTurno } from "../src/reservas.ts";
+import { agendaSede, reprogramarReserva, tomarTurno } from "../src/reservas.ts";
 import { crearFixture } from "../prisma/fixture.ts";
 
 const TZ = "America/Argentina/Buenos_Aires";
@@ -118,10 +118,15 @@ test("cuenta de cliente en el portal (doc 33)", async (t) => {
     await t.test("perfil: sin ficha hasta guardar; nunca expone documento; el email no cambia", async () => {
       const dir = `perfil-${O}@example.invalid`;
       const token = await entrar(dir);
-      assert.deepEqual(await perfilCliente(db, token, ahora), { email: dir, nombre: null, apellido: null, telefono: null });
+      assert.deepEqual(await perfilCliente(db, token, ahora), { email: dir, nombre: null, apellido: null, telefono: null, alergias: [], alergiasDetalle: null });
       await assert.rejects(actualizarPerfilCliente(db, token, { nombre: "Pía", apellido: null, telefono: "12" }, ahora), DatosInvalidos);
       const p = await actualizarPerfilCliente(db, token, { nombre: " Pía ", apellido: "Ruiz", telefono: "11 5555-0001" }, ahora);
-      assert.deepEqual(p, { email: dir, nombre: "Pía", apellido: "Ruiz", telefono: "1155550001" });
+      assert.deepEqual(p, { email: dir, nombre: "Pía", apellido: "Ruiz", telefono: "1155550001", alergias: [], alergiasDetalle: null });
+      // Alergias desde «Mis datos»: se guardan las conocidas; si no vienen, se conservan.
+      const conAlergias = await actualizarPerfilCliente(db, token, { nombre: "Pía", apellido: "Ruiz", telefono: "1155550001", alergias: ["ACETONA"], alergiasDetalle: " gel UV " }, ahora);
+      assert.deepEqual([conAlergias.alergias, conAlergias.alergiasDetalle], [["ACETONA"], "gel UV"]);
+      const sinCampo = await actualizarPerfilCliente(db, token, { nombre: "Pía", apellido: "Ruiz", telefono: "1155550001" }, ahora);
+      assert.deepEqual(sinCampo.alergias, ["ACETONA"], "un portal viejo no las borra");
       await db.cliente.update({ where: { organizacionId_email: { organizacionId: O, email: dir } }, data: { tipoDocumento: "DNI", documento: "30111222" } });
       assert.equal(JSON.stringify(await perfilCliente(db, token, ahora)).includes("30111222"), false);
     });
@@ -195,6 +200,49 @@ test("cuenta de cliente en el portal (doc 33)", async (t) => {
       await assert.rejects(configurarCancelacionOnline(db, a.recepcion.id, O, 4), AccesoDenegado, "solo master");
       await assert.rejects(configurarCancelacionOnline(db, M, O, 500), DatosInvalidos);
       await configurarCancelacionOnline(db, M, O, null);
+    });
+
+    await t.test("reservar exige el email verificado; preferencias en la ficha y en el turno (reunión Sicurella 2026-12-02)", async () => {
+      // Otro martes (el único día con horario en este test), para no chocar con los turnos de los casos anteriores.
+      const dir = `prefs-${O}@example.invalid`, dia = "2099-10-20";
+      const prefs = { conversacion: "TRANQUILA" as const, alergias: ["LATEX" as const], alergiasDetalle: "esmalte rojo" };
+      const solicitud = (hhmm: string, preferencias: typeof prefs | { conversacion: null; alergias: []; alergiasDetalle: null }) => ({
+        sedeId: a.centro.id, fecha: dia, inicio: en(hhmm, dia).toISOString(), items: [{ servicioId: semi, profesionalId: ana }],
+        cliente: { nombre: "Ema", apellido: null, email: dir, telefono: "1188880000" }, preferencias, aceptaTerminos: true as const,
+      });
+      const codigo = (r: { cuerpo: unknown }) => (r.cuerpo as { error?: { codigo: string } }).error?.codigo;
+
+      // Exigido sin sesión, o con la sesión de otro email: no toma el turno ni consume la clave.
+      const k = clave();
+      const sin = await crearReservaPublica(db, { solicitud: solicitud("10:00", prefs), claveIdempotencia: k, exigirEmailVerificado: true }, ahora);
+      assert.deepEqual([sin.codigo, codigo(sin)], [422, "EMAIL_NO_VERIFICADO"]);
+      const otra = await crearReservaPublica(db, { solicitud: solicitud("10:00", prefs), claveIdempotencia: k, exigirEmailVerificado: true, emailVerificado: "otra@example.invalid" }, ahora);
+      assert.deepEqual([otra.codigo, codigo(otra)], [422, "EMAIL_NO_VERIFICADO"]);
+      assert.equal(await db.cliente.count({ where: { organizacionId: O, email: dir } }), 0, "sin ficha creada");
+
+      // Verificado: la misma clave sirve, la ficha nace con sus alergias y el turno guarda la conversación.
+      const ok = await crearReservaPublica(db, { solicitud: solicitud("10:00", prefs), claveIdempotencia: k, exigirEmailVerificado: true, emailVerificado: dir.toUpperCase() }, ahora);
+      assert.equal(ok.codigo, 201);
+      const ficha = await db.cliente.findUniqueOrThrow({ where: { organizacionId_email: { organizacionId: O, email: dir } } });
+      assert.deepEqual([ficha.alergias, ficha.alergiasDetalle], [["LATEX"], "esmalte rojo"]);
+      const reservaId = (ok.cuerpo as { reservaId: string }).reservaId;
+      assert.equal((await db.reserva.findUniqueOrThrow({ where: { id: reservaId } })).conversacion, "TRANQUILA");
+
+      // Sin sesión (portal sin cuenta disponible): la ficha existente no se pisa.
+      const invitada = await crearReservaPublica(db, { solicitud: solicitud("12:00", { conversacion: null, alergias: [], alergiasDetalle: null }), claveIdempotencia: clave() }, ahora);
+      assert.equal(invitada.codigo, 201);
+      assert.deepEqual((await db.cliente.findUniqueOrThrow({ where: { id: ficha.id } })).alergias, ["LATEX"]);
+
+      // Quien atiende ve los avisos en la agenda.
+      const agenda = await agendaSede(db, M, O, { sedeId: a.centro.id, desde: dia, dias: 1 }, ahora);
+      assert.deepEqual(agenda.items.find(i => i.reservaId === reservaId)?.avisos, ["Alergias: Látex; esmalte rojo", "Prefiere un momento tranquilo"]);
+
+      // Recepción edita las alergias de la ficha; claves desconocidas se rechazan.
+      await actualizarAlergias(db, M, O, ficha.id, { alergias: ["FRAGANCIAS", "LATEX"], detalle: "" });
+      const editada = await db.cliente.findUniqueOrThrow({ where: { id: ficha.id } });
+      assert.deepEqual([editada.alergias, editada.alergiasDetalle], [["LATEX", "FRAGANCIAS"], null]);
+      await assert.rejects(actualizarAlergias(db, M, O, ficha.id, { alergias: ["INVENTADA"], detalle: null }), DatosInvalidos);
+      await assert.rejects(actualizarAlergias(db, a.profesional.id, O, ficha.id, { alergias: [], detalle: null }), AccesoDenegado);
     });
   } finally {
     await db.$disconnect();

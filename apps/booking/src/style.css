@@ -149,6 +149,15 @@ a.secundario{display:inline-flex;align-items:center;text-decoration:none}
 .encabezado-acciones{display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end}
 .datos input[readonly]{background:var(--color-secondary);color:var(--suave)}
 .datos label small{font-size:12px}
+/* Preferencias al reservar: conversación y alergias */
+.preferencia{border:1px solid var(--borde);border-radius:var(--radius-md);padding:12px 14px;margin:0;display:grid;gap:8px}
+.preferencia legend{padding:0 4px;font-size:14px;font-weight:500;color:var(--texto)}
+.preferencia .ayuda{margin:0;font-size:13px}
+.casillas,.opciones-conversacion{display:grid;gap:8px}
+@media(min-width:640px){.casillas{grid-template-columns:1fr 1fr}}
+.preferencia label.check{color:var(--texto)}
+/* El radio no toma el ancho y el relleno de los campos de texto */
+.preferencia .check input{width:20px;height:20px;padding:0;border:0;flex:none}
 .codigo{font-size:28px!important;letter-spacing:.4em;text-align:center;font-variant-numeric:tabular-nums}
 .pestanas{display:flex;gap:4px;border-bottom:1px solid var(--borde);margin-bottom:8px}
 .pestanas button{background:none;border:0;border-bottom:2px solid transparent;padding:10px 14px;font-weight:500;color:var(--suave);margin-bottom:-1px}

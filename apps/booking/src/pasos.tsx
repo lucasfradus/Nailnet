@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
-import { validarReservaPublica, type ProfesionalPublico, type ReservaPublicaRespuesta, type SedePublica, type ServicioPublico, type TurnoPublico } from "@nailnet/contracts/publico";
+import { CamposAlergias, CampoConversacion } from "./preferencias";
+import { validarReservaPublica, type Alergia, type Conversacion, type ProfesionalPublico, type ReservaPublicaRespuesta, type SedePublica, type ServicioPublico, type TurnoPublico } from "@nailnet/contracts/publico";
 import { api, ErrorApi, urlImagen, useCarga, type Carga } from "./api";
 import { conjuncion, dinero, duracion, fechaEn, fechaLarga, hora, partesDia, sumarDias } from "./formato";
 import type { NombrePaso } from "./navegacion";
@@ -160,27 +161,32 @@ export function PasoHorario({ sede, servicio, profesional, fecha, fechaElegida, 
   </Paso>;
 }
 
-export type Contacto = { nombre: string; apellido: string; email: string; telefono: string };
+/** Datos de la clienta para reservar; las alergias se precargan de la ficha y vuelven a ella al reservar. */
+export type Contacto = { nombre: string; apellido: string; email: string; telefono: string; alergias: Alergia[]; alergiasDetalle: string };
 
 /**
  * Datos del invitado y envío. La Idempotency-Key se conserva mientras el contenido no cambie: reintentar
  * tras un corte de red no duplica la reserva. Si el contenido cambia, es un intento nuevo con otra clave.
  */
-export function PasoDatos({ sede, servicio, profesional, turno, contacto, onContacto, onReservada, onNoDisponible, sesion, onEntrar }: {
+export function PasoDatos({ sede, servicio, profesional, turno, contacto, onContacto, onReservada, onNoDisponible, sesion, onVerificar }: {
   sede: SedePublica; servicio: ServicioPublico; profesional: ProfesionalPublico | null; turno: TurnoPublico;
   contacto: Contacto; onContacto: (c: Contacto) => void;
-  /** Cuenta de cliente (doc 33): con sesión, el email queda fijo (es el verificado) y la reserva actualiza su ficha. */
+  /**
+   * Cuenta de cliente (doc 33): con sesión, el email queda fijo (es el verificado) y la reserva actualiza su ficha.
+   * Si el portal ofrece la cuenta, este paso solo se muestra con sesión: el email se valida antes de retener el turno.
+   */
   sesion?: { token: string; email: string } | null;
-  /** Si el portal ofrece cuenta y no hay sesión: invita a entrar para no cargar los datos. */
-  onEntrar?: (() => void) | null;
+  /** El backend pidió el email verificado (la sesión venció mientras completaba): volver a validar. */
+  onVerificar: () => void;
   onReservada: (r: ReservaPublicaRespuesta) => void; onNoDisponible: (mensaje: string) => void;
 }) {
   const terminos = useCarga(s => api.terminos(s), []);
+  const [conversacion, setConversacion] = useState<Conversacion | null>(null);
   const [acepta, setAcepta] = useState(false);
   const [enviando, setEnviando] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const intento = useRef<{ cuerpo: string; clave: string } | null>(null);
-  const campo = (k: keyof Contacto) => ({ value: contacto[k], onChange: (e: { target: { value: string } }) => onContacto({ ...contacto, [k]: e.target.value }) });
+  const campo = (k: "nombre" | "apellido" | "email" | "telefono") => ({ value: contacto[k], onChange: (e: { target: { value: string } }) => onContacto({ ...contacto, [k]: e.target.value }) });
 
   async function enviar(e: FormEvent) {
     e.preventDefault();
@@ -190,6 +196,7 @@ export function PasoDatos({ sede, servicio, profesional, turno, contacto, onCont
       sedeId: sede.id, fecha: fechaEn(sede.timezone, turno.inicio), inicio: turno.inicio,
       items: [{ servicioId: servicio.id, profesionalId: profesional?.id ?? null }],
       cliente: { nombre: contacto.nombre, apellido: contacto.apellido || null, email: sesion?.email ?? contacto.email, telefono: contacto.telefono },
+      preferencias: { conversacion, alergias: contacto.alergias, alergiasDetalle: contacto.alergiasDetalle || null },
       aceptaTerminos: acepta,
     });
     if (!validacion.ok) { setError(validacion.mensaje); return; }
@@ -201,6 +208,8 @@ export function PasoDatos({ sede, servicio, profesional, turno, contacto, onCont
     } catch (err) {
       const e = err instanceof ErrorApi ? err : new ErrorApi(0, "INTERNO", "Error inesperado. Probá de nuevo.");
       if (e.codigo === "NO_DISPONIBLE") { onNoDisponible("Ese horario se acaba de ocupar. Elegí otro, por favor."); return; }
+      // No consume la clave: después de validar, el mismo intento sigue sirviendo.
+      if (e.codigo === "EMAIL_NO_VERIFICADO") { onVerificar(); return; }
       // 429 y errores internos liberan la clave en el backend; 422 queda recordado: el próximo intento usa otra.
       if (e.codigo === "INVALIDO") intento.current = null;
       setError(e.codigo === "CONFLICTO_IDEMPOTENCIA" ? "Ya estamos procesando tu reserva. Esperá unos segundos y probá de nuevo." : e.message);
@@ -208,7 +217,6 @@ export function PasoDatos({ sede, servicio, profesional, turno, contacto, onCont
   }
 
   return <Paso titulo="Tus datos" ayuda="Los usamos solo para gestionar el turno y avisarte cambios.">
-    {onEntrar && !sesion && <p className="aviso">¿Ya reservaste antes? <button type="button" className="enlace" onClick={onEntrar}>Entrá con tu email</button> y tus datos quedan cargados.</p>}
     <form className="datos" onSubmit={enviar} noValidate>
       <label>Nombre<input required maxLength={80} autoComplete="given-name" {...campo("nombre")} /></label>
       <label>Apellido<input maxLength={80} autoComplete="family-name" {...campo("apellido")} /></label>
@@ -216,6 +224,8 @@ export function PasoDatos({ sede, servicio, profesional, turno, contacto, onCont
         ? <label>Email<input type="email" value={sesion.email} readOnly /><small>Es el email de tu cuenta.</small></label>
         : <label>Email<input required type="email" maxLength={254} autoComplete="email" inputMode="email" {...campo("email")} /></label>}
       <label>Teléfono<input required type="tel" maxLength={30} autoComplete="tel" inputMode="tel" {...campo("telefono")} /></label>
+      <CampoConversacion valor={conversacion} onCambio={setConversacion} />
+      <CamposAlergias alergias={contacto.alergias} detalle={contacto.alergiasDetalle} onCambio={(alergias, alergiasDetalle) => onContacto({ ...contacto, alergias, alergiasDetalle })} />
       {terminos.error && <p className="error" role="alert">No pudimos cargar los términos. <button type="button" className="enlace" onClick={terminos.recargar}>Reintentar</button></p>}
       {terminos.datos?.map(t => <details key={t.clave} className="terminos"><summary>{t.titulo}</summary><p>{t.texto}</p></details>)}
       <label className="check"><input type="checkbox" checked={acepta} onChange={e => setAcepta(e.target.checked)} disabled={!terminos.datos} />

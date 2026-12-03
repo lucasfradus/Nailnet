@@ -79,6 +79,12 @@ enum CanalReserva {
   RECEPCION
 }
 
+/// Preferencia de la clienta para ese turno: charlar o un momento tranquilo. Sin valor = no indicó.
+enum Conversacion {
+  CONVERSAR
+  TRANQUILA
+}
+
 enum EstadoEspera {
   ESPERANDO
   ATENDIDA
@@ -412,6 +418,10 @@ model Cliente {
   sexo            Sexo?
   tipoDocumento   TipoDocumento?
   documento       String?
+  /// Alergias o sensibilidades declaradas (claves de ALERGIAS en @nailnet/contracts/publico). Las ven recepción y la profesional del turno.
+  alergias        String[]                @default([])
+  /// Lo que no está en la lista («otro»), en texto libre.
+  alergiasDetalle String?
   createdAt       DateTime                @default(now())
   updatedAt       DateTime                @updatedAt
   organizacion    Organizacion            @relation(fields: [organizacionId], references: [id], onDelete: Restrict)
@@ -870,6 +880,8 @@ model Reserva {
   estado             EstadoReserva
   expiraEn           DateTime?
   notas              String?
+  /// Preferencia de conversación elegida al reservar (se pregunta en cada turno, no queda en la ficha).
+  conversacion       Conversacion?
   // Reprogramación: la reserva nueva apunta a la que reemplaza (cancelada en la misma transacción).
   reemplazaId        String?           @unique @db.Uuid
   reemplaza          Reserva?          @relation("Reprogramacion", fields: [reemplazaId], references: [id], onDelete: Restrict)

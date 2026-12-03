@@ -15,10 +15,48 @@ export type TerminoPublico = { clave: string; version: number; titulo: string; t
 export type ProfesionalPublico = { id: string; nombre: string; fotoUrl: string | null };
 export type TurnoPublico = { inicio: string; fin: string; items: { servicioId: string; profesionalId: string; profesional: string; inicio: string; fin: string }[] };
 
+// ─── Preferencias al reservar (reunión con Sicurella, 2026-12-02) ───────────
+
+/** Alergias y sensibilidades frecuentes: casillas en el portal; lo demás va en el texto libre («otro»). */
+export const ALERGIAS = {
+  ACETONA: "Acetona o removedores",
+  ACRILICO_GEL: "Acrílico o gel (metacrilatos)",
+  ADHESIVO_PESTANAS: "Adhesivo de pestañas",
+  LATEX: "Látex",
+  FRAGANCIAS: "Fragancias o perfumes",
+  CERA: "Cera depilatoria",
+  NIQUEL: "Níquel o metales",
+  PIEL_SENSIBLE: "Piel sensible",
+} as const;
+export type Alergia = keyof typeof ALERGIAS;
+export const LARGO_MAXIMO_ALERGIAS_DETALLE = 300;
+/** «Látex, acetona o removedores; me pica el esmalte rojo»: para mostrar al personal. Vacío si no declaró nada. */
+export function textoAlergias(alergias: readonly string[], detalle: string | null | undefined): string {
+  const lista = alergias.filter((a): a is Alergia => a in ALERGIAS).map((a, i) => (i === 0 ? ALERGIAS[a] : ALERGIAS[a].toLowerCase())).join(", ");
+  return [lista, detalle?.trim()].filter(Boolean).join("; ");
+}
+
+/** Charlar o un momento tranquilo. Se elige en cada turno; null = no indicó. */
+export type Conversacion = "CONVERSAR" | "TRANQUILA";
+export const CONVERSACION: Record<Conversacion, string> = { CONVERSAR: "Le gusta conversar", TRANQUILA: "Prefiere un momento tranquilo" };
+
+/**
+ * Avisos de un turno para quien atiende: alergias de la ficha y la preferencia de conversación del turno.
+ * «Alergias: látex; esmalte rojo», «Prefiere un momento tranquilo». Vacío si no hay nada que avisar.
+ */
+export function avisosTurno(cliente: { alergias: readonly string[]; alergiasDetalle: string | null } | null, conversacion: Conversacion | null): string[] {
+  const alergias = cliente ? textoAlergias(cliente.alergias, cliente.alergiasDetalle) : "";
+  return [alergias && `Alergias: ${alergias}`, conversacion && CONVERSACION[conversacion]].filter((a): a is string => !!a);
+}
+
+export type PreferenciasReserva ={ conversacion: Conversacion | null; alergias: Alergia[]; alergiasDetalle: string | null };
+
 export type ItemSolicitado = { servicioId: string; profesionalId?: string | null };
 export type ReservaPublicaSolicitud = {
   sedeId: string; fecha: string; inicio: string; items: ItemSolicitado[];
   cliente: { nombre: string; apellido?: string | null; email: string; telefono: string };
+  /** Opcional (un portal viejo no lo manda). Las alergias van a la ficha si el email está verificado o la ficha es nueva. */
+  preferencias?: PreferenciasReserva;
   aceptaTerminos: true;
 };
 export type EstadoReservaPublico = "PENDIENTE_PAGO" | "PAGO_EN_REVISION" | "CONFIRMADA" | "ATENDIDA" | "AUSENTE" | "CANCELADA" | "EXPIRADA";
@@ -38,7 +76,7 @@ export type ReservaPublicaEstado = {
 /** Ruta pública de una imagen, relativa al origen de la API. */
 export const rutaImagen = (imagenId: string | null) => (imagenId ? `/api/public/v1/imagenes/${imagenId}` : null);
 
-export type ErrorPublico = { error: { codigo: "INVALIDO" | "NO_DISPONIBLE" | "CONFLICTO_IDEMPOTENCIA" | "LIMITE" | "NO_ENCONTRADO" | "INTERNO"; mensaje: string } };
+export type ErrorPublico = { error: { codigo: "INVALIDO" | "EMAIL_NO_VERIFICADO" | "NO_DISPONIBLE" | "CONFLICTO_IDEMPOTENCIA" | "LIMITE" | "NO_ENCONTRADO" | "INTERNO"; mensaje: string } };
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const FECHA = /^\d{4}-\d{2}-\d{2}$/;
@@ -63,11 +101,32 @@ export function validarReservaPublica(cuerpo: unknown): { ok: true; valor: Reser
   if (typeof cl.email !== "string" || cl.email.length > 254 || !EMAIL.test(cl.email.trim())) return { ok: false, mensaje: "Email inválido" };
   if (!esTexto(cl.telefono, 30)) return { ok: false, mensaje: "Teléfono obligatorio" };
   if (c.aceptaTerminos !== true) return { ok: false, mensaje: "Hay que aceptar los términos" };
+  let preferencias: PreferenciasReserva | undefined;
+  if (c.preferencias != null) {
+    const p = c.preferencias as Record<string, unknown>;
+    if (typeof p !== "object") return { ok: false, mensaje: "preferencias inválidas" };
+    if (p.conversacion != null && p.conversacion !== "CONVERSAR" && p.conversacion !== "TRANQUILA") return { ok: false, mensaje: "conversacion inválida" };
+    const alergias = validarAlergias(p.alergias, p.alergiasDetalle);
+    if (!alergias.ok) return alergias;
+    preferencias = { conversacion: (p.conversacion as Conversacion | null | undefined) ?? null, ...alergias.valor };
+  }
   return { ok: true, valor: {
     sedeId: c.sedeId, fecha: c.fecha, inicio: new Date(c.inicio).toISOString(),
     items: (c.items as ItemSolicitado[]).map(i => ({ servicioId: i.servicioId, profesionalId: i.profesionalId ?? null })),
     cliente: { nombre: cl.nombre.trim(), apellido: typeof cl.apellido === "string" ? cl.apellido.trim() || null : null, email: cl.email.trim(), telefono: (cl.telefono as string).trim() },
+    ...(preferencias ? { preferencias } : {}),
     aceptaTerminos: true,
+  } };
+}
+
+/** Lista de claves conocidas (sin repetir, en el orden de ALERGIAS) y detalle libre acotado. */
+export function validarAlergias(alergias: unknown, detalle: unknown): { ok: true; valor: { alergias: Alergia[]; alergiasDetalle: string | null } } | { ok: false; mensaje: string } {
+  if (alergias != null && (!Array.isArray(alergias) || alergias.some(a => typeof a !== "string" || !(a in ALERGIAS)))) return { ok: false, mensaje: "alergias inválidas" };
+  if (detalle != null && (typeof detalle !== "string" || detalle.length > LARGO_MAXIMO_ALERGIAS_DETALLE)) return { ok: false, mensaje: `El detalle de alergias admite hasta ${LARGO_MAXIMO_ALERGIAS_DETALLE} caracteres` };
+  const elegidas = new Set((alergias as string[] | null | undefined) ?? []);
+  return { ok: true, valor: {
+    alergias: (Object.keys(ALERGIAS) as Alergia[]).filter(a => elegidas.has(a)),
+    alergiasDetalle: typeof detalle === "string" ? detalle.trim().replace(/\s+/g, " ") || null : null,
   } };
 }
 
@@ -79,8 +138,9 @@ export function validarReservaPublica(cuerpo: unknown): { ok: true; valor: Reser
 export type AccesoClienteDisponible = { disponible: boolean };
 export type SesionClienteRespuesta = { token: string; expiraEn: string };
 /** Datos de la clienta logueada. Sin ficha todavía (nunca reservó), todo menos el email llega en null. */
-export type PerfilCliente = { email: string; nombre: string | null; apellido: string | null; telefono: string | null };
-export type PerfilClienteSolicitud = { nombre: string; apellido: string | null; telefono: string };
+export type PerfilCliente = { email: string; nombre: string | null; apellido: string | null; telefono: string | null; alergias: Alergia[]; alergiasDetalle: string | null };
+/** `alergias` y `alergiasDetalle` son opcionales: si no vienen, la ficha conserva las que tenía. */
+export type PerfilClienteSolicitud = { nombre: string; apellido: string | null; telefono: string; alergias?: Alergia[]; alergiasDetalle?: string | null };
 export type TurnoCliente = {
   id: string; estado: EstadoReservaPublico; sena: string; pago: EstadoPagoPublico | null;
   sede: { id: string; slug: string; nombre: string; timezone: string };
@@ -100,7 +160,10 @@ export function validarPerfilCliente(cuerpo: unknown): { ok: true; valor: Perfil
   if (!esTexto(c.nombre, 80)) return { ok: false, mensaje: "Nombre obligatorio" };
   if (c.apellido != null && (typeof c.apellido !== "string" || c.apellido.length > 80)) return { ok: false, mensaje: "Apellido inválido" };
   if (!esTexto(c.telefono, 30)) return { ok: false, mensaje: "Teléfono obligatorio" };
-  return { ok: true, valor: { nombre: c.nombre.trim(), apellido: typeof c.apellido === "string" ? c.apellido.trim() || null : null, telefono: c.telefono.trim() } };
+  const base = { nombre: c.nombre.trim(), apellido: typeof c.apellido === "string" ? c.apellido.trim() || null : null, telefono: c.telefono.trim() };
+  if (c.alergias === undefined && c.alergiasDetalle === undefined) return { ok: true, valor: base };
+  const alergias = validarAlergias(c.alergias, c.alergiasDetalle);
+  return alergias.ok ? { ok: true, valor: { ...base, ...alergias.valor } } : alergias;
 }
 
 /** Idempotency-Key: 16 a 100 caracteres seguros (p. ej. un UUID generado por el portal por intento de reserva). */

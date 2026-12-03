@@ -2,6 +2,7 @@ import { AccesoDenegado } from "@nailnet/domain";
 import { aLocal, aUtc, validarFecha } from "@nailnet/domain/agenda";
 import { UNIVERSOS, type Universo } from "@nailnet/domain/catalogo";
 import { aIntervalos, aperturaDelDia, buscarTurnos, jornadaDelDia, type Intervalo } from "@nailnet/domain/disponibilidad";
+import { avisosTurno } from "@nailnet/contracts/publico";
 import type { Database } from "./client.ts";
 import { DatosInvalidos, exigirIds, sedesConPermiso } from "./access.ts";
 import { configuracionEfectiva } from "./configuracion.ts";
@@ -65,8 +66,8 @@ export async function agendaDia(db: Database, actorId: string, organizacionId: s
       servicio: { select: { nombre: true, categoria: { select: { universo: true } } } },
       recursos: { select: { recursoId: true }, orderBy: { recursoId: "asc" } },
       reserva: { select: {
-        estado: true, canal: true, expiraEn: true, notas: true, iniciadaEn: true,
-        cliente: { select: { id: true, nombre: true, apellido: true, telefono: true } },
+        estado: true, canal: true, expiraEn: true, notas: true, iniciadaEn: true, conversacion: true,
+        cliente: { select: { id: true, nombre: true, apellido: true, telefono: true, alergias: true, alergiasDetalle: true } },
         _count: { select: { items: true, ventas: { where: { estado: { not: "ANULADA" } } } } },
       } },
     },
@@ -82,7 +83,10 @@ export async function agendaDia(db: Database, actorId: string, organizacionId: s
     return {
       reservaId: f.reservaId, itemId: f.id, posicion: f.posicion, itemsDeLaReserva: r._count.items, profesionalId: f.profesionalId,
       recursoIds: f.recursos.map(x => x.recursoId), inicio: f.inicio, fin: f.fin, ocupaDesde: f.ocupaDesde, ocupaHasta: f.ocupaHasta,
-      servicioId: f.servicioId, servicio: f.servicio.nombre, cliente: r.cliente, notas: r.notas, canal: r.canal, expiraEn: r.expiraEn, estado,
+      servicioId: f.servicioId, servicio: f.servicio.nombre, notas: r.notas, canal: r.canal, expiraEn: r.expiraEn, estado,
+      cliente: r.cliente && { id: r.cliente.id, nombre: r.cliente.nombre, apellido: r.cliente.apellido, telefono: r.cliente.telefono },
+      // Alergias de la ficha y preferencia de conversación, para quien atiende.
+      avisos: avisosTurno(r.cliente, r.conversacion),
       // Además del contrato: para distinguir un servicio ya terminado de un turno que todavía no empezó.
       iniciadaEn: r.iniciadaEn, terminadoEn: f.terminadoEn,
     };

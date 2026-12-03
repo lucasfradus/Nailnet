@@ -81,6 +81,7 @@ export default async function Agenda({ searchParams }: { searchParams: Promise<P
         <p>{i.cliente ? <Link href={`/clientes/${i.cliente.id}`}>{i.cliente.nombre} {i.cliente.apellido}</Link> : <>{i.clienteProvisional ?? "Clienta"} <span className="tag sin-ficha">sin ficha</span></>}{i.cliente?.telefono ? ` · ${i.cliente.telefono}` : ""}
           {" · "}{i.profesional.nombre} {i.profesional.apellido}{i.recursos.length ? ` · ${i.recursos.join(", ")}` : ""}{i.canal === "ONLINE" ? " · online" : ""}{i.sinTurnoPrevio ? " · sin turno previo" : ""}
           {i.estado === "PENDIENTE_PAGO" && i.expiraEn ? ` · vence ${hora(i.expiraEn)}` : ""}</p>
+        {i.avisos.map(a => <p key={a} className="aviso-turno">{a}</p>)}
         {i.notas && i.posicion === 0 && <p className="ayuda">{i.notas}</p>}
         {i.posicion === 0 && i.estado === "ATENDIDA" && puede.verVentas && <div className="acciones">
           {ventas.get(i.reservaId)

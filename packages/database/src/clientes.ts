@@ -1,6 +1,7 @@
 import { AccesoDenegado, tienePermiso, type Permiso } from "@nailnet/domain";
 import { estadoConsentimiento, normalizarTelefono, validarClaveConsentimiento, validarCliente, type DatosCliente, type TipoConsentimiento } from "@nailnet/domain/clientes";
 import { normalizarEmail } from "@nailnet/domain/credenciales";
+import { validarAlergias } from "@nailnet/contracts/publico";
 import type { Database } from "./client.ts";
 import { Prisma } from "../generated/client/client.ts";
 import { DatosInvalidos, asignacionesActor, auditar, bloquearOrganizacion, exigirIds, sedesConPermiso } from "./access.ts";
@@ -111,7 +112,7 @@ async function sedesVisibles(db: Cliente, actorId: string, organizacionId: strin
 export async function obtenerCliente(db: Database, actorId: string, organizacionId: string, clienteId: string) {
   const { visibles, sedes } = await sedesVisibles(db, actorId, organizacionId, clienteId, "cliente:leer");
   const editables = await sedesConPermiso(db, actorId, organizacionId, "cliente:editar");
-  const cliente = await db.cliente.findUniqueOrThrow({ where: { id: clienteId }, select: { ...identidad, sexo: true, tipoDocumento: true, documento: true, createdAt: true } });
+  const cliente = await db.cliente.findUniqueOrThrow({ where: { id: clienteId }, select: { ...identidad, sexo: true, tipoDocumento: true, documento: true, alergias: true, alergiasDetalle: true, createdAt: true } });
   const nombres = new Map(sedes.map(s => [s.id, s.nombre]));
   return {
     ...cliente,
@@ -131,6 +132,21 @@ export async function actualizarCliente(db: Database, actorId: string, organizac
       await auditar(tx, organizacionId, actorId, "cliente.actualizar", "Cliente", clienteId);
     });
   } catch (e) { conflicto(e); }
+}
+
+/**
+ * Alergias y sensibilidades (reunión con Sicurella, 2026-12-02): las declara la clienta al reservar o las
+ * carga recepción. Son de la ficha (compartida en la organización), no de cada sede, porque cuidan a la
+ * clienta en cualquier sede donde la atiendan.
+ */
+export async function actualizarAlergias(db: Database, actorId: string, organizacionId: string, clienteId: string, entrada: { alergias: string[]; detalle: string | null }) {
+  const v = validarAlergias(entrada.alergias, entrada.detalle);
+  if (!v.ok) throw new DatosInvalidos(v.mensaje);
+  await db.$transaction(async tx => {
+    await sedesVisibles(tx, actorId, organizacionId, clienteId, "cliente:editar");
+    await tx.cliente.update({ where: { id: clienteId }, data: v.valor });
+    await auditar(tx, organizacionId, actorId, "cliente.alergias", "Cliente", clienteId);
+  });
 }
 
 export async function actualizarObservaciones(db: Database, actorId: string, organizacionId: string, clienteId: string, sedeId: string, observaciones: string) {

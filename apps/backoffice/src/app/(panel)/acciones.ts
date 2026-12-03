@@ -14,7 +14,7 @@ import { crearMedioPago, guardarMediosPago } from "@nailnet/database/medios-pago
 import { CifradoNoConfigurado } from "@nailnet/domain/secretos";
 import { PARAMETROS, type Parametro } from "@nailnet/domain/configuracion";
 import type { DatosCliente, TipoConsentimiento } from "@nailnet/domain/clientes";
-import { actualizarCliente, actualizarObservaciones, crearCliente, publicarConsentimiento, registrarConsentimiento, vincularCliente } from "@nailnet/database/clientes";
+import { actualizarAlergias, actualizarCliente, actualizarObservaciones, crearCliente, publicarConsentimiento, registrarConsentimiento, vincularCliente } from "@nailnet/database/clientes";
 import type { Sena, TipoSena, Universo } from "@nailnet/domain/catalogo";
 import { guardarCategoria, guardarSkill, guardarTipoRecurso, guardarImagenServicio, guardarServicio, guardarServicioSede } from "@nailnet/database/catalogo";
 import { aMinutos, aUtc, validarFecha } from "@nailnet/domain/agenda";
@@ -232,6 +232,12 @@ export async function accionVincularCliente(_: Estado, form: FormData) {
 export async function accionActualizarCliente(_: Estado, form: FormData) {
   const clienteId = texto(form, "clienteId");
   return ejecutar(`/clientes/${clienteId}`, (actor, org) => actualizarCliente(db(), actor, org, clienteId, datosCliente(form)), "Datos actualizados");
+}
+/** Alergias y sensibilidades de la ficha: casillas (`alergias`, varias) y detalle libre. */
+export async function accionAlergiasCliente(_: Estado, form: FormData) {
+  const clienteId = texto(form, "clienteId");
+  const alergias = form.getAll("alergias").filter((v): v is string => typeof v === "string");
+  return ejecutar(`/clientes/${clienteId}`, (actor, org) => actualizarAlergias(db(), actor, org, clienteId, { alergias, detalle: texto(form, "alergiasDetalle") || null }), "Alergias guardadas");
 }
 export async function accionObservaciones(_: Estado, form: FormData) {
   const clienteId = texto(form, "clienteId");

@@ -7,7 +7,7 @@ import { entradaHistorial, leerEntrada, NOMBRES, ORDEN, pasoVisible, rutaDeSede,
 import { PasoDatos, PasoHorario, PasoProfesional, PasoSede, PasoServicio, Resumen, type Contacto } from "./pasos";
 import { EstadoReserva, guardarReserva, leerReservaGuardada, type ReservaGuardada } from "./reserva";
 
-const CONTACTO_VACIO: Contacto = { nombre: "", apellido: "", email: "", telefono: "" };
+const CONTACTO_VACIO: Contacto = { nombre: "", apellido: "", email: "", telefono: "", alergias: [], alergiasDetalle: "" };
 const TITULO = "Sicurella · Reservas";
 
 /** Recorrido P01: sede → servicio → profesional → horario → datos → estado de la reserva. */
@@ -36,7 +36,10 @@ export function App() {
     if (!sesion) return;
     const control = new AbortController();
     api.perfil(sesion.token, control.signal).then(
-      p => setContacto(c => ({ nombre: c.nombre || p.nombre || "", apellido: c.apellido || p.apellido || "", email: p.email, telefono: c.telefono || p.telefono || "" })),
+      p => setContacto(c => ({
+        nombre: c.nombre || p.nombre || "", apellido: c.apellido || p.apellido || "", email: p.email, telefono: c.telefono || p.telefono || "",
+        alergias: c.alergias.length ? c.alergias : p.alergias, alergiasDetalle: c.alergiasDetalle || p.alergiasDetalle || "",
+      })),
       e => { if (e instanceof ErrorApi && e.codigo === "NO_ENCONTRADO") cambiarSesion(null); },
     );
     return () => control.abort();
@@ -135,7 +138,7 @@ export function App() {
     contenido = <Entrar onEntrar={s => { cambiarSesion(s); setVista(paso === "datos" ? "reserva" : "cuenta"); }} />;
   } else if (vista === "cuenta" && sesion) {
     contenido = <MiCuenta sesion={sesion} onSalir={salir} onRepetir={repetir} onVencida={() => { cambiarSesion(null); setVista("entrar"); }}
-      onPerfil={p => setContacto({ nombre: p.nombre ?? "", apellido: p.apellido ?? "", email: p.email, telefono: p.telefono ?? "" })} />;
+      onPerfil={p => setContacto({ nombre: p.nombre ?? "", apellido: p.apellido ?? "", email: p.email, telefono: p.telefono ?? "", alergias: p.alergias, alergiasDetalle: p.alergiasDetalle ?? "" })} />;
   } else if (reserva && viendoReserva) {
     // Tras una reserva vencida se puede volver a los horarios con la misma elección, si sigue en memoria.
     const puedeVolver = !!(sede && servicio && profesional !== undefined);
@@ -153,9 +156,17 @@ export function App() {
   } else if (visible === "horario" || !turno) {
     contenido = <PasoHorario sede={sede} servicio={servicio} profesional={profesional} fecha={sel.fecha ?? fechaEn(sede.timezone)} fechaElegida={!!sel.fecha} elegido={turno} aviso={aviso}
       onFecha={fecha => setSel(s => ({ ...s, fecha }))} onElegir={t => irA("datos", { ...sel, turno: t })} />;
+  } else if (acceso.cargando && !acceso.datos) {
+    contenido = <p className="cargando" role="status">Cargando…</p>;
+  } else if (cuentaDisponible && !sesion) {
+    // Reunión con Sicurella (2026-12-02): para reservar se valida el email con un código, antes de retener el
+    // horario (la retención corre recién al enviar los datos). De paso queda creada la cuenta, sin contraseña.
+    contenido = <Entrar emailInicial={contacto.email} titulo="Confirmá tu email"
+      ayuda="Te mandamos un código de 6 números para confirmar que el email es tuyo. Así cuidamos tu turno y queda creada tu cuenta, sin contraseñas."
+      onEntrar={cambiarSesion} />;
   } else {
     contenido = <PasoDatos sede={sede} servicio={servicio} profesional={profesional} turno={turno} contacto={contacto} onContacto={setContacto}
-      sesion={sesion} onEntrar={cuentaDisponible ? () => setVista("entrar") : null}
+      sesion={sesion} onVerificar={() => cambiarSesion(null)}
       onReservada={r => {
         terminar({ token: r.token, timezone: sede.timezone });
         // Con la reserva hecha, los pasos del historial ya no sirven: se vuelve al primero para que «atrás» no reabra el formulario.

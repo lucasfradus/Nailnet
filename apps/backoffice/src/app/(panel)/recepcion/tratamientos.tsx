@@ -118,7 +118,7 @@ async function GrillaDelDia({ q }: { q: Parametros }) {
       reservaId: t.reservaId, itemId: t.itemId, posicion: t.posicion, itemsDeLaReserva: t.itemsDeLaReserva, profesionalId: t.profesionalId, recursoIds: t.recursoIds,
       servicioId: t.servicioId, servicio: t.servicio, inicio: min(t.inicio), fin: min(t.fin), ocupaDesde: min(t.ocupaDesde), ocupaHasta: min(t.ocupaHasta),
       cliente: t.cliente ? { id: t.cliente.id, nombre: nombreDe(t.cliente), telefono: t.cliente.telefono } : null,
-      notas: t.notas, online: t.canal === "ONLINE", estado: t.estado, expira: t.expiraEn ? min(t.expiraEn) : null, terminado: !!t.terminadoEn,
+      notas: t.notas, avisos: t.avisos, online: t.canal === "ONLINE", estado: t.estado, expira: t.expiraEn ? min(t.expiraEn) : null, terminado: !!t.terminadoEn,
     })),
     moviendo, vista, parametros,
     puede: { cobrar: puede.verVentas, verClientes: puede.verClientes, crearClientes: puede.editarClientes },

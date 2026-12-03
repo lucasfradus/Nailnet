@@ -1,5 +1,6 @@
 import { useEffect, useState, type FormEvent } from "react";
-import { validarPerfilCliente, type EstadoReservaPublico, type PerfilCliente, type TurnoCliente } from "@nailnet/contracts/publico";
+import { CamposAlergias } from "./preferencias";
+import { validarPerfilCliente, type Alergia, type EstadoReservaPublico, type PerfilCliente, type TurnoCliente } from "@nailnet/contracts/publico";
 import { api, useCarga } from "./api";
 import { dinero, fechaLarga, hora } from "./formato";
 import { Foto, Paso } from "./pasos";
@@ -26,8 +27,12 @@ export function guardarSesion(s: Sesion | null) {
 const mensaje = (e: unknown) => (e instanceof Error ? e.message : "Error inesperado. Probá de nuevo.");
 
 /** Dos pasos: email → código de 6 números. El código llega por email y vence a los 10 minutos. */
-export function Entrar({ onEntrar }: { onEntrar: (s: Sesion) => void }) {
-  const [email, setEmail] = useState("");
+export function Entrar({ onEntrar, titulo = "Entrá a tu cuenta", ayuda = "Te mandamos un código por email, sin contraseñas. Con tu cuenta ves tus turnos y reservás sin volver a cargar tus datos.", emailInicial = "" }: {
+  onEntrar: (s: Sesion) => void;
+  /** Al reservar se usa con otro texto: validar el email es obligatorio para tomar el turno. */
+  titulo?: string; ayuda?: string; emailInicial?: string;
+}) {
+  const [email, setEmail] = useState(emailInicial);
   const [enviado, setEnviado] = useState<string | null>(null);
   const [codigo, setCodigo] = useState("");
   const [estado, setEstado] = useState<{ enCurso?: boolean; error?: string; aviso?: string }>({});
@@ -55,7 +60,7 @@ export function Entrar({ onEntrar }: { onEntrar: (s: Sesion) => void }) {
     } catch (err) { setEstado({ error: mensaje(err) }); }
   }
 
-  if (!enviado) return <Paso titulo="Entrá a tu cuenta" ayuda="Te mandamos un código por email, sin contraseñas. Con tu cuenta ves tus turnos y reservás sin volver a cargar tus datos.">
+  if (!enviado) return <Paso titulo={titulo} ayuda={ayuda}>
     <form className="datos" onSubmit={pedir} noValidate>
       <label>Email<input required type="email" maxLength={254} autoComplete="email" inputMode="email" value={email} onChange={e => setEmail(e.target.value)} /></label>
       {estado.error && <p className="error" role="alert">{estado.error}</p>}
@@ -170,18 +175,18 @@ function Turno({ turno: t, sesion, plazo, onCambio, onRepetir }: { turno: TurnoC
 
 function MisDatos({ sesion, onPerfil, onVencida }: { sesion: Sesion; onPerfil: (p: PerfilCliente) => void; onVencida: () => void }) {
   const carga = useCarga(s => api.perfil(sesion.token, s), [sesion.token]);
-  const [form, setForm] = useState<{ nombre: string; apellido: string; telefono: string } | null>(null);
+  const [form, setForm] = useState<{ nombre: string; apellido: string; telefono: string; alergias: Alergia[]; alergiasDetalle: string } | null>(null);
   const [estado, setEstado] = useState<{ enCurso?: boolean; error?: string; ok?: boolean }>({});
   useVencida(carga.error?.codigo === "NO_ENCONTRADO", onVencida);
   if (carga.cargando && !carga.datos) return <p className="cargando" role="status">Cargando tus datos…</p>;
   if (carga.error || !carga.datos) return <div className="error" role="alert"><p>{carga.error?.message}</p><button type="button" className="secundario" onClick={carga.recargar}>Reintentar</button></div>;
   const p = carga.datos;
-  const valores = form ?? { nombre: p.nombre ?? "", apellido: p.apellido ?? "", telefono: p.telefono ?? "" };
-  const campo = (k: keyof typeof valores) => ({ value: valores[k], onChange: (e: { target: { value: string } }) => { setForm({ ...valores, [k]: e.target.value }); setEstado({}); } });
+  const valores = form ?? { nombre: p.nombre ?? "", apellido: p.apellido ?? "", telefono: p.telefono ?? "", alergias: p.alergias, alergiasDetalle: p.alergiasDetalle ?? "" };
+  const campo = (k: "nombre" | "apellido" | "telefono") => ({ value: valores[k], onChange: (e: { target: { value: string } }) => { setForm({ ...valores, [k]: e.target.value }); setEstado({}); } });
 
   async function guardar(e: FormEvent) {
     e.preventDefault();
-    const v = validarPerfilCliente({ nombre: valores.nombre, apellido: valores.apellido || null, telefono: valores.telefono });
+    const v = validarPerfilCliente({ nombre: valores.nombre, apellido: valores.apellido || null, telefono: valores.telefono, alergias: valores.alergias, alergiasDetalle: valores.alergiasDetalle || null });
     if (!v.ok) { setEstado({ error: v.mensaje }); return; }
     setEstado({ enCurso: true });
     try { const nuevo = await api.guardarPerfil(sesion.token, v.valor); onPerfil(nuevo); setForm(null); carga.recargar(); setEstado({ ok: true }); }
@@ -195,6 +200,7 @@ function MisDatos({ sesion, onPerfil, onVencida }: { sesion: Sesion; onPerfil: (
     <label>Email<input type="email" value={p.email} readOnly /></label>
     <small className="ayuda">El email es tu acceso a la cuenta: no se puede cambiar desde acá.</small>
     <label>Teléfono<input required type="tel" maxLength={30} autoComplete="tel" inputMode="tel" {...campo("telefono")} /></label>
+    <CamposAlergias alergias={valores.alergias} detalle={valores.alergiasDetalle} onCambio={(alergias, alergiasDetalle) => { setForm({ ...valores, alergias, alergiasDetalle }); setEstado({}); }} />
     {estado.error && <p className="error" role="alert">{estado.error}</p>}
     {estado.ok && <p className="aviso" role="status">Datos guardados.</p>}
     <button type="submit" className="principal" disabled={estado.enCurso}>{estado.enCurso ? "Guardando…" : "Guardar"}</button>

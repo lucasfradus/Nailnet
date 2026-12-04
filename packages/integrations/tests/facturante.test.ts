@@ -120,6 +120,14 @@ test("consulta por id interno y prueba de conexión", async () => {
   await assert.rejects(consultarComprobante(cred, "../x", falso([])), ErrorFacturante);
   const p = await probarConexion(cred, 9493, falso([{ status: 200, cuerpo: { communicationStatus: 200, response: { books: [{ name: "Factura C" }, { name: "Nota de Crédito C" }] } } }]));
   assert.deepEqual(p.libros, ["Factura C", "Nota de Crédito C"]);
+  // Forma real de GET /Pos/{id} (producción, 2026-12-04): response.pos[] con books[].type.
+  const real = { communicationStatus: 200, response: { pos: [{ id: 7001, prefix: "00003", subsidiary: { id: 6001 }, books: [
+    { type: { generalType: "Factura", type: "C", generalTypeInitial: "FC", generalTypeId: 1, typeId: 4 }, lastNumber: 42 },
+    { type: { generalType: "Nota de Crédito", type: "C", generalTypeInitial: "NCC", generalTypeId: 2, typeId: 4 }, lastNumber: 0 },
+    { type: { generalType: "Proforma", type: "X", generalTypeInitial: "PX", generalTypeId: 5, typeId: 11 }, lastNumber: 0 },
+  ] }] } };
+  const q = await probarConexion(cred, 7001, falso([{ status: 200, cuerpo: real }]));
+  assert.deepEqual(q.libros, ["Factura C", "Nota de Crédito C", "Proforma X"]);
 });
 
 test("fechas de Facturante (dd/mm/yyyy) a ISO", () => {

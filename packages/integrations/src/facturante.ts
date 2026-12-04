@@ -283,6 +283,17 @@ export async function probarConexion(c: CredencialesFacturante, posId: number, f
     throw new ErrorFacturante(`Facturante no respondió: ${e instanceof Error ? e.name : "error de red"}`, [], true);
   }
   if (!exito(res.cuerpo)) throw new ErrorFacturante(textoErrores(res.cuerpo, res.status), codigosDe(res.cuerpo), res.status >= 500);
-  const libros = (res.cuerpo!.response as { books?: unknown[] } | null)?.books ?? [];
-  return { libros: libros.map(b => { const o = b as { name?: unknown; description?: unknown } | null; return String(o?.name ?? o?.description ?? JSON.stringify(b)); }) };
+  // La API real (verificado en producción el 2026-12-04) responde `response.pos[0].books` y cada libro trae
+  // `type: { generalType: "Factura", type: "C", … }`. Se acepta también `response.books` por las dudas.
+  type Libro = { type?: { generalType?: unknown; type?: unknown } | null; name?: unknown; description?: unknown } | null;
+  const r = res.cuerpo!.response as { books?: Libro[]; pos?: { id?: unknown; books?: Libro[] }[] } | null;
+  const pos = r?.pos?.find(p => Number(p.id) === posId) ?? r?.pos?.[0];
+  const libros = pos?.books ?? r?.books ?? [];
+  return {
+    libros: libros.map(b => {
+      const t = b?.type;
+      if (t && typeof t.generalType === "string") return `${t.generalType} ${typeof t.type === "string" ? t.type : ""}`.trim();
+      return String(b?.name ?? b?.description ?? JSON.stringify(b));
+    }),
+  };
 }

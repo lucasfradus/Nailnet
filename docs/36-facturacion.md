@@ -94,12 +94,19 @@ El cliente se portó del de Clicnet, que ya emite en producción. Lo que costó 
 - los códigos de documento son los de Facturante, no los de ARCA (DNI es 5);
 - el usuario sin «mailto:».
 
+## Prueba real · 2026-12-04
+
+- La cuenta Monotributo de Testing que usa Clicnet entrega token, pero Facturante rechaza con 401 toda llamada autenticada. Es un problema de esa cuenta, no del cliente: el pedido es idéntico al de Clicnet.
+- Con autorización del usuario se probó en **producción**, con una cuenta Monotributo real, usando el cliente de `@nailnet/integrations`:
+  - una Factura C de $ 1 a consumidor final;
+  - su nota de crédito asociada.
+  - Ambas salieron autorizadas en el acto, y se leyeron bien el número, el prefijo, el CAE, el vencimiento y el PDF.
+  - Facturante observa: «Se setea Address = Dirección de la Sucursal del POS por no estar informado».
+- `GET /Pos/{id}` responde `response.pos[].books[].type`, no `response.books`. Corregido en `probarConexion`.
+
 ## Pendiente
 
-- **Prueba real en Facturante Testing.** Todo está probado contra un Facturante simulado.
-  - Las credenciales de Testing de Clicnet no están en su base local, y la de producción no se toca.
-  - Con usuario, contraseña, Company ID, Subsidiary ID y el ID del punto de venta de la cuenta Monotributo de Testing (en Clicnet, company 405384 / POS 9493), se corre `npm run facturante:prueba -w @nailnet/integrations` con esos datos en variables de entorno.
-  - Después se cargan en la sede de staging.
+- **Cargar la credencial en la sede de staging** y probar el circuito completo con un cobro de Mercado Pago.
 - **Devolución de la seña:** si una seña facturada se devuelve (`REEMBOLSADO`), su nota de crédito es manual por ahora.
 - **Comprobantes en Incidencias** (doc 28): hoy los `ERROR` e `INCIERTO` se ven en cada venta. Falta un listado para revisarlos juntos.
 - **Webhook de Facturante:** no hace falta mientras la conciliación consulte cada 10 minutos.

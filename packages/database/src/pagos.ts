@@ -38,6 +38,8 @@ export type PasarelaMercadoPago = {
   obtenerPago(accessToken: string, id: string): Promise<PagoExterno>;
   /** Renovación de los tokens OAuth de la sede. Sin ella se usa el token guardado tal cual. */
   renovarTokens?: RenovadorTokens;
+  /** Ids de pagos por `external_reference`, para la conciliación. Sin ella no se concilia. */
+  buscarPagos?(accessToken: string, referenciaExterna: string): Promise<string[]>;
 };
 
 /** Staging y local cobran con credenciales de prueba; solo producción usa las reales. */
@@ -135,6 +137,57 @@ export async function procesarPagoMercadoPago(db: Database, pasarela: PasarelaMe
   if (!cuenta) throw new ErrorPermanente("La sede no tiene una cuenta de Mercado Pago vinculada para este ambiente");
   const pago = await pasarela.obtenerPago(cuenta.accessToken, p.pagoId);
   return aplicarPago(db, { sedeId: p.sedeId, ambiente: p.ambiente, cuentaId: cuenta.cuentaId }, pago, ahora);
+}
+
+export const TIPO_JOB_CONCILIACION = "mercadopago.conciliacion";
+/** El webhook y el retorno suelen llegar en segundos: la conciliación espera un poco antes de buscar. */
+const ESPERA_CONCILIACION_MS = 5 * 60_000;
+/** Después de vencido el link ya no se puede pagar; se sigue mirando un rato por pagos acreditados tarde. */
+const VENTANA_CONCILIACION_MS = 3 * 3_600_000;
+const MAX_CHECKOUTS_POR_VUELTA = 50;
+
+/**
+ * Conciliación (doc 23): si no llegó ni la notificación ni el retorno, un pago aprobado quedaría sin
+ * aplicar. Busca en Mercado Pago los pagos de los checkouts recientes (con link creado y vigente hasta
+ * hace menos de 3 horas) que todavía no tienen un pago resuelto, y encola para cada uno la misma
+ * consulta que dispara el webhook. Idempotente: la clave del trabajo deduplica entre vueltas e
+ * instancias, y aplicar un pago ya aplicado no cambia nada.
+ */
+export async function conciliarPagos(db: Database, pasarela: PasarelaMercadoPago, ahora = new Date(), llavero?: Llavero) {
+  if (!pasarela.buscarPagos) return { revisados: 0, encolados: 0, fallas: 0, sedesSinCuenta: 0 };
+  const ambiente = ambientePagos();
+  const checkouts = await db.checkoutPago.findMany({
+    where: {
+      ambiente, proveedor: "MERCADO_PAGO", preferenciaId: { not: null },
+      createdAt: { lt: new Date(ahora.getTime() - ESPERA_CONCILIACION_MS) },
+      expiraEn: { gt: new Date(ahora.getTime() - VENTANA_CONCILIACION_MS) },
+      pagos: { none: { estado: { in: ["APROBADO", "A_DEVOLVER", "REEMBOLSADO"] } } },
+    },
+    select: { id: true, sedeId: true, pagos: { select: { externoId: true, estado: true } } },
+    orderBy: { createdAt: "desc" }, take: MAX_CHECKOUTS_POR_VUELTA,
+  });
+  // Una sede con la cuenta vencida o un error de Mercado Pago no frena a las demás: se vuelve a mirar
+  // en la próxima vuelta, y el resultado del trabajo lo informa.
+  let encolados = 0, fallas = 0;
+  const sinCuenta = new Set<string>();
+  const cuentas = new Map<string, Awaited<ReturnType<typeof tokenMercadoPago>>>();
+  for (const c of checkouts) {
+    if (!cuentas.has(c.sedeId)) {
+      cuentas.set(c.sedeId, await tokenMercadoPago(db, c.sedeId, ambiente, pasarela.renovarTokens ?? null, ahora, llavero).catch(() => { fallas++; return null; }));
+    }
+    const cuenta = cuentas.get(c.sedeId);
+    if (!cuenta) { sinCuenta.add(c.sedeId); continue; }
+    // Con binary_mode un rechazo es definitivo: no hace falta volver a consultarlo.
+    const rechazados = new Set(c.pagos.filter(p => p.estado === "RECHAZADO").map(p => p.externoId));
+    try {
+      for (const pagoId of await pasarela.buscarPagos(cuenta.accessToken, c.id)) {
+        if (rechazados.has(pagoId)) continue;
+        const job = await encolarConsultaPago(db, { sedeId: c.sedeId, ambiente, pagoId, origen: "conciliacion" });
+        if (job.creado) encolados++;
+      }
+    } catch { fallas++; }
+  }
+  return { revisados: checkouts.length, encolados, fallas, sedesSinCuenta: sinCuenta.size };
 }
 
 type EstadoGuardado = "EN_PROCESO" | "APROBADO" | "RECHAZADO" | "A_DEVOLVER" | "REEMBOLSADO";

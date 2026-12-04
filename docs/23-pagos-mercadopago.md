@@ -75,6 +75,16 @@ Por eso la validación se hizo con dinero real y un monto chico.
 - **Rearme:** si llega otra vez una notificación cuyo trabajo había quedado `FALLIDO` (por ejemplo, después de corregir las credenciales), el trabajo vuelve a `PENDIENTE`. La deduplicación nunca deja un pago sin aplicar para siempre.
 - **Retorno del portal:** como mucho 5 ids de pago distintos por reserva (429). Así nadie usa la cola, ni la cuota de la API de la sede, como canal de abuso.
 
+## Conciliación · 2026-12-03
+
+Cubre el caso en que no llegan ni la notificación ni el retorno. Sin la conciliación, un pago aprobado quedaba sin aplicar hasta que alguien lo revisara.
+
+El worker encola cada 10 minutos el trabajo `mercadopago.conciliacion` (`conciliarPagos`):
+- **Qué mira**: checkouts de señas y de gift cards online con link creado, de más de 5 minutos (para dar tiempo al webhook) y con el link vigente o vencido hace menos de 3 horas. Saltea los que ya tienen un pago `APROBADO`, `A_DEVOLVER` o `REEMBOLSADO`. Revisa hasta 50 por vuelta.
+- **Cómo**: busca en Mercado Pago los pagos con ese `external_reference` (`GET /v1/payments/search`). Para cada uno encola la misma consulta que dispara el webhook (origen `conciliacion`), así que se aplica con las mismas reglas. Los pagos ya `RECHAZADO` no se vuelven a consultar.
+- **Idempotencia**: la clave del trabajo deduplica entre vueltas y entre instancias.
+- **Fallas**: una sede con la cuenta vencida o un error de Mercado Pago no frena a las demás; se reintenta en la próxima vuelta. El resultado del trabajo informa `fallas` y `sedesSinCuenta`.
+
 ## Ambiente
 
 `NAILNET_AMBIENTE=produccion` usa las credenciales `PRODUCCION` de la sede; cualquier otro valor (staging, local) usa las `PRUEBA`. El worker ahora descifra credenciales: en Railway recibe `NAILNET_CLAVES_CIFRADO` y `NAILNET_CLAVE_ACTIVA` por referencia a las del backoffice (`.railway/railway.ts`).
@@ -112,7 +122,6 @@ La redirect URI tiene que estar registrada tal cual en la aplicación de Mercado
 ## Pendiente
 
 - **Casos sin probar con Mercado Pago real:** pago rechazado, pago tardío (retención vencida) y reembolso hecho desde el panel de Mercado Pago. El formato de la firma (manifiesto y `ts`) quedó confirmado con la notificación real del 2026-10-14.
-- **Conciliación periódica (M01):** si no llegan ni la notificación ni el retorno, un pago aprobado queda sin aplicar hasta que alguien lo revise. Falta una tarea que busque por `external_reference` los checkouts de retenciones recientes.
 - **Ventana de carrera:** un pago aprobado segundos antes de vencer, pero notificado después de que otra persona tomó el horario, queda `A_DEVOLVER` aunque se pagó en término. La preferencia vence con la retención, así que la ventana es chica; se revisa con datos reales.
 - **Devolución desde el sistema** (M01, D7). Los `A_DEVOLVER`, las señas sin imputar y los pagos ambiguos ya se ven y se gestionan en la bandeja de incidencias (M04, [28-incidencias.md](28-incidencias.md)); la devolución en sí se hace en Mercado Pago.
 - **Cancelar o reprogramar un turno pagado** no toca su `Pago`: sigue `APROBADO` contra la reserva original. La devolución o el traspaso de la seña son manuales hasta D5/M01.

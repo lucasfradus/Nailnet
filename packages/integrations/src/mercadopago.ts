@@ -140,6 +140,21 @@ export function refrescarTokens(app: Pick<AplicacionMercadoPago, "clientId" | "c
   return pedirTokens(fetchImpl, { client_id: app.clientId, client_secret: app.clientSecret, grant_type: "refresh_token", refresh_token: refreshToken }, ahora);
 }
 
+/**
+ * Ids de los pagos con esta `external_reference` (el id del checkout), los más recientes primero. La usa
+ * la conciliación cuando no llegó ni la notificación ni el retorno; el estado se lee después con
+ * `obtenerPago`, igual que con una notificación.
+ */
+export async function buscarPagos(accessToken: string, referenciaExterna: string, fetchImpl: Fetch = fetch): Promise<string[]> {
+  const q = new URLSearchParams({ external_reference: referenciaExterna, sort: "date_created", criteria: "desc", limit: "20" });
+  const r = await llamar(fetchImpl, accessToken, `/v1/payments/search?${q}`) as { results?: unknown } | null;
+  if (!r || !Array.isArray(r.results)) throw new ErrorTransitorio("Respuesta de búsqueda inesperada");
+  return r.results.flatMap(p => {
+    const id = (p as { id?: unknown } | null)?.id;
+    return (typeof id === "number" || typeof id === "string") && /^\d{1,30}$/.test(String(id)) ? [String(id)] : [];
+  });
+}
+
 /** Consulta un pago por id. Es la única fuente del estado: las notificaciones solo avisan que cambió. */
 export async function obtenerPago(accessToken: string, id: string, fetchImpl: Fetch = fetch): Promise<PagoMercadoPago> {
   if (!/^\d{1,30}$/.test(id)) throw new ErrorProveedor(400, "Id de pago inválido");

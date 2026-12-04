@@ -1,9 +1,9 @@
 import type { Database } from "@nailnet/database";
 import { renovarTokensPorVencer } from "@nailnet/database/configuracion";
 import { ErrorPermanente, purgarJobsCompletados, type Manejador } from "@nailnet/database/jobs";
-import { TIPO_JOB_PAGO, procesarPagoMercadoPago, type PasarelaMercadoPago } from "@nailnet/database/pagos";
+import { TIPO_JOB_CONCILIACION, TIPO_JOB_PAGO, conciliarPagos, procesarPagoMercadoPago, type PasarelaMercadoPago } from "@nailnet/database/pagos";
 import { limpiarDatosPublicos } from "@nailnet/database/publico";
-import { ErrorProveedor, crearPreferencia, obtenerPago, refrescarTokens } from "@nailnet/integrations/mercadopago";
+import { ErrorProveedor, buscarPagos, crearPreferencia, obtenerPago, refrescarTokens } from "@nailnet/integrations/mercadopago";
 import { TIPOS_EMAIL, procesarEmail, type TransporteEmail } from "@nailnet/database/emails";
 import { ErrorResend, enmascararEmail, transporteFalso, transporteResend } from "@nailnet/integrations/resend";
 
@@ -46,6 +46,7 @@ const aplicacion = process.env.MP_APP_ID && process.env.MP_CLIENT_SECRET ? { cli
 const pasarela: PasarelaMercadoPago = {
   crearPreferencia: (token, preferencia, ambiente) => crearPreferencia(token, preferencia, ambiente),
   obtenerPago: (token, id) => obtenerPago(token, id),
+  buscarPagos: (token, referencia) => buscarPagos(token, referencia),
   ...(aplicacion ? { renovarTokens: (refreshToken: string) => refrescarTokens(aplicacion, refreshToken) } : {}),
 };
 
@@ -66,6 +67,8 @@ export function manejadores(db: Database): Record<string, Manejador> {
       try { return await procesarPagoMercadoPago(db, pasarela, job.payload); }
       catch (e) { throw e instanceof ErrorProveedor && [400, 401, 403].includes(e.status) ? new ErrorPermanente(e.message) : e; }
     },
+    // Busca pagos cuya notificación y retorno se perdieron (doc 23). Una sede que falla frena la vuelta, que se reintenta.
+    [TIPO_JOB_CONCILIACION]: () => conciliarPagos(db, pasarela),
     // Renueva los tokens OAuth antes de que venzan, aunque la sede no esté cobrando. Una cuenta que
     // falla no frena a las demás; se vuelve a intentar en la próxima vuelta.
     ...(pasarela.renovarTokens ? { [TIPO_RENOVACION_MP]: () => renovarTokensPorVencer(db, pasarela.renovarTokens!) } : {}),
@@ -78,3 +81,5 @@ export function manejadores(db: Database): Record<string, Manejador> {
 /** Clave por hora: varias instancias encolan la misma limpieza y queda un solo trabajo. */
 export const claveLimpieza = (ahora: Date) => `mantenimiento.limpieza:${ahora.toISOString().slice(0, 13)}`;
 export const claveRenovacion = (ahora: Date) => `${TIPO_RENOVACION_MP}:${ahora.toISOString().slice(0, 13)}`;
+/** Cada 10 minutos: la conciliación mira checkouts de las últimas horas, no hace falta más seguido. */
+export const claveConciliacion = (ahora: Date) => `${TIPO_JOB_CONCILIACION}:${ahora.toISOString().slice(0, 15)}`;

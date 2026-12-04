@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { ErrorProveedor, ErrorTransitorio, canjearCodigo, crearPreferencia, obtenerPago, refrescarTokens, urlAutorizacion } from "../src/mercadopago.ts";
+import { ErrorProveedor, ErrorTransitorio, buscarPagos, canjearCodigo, crearPreferencia, obtenerPago, refrescarTokens, urlAutorizacion } from "../src/mercadopago.ts";
 
 type Llamada = { url: string; init: RequestInit };
 function falso(status: number, cuerpo: unknown, llamadas: Llamada[] = []) {
@@ -67,6 +67,18 @@ test("consultar pago", async () => {
   await assert.rejects(obtenerPago("TEST-t", "../users/me", falso(200, {})), ErrorProveedor);
   await assert.rejects(obtenerPago("TEST-t", "1", falso(404, { message: "Payment not found" })), ErrorProveedor);
   await assert.rejects(obtenerPago("TEST-t", "1", falso(200, { id: 1 })), ErrorTransitorio);
+});
+
+test("buscar pagos por external_reference (conciliación)", async () => {
+  const llamadas: Llamada[] = [];
+  const ids = await buscarPagos("TEST-t", "00000000-0000-4000-8000-000000000001", falso(200, { results: [{ id: 222 }, { id: "111" }, { id: "x/../1" }, null] }, llamadas));
+  const u = new URL(llamadas[0]!.url);
+  assert.equal(u.origin + u.pathname, "https://api.mercadopago.com/v1/payments/search");
+  assert.equal(u.searchParams.get("external_reference"), "00000000-0000-4000-8000-000000000001");
+  assert.deepEqual(ids, ["222", "111"], "solo ids numéricos");
+  assert.equal((llamadas[0]!.init.headers as Record<string, string>).Authorization, "Bearer TEST-t");
+  await assert.rejects(buscarPagos("TEST-t", "r", falso(200, {})), ErrorTransitorio);
+  await assert.rejects(buscarPagos("TEST-t", "r", falso(401, { message: "invalid token" })), ErrorProveedor);
 });
 
 // ─── OAuth ───────────────────────────────────────────────────────────────────

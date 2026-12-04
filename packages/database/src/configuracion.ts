@@ -377,3 +377,34 @@ export async function eliminarConfiguracionFiscal(db: Database, actorId: string,
     if (count) await auditar(tx, organizacionId, actorId, "fiscal.sede.eliminar", "Sede", sedeId, { ambiente });
   });
 }
+
+// ─── Facturación automática (doc 36) ──────────────────────────────────────────
+
+/**
+ * Enciende o apaga la factura automática de los cobros por Mercado Pago de la sede. Con el mismo permiso que las
+ * credenciales y los datos fiscales. Apagarla no impide facturar a mano.
+ */
+export async function guardarFacturaAutomatica(db: Database, actorId: string, organizacionId: string, sedeId: string, activa: boolean) {
+  await db.$transaction(async tx => {
+    await exigirSobreSede(tx, actorId, organizacionId, sedeId, "sede:credenciales");
+    await tx.configuracionSede.upsert({ where: { sedeId }, create: { organizacionId, sedeId, facturaAutomaticaMp: activa }, update: { facturaAutomaticaMp: activa } });
+    await auditar(tx, organizacionId, actorId, "configuracion.facturaAutomatica", "Sede", sedeId, { activa });
+  });
+}
+
+/** Credencial de Facturante tal como la necesita el cliente (doc 36). */
+export type CredencialPrueba = { ambiente: Ambiente; usuario: string; password: string; companyId: number; subsidiaryId: number };
+
+/**
+ * Prueba la cuenta de Facturante de la sede: autentica y lee su punto de venta (`probar` lo hace el cliente de
+ * integraciones). Devuelve los libros que puede emitir, para ver si incluye Factura C. Nunca devuelve secretos.
+ */
+export async function probarCredencialFacturante(db: Database, actorId: string, organizacionId: string, sedeId: string, ambiente: string, probar: (credencial: CredencialPrueba, posId: number) => Promise<{ libros: string[] }>) {
+  if (!AMBIENTES.includes(ambiente as Ambiente)) throw new DatosInvalidos("Ambiente inválido");
+  await exigirSobreSede(db, actorId, organizacionId, sedeId, "sede:credenciales");
+  const c = await leerCredencial(db, sedeId, "FACTURANTE", ambiente as Ambiente);
+  if (!c) throw new DatosInvalidos("La sede no tiene credencial de Facturante en ese ambiente");
+  const posId = Number(c.publicos.posId);
+  if (!Number.isInteger(posId) || posId <= 0) throw new DatosInvalidos("Falta el ID del punto de venta en Facturante: volvé a cargar la credencial");
+  return probar({ ambiente: ambiente as Ambiente, usuario: c.secretos.usuario ?? "", password: c.secretos.password ?? "", companyId: Number(c.publicos.companyId), subsidiaryId: Number(c.publicos.subsidiaryId) }, posId);
+}

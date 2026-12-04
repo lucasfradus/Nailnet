@@ -13,6 +13,8 @@ import { ErrorPermanente, encolarJob } from "./jobs.ts";
 import { LimiteExcedido, tokenConFormato } from "./publico.ts";
 import { bloquearAgenda, conReintento, registrarEvento, type Tx } from "./reservas.ts";
 import { aplicarPagoCompra } from "./gift-cards-online.ts";
+import { facturarSena } from "./facturacion.ts";
+import { ACTOR_SISTEMA } from "./ventas.ts";
 
 /**
  * Seña online con Mercado Pago Checkout Pro (R04). Ver docs/23-pagos-mercadopago.md.
@@ -263,7 +265,8 @@ export async function aplicarPago(db: Database, cuenta: { sedeId: string; ambien
     if (actual.estado === "CANCELADA") return aDevolver("la reserva estaba cancelada");
     if (["CONFIRMADA", "ATENDIDA", "AUSENTE"].includes(actual.estado)) {
       // Turno ya firme (p. ej. confirmado por recepción): la seña se registra contra él.
-      await guardar("APROBADO", null);
+      const firme = await guardar("APROBADO", null);
+      await facturarSena(tx, firme, ACTOR_SISTEMA);
       return { resultado: "APROBADO" };
     }
 
@@ -282,6 +285,8 @@ export async function aplicarPago(db: Database, cuenta: { sedeId: string; ambien
     const { count } = await tx.reserva.updateMany({ where: { id: reserva.id, estado: actual.estado }, data: { estado: "CONFIRMADA", expiraEn: null } });
     if (count !== 1) throw new Error("La reserva cambió bajo lock");
     const guardado = await guardar("APROBADO", null);
+    // Doc 36: la seña entró por Mercado Pago: se factura sola (si la sede no lo apagó y tiene la facturación configurada).
+    await facturarSena(tx, guardado, ACTOR_SISTEMA);
     await registrarEvento(tx, reserva.organizacionId, reserva.id, "CONFIRMADA", actual.estado as "PENDIENTE_PAGO", "CONFIRMADA", null, { origen: "mercadopago", pagoId: guardado.id, tardio: !enTermino });
     return { resultado: "APROBADO", reservaConfirmada: enTermino ? "EN_TERMINO" : "TARDIO" };
   }, { maxWait: 10_000, timeout: 20_000 }));

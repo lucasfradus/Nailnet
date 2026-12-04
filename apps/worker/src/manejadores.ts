@@ -6,6 +6,14 @@ import { limpiarDatosPublicos } from "@nailnet/database/publico";
 import { ErrorProveedor, buscarPagos, crearPreferencia, obtenerPago, refrescarTokens } from "@nailnet/integrations/mercadopago";
 import { TIPOS_EMAIL, procesarEmail, type TransporteEmail } from "@nailnet/database/emails";
 import { ErrorResend, enmascararEmail, transporteFalso, transporteResend } from "@nailnet/integrations/resend";
+import { TIPO_JOB_CONCILIACION_FACTURAS, TIPO_JOB_FACTURA, conciliarComprobantes, emitirComprobante, type Facturador } from "@nailnet/database/facturacion";
+import { consultarComprobante, emitirComprobante as emitirEnFacturante } from "@nailnet/integrations/facturante";
+
+/** Facturante (doc 36): sin configuración global; cada sede trae su cuenta y el ambiente sale de NAILNET_AMBIENTE. */
+const facturador: Facturador = {
+  emitir: (credencial, pedido) => emitirEnFacturante(credencial, pedido),
+  consultar: (credencial, id) => consultarComprobante(credencial, id),
+};
 
 /**
  * Transporte de emails (P03, doc 24):
@@ -69,6 +77,10 @@ export function manejadores(db: Database): Record<string, Manejador> {
     },
     // Busca pagos cuya notificación y retorno se perdieron (doc 23). Una sede que falla frena la vuelta, que se reintenta.
     [TIPO_JOB_CONCILIACION]: () => conciliarPagos(db, pasarela),
+    // Doc 36: emite un comprobante encolado (una sola vez; lo incierto queda para revisión en la venta).
+    [TIPO_JOB_FACTURA]: job => emitirComprobante(db, facturador, job.payload),
+    // Consulta los comprobantes que ARCA todavía no autorizó y marca los envíos interrumpidos.
+    [TIPO_JOB_CONCILIACION_FACTURAS]: () => conciliarComprobantes(db, facturador),
     // Renueva los tokens OAuth antes de que venzan, aunque la sede no esté cobrando. Una cuenta que
     // falla no frena a las demás; se vuelve a intentar en la próxima vuelta.
     ...(pasarela.renovarTokens ? { [TIPO_RENOVACION_MP]: () => renovarTokensPorVencer(db, pasarela.renovarTokens!) } : {}),
@@ -83,3 +95,5 @@ export const claveLimpieza = (ahora: Date) => `mantenimiento.limpieza:${ahora.to
 export const claveRenovacion = (ahora: Date) => `${TIPO_RENOVACION_MP}:${ahora.toISOString().slice(0, 13)}`;
 /** Cada 10 minutos: la conciliación mira checkouts de las últimas horas, no hace falta más seguido. */
 export const claveConciliacion = (ahora: Date) => `${TIPO_JOB_CONCILIACION}:${ahora.toISOString().slice(0, 15)}`;
+export const claveConciliacionFacturas = (ahora: Date) => `${TIPO_JOB_CONCILIACION_FACTURAS}:${ahora.toISOString().slice(0, 15)}`;
+export { TIPO_JOB_CONCILIACION_FACTURAS };

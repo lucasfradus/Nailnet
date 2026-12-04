@@ -229,7 +229,14 @@ Mismo enfoque que stock y la exclusión de turnos (doc 16): lock de fila y cálc
   - el efectivo no queda negativo.
 - **Auditoría:** alta, cobro y anulación de ventas, apertura, movimientos manuales, reversos y cierre de caja quedan también en `AuditLog`.
 
-## Facturación (D9): punto de enganche, sin implementar
+## Facturación (D9)
+
+**Actualización 2026-12-04:** D9 quedó definida e implementada en 36-facturacion.md:
+- cada cobro por Mercado Pago se factura solo, en `asentarCobros`; la seña, en `aplicarPago`;
+- cualquier venta completada se factura a mano por lo que falte;
+- `anularVenta` emite las notas de crédito.
+
+El texto que sigue es el análisis original.
 
 D9 sigue abierta: no se sabe si se factura cada cobro, la venta completada, a pedido o después, ni cómo se trata la seña frente al saldo. **No se emite ni se simula ningún comprobante.**
 

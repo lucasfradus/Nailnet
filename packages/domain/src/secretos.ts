@@ -91,6 +91,8 @@ export const ESQUEMAS: Record<Proveedor, { publicos: Campo[]; secretos: Campo[];
     publicos: [
       { nombre: "companyId", etiqueta: "Company ID", formato: /^\d{1,10}$/ },
       { nombre: "subsidiaryId", etiqueta: "Subsidiary ID", formato: /^\d{1,10}$/ },
+      // Id interno del punto de venta en Facturante (p. ej. 9493): no es el número de punto de venta de ARCA.
+      { nombre: "posId", etiqueta: "ID del punto de venta en Facturante", formato: /^\d{1,10}$/, ayuda: "El ID interno que muestra Facturante (no el número de punto de venta de ARCA)" },
     ],
     secretos: [
       { nombre: "usuario", etiqueta: "Usuario", formato: /^\S{3,120}$/ },

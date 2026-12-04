@@ -1,0 +1,135 @@
+# Facturación electrónica y recibos · 2026-12-04
+
+Cierra D9 y F05/M02 en lo que hace falta para operar: Factura C a consumidor final con Facturante, emitida sola por cada cobro que entra por Mercado Pago (se puede apagar por sede), a mano para cualquier venta, con nota de crédito al anular, y recibos sin validez fiscal para cualquier venta.
+
+**Decisiones del usuario (2026-12-03):**
+- Factura C (Sicurella es monotributo).
+- Facturas automáticas **solo** para lo cobrado por Mercado Pago, con la posibilidad de apagarlas.
+- Facturar a mano cualquier venta.
+- Recibos parecidos a una factura, sin validez fiscal.
+- Usar las credenciales de Facturante Testing que usa Clicnet.
+
+Migración `202612040020_facturacion`. Código:
+- cliente de la API en `packages/integrations/src/facturante.ts`;
+- comprobantes, recibos y emisión en `packages/database/src/facturacion.ts`;
+- enganches en `ventas.ts` (cobros y anulación) y `pagos.ts` (seña aprobada);
+- trabajos `facturacion.emitir` y `facturacion.conciliacion` en el worker;
+- pantallas en la venta (comprobantes, facturar, recibo) y en la sede (*Cobros y facturación*).
+
+## Qué se factura
+
+| Origen | Cuándo | Importe | Condición de venta |
+|---|---|---|---|
+| Seña online (Mercado Pago) | Al aprobarse el pago, en la misma transacción. Todavía no hay venta: la factura queda contra el `Pago` | El de la seña | Pago electrónico (6) |
+| Cobro con medio Mercado Pago (gift card online, QR o link en el mostrador) | Al registrar el cobro, en la misma transacción | El del cobro | Pago electrónico (6) |
+| Manual, desde la venta | Cuando recepción toca «Facturar» en una venta **cobrada por completo** | Lo que falta: total − facturas vigentes de la venta − la factura de su seña | La del medio con el que más se cobró |
+| Nota de crédito | Al anular una venta con facturas emitidas | La de cada factura | La de la factura |
+
+- **Automática apagada** (`ConfiguracionSede.facturaAutomaticaMp = false`): no se factura sola ninguna de las dos primeras filas. La manual sigue disponible. Por defecto está encendida, pero solo actúa si la sede tiene la facturación configurada para el ambiente.
+- **Sin doble factura:** la manual descuenta lo ya facturado (también la seña), así que una venta con seña facturada por Mercado Pago se factura solo por el saldo. Una factura descartada, o revertida por una nota de crédito vigente, deja de contar.
+- **Gift cards:** se factura la venta de la tarjeta, ya sea automática por Mercado Pago o a mano. El canje va a $0 en la venta, así que no se vuelve a facturar.
+- **Receptor:** si la ficha de la clienta tiene DNI, CUIT, CUIL o pasaporte, la factura sale a su nombre. Si no, a consumidor final anónimo («Otro», número 0). En la manual se puede indicar otro receptor; el CUIT y el CUIL se validan con el dígito verificador.
+- **Descripción:** lo vendido (sin lo bonificado ni lo canjeado). La seña dice «Seña · servicios del turno». Va un solo ítem por el importe a facturar.
+
+## Configuración de la sede
+
+En *Cobros y facturación*, con el permiso `sede:credenciales` (franquiciado dueño o master):
+1. **Datos fiscales** del ambiente: CUIT, razón social y punto de venta de ARCA. Ya existía (doc 11).
+2. **Cuenta de Facturante:** Company ID, Subsidiary ID, **ID del punto de venta en Facturante** (campo nuevo, `posId`: el ID interno, por ejemplo 9493, distinto del número de ARCA), usuario y contraseña (cifrados).
+3. **Probar conexión:** autentica y lee el punto de venta. Avisa si no puede emitir Factura C (la letra depende de la condición registrada en Facturante, no de NailNet).
+4. **Factura automática:** encender o apagar.
+
+Con los datos fiscales y la cuenta completos, la sede queda «Lista para facturar». El ambiente sale de `NAILNET_AMBIENTE`, igual que los pagos: producción solo con `produccion`. `FACTURANTE_URL_PRUEBA` y `FACTURANTE_URL_PRODUCCION` permiten cambiar las URLs (por defecto `synctest.facturante.com` y `sync.facturante.com`).
+
+## Emisión
+
+1. El comprobante (`ComprobanteFiscal`) se crea **antes** de enviar, en la transacción del cobro o del pedido:
+   - con el CUIT, la razón social y el punto de venta congelados;
+   - con un código externo único (`NN-F-<id>` o `NN-NC-<id>`);
+   - con el trabajo `facturacion.emitir` encolado.
+2. El worker lo toma pasándolo de `PENDIENTE` a `EMITIENDO` con una actualización condicional: dos entregas del trabajo no envían dos veces.
+3. Facturante responde casi siempre en el acto (13 a 20 s). Según la respuesta:
+
+| Resultado | Estado | Qué pasa después |
+|---|---|---|
+| Autorizada | `AUTORIZADO` | Se guardan número, CAE, vencimiento y PDF |
+| En proceso en ARCA | `EN_PROCESO` | La conciliación (cada 10 minutos) lo consulta por su ID interno. Solo lee, nunca reemite |
+| Rechazada por ARCA | `RECHAZADO` | Se ve el motivo en la venta y se puede reintentar |
+| Error seguro (datos, credenciales) | `ERROR` | No se emitió. Se reintenta a mano |
+| Error pasajero (sin créditos, Facturante caído al autenticar) | `PENDIENTE` | La cola reintenta, hasta 5 intentos; después queda `ERROR` |
+| Timeout, red o 5xx sin detalle | `INCIERTO` | **No se reintenta solo.** Facturante no rechaza un código externo repetido y su búsqueda no está disponible, así que reenviar a ciegas puede duplicar la factura. En la venta, «No existe en Facturante: reintentar» pide confirmar que se revisó su panel |
+| El worker se cortó a mitad del envío (15 minutos en `EMITIENDO`) | `INCIERTO` | Lo marca la conciliación |
+
+**Nota de crédito:** espera a que su factura esté autorizada (la cola reintenta con espera creciente). Si la factura terminó rechazada, en error o descartada, la nota se descarta.
+
+## Anulación de una venta
+
+En la misma transacción de la anulación:
+- las facturas que no se llegaron a emitir (`PENDIENTE`, `ERROR`, `RECHAZADO`) pasan a `DESCARTADO`;
+- las demás reciben su nota de crédito C, asociada a la factura (prefijo, número, CUIT y fecha).
+
+La factura de la seña no se toca: la seña sigue cobrada en Mercado Pago y queda libre para otra venta del mismo turno (doc 27).
+
+## Recibos sin validez fiscal
+
+- «Emitir recibo» en cualquier venta no anulada (`venta:registrar`).
+- Uno por venta (`ReciboVenta`), con numeración correlativa por sede: 8 dígitos, sin huecos. Un lock por sede serializa los pedidos simultáneos.
+- La hoja tiene el formato de una factura:
+  - letra **X**;
+  - razón social, CUIT y dirección de la sede;
+  - número y fecha;
+  - cliente, ítems, descuento, seña y cobros por medio;
+  - la leyenda «Documento no válido como factura».
+- Se imprime o se guarda como PDF desde el navegador. Si la venta se anula después, el recibo muestra «VENTA ANULADA».
+
+## Calibración (heredada de Clicnet)
+
+El cliente se portó del de Clicnet, que ya emite en producción. Lo que costó rechazos allá:
+- éxito por `communicationStatus` del cuerpo, no por el HTTP;
+- `/Token` en PascalCase y el resto en camelCase;
+- fechas `yyyy-MM-ddT00:00:00` (con dd/mm/yyyy, ARCA rechaza con 10016);
+- `good`, `sellCondition` y `dates` dentro de `header.detail`;
+- en Factura C, `vat` 3 (si no, 10035) y `priceType` 2, precio bruto;
+- consumidor final con `taxTreatment` 4 (3 es Exento) y anónimo con «Otro»/0 (DNI 0 da 100045);
+- los códigos de documento son los de Facturante, no los de ARCA (DNI es 5);
+- el usuario sin «mailto:».
+
+## Pendiente
+
+- **Prueba real en Facturante Testing.** Todo está probado contra un Facturante simulado.
+  - Las credenciales de Testing de Clicnet no están en su base local, y la de producción no se toca.
+  - Con usuario, contraseña, Company ID, Subsidiary ID y el ID del punto de venta de la cuenta Monotributo de Testing (en Clicnet, company 405384 / POS 9493), se corre `npm run facturante:prueba -w @nailnet/integrations` con esos datos en variables de entorno.
+  - Después se cargan en la sede de staging.
+- **Devolución de la seña:** si una seña facturada se devuelve (`REEMBOLSADO`), su nota de crédito es manual por ahora.
+- **Comprobantes en Incidencias** (doc 28): hoy los `ERROR` e `INCIERTO` se ven en cada venta. Falta un listado para revisarlos juntos.
+- **Webhook de Facturante:** no hace falta mientras la conciliación consulte cada 10 minutos.
+- **Enviar el recibo o la factura por email.**
+
+## Verificación
+
+- `npm run test -w @nailnet/integrations`, cliente de Facturante (9 pruebas):
+  - forma calibrada del pedido;
+  - receptor y nota de crédito;
+  - lectura de la respuesta;
+  - éxito por `communicationStatus`;
+  - errores seguros, reintentables e inciertos;
+  - renovación del token ante un 401;
+  - token inválido sin enviar el comprobante;
+  - consulta, prueba de conexión y fechas.
+- `npm run test:database`:
+  - `facturacion.test.ts`:
+    - sin configurar no factura;
+    - automática por Mercado Pago, emitida una sola vez;
+    - manual con receptor y sin doble factura;
+    - automática apagada;
+    - `ERROR`, reintento, error pasajero e `INCIERTO`;
+    - conciliación de `EN_PROCESO` y de envíos colgados;
+    - nota de crédito, descarte y nota que espera a su factura;
+    - recibos correlativos y simultáneos;
+    - permisos.
+  - `pagos.test.ts`: la seña aprobada se factura una sola vez.
+- A mano en el backoffice local (con datos simulados):
+  - la sección de la sede;
+  - la venta con la factura automática autorizada (número, CAE y PDF);
+  - «Facturar» en una venta con débito, que la deja en cola;
+  - la hoja del recibo.

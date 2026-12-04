@@ -26,6 +26,7 @@
     "./stock": "./src/stock.ts",
     "./gastos": "./src/gastos.ts",
     "./ventas": "./src/ventas.ts",
+    "./facturacion": "./src/facturacion.ts",
     "./medios-pago": "./src/medios-pago.ts",
     "./comisiones": "./src/comisiones.ts",
     "./caja": "./src/caja.ts",

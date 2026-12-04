@@ -2,9 +2,8 @@
 // Cada operación autoriza en el repositorio con el alcance del actor (cubreSede): un ID de sede, venta
 // o reserva fuera del alcance equivale a un recurso inexistente (AccesoDenegado).
 //
-// Facturación (D9): no está definida. El punto de enganche es la transición a COMPLETADA (y cada cobro)
-// en `completarSiCorresponde`: cuando D9 se cierre, ahí se encola el trabajo de emisión en el outbox,
-// en la misma transacción. Hoy no se emite ni se simula nada.
+// Facturación (D9, doc 36): cada cobro por Mercado Pago encola su factura en `asentarCobros` (si la sede no
+// lo apagó) y la anulación encola las notas de crédito. La factura manual vive en facturacion.ts.
 import { AccesoDenegado } from "@nailnet/domain";
 import { aLocal, validarFecha } from "@nailnet/domain/agenda";
 import { importe } from "@nailnet/domain/catalogo";
@@ -19,6 +18,7 @@ import { egresarPorVenta, reponerPorAnulacionVenta, type ItemCantidad } from "./
 import { mediosHabilitados, redondeoSede } from "./medios-pago.ts";
 import { congelarComisiones } from "./comisiones.ts";
 import { emitirGiftCard } from "./gift-cards.ts";
+import { facturarCobroMercadoPago, revertirFacturasDeVenta } from "./facturacion.ts";
 import { validarGiftCard, type DatosGiftCard, type GiftCardValida } from "@nailnet/domain/gift-cards";
 import { porcentajeDecimal, validarMotivoBonificacion } from "@nailnet/domain/comisiones";
 import { ajusteDecimal, precioDelMedio, totalesConMedio, type LineaPrecio, type Redondeo } from "@nailnet/domain/medios-pago";
@@ -82,14 +82,13 @@ async function asentarCobros(tx: Tx, organizacionId: string, actorId: string, ve
       select: { id: true },
     });
     if (esEfectivo(c.medio)) await asentarMovimiento(tx, organizacionId, venta.sedeId, actorId, caja!, { tipo: "INGRESO_COBRO", monto: c.monto, cobroId: cobro.id });
+    // Doc 36: lo que entra por Mercado Pago se factura solo (si la sede no lo apagó y tiene la facturación configurada).
+    if (c.medio === "MERCADO_PAGO") await facturarCobroMercadoPago(tx, organizacionId, actorId, { id: cobro.id, ventaId: venta.id, sedeId: venta.sedeId, monto: c.monto });
     venta.cobrado += c.monto;
   }
 }
 
-/**
- * Si anticipo + cobros cubren el total, la venta pasa a COMPLETADA. Punto de enganche de la
- * facturación (D9, sin definir): aquí se encolaría la emisión en la misma transacción.
- */
+/** Si anticipo + cobros cubren el total, la venta pasa a COMPLETADA (desde ahí se puede facturar a mano, doc 36). */
 async function completarSiCorresponde(tx: Tx, venta: VentaBloqueada) {
   if (venta.estado !== "PENDIENTE" || estadoSegunCobros(venta.total, venta.anticipo, venta.cobrado) !== "COMPLETADA") return venta.estado;
   await tx.venta.update({ where: { id: venta.id }, data: { estado: "COMPLETADA", completadaEn: new Date() } });
@@ -538,9 +537,11 @@ async function anularVentaEn(tx: Tx, actorId: string, organizacionId: string, ve
     });
     if (c.medio === "EFECTIVO") await asentarMovimiento(tx, organizacionId, venta.sedeId, actorId, caja!, { tipo: "REVERSO", monto: -centavos(c.monto), motivo: m.motivo, cobroId: reverso.id, revierteId: c.movimientoCaja!.id });
   }
+  // Doc 36: cada factura emitida recibe su nota de crédito; las que no llegaron a emitirse se descartan.
+  const facturas = await revertirFacturasDeVenta(tx, organizacionId, actorId, ventaId);
   await tx.venta.update({ where: { id: ventaId }, data: { estado: "ANULADA", anuladaEn: new Date(), anuladaPorId: actorId, motivoAnulacion: m.motivo } });
-  await auditar(tx, organizacionId, actorId, "venta.anular", "Venta", ventaId, { motivo: m.motivo, cobrosRevertidos: cobros.length, productosRepuestos: repuestos });
-  return { cobrosRevertidos: cobros.length, productosRepuestos: repuestos };
+  await auditar(tx, organizacionId, actorId, "venta.anular", "Venta", ventaId, { motivo: m.motivo, cobrosRevertidos: cobros.length, productosRepuestos: repuestos, notasCredito: facturas.notas });
+  return { cobrosRevertidos: cobros.length, productosRepuestos: repuestos, notasCredito: facturas.notas };
 }
 
 // ─── Cambio del precio aplicado (D22, doc 32) ─────────────────────────────────

@@ -311,7 +311,7 @@ test("ventas, cobros y caja (O01, O02, M03)", async (t) => {
       await assert.rejects(anularVenta(db, ADM, O, ventaMixta, { motivo: "x", reponerStock: true }), DatosInvalidos, "motivo obligatorio");
       const stockAntes = await stockDe(centro, esmalte), cajaAntes = await esperadoCentro();
       const r = await anularVenta(db, ADM, O, ventaMixta, { motivo: "La clienta devolvió los esmaltes", reponerStock: true });
-      assert.deepEqual(r, { cobrosRevertidos: 3, productosRepuestos: 1 });
+      assert.deepEqual(r, { cobrosRevertidos: 3, productosRepuestos: 1, notasCredito: 0 });
       assert.equal(Number(await stockDe(centro, esmalte)) - Number(stockAntes), 2);
       assert.equal(Number(cajaAntes) - Number(await esperadoCentro()), 10000, "sale de la caja solo el efectivo");
       const anulada = await obtenerVenta(db, ADM, O, ventaMixta);

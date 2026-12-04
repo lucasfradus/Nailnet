@@ -5,7 +5,7 @@ import type { HealthResponse } from "@nailnet/contracts";
 import { createDatabase } from "@nailnet/database";
 import { encolarJob, estadoCola, procesarJobs, resumenError } from "@nailnet/database/jobs";
 import { expirarRetenciones } from "@nailnet/database/reservas";
-import { TIPO_RENOVACION_MP, claveConciliacion, claveLimpieza, claveRenovacion, manejadores, renovacionHabilitada, transporteEmail } from "./manejadores.ts";
+import { TIPO_JOB_CONCILIACION_FACTURAS, TIPO_RENOVACION_MP, claveConciliacion, claveConciliacionFacturas, claveLimpieza, claveRenovacion, manejadores, renovacionHabilitada, transporteEmail } from "./manejadores.ts";
 import { TIPO_JOB_CONCILIACION } from "@nailnet/database/pagos";
 
 const port = Number(process.env.PORT ?? 3001);
@@ -72,6 +72,7 @@ server.listen(port, process.env.HOST ?? "127.0.0.1", () => {
     await encolarJob(db, { tipo: "mantenimiento.limpieza", clave: claveLimpieza(ahora), payload: {} });
     if (renovacionHabilitada) await encolarJob(db, { tipo: TIPO_RENOVACION_MP, clave: claveRenovacion(ahora), payload: {} });
     await encolarJob(db, { tipo: TIPO_JOB_CONCILIACION, clave: claveConciliacion(ahora), payload: {} });
+    await encolarJob(db, { tipo: TIPO_JOB_CONCILIACION_FACTURAS, clave: claveConciliacionFacturas(ahora), payload: {} });
   }));
   detener.push(ciclo("trabajos", intervaloJobsMs, async () => {
     const r = await procesarJobs(db, { workerId, manejadores: tipos });

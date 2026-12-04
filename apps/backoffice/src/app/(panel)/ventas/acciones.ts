@@ -8,6 +8,7 @@ import { asignarClienteReserva } from "@nailnet/database/reservas";
 import { anularVenta, cambiarPrecioVenta, registrarCobro, registrarVenta, type ServicioComanda } from "@nailnet/database/ventas";
 import { buscarGiftCard, giftCardDeVenta } from "@nailnet/database/gift-cards";
 import { MAX_SERVICIOS_GIFT_CARD } from "@nailnet/domain/gift-cards";
+import { emitirRecibo, facturarVenta, reintentarComprobante } from "@nailnet/database/facturacion";
 import { db } from "@/lib/db";
 import { requerirOrganizacion } from "@/lib/contexto";
 import type { Estado } from "@/components/formulario";
@@ -151,4 +152,29 @@ export async function accionCambiarPrecio(_: Estado, form: FormData): Promise<Es
   const r = await ejecutar((actor, org) => cambiarPrecioVenta(db(), actor, org, texto(form, "ventaId"), { medioPrecio: texto(form, "medioPrecio") || null, claveIdempotencia: texto(form, "clave") }));
   if ("error" in r) return r;
   redirect(`/ventas/${r.ok.id}?precio=1`);
+}
+
+// ─── Facturación y recibos (doc 36) ───────────────────────────────────────────
+
+/** Factura la venta por lo que falte. Receptor opcional: sin documento, el de la ficha o consumidor final. */
+export async function accionFacturarVenta(_: Estado, form: FormData): Promise<Estado> {
+  const documento = texto(form, "documento").trim();
+  const receptor = documento || texto(form, "nombre").trim() ? { tipoDocumento: texto(form, "tipoDocumento"), documento, nombre: texto(form, "nombre") } : null;
+  const r = await ejecutar((actor, org) => facturarVenta(db(), actor, org, texto(form, "ventaId"), receptor));
+  if ("error" in r) return r;
+  return { ok: `Factura por $ ${r.ok.monto.replace(".", ",")} en camino: en unos segundos aparece con su número y CAE` };
+}
+
+export async function accionReintentarComprobante(_: Estado, form: FormData): Promise<Estado> {
+  const r = await ejecutar((actor, org) => reintentarComprobante(db(), actor, org, texto(form, "comprobanteId")));
+  if ("error" in r) return r;
+  return { ok: "Comprobante enviado de nuevo" };
+}
+
+/** Emite el recibo (o reutiliza el que ya tiene) y lleva a la hoja para imprimirlo. */
+export async function accionEmitirRecibo(_: Estado, form: FormData): Promise<Estado> {
+  const ventaId = texto(form, "ventaId");
+  const r = await ejecutar((actor, org) => emitirRecibo(db(), actor, org, ventaId));
+  if ("error" in r) return r;
+  redirect(`/ventas/${ventaId}/recibo`);
 }

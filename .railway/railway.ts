@@ -48,6 +48,9 @@ export default defineRailway((ctx) => {
       RESEND_WEBHOOK_SECRET: preserve(),
       RECUPERACION_POR_EMAIL: preserve(),
       CUENTA_CLIENTE_POR_EMAIL: preserve(),
+      // Facturante (doc 36): URL del ambiente PRUEBA. En staging apunta a sync.facturante.com porque la cuenta
+      // de testing de Facturante no responde; ahí se emiten comprobantes REALES. Vacía = synctest.
+      FACTURANTE_URL_PRUEBA: preserve(),
       PORTAL_ORIGIN: dominio("booking"),
       // Railway pone la IP real del cliente en X-Real-IP; X-Forwarded-For la puede inventar el cliente.
       TRUST_PROXY: "true",
@@ -91,6 +94,8 @@ export default defineRailway((ctx) => {
       // Renovación de los tokens OAuth de las sedes.
       MP_APP_ID: "${{backoffice.MP_APP_ID}}",
       MP_CLIENT_SECRET: "${{backoffice.MP_CLIENT_SECRET}}",
+      // Facturante: misma URL que el backoffice (el worker es el que emite).
+      FACTURANTE_URL_PRUEBA: "${{backoffice.FACTURANTE_URL_PRUEBA}}",
       // P03 (doc 24): emails transaccionales. Se cargan a mano; sin API key, staging simula los envíos
       // y producción los deja pendientes en la cola hasta configurarla.
       RESEND_API_KEY: preserve(),

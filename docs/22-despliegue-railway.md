@@ -45,6 +45,7 @@ Las que no figuran las pone Railway (`PORT`, `RAILWAY_PUBLIC_DOMAIN`, etc.).
 |---|---|---|
 | `DATABASE_URL` | Referencia a `Postgres.DATABASE_URL` | Red privada |
 | `NAILNET_AMBIENTE` | `staging` / `produccion` | Lo fija el IaC según el ambiente |
+| `FACTURANTE_URL_PRUEBA` | URL | Backoffice (el worker la toma por referencia). En staging vale `https://sync.facturante.com` desde el 2026-12-04, porque la cuenta de testing de Facturante rechaza todo: **staging emite comprobantes reales** con la sede que tenga cuenta de Facturante (doc 36). Vacía = `synctest.facturante.com` |
 | `NAILNET_CLAVES_CIFRADO` | `v1:<clave>` | **Secreto: cargarlo a mano en Railway, nunca en el repo.** Generar con `node -e "console.log(require('crypto').randomBytes(32).toString('base64'))"`. Una clave distinta por ambiente. Si se pierde, no se pueden leer las credenciales de proveedores guardadas (doc 11) |
 | `NAILNET_CLAVE_ACTIVA` | `v1` | Cargar a mano junto con la anterior |
 | `PORTAL_ORIGIN` | `${{booking.RAILWAY_PUBLIC_DOMAIN}}` | Único origen con CORS. Acepta el dominio sin `https://` |

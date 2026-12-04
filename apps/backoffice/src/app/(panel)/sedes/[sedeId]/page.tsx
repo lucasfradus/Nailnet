@@ -9,6 +9,7 @@ import { LARGO_MAXIMO_DIRECCION, whatsappLegible } from "@nailnet/domain/sedes";
 import { listarSedes } from "@nailnet/database/access";
 import { configuracionFiscal, listarCredenciales, obtenerConfiguracion } from "@nailnet/database/configuracion";
 import { ambientePagos } from "@nailnet/database/pagos";
+import { estadoFacturacionSede } from "@nailnet/database/facturacion";
 import { aHora } from "@nailnet/domain/agenda";
 import { listarCatalogo } from "@nailnet/database/catalogo";
 import { calendarioSede } from "@nailnet/database/profesionales";
@@ -20,7 +21,7 @@ import { db } from "@/lib/db";
 import { requerirOrganizacion } from "@/lib/contexto";
 import { aplicacionMercadoPago } from "@/lib/mercadopago";
 import { urlPortal } from "@/lib/publico";
-import { accionActualizarSede, accionConectarMercadoPago, accionContactoSede, accionConfiguracionOrganizacion, accionConfiguracionSede, accionCrearExcepcion, accionCrearRecurso, accionEliminarCredencial, accionEliminarExcepcion, accionEliminarFiscal, accionEstadoRecurso, accionEstadoSede, accionGuardarCredencial, accionGuardarFiscal, accionHorarioSede, accionSenaRecepcion, accionSlugSede, accionCancelacionOnline } from "../../acciones";
+import { accionActualizarSede, accionConectarMercadoPago, accionContactoSede, accionConfiguracionOrganizacion, accionConfiguracionSede, accionCrearExcepcion, accionCrearRecurso, accionEliminarCredencial, accionEliminarExcepcion, accionEliminarFiscal, accionEstadoRecurso, accionEstadoSede, accionGuardarCredencial, accionGuardarFiscal, accionHorarioSede, accionSenaRecepcion, accionSlugSede, accionCancelacionOnline, accionFacturaAutomatica, accionProbarFacturante } from "../../acciones";
 
 export const metadata: Metadata = { title: "Configuración de sede · Sicurella" };
 const AMBIENTES = { PRUEBA: "Prueba", PRODUCCION: "Producción" } as const;
@@ -84,6 +85,7 @@ export default async function ConfiguracionSede({ params, searchParams }: { para
   const credenciales = config.puedeCredenciales ? await listarCredenciales(db(), actorId, organizacion.id, sedeId) : [];
   const cuentaMp = credenciales.find(c => c.proveedor === "MERCADO_PAGO" && c.ambiente === ambienteMp);
   const fiscal = seccion === "cobros" ? await configuracionFiscal(db(), actorId, organizacion.id, sedeId) : null;
+  const facturacion = seccion === "cobros" ? await estadoFacturacionSede(db(), organizacion.id, sedeId) : null;
   const medios = seccion === "medios" ? await listarMediosPago(db(), actorId, organizacion.id, sedeId) : null;
   const sinDefinir = (Object.keys(PARAMETROS) as Parametro[]).filter(p => config.efectiva[p].origen === "SIN_DEFINIR");
   const conHorario = !!cal && Object.values(cal.semana).some(r => r?.length);
@@ -291,6 +293,18 @@ export default async function ConfiguracionSede({ params, searchParams }: { para
         </div>
       </article>
 
+      {facturacion && <article>
+        <div className="fila-cabecera"><h2>Facturación · {AMBIENTES[facturacion.ambiente]}</h2>
+          <span className={`tag${facturacion.lista ? " estado-confirmada" : ""}`}>{facturacion.lista ? "Lista para facturar" : "Falta configurar"}</span></div>
+        <p>{facturacion.lista
+          ? "Factura C a consumidor final con la cuenta de Facturante y los datos fiscales de abajo. Cualquier venta cobrada se puede facturar desde su detalle."
+          : "Para facturar, cargá abajo la cuenta de Facturante (con el ID de su punto de venta) y los datos fiscales de este ambiente."}</p>
+        <p>Factura automática de los cobros por Mercado Pago (señas online, gift cards online y cobros con Mercado Pago en el mostrador): <strong>{facturacion.automatica ? "encendida" : "apagada"}</strong>.</p>
+        <Formulario accion={accionFacturaAutomatica} boton={facturacion.automatica ? "Apagar la factura automática" : "Encender la factura automática"} className="en-linea" secundario={facturacion.automatica}>
+          <input type="hidden" name="sedeId" value={sede.id} /><input type="hidden" name="activa" value={facturacion.automatica ? "no" : "si"} />
+        </Formulario>
+      </article>}
+
       <article>
         <h2>Facturación electrónica · Facturante</h2>
         <p className="ayuda">Credenciales de la cuenta de Facturante de la sede (D8). Se guardan cifradas y no se vuelven a mostrar: para cambiarlas, cargalas completas de nuevo.</p>
@@ -309,6 +323,9 @@ export default async function ConfiguracionSede({ params, searchParams }: { para
                 {esquema.secretos.map(c => <input key={c.nombre} name={`c_${c.nombre}`} type="password" placeholder={c.etiqueta} aria-label={c.etiqueta} required autoComplete="new-password" />)}
               </Formulario>
             </details>
+            {actual && <Formulario accion={accionProbarFacturante} boton="Probar conexión" className="en-linea" secundario>
+              <input type="hidden" name="sedeId" value={sede.id} /><input type="hidden" name="ambiente" value={ambiente} />
+            </Formulario>}
             {actual && <Formulario accion={accionEliminarCredencial} boton="Eliminar" className="en-linea" secundario confirmar={`¿Eliminar la credencial de Facturante (${AMBIENTES[ambiente]})?`}>
               <input type="hidden" name="sedeId" value={sede.id} /><input type="hidden" name="proveedor" value="FACTURANTE" /><input type="hidden" name="ambiente" value={ambiente} />
             </Formulario>}

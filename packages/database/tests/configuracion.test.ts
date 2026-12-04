@@ -82,7 +82,7 @@ test("configuración y secretos por sede", async (t) => {
       // Volver a conectar la misma cuenta en la misma sede reemplaza los tokens.
       await vincularMercadoPago(db, a.master.id, a.org.id, a.norte.id, "PRUEBA", tokens(cuentaNorte), v1);
       await vincularMercadoPago(db, a.master.id, a.org.id, a.norte.id, "PRODUCCION", tokens(cuenta()), v1);
-      await guardarCredencial(db, a.master.id, a.org.id, a.norte.id, "FACTURANTE", "PRUEBA", { companyId: "12", subsidiaryId: "3", usuario: "api-user", password: "secreto-facturante" }, v1);
+      await guardarCredencial(db, a.master.id, a.org.id, a.norte.id, "FACTURANTE", "PRUEBA", { companyId: "12", subsidiaryId: "3", posId: "9493", usuario: "api-user", password: "secreto-facturante" }, v1);
       assert.equal((await listarCredenciales(db, a.master.id, a.org.id, a.norte.id, v1)).length, 3);
     });
 

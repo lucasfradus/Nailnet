@@ -5,11 +5,13 @@
   "type": "module",
   "exports": {
     "./mercadopago": "./src/mercadopago.ts",
-    "./resend": "./src/resend.ts"
+    "./resend": "./src/resend.ts",
+    "./facturante": "./src/facturante.ts"
   },
   "scripts": {
     "typecheck": "tsc --noEmit",
-    "test": "tsx --test tests/*.test.ts"
+    "test": "tsx --test tests/*.test.ts",
+    "facturante:prueba": "tsx scripts/facturante-prueba.ts"
   },
   "devDependencies": {
     "tsx": "4.23.13"

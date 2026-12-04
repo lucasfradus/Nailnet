@@ -8,7 +8,8 @@ import { cambiarEstadoUsuario, cambiarRol, crearUsuario, editarUsuario, emitirIn
 import { llaveroEntorno } from "@nailnet/database/configuracion";
 import type { Llavero } from "@nailnet/domain/secretos";
 import { recuperacionPorEmail } from "@/lib/emails";
-import { actualizarConfiguracionOrganizacion, actualizarConfiguracionSede, configurarCancelacionOnline, configurarSenaRecepcion, eliminarConfiguracionFiscal, eliminarCredencial, exigirGestionCredenciales, guardarConfiguracionFiscal, guardarCredencial } from "@nailnet/database/configuracion";
+import { actualizarConfiguracionOrganizacion, actualizarConfiguracionSede, configurarCancelacionOnline, configurarSenaRecepcion, eliminarConfiguracionFiscal, eliminarCredencial, exigirGestionCredenciales, guardarConfiguracionFiscal, guardarCredencial, guardarFacturaAutomatica, probarCredencialFacturante } from "@nailnet/database/configuracion";
+import { ErrorFacturante, probarConexion } from "@nailnet/integrations/facturante";
 import { ambientePagos } from "@nailnet/database/pagos";
 import { crearMedioPago, guardarMediosPago } from "@nailnet/database/medios-pago";
 import { CifradoNoConfigurado } from "@nailnet/domain/secretos";
@@ -483,4 +484,23 @@ export async function accionGuardarMediosPago(_: Estado, form: FormData) {
 export async function accionCrearMedioPago(_: Estado, form: FormData) {
   const sedeId = texto(form, "sedeId");
   return ejecutar(`/sedes/${sedeId}`, async (actor, org) => { await crearMedioPago(db(), actor, org, sedeId, { nombre: texto(form, "nombre"), tipo: texto(form, "tipo"), ajuste: texto(form, "ajuste") }); }, "Medio de pago agregado");
+}
+// Doc 36: factura automática de los cobros por Mercado Pago (encendida por defecto) y prueba de la cuenta de Facturante.
+export async function accionFacturaAutomatica(_: Estado, form: FormData) {
+  const sedeId = texto(form, "sedeId");
+  const activa = texto(form, "activa") === "si";
+  return ejecutar(`/sedes/${sedeId}`, (actor, org) => guardarFacturaAutomatica(db(), actor, org, sedeId, activa), activa ? "Factura automática encendida: los cobros por Mercado Pago se facturan solos" : "Factura automática apagada: las ventas se facturan a mano desde cada venta");
+}
+export async function accionProbarFacturante(_: Estado, form: FormData): Promise<Estado> {
+  const sedeId = texto(form, "sedeId");
+  try {
+    const { sesion, organizacion } = await requerirOrganizacion();
+    const r = await probarCredencialFacturante(db(), sesion.usuario.id, organizacion.id, sedeId, texto(form, "ambiente"), (c, posId) => probarConexion(c, posId));
+    const conC = r.libros.some(l => /\bC\b/.test(l));
+    return { ok: `Conexión correcta. El punto de venta emite: ${r.libros.join(", ") || "sin libros informados"}.${conC ? "" : " No aparece Factura C: revisá en Facturante la condición frente al IVA y los libros del punto de venta."}` };
+  } catch (e) {
+    if (e instanceof ErrorFacturante || e instanceof DatosInvalidos) return { error: e.message };
+    if (e instanceof AccesoDenegado) return { error: "No tenés permiso para esa operación" };
+    throw e;
+  }
 }

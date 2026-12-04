@@ -10,7 +10,7 @@ import { createDatabase } from "../src/client.ts";
 import { DatosInvalidos } from "../src/access.ts";
 import { crearCategoria, crearSkill, guardarServicio, guardarServicioSede } from "../src/catalogo.ts";
 import { publicarConsentimiento } from "../src/clientes.ts";
-import { actualizarConfiguracionOrganizacion, vincularMercadoPago } from "../src/configuracion.ts";
+import { actualizarConfiguracionOrganizacion, guardarConfiguracionFiscal, guardarCredencial, vincularMercadoPago } from "../src/configuracion.ts";
 import { ErrorPermanente } from "../src/jobs.ts";
 import { aplicarPago, encolarConsultaPago, iniciarPagoPublico, procesarPagoMercadoPago, verificarPagoPublico, type PagoExterno, type PasarelaMercadoPago } from "../src/pagos.ts";
 import { crearProfesional, guardarHabilidades, guardarHorarioProfesional, guardarHorarioSede, semanaDesdeTextos } from "../src/profesionales.ts";
@@ -256,6 +256,28 @@ test("seña con Mercado Pago (R04)", async (t) => {
       for (const id of ["778", "779", "780", "781"]) await verificarPagoPublico(db, r.token, id, mas(91));
       await assert.rejects(verificarPagoPublico(db, r.token, "782", mas(91)), LimiteExcedido);
       await verificarPagoPublico(db, r.token, "777", mas(92));
+    });
+
+    await t.test("con la facturación configurada, la seña aprobada se factura sola una vez (doc 36)", async () => {
+      await guardarConfiguracionFiscal(db, M, O, a.centro.id, "PRUEBA", { cuit: "20123456786", razonSocial: "Sicurella SRL", puntoVenta: 2 });
+      await guardarCredencial(db, M, O, a.centro.id, "FACTURANTE", "PRUEBA", { companyId: "405384", subsidiaryId: "1", posId: "9493", usuario: "api@example.invalid", password: "secreto-123" }, llavero);
+      // El token de la cuenta ya se renovó en un caso anterior: esta pasarela no lo controla.
+      const sinToken: PasarelaMercadoPago = {
+        crearPreferencia: async (_t, p) => { preferencias.push(p); return { id: `pref-${preferencias.length}`, url: "https://www.mercadopago.com.ar/checkout" }; },
+        obtenerPago: async (_t, pagoId) => pagos.get(pagoId)!,
+      };
+      const r = await reservar("17:00", mas(100));
+      await iniciarPagoPublico(db, sinToken, { token: r.token, ...urls }, mas(101), llavero);
+      const id = String(++siguienteId);
+      pagos.set(id, { id, status: "approved", statusDetail: "accredited", monto: "9000.00", moneda: "ARS", referenciaExterna: await checkoutDe(r.reservaId), cobradorId: CUENTA, aprobadoEn: mas(102) });
+      assert.equal((await procesarPagoMercadoPago(db, sinToken, { sedeId: a.centro.id, ambiente: "PRUEBA", pagoId: id }, mas(102), llavero)).resultado, "APROBADO");
+      const pago = await db.pago.findFirstOrThrow({ where: { externoId: id, organizacionId: O } });
+      const f = await db.comprobanteFiscal.findFirstOrThrow({ where: { pagoId: pago.id } });
+      assert.deepEqual([f.clase, f.origen, f.estado, f.monto.toFixed(2), f.descripcion, f.cuit, f.puntoVenta, f.condicionVenta, f.ventaId], ["FACTURA", "AUTOMATICO", "PENDIENTE", "9000.00", "Seña · Semi", "20123456786", 2, 6, null]);
+      assert.equal(await db.job.count({ where: { tipo: "facturacion.emitir", clave: `factura:${f.id}:0` } }), 1);
+      // Reprocesar el mismo pago no factura dos veces.
+      await procesarPagoMercadoPago(db, sinToken, { sedeId: a.centro.id, ambiente: "PRUEBA", pagoId: id }, mas(103), llavero);
+      assert.equal(await db.comprobanteFiscal.count({ where: { pagoId: pago.id } }), 1);
     });
   } finally {
     await db.$disconnect();

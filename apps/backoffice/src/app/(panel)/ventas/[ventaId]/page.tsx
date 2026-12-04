@@ -6,6 +6,8 @@ import { randomUUID } from "node:crypto";
 import { AccesoDenegado } from "@nailnet/domain";
 import { obtenerVenta } from "@nailnet/database/ventas";
 import { giftCardDeVenta } from "@nailnet/database/gift-cards";
+import { comprobantesDeVenta } from "@nailnet/database/facturacion";
+import { Comprobantes } from "./comprobantes";
 import { Formulario } from "@/components/formulario";
 import { db } from "@/lib/db";
 import { requerirOrganizacion } from "@/lib/contexto";
@@ -27,6 +29,8 @@ export default async function Venta({ params, searchParams }: { params: Promise<
   // Doc 35: la gift card que emitió esta venta, para ir a su código.
   const giftCard = v.items.some(i => i.tipo === "GIFT_CARD") ? await giftCardDeVenta(db(), sesion.usuario.id, organizacion.id, v.id) : null;
   const tz = sede?.timezone ?? "America/Argentina/Buenos_Aires";
+  // Doc 36: facturas, notas de crédito y recibo.
+  const comprobantes = await comprobantesDeVenta(db(), sesion.usuario.id, organizacion.id, v.id);
 
   return <section className="panel">
     <p className="eyebrow"><Link href={`/ventas?fecha=${v.fecha}`}>VENTAS</Link> · {sede?.nombre.toUpperCase() ?? ""}</p>
@@ -62,6 +66,8 @@ export default async function Venta({ params, searchParams }: { params: Promise<
       </article>)}
       {!v.cobros.length && <p>{v.anticipo !== "0.00" ? "Sin cobros en recepción: solo la seña." : "Sin cobros todavía."}</p>}
     </div>
+
+    <Comprobantes ventaId={v.id} datos={comprobantes} />
 
     {v.opcionesPrecio.length > 0 && <details className="desplegable">
       <summary>Cambiar el precio</summary>

@@ -31,7 +31,7 @@ export default async function Incidencias({ searchParams }: { searchParams: Prom
   return <section className="panel">
     <p className="eyebrow">{organizacion.nombre.toUpperCase()}</p>
     <h1>Incidencias</h1>
-    <p className="intro">Trabajos de la cola que fallaron o se atrasaron, pagos que requieren una devolución o una revisión, y emails que no llegaron. Toda acción pide una nota y queda registrada con quién y cuándo; nada se borra.</p>
+    <p className="intro">Trabajos de la cola que fallaron o se atrasaron, pagos que requieren una devolución o una revisión, emails que no llegaron y comprobantes fiscales que no se pudieron emitir. Toda acción pide una nota y queda registrada con quién y cuándo; nada se borra.</p>
 
     <form className="en-linea">
       <select name="fuente" defaultValue={fuente ?? ""} aria-label="Tipo"><option value="">Todos los tipos</option>{FUENTES.map(f => <option key={f} value={f}>{FUENTES_ETIQUETA[f]}</option>)}</select>
@@ -52,6 +52,7 @@ export default async function Incidencias({ searchParams }: { searchParams: Prom
             i.trabajo && `${i.trabajo.tipo} · intento ${i.trabajo.intentos} de ${i.trabajo.maxIntentos}`,
             i.pago && `Mercado Pago ${i.pago.externoId} · $ ${Number(i.pago.monto).toLocaleString("es-AR")}`,
             i.email && `${i.email.tipo}${i.email.destinatario ? ` · ${i.email.destinatario}` : ""}`,
+            i.comprobante && `${i.comprobante.clase === "FACTURA" ? "Factura C" : "Nota de crédito C"} · ${i.comprobante.descripcion} · $ ${Number(i.comprobante.monto).toLocaleString("es-AR")}`,
             `desde ${fechaHora(i.desde)}`,
             i.ultimaAccion && `${ACCIONES[i.ultimaAccion.accion].etiqueta.toLowerCase()} el ${fechaHora(i.ultimaAccion.fecha)}`,
           ].filter(Boolean).join(" · ")}</p>
@@ -63,6 +64,6 @@ export default async function Incidencias({ searchParams }: { searchParams: Prom
       {!incidencias.length && <p>{estado === "pendientes" ? "No hay incidencias pendientes." : "No hay incidencias con esos filtros."}</p>}
     </div>
     {truncado && <p className="ayuda pie-tabla">Se muestran las 200 más recientes de cada fuente.</p>}
-    <p className="ayuda pie-tabla">Las incidencias se cierran solas cuando la fuente se normaliza (por ejemplo, el trabajo reintentado se completa o Mercado Pago informa el reembolso). Los comprobantes fiscales se suman con Facturante.</p>
+    <p className="ayuda pie-tabla">Las incidencias se cierran solas cuando la fuente se normaliza (por ejemplo, el trabajo reintentado se completa, Mercado Pago informa el reembolso o el comprobante se autoriza).</p>
   </section>;
 }

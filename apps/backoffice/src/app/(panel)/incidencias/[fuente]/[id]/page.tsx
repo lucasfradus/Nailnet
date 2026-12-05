@@ -20,6 +20,7 @@ export default async function Incidencia({ params }: { params: Promise<{ fuente:
   const ficha = await detalleIncidencia(db(), sesion.usuario.id, organizacion.id, fuente, id).catch(e => { if (e instanceof AccesoDenegado) return null; throw e; });
   if (!ficha) notFound();
   const { incidencia: i, historial, envio, trabajo } = ficha;
+  const boton = (a: (typeof i.acciones)[number]) => a === "REINTENTADA" && i.fuente === "COMPROBANTE" ? "Reintentar emisión" : ACCIONES[a].boton;
   const datos: [string, React.ReactNode][] = [
     ["Sede", i.sede ?? (i.organizacionId ? "Organización (sin sede)" : "Sistema (sin organización)")],
     ["Estado de la fuente", i.estadoFuente],
@@ -41,6 +42,14 @@ export default async function Incidencia({ params }: { params: Promise<{ fuente:
       ["Destinatario", i.email.destinatario ?? "—"],
       ["Asunto", i.email.asunto ?? "—"],
     ] as [string, React.ReactNode][] : [],
+    ...i.comprobante ? [
+      ["Comprobante", `${i.comprobante.clase === "FACTURA" ? "Factura C" : "Nota de crédito C"}${i.comprobante.numeroCompleto ? ` ${i.comprobante.numeroCompleto}` : ""}`],
+      ["Concepto", i.comprobante.descripcion],
+      ["Monto", pesos(i.comprobante.monto)],
+      ["Código externo (para buscarlo en Facturante)", i.comprobante.codigoExterno],
+      ["Intentos de emisión", String(i.comprobante.intentos)],
+      ["Origen", i.comprobante.ventaId ? <Link key="v" href={`/ventas/${i.comprobante.ventaId}`}>Ver venta</Link> : i.comprobante.reservaId ? "Seña de un turno (Mercado Pago)" : "—"],
+    ] as [string, React.ReactNode][] : [],
     ...i.detalle ? [[i.fuente === "PAGO" ? "Motivo" : "Detalle", i.detalle]] as [string, React.ReactNode][] : [],
   ];
 
@@ -61,8 +70,11 @@ export default async function Incidencia({ params }: { params: Promise<{ fuente:
     {i.acciones.length > 0 && <>
       <h2 className="subtitulo">Acciones</h2>
       {i.acciones.map(a => <details key={a} className="desplegable">
-        <summary>{ACCIONES[a].boton}</summary>
-        <Formulario accion={accionIncidencia} boton={ACCIONES[a].boton} confirmar={a === "REINTENTADA" ? "¿Devolver el trabajo a la cola? Se ejecuta otra vez con los intentos en cero." : undefined}>
+        <summary>{boton(a)}</summary>
+        <Formulario accion={accionIncidencia} boton={boton(a)} confirmar={a !== "REINTENTADA" ? undefined
+          : i.tipo === "COMPROBANTE_INCIERTO" ? `¿Confirmás que el comprobante ${i.comprobante?.codigoExterno ?? ""} NO está en el panel de Facturante? Si existe y lo reintentás, puede quedar emitido dos veces.`
+          : i.fuente === "COMPROBANTE" ? "¿Volver a emitir el comprobante? Sale con el mismo código externo."
+          : "¿Devolver el trabajo a la cola? Se ejecuta otra vez con los intentos en cero."}>
           <input type="hidden" name="fuente" value={i.fuente} />
           <input type="hidden" name="id" value={i.id} />
           <input type="hidden" name="accion" value={a} />

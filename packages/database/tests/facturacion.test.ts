@@ -9,6 +9,7 @@ import { DatosInvalidos } from "../src/access.ts";
 import { crearCategoria, guardarServicio, guardarServicioSede } from "../src/catalogo.ts";
 import { guardarConfiguracionFiscal, guardarCredencial, guardarFacturaAutomatica } from "../src/configuracion.ts";
 import { comprobantesDeVenta, conciliarComprobantes, emitirComprobante, emitirRecibo, encabezadoRecibo, estadoFacturacionSede, facturarVenta, reintentarComprobante, type Facturador, type PedidoFacturante, type ResultadoFacturante } from "../src/facturacion.ts";
+import { detalleIncidencia, listarIncidencias, registrarAccionIncidencia } from "../src/incidencias.ts";
 import { guardarMediosPago, listarMediosPago } from "../src/medios-pago.ts";
 import { anularVenta, registrarVenta } from "../src/ventas.ts";
 import { crearFixture } from "../prisma/fixture.ts";
@@ -132,6 +133,29 @@ test("facturación con Facturante y recibos (doc 36)", async (t) => {
       respuesta = () => autorizado(50);
       assert.equal((await emitirComprobante(db, facturador, job.payload, llavero)).resultado, "AUTORIZADO");
       await assert.rejects(reintentarComprobante(db, R, O, f!.id), /no se puede reintentar/);
+    });
+
+    await t.test("incidencias: el comprobante que no salió aparece en la bandeja y se reintenta desde ahí", async () => {
+      const v = await vender(mp);
+      const [f] = await deVenta(v);
+      respuesta = () => errorFacturante("Facturante respondió 400: [100045] documento inválido", false);
+      await emitir(f!.id);
+      const { incidencias } = await listarIncidencias(db, M, O, { fuente: "COMPROBANTE" });
+      const inc = incidencias.find(i => i.id === f!.id)!;
+      assert.deepEqual([inc.tipo, inc.sede, inc.comprobante?.ventaId, inc.comprobante?.codigoExterno], ["COMPROBANTE_ERROR", a.centro.nombre, v, `NN-F-${f!.id}`]);
+      assert.ok(inc.acciones.includes("REINTENTADA"));
+      // Recepción no tiene la bandeja.
+      await assert.rejects(listarIncidencias(db, R, O, { fuente: "COMPROBANTE" }), AccesoDenegado);
+      await registrarAccionIncidencia(db, M, O, { fuente: "COMPROBANTE", id: f!.id, accion: "REINTENTADA", nota: "Se corrigió el documento" });
+      const g = await db.comprobanteFiscal.findUniqueOrThrow({ where: { id: f!.id } });
+      assert.equal(g.estado, "PENDIENTE");
+      assert.ok(await db.job.findUnique({ where: { clave: `factura:${f!.id}:${g.intentos}` } }));
+      // Ya en la cola, deja de ser incidencia; si se autoriza, no vuelve.
+      assert.ok(!(await listarIncidencias(db, M, O, { fuente: "COMPROBANTE" })).incidencias.some(i => i.id === f!.id));
+      respuesta = () => autorizado(55);
+      assert.equal((await emitir(f!.id)).resultado, "AUTORIZADO");
+      const ficha = await detalleIncidencia(db, M, O, "COMPROBANTE", f!.id);
+      assert.deepEqual([ficha.incidencia.tipo, ficha.historial.map(h => h.accion)], [null, ["REINTENTADA"]]);
     });
 
     await t.test("en proceso en ARCA: la conciliación lo consulta; un envío colgado pasa a incierto", async () => {

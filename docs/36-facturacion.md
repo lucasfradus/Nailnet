@@ -70,6 +70,18 @@ En la misma transacción de la anulación:
 
 La factura de la seña no se toca: la seña sigue cobrada en Mercado Pago y queda libre para otra venta del mismo turno (doc 27).
 
+## Devolución de la seña · 2026-12-05
+
+Cuando Mercado Pago informa que la seña se reembolsó o tuvo un contracargo (el pago pasa a `REEMBOLSADO`), en la misma transacción su factura recibe el mismo trato que al anular una venta:
+- si no se llegó a emitir, pasa a `DESCARTADO` («Seña devuelta antes de emitirse»);
+- si se emitió, recibe su nota de crédito C, asociada a la factura y con el mismo pago.
+
+Es idempotente: una factura tiene como mucho una nota de crédito, y otra notificación del mismo reembolso no cambia nada. La factura de una seña devuelta tampoco se puede reintentar.
+
+## Incidencias · 2026-12-05
+
+Los comprobantes que necesitan a una persona aparecen en la bandeja de incidencias (doc 28): no emitidos (`ERROR`), rechazados por ARCA, a revisar (`INCIERTO`) y demorados (más de 2 h `EN_PROCESO`). Desde la ficha se reintenta la emisión con el mismo código externo; con un incierto, pide confirmar que no está en el panel de Facturante.
+
 ## Recibos sin validez fiscal
 
 - «Emitir recibo» en cualquier venta no anulada (`venta:registrar`).
@@ -107,8 +119,7 @@ El cliente se portó del de Clicnet, que ya emite en producción. Lo que costó 
 ## Pendiente
 
 - **Cargar la credencial en la sede de staging** y probar el circuito completo con un cobro de Mercado Pago.
-- **Devolución de la seña:** si una seña facturada se devuelve (`REEMBOLSADO`), su nota de crédito es manual por ahora.
-- **Comprobantes en Incidencias** (doc 28): hoy los `ERROR` e `INCIERTO` se ven en cada venta. Falta un listado para revisarlos juntos.
+- **Gift card online devuelta:** si Mercado Pago reembolsa la compra de una gift card ya facturada, la nota de crédito sigue siendo manual (anulando la venta).
 - **Webhook de Facturante:** no hace falta mientras la conciliación consulte cada 10 minutos.
 - **Enviar el recibo o la factura por email.**
 

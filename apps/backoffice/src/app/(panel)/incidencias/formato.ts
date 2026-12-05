@@ -1,9 +1,9 @@
 import type { EstadoIncidencia, FuenteIncidencia, TipoAccion, TipoIncidencia } from "@nailnet/domain/incidencias";
 
-export const FUENTES_ETIQUETA: Record<FuenteIncidencia, string> = { TRABAJO: "Cola de trabajos", PAGO: "Pagos", EMAIL: "Emails" };
+export const FUENTES_ETIQUETA: Record<FuenteIncidencia, string> = { TRABAJO: "Cola de trabajos", PAGO: "Pagos", EMAIL: "Emails", COMPROBANTE: "Comprobantes fiscales" };
 // Ruta de la ficha: /incidencias/{fuente en minúsculas}/{id}.
-export const RUTA_FUENTE: Record<FuenteIncidencia, string> = { TRABAJO: "trabajo", PAGO: "pago", EMAIL: "email" };
-export const FUENTE_DE_RUTA: Record<string, FuenteIncidencia> = { trabajo: "TRABAJO", pago: "PAGO", email: "EMAIL" };
+export const RUTA_FUENTE: Record<FuenteIncidencia, string> = { TRABAJO: "trabajo", PAGO: "pago", EMAIL: "email", COMPROBANTE: "comprobante" };
+export const FUENTE_DE_RUTA: Record<string, FuenteIncidencia> = { trabajo: "TRABAJO", pago: "PAGO", email: "EMAIL", comprobante: "COMPROBANTE" };
 
 export const TIPOS: Record<TipoIncidencia, { titulo: string; ayuda: string }> = {
   TRABAJO_FALLIDO: { titulo: "Trabajo fallido", ayuda: "Agotó los intentos o tuvo un error que no se arregla reintentando. Si la causa ya se corrigió (credenciales, dominio, datos), se puede reintentar: es el mismo trabajo y no duplica efectos." },
@@ -16,6 +16,10 @@ export const TIPOS: Record<TipoIncidencia, { titulo: string; ayuda: string }> = 
   EMAIL_FALLIDO: { titulo: "Email no enviado", ayuda: "El proveedor lo rechazó o informó una falla. La clienta no recibió el aviso: conviene contactarla por otro medio." },
   EMAIL_REBOTADO: { titulo: "Email rebotado", ayuda: "La dirección no existe o no acepta correo. Corregí el email en la ficha de la clienta." },
   EMAIL_QUEJA: { titulo: "Email marcado como spam", ayuda: "La destinataria lo marcó como spam. Evitá mandarle más emails hasta hablar con ella." },
+  COMPROBANTE_ERROR: { titulo: "Comprobante no emitido", ayuda: "Facturante lo rechazó antes de enviarlo a ARCA (datos del receptor, credenciales o configuración de la sede). Es seguro que no salió: corregí la causa y reintentá." },
+  COMPROBANTE_RECHAZADO: { titulo: "Comprobante rechazado por ARCA", ayuda: "ARCA no lo autorizó; el motivo está en el detalle. Corregí la causa y reintentá: sale con el mismo código, sin duplicar." },
+  COMPROBANTE_INCIERTO: { titulo: "Comprobante a revisar", ayuda: "Facturante no respondió y no se sabe si el comprobante salió. Buscalo en el panel de Facturante por su código externo: si existe, no reintentes y marcá la incidencia resuelta; si no existe, reintentá." },
+  COMPROBANTE_DEMORADO: { titulo: "Comprobante demorado en ARCA", ayuda: "Lleva más de dos horas en proceso. El sistema lo sigue consultando cada 10 minutos; si no avanza, revisalo en el panel de Facturante." },
 };
 
 export const ESTADOS: Record<EstadoIncidencia, { etiqueta: string; clase: string }> = {
@@ -33,7 +37,7 @@ export const ACCIONES: Record<TipoAccion, { etiqueta: string; boton: string; ayu
 };
 export const EXITO: Record<TipoAccion, string> = {
   REVISADA: "Incidencia marcada como revisada", RESUELTA: "Incidencia resuelta", REABIERTA: "Incidencia reabierta",
-  REINTENTADA: "Trabajo devuelto a la cola", DEVOLUCION_GESTIONADA: "Devolución registrada como gestionada",
+  REINTENTADA: "Devuelto a la cola", DEVOLUCION_GESTIONADA: "Devolución registrada como gestionada",
 };
 
 export const fechaHora = (d: Date) => new Intl.DateTimeFormat("es-AR", { timeZone: "America/Argentina/Buenos_Aires", dateStyle: "short", timeStyle: "short" }).format(d);

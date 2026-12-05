@@ -2,7 +2,7 @@
 
 Implementa M04. Migración `202610150020_incidencias`. Reglas puras en `packages/domain/src/incidencias.ts`, repositorio en `packages/database/src/incidencias.ts`, pantallas en `apps/backoffice/src/app/(panel)/incidencias/` (acciones en `acciones.ts`).
 
-**Estado:** bandeja, ficha, acciones y aviso funcionando con Postgres real. Los comprobantes fiscales no están: Facturante (M02) todavía no existe. La bandeja quedó preparada para sumarlos (ver «Comprobantes»).
+**Estado:** bandeja, ficha, acciones y aviso funcionando con Postgres real. Desde el 2026-12-05 incluye los comprobantes fiscales de Facturante (ver «Comprobantes», migración `202612050010_incidencias_comprobantes`).
 
 ## Qué es una incidencia
 
@@ -21,6 +21,10 @@ Una incidencia **no es una tabla propia**. Sale del estado de su fuente; lo úni
 | | Pago en estado ambiguo | `EN_PROCESO` sin cambios hace 30 min (con `binary_mode` no debería pasar) |
 | | Seña reembolsada con turno vigente | `REEMBOLSADO` sin motivo (era la seña de un turno), sin otro pago aprobado, y el turno sigue en pie |
 | Emails (doc 24) | Email no enviado, rebotado, marcado como spam | `EnvioEmail` en `FALLIDO`, `REBOTADO` o `QUEJA` |
+| Comprobantes (doc 36) | Comprobante no emitido | `ComprobanteFiscal` en `ERROR`: es seguro que no salió |
+| | Comprobante rechazado por ARCA | `RECHAZADO` |
+| | Comprobante a revisar | `INCIERTO`: no se sabe si salió |
+| | Comprobante demorado en ARCA | `EN_PROCESO` sin cambios hace 2 h (la conciliación lo sigue consultando) |
 
 - `OMITIDO` no es una falla: el sistema decidió no mandarlo y dejó el motivo.
 - Un `REEMBOLSADO` que conserva motivo viene de un `A_DEVOLVER`: es la devolución esperada, no una incidencia.
@@ -37,6 +41,7 @@ Estado de la ocurrencia actual: **sin revisar** → **en seguimiento** → **res
 | Marcar resuelta | Cualquiera no resuelta | Resuelta. La fuente no cambia: un `FALLIDO` sigue `FALLIDO` |
 | Reabrir | Resuelta | Sin revisar |
 | Reintentar trabajo | Trabajo `FALLIDO` de un tipo habilitado | El **mismo** trabajo (id y clave) vuelve a `PENDIENTE` con intentos en cero |
+| Reintentar emisión | Comprobante no emitido, rechazado o a revisar | El comprobante vuelve a `PENDIENTE` y a la cola, con el **mismo** código externo. Un «a revisar» pide confirmar que no está en el panel de Facturante |
 | Registrar devolución gestionada | Pago a devolver o seña sin imputar | En seguimiento. **No** da la devolución por completa ni toca el pago |
 
 - **Nota obligatoria** en todas (5 a 1000 caracteres): qué se revisó o qué se hizo. También la exige la base (`CHECK`).
@@ -50,7 +55,7 @@ Solo para tipos cuyo manejador es idempotente (lista en `reintentable`): `pagos.
 
 - Un email con id de Resend no se reenvía, y Resend deduplica 24 h por la misma clave.
 - Un pago se vuelve a consultar en la API y aplicarlo no duplica.
-- Un tipo nuevo (por ejemplo, Facturante) no se reintenta desde el panel hasta revisarlo y sumarlo a la lista.
+- Un tipo nuevo no se reintenta desde el panel hasta revisarlo y sumarlo a la lista. El trabajo de emisión de Facturante (`facturacion.emitir`) no está: los comprobantes se reintentan desde su propia incidencia, que respeta el estado del comprobante.
 - Atrasados y trabados no se rearman a mano: la cola los retoma sola cuando vuelve el worker.
 
 ### Devoluciones
@@ -85,24 +90,21 @@ Permiso nuevo `incidencia:gestionar`, con el mismo mecanismo de alcance que el r
 ## Pantallas
 
 - **Bandeja** (`/incidencias`): todas las sedes del alcance, de la más urgente a la más reciente. Filtros:
-  - tipo: cola, pagos, emails;
+  - tipo: cola, pagos, emails, comprobantes fiscales;
   - sede, o «sin sede» para el master;
   - estado: pendientes (por defecto), sin revisar, resueltas, todas.
-- **Ficha** (`/incidencias/{trabajo|pago|email}/{id}`): datos de la fuente, qué hacer según el tipo, acciones con nota e historial. Si la fuente ya se normalizó, queda el historial sin acciones.
+- **Ficha** (`/incidencias/{trabajo|pago|email|comprobante}/{id}`): datos de la fuente, qué hacer según el tipo, acciones con nota e historial. Si la fuente ya se normalizó, queda el historial sin acciones.
 - **Aviso:** el lateral muestra el número de incidencias sin revisar junto a «Incidencias», y el inicio muestra un aviso con enlace. Las que están en seguimiento no cuentan.
 
-## Comprobantes (M02)
+## Comprobantes (M02) · 2026-12-05
 
-Facturante todavía no existe, así que no hay comprobantes fallidos ni ambiguos que mostrar. Para sumarlos:
-
-1. Agregar `COMPROBANTE` a `FuenteIncidencia` (migración `ALTER TYPE … ADD VALUE`) y a `FUENTES`.
-2. Escribir su clasificador en el dominio: emisión fallida, consulta ambigua tras un timeout, nota de crédito pendiente.
-3. Escribir su cargador en el repositorio, con la sede del comprobante.
-4. Sumar el tipo del trabajo de emisión a `reintentable` **solo** si el reintento consulta antes de reemitir (doc 02: «timeout ambiguo no reemite a ciegas»).
+- Fuente `COMPROBANTE`: clasificador `clasificarComprobante` en el dominio, cargador en el repositorio, con la sede del comprobante.
+- `PENDIENTE` y `EMITIENDO` no son incidencias: están en la cola. Si el trabajo se traba o falla, aparece como trabajo.
+- **Reintentar emisión** usa `rearmarComprobante`, el mismo de la pantalla de la venta: no reintenta la factura de una venta anulada ni la de una seña devuelta.
+- **Un incierto nunca se reemite solo** (doc 02: «timeout ambiguo no reemite a ciegas»). La ficha muestra el código externo para buscarlo en Facturante y pide confirmación antes de reintentar. Si el comprobante existe, se marca resuelta.
+- La base permite «reintentar» solo sobre trabajos y comprobantes (`CHECK AccionIncidencia_accion_fuente`).
 
 ## Pendiente
-
-- **Comprobantes** con M02 (arriba).
 - **Reembolso desde el sistema** (M01) y política de devoluciones (D5): hoy la devolución se hace en Mercado Pago y se registra acá.
 - **Alertas fuera del panel** (email o canal al master) para trabajos atrasados y pagos a devolver: hoy el aviso se ve al entrar al backoffice.
 - **Paginación:** se leen hasta 200 registros por fuente (los más recientes) y la pantalla avisa si se cortó. Alcanza para el piloto.

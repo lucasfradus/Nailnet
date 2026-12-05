@@ -278,6 +278,29 @@ test("seña con Mercado Pago (R04)", async (t) => {
       // Reprocesar el mismo pago no factura dos veces.
       await procesarPagoMercadoPago(db, sinToken, { sedeId: a.centro.id, ambiente: "PRUEBA", pagoId: id }, mas(103), llavero);
       assert.equal(await db.comprobanteFiscal.count({ where: { pagoId: pago.id } }), 1);
+
+      // Seña devuelta con la factura emitida: nota de crédito asociada, una sola vez.
+      await db.comprobanteFiscal.update({ where: { id: f.id }, data: { estado: "AUTORIZADO", numero: 7, prefijo: 2, numeroCompleto: "FC 00002-00000007", cae: "75000000000007" } });
+      pagos.set(id, { ...pagos.get(id)!, status: "refunded" });
+      assert.equal((await procesarPagoMercadoPago(db, sinToken, { sedeId: a.centro.id, ambiente: "PRUEBA", pagoId: id }, mas(104), llavero)).resultado, "REEMBOLSADO");
+      const nc = await db.comprobanteFiscal.findFirstOrThrow({ where: { asociadoId: f.id } });
+      assert.deepEqual([nc.clase, nc.origen, nc.estado, nc.monto.toFixed(2), nc.pagoId, nc.ventaId, nc.descripcion], ["NOTA_CREDITO", "ANULACION", "PENDIENTE", "9000.00", pago.id, null, "Anulación · Seña · Semi"]);
+      assert.equal(await db.job.count({ where: { clave: `factura:${nc.id}:0` } }), 1);
+      await procesarPagoMercadoPago(db, sinToken, { sedeId: a.centro.id, ambiente: "PRUEBA", pagoId: id }, mas(105), llavero);
+      assert.equal(await db.comprobanteFiscal.count({ where: { pagoId: pago.id } }), 2);
+
+      // Seña devuelta antes de que su factura saliera: la factura se descarta y no hay nota de crédito.
+      await guardarHorarioProfesional(db, M, O, ana, a.centro.id, semanaDesdeTextos({ 2: "09:00-20:00" }));
+      const r2 = await reservar("18:00", mas(110));
+      await iniciarPagoPublico(db, sinToken, { token: r2.token, ...urls }, mas(111), llavero);
+      const id2 = String(++siguienteId);
+      pagos.set(id2, { id: id2, status: "approved", statusDetail: "accredited", monto: "9000.00", moneda: "ARS", referenciaExterna: await checkoutDe(r2.reservaId), cobradorId: CUENTA, aprobadoEn: mas(112) });
+      await procesarPagoMercadoPago(db, sinToken, { sedeId: a.centro.id, ambiente: "PRUEBA", pagoId: id2 }, mas(112), llavero);
+      pagos.set(id2, { ...pagos.get(id2)!, status: "charged_back" });
+      await procesarPagoMercadoPago(db, sinToken, { sedeId: a.centro.id, ambiente: "PRUEBA", pagoId: id2 }, mas(113), llavero);
+      const pago2 = await db.pago.findFirstOrThrow({ where: { externoId: id2, organizacionId: O } });
+      const comprobantes2 = await db.comprobanteFiscal.findMany({ where: { pagoId: pago2.id } });
+      assert.deepEqual(comprobantes2.map(c => [c.clase, c.estado, c.error]), [["FACTURA", "DESCARTADO", "Seña devuelta antes de emitirse"]]);
     });
   } finally {
     await db.$disconnect();

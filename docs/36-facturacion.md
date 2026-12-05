@@ -78,6 +78,35 @@ Cuando Mercado Pago informa que la seña se reembolsó o tuvo un contracargo (el
 
 Es idempotente: una factura tiene como mucho una nota de crédito, y otra notificación del mismo reembolso no cambia nada. La factura de una seña devuelta tampoco se puede reintentar.
 
+## Gift card online devuelta · 2026-12-05
+
+Cuando Mercado Pago reembolsa (o contracarga) el pago que compró una gift card online, en la misma transacción las facturas de su venta reciben el mismo trato que al anularla:
+- no emitida: `DESCARTADO` («Gift card devuelta antes de emitirse»);
+- emitida: nota de crédito C asociada.
+
+Además:
+- la venta ya no se puede facturar a mano, y la factura no se puede reintentar;
+- la pantalla de la venta lo explica.
+
+Solo cuenta el pago que la pagó. Un pago que ya estaba «a devolver» (duplicado, monto distinto) no tenía venta: su reembolso es la devolución esperada.
+
+**La tarjeta no se anula sola:** puede haberse canjeado ya, y lo resuelve una persona (doc 35).
+
+## Envío por email · 2026-12-05
+
+- **Automático:** cuando una factura o una nota de crédito pasa a `AUTORIZADO` y tiene email del receptor, se encola `email.comprobante` en la misma transacción. Va una sola vez, aunque la cola repita la emisión. El email del receptor sale de:
+  - la ficha de la clienta;
+  - en una gift card online, el email de quien la compró.
+- **A pedido, desde la venta** (permiso `venta:registrar`):
+  - «Enviar el comprobante por email» en cada comprobante autorizado;
+  - «Enviar el recibo por email» con el recibo ya emitido.
+
+  El email viene prellenado con el de la clienta y se puede cambiar. Un doble clic al mismo email en el mismo minuto manda uno solo. Cada envío queda en la auditoría.
+- **Qué lleva:**
+  - comprobante: número, fecha, detalle, importe, emisor, CAE y el enlace al PDF de Facturante (el documento con validez fiscal);
+  - recibo: lo vendido, los totales y los cobros, con «Documento no válido como factura».
+- **Reintento:** si falla, aparece en Incidencias como trabajo fallido y se reintenta desde ahí (`email.comprobante` y `email.recibo` son idempotentes).
+
 ## Incidencias · 2026-12-05
 
 Los comprobantes que necesitan a una persona aparecen en la bandeja de incidencias (doc 28): no emitidos (`ERROR`), rechazados por ARCA, a revisar (`INCIERTO`) y demorados (más de 2 h `EN_PROCESO`). Desde la ficha se reintenta la emisión con el mismo código externo; con un incierto, pide confirmar que no está en el panel de Facturante.
@@ -119,9 +148,9 @@ El cliente se portó del de Clicnet, que ya emite en producción. Lo que costó 
 ## Pendiente
 
 - **Cargar la credencial en la sede de staging** y probar el circuito completo con un cobro de Mercado Pago.
-- **Gift card online devuelta:** si Mercado Pago reembolsa la compra de una gift card ya facturada, la nota de crédito sigue siendo manual (anulando la venta).
+- **Gift card online devuelta:** avisar en Incidencias que hay una tarjeta vigente cuyo pago se devolvió. Hoy solo lo dice la venta.
 - **Webhook de Facturante:** no hace falta mientras la conciliación consulte cada 10 minutos.
-- **Enviar el recibo o la factura por email.**
+- **Adjuntar el PDF** en el email, en lugar del enlace a Facturante.
 
 ## Verificación
 
@@ -146,6 +175,9 @@ El cliente se portó del de Clicnet, que ya emite en producción. Lo que costó 
     - recibos correlativos y simultáneos;
     - permisos.
   - `pagos.test.ts`: la seña aprobada se factura una sola vez.
+  - `facturacion.test.ts`, «email»: envío automático al autorizarse (una vez, solo con email), contenido del email, envío a pedido (validación, permiso, solo autorizados, doble clic) y recibo.
+  - `gift-cards-online.test.ts`: la factura de la gift card le llega a quien la compró; la devolución genera una sola nota de crédito, bloquea facturar y no anula la tarjeta; devuelta antes de emitirse, se descarta.
+- `npm run test:domain`: plantillas de factura, nota de crédito y recibo (escape, enlace solo https).
 - A mano en el backoffice local (con datos simulados):
   - la sección de la sede;
   - la venta con la factura automática autorizada (número, CAE y PDF);

@@ -10,7 +10,8 @@ import { tokenMercadoPago } from "./configuracion.ts";
 import { ambientePagos, encolarConsultaPago, TIPO_JOB_PAGO, type PagoExterno, type PasarelaMercadoPago, type ResultadoPago } from "./pagos.ts";
 import { LimiteExcedido, serviciosPublicos, tokenConFormato } from "./publico.ts";
 import { conReintento } from "./reservas.ts";
-import { registrarVentaGiftCardSistema } from "./ventas.ts";
+import { ACTOR_SISTEMA, registrarVentaGiftCardSistema } from "./ventas.ts";
+import { revertirFacturasDeGiftCardDevuelta } from "./facturacion.ts";
 
 // Gift cards compradas online desde el portal (doc 35, etapa 2). La compra guarda lo elegido y su precio; el
 // pago es el mismo Checkout Pro de las señas (mismo webhook y mismo trabajo del worker). Al aprobarse se
@@ -129,9 +130,14 @@ export async function aplicarPagoCompra(db: Database, cuenta: { ambiente: Ambien
       });
     };
     if (estadoExterno === "REEMBOLSADO") {
-      // Devolución o contracargo: la tarjeta no se toca sola, lo resuelve una persona.
+      // Devolución o contracargo: la tarjeta no se toca sola, lo resuelve una persona. Si era el pago que la
+      // pagó, sus facturas se revierten (doc 36); un pago a devolver no tenía venta.
       if (existente?.estado === "REEMBOLSADO") return { resultado: "SIN_CAMBIOS" };
       await guardar("REEMBOLSADO", existente?.motivo ?? null);
+      if (existente?.estado === "APROBADO" && compra.giftCardId) {
+        const tarjeta = await tx.giftCard.findUniqueOrThrow({ where: { id: compra.giftCardId }, select: { ventaId: true } });
+        await revertirFacturasDeGiftCardDevuelta(tx, compra.organizacionId, ACTOR_SISTEMA, tarjeta.ventaId);
+      }
       return { resultado: "REEMBOLSADO" };
     }
     if (existente && ["APROBADO", "A_DEVOLVER", "REEMBOLSADO"].includes(existente.estado)) return { resultado: "SIN_CAMBIOS" };
@@ -150,6 +156,8 @@ export async function aplicarPagoCompra(db: Database, cuenta: { ambiente: Ambien
       comprador: compra.compradorNombre, destinatario: compra.destinatarioNombre, email: compra.destinatarioEmail ?? compra.compradorEmail, mensaje: compra.mensaje, pagoExternoId: pago.id,
     });
     await tx.compraGiftCard.update({ where: { id: compra.id }, data: { estado: "PAGADA", giftCardId: r.giftCard.id } });
+    // La factura automática (si la hay) se creó con el cobro, sin ficha de cliente: le llega a quien la compró.
+    await tx.comprobanteFiscal.updateMany({ where: { ventaId: r.ventaId, clase: "FACTURA", receptorEmail: null }, data: { receptorEmail: compra.compradorEmail } });
     return { resultado: "APROBADO" };
   }, { maxWait: 10_000, timeout: 20_000 }));
 }

@@ -110,7 +110,7 @@ test("bandeja de incidencias (M04)", async (t) => {
       await assert.rejects(listarIncidencias(db, a.franquiciado.id, O, { sedeId: "sin-sede" }), AccesoDenegado);
       await assert.rejects(listarIncidencias(db, a.master.id, O, { sedeId: b.centro.id }), AccesoDenegado, "sede de otra organización");
       await assert.rejects(listarIncidencias(db, a.master.id, O, { sedeId: "no-es-un-id" }), AccesoDenegado);
-      await assert.rejects(listarIncidencias(db, a.master.id, O, { fuente: "COMPROBANTE" as never }), DatosInvalidos);
+      await assert.rejects(listarIncidencias(db, a.master.id, O, { fuente: "FACTURA" as never }), DatosInvalidos);
     });
 
     await t.test("acceso cruzado por ID en lectura y escritura", async () => {

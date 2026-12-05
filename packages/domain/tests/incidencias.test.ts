@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { tienePermiso, type Asignacion } from "../src/access.ts";
-import { accionesPermitidas, alcanzaIncidencia, clasificarEmail, clasificarPago, clasificarTrabajo, estadoIncidencia, referenciasTrabajo, reintentable, validarNota } from "../src/incidencias.ts";
+import { accionesPermitidas, alcanzaIncidencia, clasificarComprobante, clasificarEmail, clasificarPago, clasificarTrabajo, estadoIncidencia, referenciasTrabajo, reintentable, validarNota } from "../src/incidencias.ts";
 
 const ahora = new Date("2026-10-14T12:00:00Z");
 const hace = (min: number) => new Date(ahora.getTime() - min * 60_000);
@@ -32,6 +32,20 @@ test("pagos: a devolver, sin imputar, ambiguo y reembolsado con turno vigente", 
 
 test("emails: fallido, rebote y queja; omitido no es falla", () => {
   assert.deepEqual(["FALLIDO", "REBOTADO", "QUEJA", "OMITIDO", "ENTREGADO", "PENDIENTE"].map(clasificarEmail), ["EMAIL_FALLIDO", "EMAIL_REBOTADO", "EMAIL_QUEJA", null, null, null]);
+});
+
+test("comprobantes: error, rechazado, incierto y demorado; los que están en la cola no", () => {
+  assert.equal(clasificarComprobante({ estado: "ERROR", actualizado: ahora }, ahora), "COMPROBANTE_ERROR");
+  assert.equal(clasificarComprobante({ estado: "RECHAZADO", actualizado: ahora }, ahora), "COMPROBANTE_RECHAZADO");
+  assert.equal(clasificarComprobante({ estado: "INCIERTO", actualizado: ahora }, ahora), "COMPROBANTE_INCIERTO");
+  assert.equal(clasificarComprobante({ estado: "EN_PROCESO", actualizado: hace(121) }, ahora), "COMPROBANTE_DEMORADO");
+  assert.equal(clasificarComprobante({ estado: "EN_PROCESO", actualizado: hace(119) }, ahora), null);
+  for (const estado of ["PENDIENTE", "EMITIENDO", "AUTORIZADO", "DESCARTADO"]) assert.equal(clasificarComprobante({ estado, actualizado: hace(600) }, ahora), null, estado);
+  // Se reintenta lo que no salió (o no se sabe); lo demorado solo se sigue consultando.
+  assert.ok(accionesPermitidas({ tipo: "COMPROBANTE_INCIERTO", estado: "ABIERTA" }).includes("REINTENTADA"));
+  assert.ok(accionesPermitidas({ tipo: "COMPROBANTE_ERROR", estado: "EN_SEGUIMIENTO" }).includes("REINTENTADA"));
+  assert.ok(!accionesPermitidas({ tipo: "COMPROBANTE_DEMORADO", estado: "ABIERTA" }).includes("REINTENTADA"));
+  assert.ok(!accionesPermitidas({ tipo: "COMPROBANTE_ERROR", estado: "RESUELTA" }).includes("REINTENTADA"));
 });
 
 test("estado derivado: solo cuentan las acciones de la ocurrencia actual", () => {

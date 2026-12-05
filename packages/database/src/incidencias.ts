@@ -1,12 +1,13 @@
 import { AccesoDenegado, tienePermiso } from "@nailnet/domain";
 import {
-  ACCIONES, FUENTES, POLITICA_INCIDENCIAS, accionesPermitidas, alcanzaIncidencia, clasificarEmail, clasificarPago, clasificarTrabajo,
+  ACCIONES, FUENTES, POLITICA_INCIDENCIAS, accionesPermitidas, alcanzaIncidencia, clasificarComprobante, clasificarEmail, clasificarPago, clasificarTrabajo,
   estadoIncidencia, normalizarNota, referenciasTrabajo, validarNota,
   type EstadoIncidencia, type FuenteIncidencia, type TipoAccion, type TipoIncidencia,
 } from "@nailnet/domain/incidencias";
 import type { Database } from "./client.ts";
 import { Prisma } from "../generated/client/client.ts";
 import { DatosInvalidos, asignacionesActor, auditar, exigirIds } from "./access.ts";
+import { rearmarComprobante } from "./facturacion.ts";
 
 type Tx = Prisma.TransactionClient;
 type Cliente = Database | Tx;
@@ -19,7 +20,7 @@ type Cliente = Database | Tx;
 
 /** Por fuente, como mucho: suficiente para el piloto. La pantalla avisa si se cortó. */
 const LIMITE = 200;
-const ENTIDAD: Record<FuenteIncidencia, string> = { TRABAJO: "Job", PAGO: "Pago", EMAIL: "EnvioEmail" };
+const ENTIDAD: Record<FuenteIncidencia, string> = { TRABAJO: "Job", PAGO: "Pago", EMAIL: "EnvioEmail", COMPROBANTE: "ComprobanteFiscal" };
 const TURNO_VIGENTE = ["PENDIENTE_PAGO", "PAGO_EN_REVISION", "CONFIRMADA", "ATENDIDA", "AUSENTE"] as const;
 
 export type Incidencia = {
@@ -35,6 +36,8 @@ export type Incidencia = {
   trabajo?: { tipo: string; clave: string; intentos: number; maxIntentos: number; proximoIntento: Date; reservaId: string | null };
   pago?: { monto: string; moneda: string; externoId: string; estadoExterno: string; detalleExterno: string | null; reservaId: string; estadoReserva: string; reprogramadaA: string | null };
   email?: { tipo: string; clave: string; destinatario: string | null; asunto: string | null; reservaId: string | null; intentos: number };
+  /** Comprobante fiscal (doc 36): de una venta o de la seña de un turno. */
+  comprobante?: { clase: string; origen: string; ambiente: string; monto: string; descripcion: string; numeroCompleto: string | null; codigoExterno: string; intentos: number; ventaId: string | null; reservaId: string | null };
   /** Lo que el actor puede hacer ahora. */
   acciones: TipoAccion[];
 };
@@ -149,6 +152,31 @@ async function cargarEmails(db: Cliente, ctx: Alcance, c: Carga) {
   return { filas, truncado: envios.length === LIMITE };
 }
 
+async function cargarComprobantes(db: Cliente, ctx: Alcance, c: Carga, ahora: Date) {
+  const problema: Prisma.ComprobanteFiscalWhereInput = { OR: [
+    { estado: { in: ["ERROR", "RECHAZADO", "INCIERTO"] } },
+    { estado: "EN_PROCESO", updatedAt: { lte: new Date(ahora.getTime() - POLITICA_INCIDENCIAS.comprobanteDemoradoMs) } },
+  ] };
+  const lista = await db.comprobanteFiscal.findMany({
+    where: { AND: [{ organizacionId: ctx.organizacionId }, c.ids ? { id: { in: c.ids } } : problema] },
+    select: {
+      id: true, organizacionId: true, sedeId: true, clase: true, origen: true, ambiente: true, estado: true, monto: true, descripcion: true, numeroCompleto: true,
+      codigoExterno: true, intentos: true, error: true, ventaId: true, createdAt: true, updatedAt: true, pago: { select: { reservaId: true } },
+    },
+    orderBy: [{ updatedAt: "desc" }, { id: "asc" }], take: LIMITE,
+  });
+  const filas = lista.map((x): Fila => ({
+    fuente: "COMPROBANTE", id: x.id, tipo: clasificarComprobante({ estado: x.estado, actualizado: x.updatedAt }, ahora),
+    organizacionId: x.organizacionId, sedeId: x.sedeId, sede: ctx.mapa.get(x.sedeId)?.nombre ?? null,
+    desde: x.updatedAt, creado: x.createdAt, estadoFuente: x.estado, detalle: x.error,
+    comprobante: {
+      clase: x.clase, origen: x.origen, ambiente: x.ambiente, monto: x.monto.toFixed(2), descripcion: x.descripcion, numeroCompleto: x.numeroCompleto,
+      codigoExterno: x.codigoExterno, intentos: x.intentos, ventaId: x.ventaId, reservaId: x.pago?.reservaId ?? null,
+    },
+  }));
+  return { filas, truncado: lista.length === LIMITE };
+}
+
 /** Carga, filtra por alcance y calcula estado y acciones posibles con el historial de cada una. */
 async function cargar(db: Cliente, ctx: Alcance, c: Carga, ahora: Date) {
   const quiere = (f: FuenteIncidencia) => !c.fuente || c.fuente === f;
@@ -156,6 +184,7 @@ async function cargar(db: Cliente, ctx: Alcance, c: Carga, ahora: Date) {
     quiere("TRABAJO") ? cargarTrabajos(db, ctx, c, ahora) : null,
     quiere("PAGO") ? cargarPagos(db, ctx, c, ahora) : null,
     quiere("EMAIL") ? cargarEmails(db, ctx, c) : null,
+    quiere("COMPROBANTE") ? cargarComprobantes(db, ctx, c, ahora) : null,
   ]);
   const filas = partes.flatMap(p => p?.filas ?? []).filter(f => (c.ids || f.tipo !== null) && ctx.ve(f));
   const acciones = filas.length ? await db.accionIncidencia.findMany({
@@ -265,7 +294,11 @@ export async function registrarAccionIncidencia(db: Database, actorId: string, o
     const inc = incidencias[0];
     if (!inc) throw new AccesoDenegado();
     if (!inc.acciones.includes(accion)) throw new DatosInvalidos(inc.tipo === null ? "No hay una incidencia vigente: la fuente ya se normalizó" : MENSAJE[accion]);
-    if (accion === "REINTENTADA") {
+    if (accion === "REINTENTADA" && fuente === "COMPROBANTE") {
+      // Mismo comprobante y mismo código externo: Facturante no duplica si ya existiera.
+      const c = await tx.comprobanteFiscal.findUniqueOrThrow({ where: { id: inc.id }, select: { id: true, organizacionId: true, clase: true, estado: true, intentos: true, ventaId: true, pagoId: true } });
+      await rearmarComprobante(tx, c);
+    } else if (accion === "REINTENTADA") {
       const { count } = await tx.job.updateMany({ where: { id: inc.id, estado: "FALLIDO" }, data: { estado: "PENDIENTE", intentos: 0, proximoIntento: ahora, leaseHasta: null, leaseDe: null } });
       if (count !== 1) throw new DatosInvalidos(MENSAJE.REINTENTADA);
     }

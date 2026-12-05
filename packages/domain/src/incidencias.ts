@@ -7,11 +7,10 @@ import { cubreSede, tienePermiso, type Asignacion, type FranquiciadoDeSede } fro
  * del estado problemático (el trabajo reintentado se completa, Mercado Pago informa el reembolso), la
  * incidencia deja de existir sola; si vuelve a fallar, reaparece como una ocurrencia nueva.
  *
- * Fuentes previstas: TRABAJO, PAGO y EMAIL hoy. COMPROBANTE se suma con Facturante (M02): alcanza con
- * agregar el valor al enum, su clasificador y su cargador en el repositorio.
+ * Fuentes: TRABAJO, PAGO, EMAIL y COMPROBANTE (comprobantes fiscales de Facturante, doc 36).
  */
-export type FuenteIncidencia = "TRABAJO" | "PAGO" | "EMAIL";
-export const FUENTES: readonly FuenteIncidencia[] = ["TRABAJO", "PAGO", "EMAIL"];
+export type FuenteIncidencia = "TRABAJO" | "PAGO" | "EMAIL" | "COMPROBANTE";
+export const FUENTES: readonly FuenteIncidencia[] = ["TRABAJO", "PAGO", "EMAIL", "COMPROBANTE"];
 
 export type TipoIncidencia =
   // Cola (doc 21): agotó intentos o error permanente; o quedó atrás (worker caído o trabado).
@@ -20,7 +19,9 @@ export type TipoIncidencia =
   // estado intermedio que no se resolvió; reembolso o contracargo de una seña con el turno vigente.
   | "PAGO_A_DEVOLVER" | "PAGO_SIN_IMPUTAR" | "PAGO_AMBIGUO" | "PAGO_REEMBOLSADO_CON_TURNO"
   // Emails (doc 24): no salió, rebotó o el destinatario lo marcó como spam.
-  | "EMAIL_FALLIDO" | "EMAIL_REBOTADO" | "EMAIL_QUEJA";
+  | "EMAIL_FALLIDO" | "EMAIL_REBOTADO" | "EMAIL_QUEJA"
+  // Comprobantes (doc 36): no se pudo emitir; ARCA lo rechazó; no se sabe si salió; ARCA no lo resuelve.
+  | "COMPROBANTE_ERROR" | "COMPROBANTE_RECHAZADO" | "COMPROBANTE_INCIERTO" | "COMPROBANTE_DEMORADO";
 
 export type TipoAccion = "REVISADA" | "RESUELTA" | "REABIERTA" | "REINTENTADA" | "DEVOLUCION_GESTIONADA";
 export const ACCIONES: readonly TipoAccion[] = ["REVISADA", "RESUELTA", "REABIERTA", "REINTENTADA", "DEVOLUCION_GESTIONADA"];
@@ -33,6 +34,8 @@ export const POLITICA_INCIDENCIAS = {
   toleranciaColaMs: 5 * 60_000,
   /** Con binary_mode un pago no debería quedar en proceso; si sigue así media hora, alguien tiene que mirarlo. */
   pagoAmbiguoMs: 30 * 60_000,
+  /** ARCA suele autorizar en el acto; la conciliación consulta cada 10 minutos. Dos horas en proceso ya es raro. */
+  comprobanteDemoradoMs: 2 * 60 * 60_000,
   notaMinima: 5,
   notaMaxima: 1000,
 } as const;
@@ -78,6 +81,18 @@ export function clasificarEmail(estado: string): TipoIncidencia | null {
   return null;
 }
 
+/** Comprobante fiscal (doc 36). PENDIENTE y EMITIENDO están en la cola: si se traban, aparece el trabajo. */
+export function clasificarComprobante(c: { estado: string; actualizado: Date }, ahora: Date): TipoIncidencia | null {
+  switch (c.estado) {
+    case "ERROR": return "COMPROBANTE_ERROR";
+    case "RECHAZADO": return "COMPROBANTE_RECHAZADO";
+    case "INCIERTO": return "COMPROBANTE_INCIERTO";
+    case "EN_PROCESO": return ahora.getTime() - c.actualizado.getTime() >= POLITICA_INCIDENCIAS.comprobanteDemoradoMs ? "COMPROBANTE_DEMORADO" : null;
+    default: return null;
+  }
+}
+const COMPROBANTE_REINTENTABLE = new Set<TipoIncidencia>(["COMPROBANTE_ERROR", "COMPROBANTE_RECHAZADO", "COMPROBANTE_INCIERTO"]);
+
 // ─── Estado derivado de las acciones ──────────────────────────────────────────
 
 export type AccionRegistrada = { accion: TipoAccion; marcaFuente: Date; fecha: Date };
@@ -119,6 +134,8 @@ export function accionesPermitidas(i: { tipo: TipoIncidencia | null; estado: Est
   if (i.estado === "ABIERTA") r.push("REVISADA");
   if (i.estado !== "RESUELTA") r.push("RESUELTA"); else r.push("REABIERTA");
   if (i.tipo === "TRABAJO_FALLIDO" && i.estadoTrabajo === "FALLIDO" && !!i.tipoTrabajo && reintentable(i.tipoTrabajo)) r.push("REINTENTADA");
+  // Comprobante: vuelve a la cola con el mismo código externo (un INCIERTO, después de revisar el panel de Facturante).
+  if (COMPROBANTE_REINTENTABLE.has(i.tipo) && i.estado !== "RESUELTA") r.push("REINTENTADA");
   // Registrar que la devolución se gestionó fuera del sistema. No la da por completa: eso lo confirma
   // Mercado Pago (REEMBOLSADO) o una persona al resolver (M01 y D5 pendientes).
   if ((i.tipo === "PAGO_A_DEVOLVER" || i.tipo === "PAGO_SIN_IMPUTAR") && i.estado !== "RESUELTA") r.push("DEVOLUCION_GESTIONADA");

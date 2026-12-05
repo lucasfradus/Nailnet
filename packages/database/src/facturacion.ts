@@ -231,26 +231,43 @@ export async function facturarVenta(db: Database, actorId: string, organizacionI
  */
 export async function revertirFacturasDeVenta(tx: Tx, organizacionId: string, actorId: string, ventaId: string) {
   const facturas = await tx.$queryRaw<{ id: string }[]>`
-    SELECT id::text AS id FROM "ComprobanteFiscal" WHERE "ventaId" = ${ventaId}::uuid AND clase = 'FACTURA' AND estado <> 'DESCARTADO' ORDER BY "createdAt" FOR UPDATE`;
+    SELECT id::text AS id FROM "ComprobanteFiscal" WHERE "ventaId" = ${ventaId}::uuid AND "organizacionId" = ${organizacionId}::uuid AND clase = 'FACTURA' AND estado <> 'DESCARTADO' ORDER BY "createdAt" FOR UPDATE`;
   let descartadas = 0, notas = 0;
   for (const { id } of facturas) {
-    const f = await tx.comprobanteFiscal.findUniqueOrThrow({ where: { id }, include: { notaCredito: { select: { id: true } } } });
-    if (f.notaCredito) continue;
-    if (f.estado === "PENDIENTE" || f.estado === "ERROR" || f.estado === "RECHAZADO") {
-      await tx.comprobanteFiscal.update({ where: { id }, data: { estado: "DESCARTADO", error: "Venta anulada antes de emitirse" } });
-      descartadas++;
-      continue;
-    }
-    await crearComprobante(tx, {
-      organizacionId, sedeId: f.sedeId, clase: "NOTA_CREDITO", origen: "ANULACION", ambiente: f.ambiente,
-      emisor: { cuit: f.cuit, razonSocial: f.razonSocial, puntoVenta: f.puntoVenta }, fecha: await fechaSede(tx, f.sedeId),
-      monto: centavos(f.monto), descripcion: `Anulación · ${f.descripcion}`, condicionVenta: f.condicionVenta, ventaId,
-      asociadoId: f.id, receptor: { receptorTipoDocumento: f.receptorTipoDocumento, receptorDocumento: f.receptorDocumento, receptorNombre: f.receptorNombre, receptorEmail: f.receptorEmail },
-      solicitadoPorId: actorId,
-    });
-    notas++;
+    const r = await revertirFactura(tx, id, actorId, "Venta anulada antes de emitirse");
+    if (r === "DESCARTADA") descartadas++;
+    if (r === "NOTA_CREDITO") notas++;
   }
   return { descartadas, notas };
+}
+
+/**
+ * La seña se devolvió (Mercado Pago informó el reembolso o un contracargo, en la transacción que lo aplica): su
+ * factura se descarta si no llegó a emitirse o recibe su nota de crédito. Idempotente: una factura tiene como
+ * mucho una nota de crédito.
+ */
+export async function revertirFacturaDeSena(tx: Tx, pagoId: string, actorId: string) {
+  const [f] = await tx.$queryRaw<{ id: string }[]>`
+    SELECT id::text AS id FROM "ComprobanteFiscal" WHERE "pagoId" = ${pagoId}::uuid AND clase = 'FACTURA' AND estado <> 'DESCARTADO' FOR UPDATE`;
+  return f ? revertirFactura(tx, f.id, actorId, "Seña devuelta antes de emitirse") : null;
+}
+
+/** Descarta la factura que no salió o le crea su nota de crédito (que se emite cuando la factura esté autorizada). */
+async function revertirFactura(tx: Tx, id: string, actorId: string, motivoDescarte: string): Promise<"DESCARTADA" | "NOTA_CREDITO" | null> {
+  const f = await tx.comprobanteFiscal.findUniqueOrThrow({ where: { id }, include: { notaCredito: { select: { id: true } } } });
+  if (f.notaCredito || f.estado === "DESCARTADO") return null;
+  if (f.estado === "PENDIENTE" || f.estado === "ERROR" || f.estado === "RECHAZADO") {
+    await tx.comprobanteFiscal.update({ where: { id }, data: { estado: "DESCARTADO", error: motivoDescarte } });
+    return "DESCARTADA";
+  }
+  await crearComprobante(tx, {
+    organizacionId: f.organizacionId, sedeId: f.sedeId, clase: "NOTA_CREDITO", origen: "ANULACION", ambiente: f.ambiente,
+    emisor: { cuit: f.cuit, razonSocial: f.razonSocial, puntoVenta: f.puntoVenta }, fecha: await fechaSede(tx, f.sedeId),
+    monto: centavos(f.monto), descripcion: `Anulación · ${f.descripcion}`, condicionVenta: f.condicionVenta, ventaId: f.ventaId, pagoId: f.pagoId,
+    asociadoId: f.id, receptor: { receptorTipoDocumento: f.receptorTipoDocumento, receptorDocumento: f.receptorDocumento, receptorNombre: f.receptorNombre, receptorEmail: f.receptorEmail },
+    solicitadoPorId: actorId,
+  });
+  return "NOTA_CREDITO";
 }
 
 // ─── Worker: emisión y conciliación ──────────────────────────────────────────
@@ -371,17 +388,29 @@ export async function reintentarComprobante(db: Database, actorId: string, organ
     const c = await tx.comprobanteFiscal.findFirst({ where: { id: comprobanteId, organizacionId } });
     if (!c) throw new AccesoDenegado();
     await exigirSedeVenta(tx, actorId, organizacionId, c.sedeId, "venta:registrar");
-    if (!["ERROR", "RECHAZADO", "INCIERTO"].includes(c.estado)) throw new DatosInvalidos("Este comprobante no se puede reintentar");
-    if (c.ventaId && c.clase === "FACTURA") {
-      const v = await tx.venta.findUniqueOrThrow({ where: { id: c.ventaId }, select: { estado: true } });
-      if (v.estado === "ANULADA") throw new DatosInvalidos("La venta está anulada");
-    }
-    const { count } = await tx.comprobanteFiscal.updateMany({ where: { id: c.id, estado: c.estado }, data: { estado: "PENDIENTE", error: null } });
-    if (!count) throw new DatosInvalidos("El comprobante cambió: recargá la página");
-    await encolarJob(tx, { tipo: TIPO_JOB_FACTURA, clave: `factura:${c.id}:${c.intentos}`, payload: { comprobanteId: c.id }, organizacionId, maxIntentos: 20 });
+    await rearmarComprobante(tx, c);
     await auditar(tx, organizacionId, actorId, "comprobante.reintentar", "ComprobanteFiscal", c.id, { estadoAnterior: c.estado });
     return { ok: true };
   });
+}
+
+/**
+ * Devuelve a la cola un comprobante en ERROR, RECHAZADO o INCIERTO (sin controlar permisos: lo hace quien llama,
+ * la venta o la bandeja de incidencias). Una factura de una venta anulada o de una seña devuelta ya no se emite.
+ */
+export async function rearmarComprobante(tx: Tx, c: { id: string; organizacionId: string; clase: string; estado: string; intentos: number; ventaId: string | null; pagoId: string | null }) {
+  if (!["ERROR", "RECHAZADO", "INCIERTO"].includes(c.estado)) throw new DatosInvalidos("Este comprobante no se puede reintentar");
+  if (c.clase === "FACTURA" && c.ventaId) {
+    const v = await tx.venta.findUniqueOrThrow({ where: { id: c.ventaId }, select: { estado: true } });
+    if (v.estado === "ANULADA") throw new DatosInvalidos("La venta está anulada");
+  }
+  if (c.clase === "FACTURA" && !c.ventaId && c.pagoId) {
+    const p = await tx.pago.findUniqueOrThrow({ where: { id: c.pagoId }, select: { estado: true } });
+    if (p.estado === "REEMBOLSADO") throw new DatosInvalidos("La seña se devolvió");
+  }
+  const { count } = await tx.comprobanteFiscal.updateMany({ where: { id: c.id, estado: c.estado as "ERROR" }, data: { estado: "PENDIENTE", error: null } });
+  if (!count) throw new DatosInvalidos("El comprobante cambió: recargá la página");
+  await encolarJob(tx, { tipo: TIPO_JOB_FACTURA, clave: `factura:${c.id}:${c.intentos}`, payload: { comprobanteId: c.id }, organizacionId: c.organizacionId, maxIntentos: 20 });
 }
 
 // ─── Lectura para la venta ────────────────────────────────────────────────────

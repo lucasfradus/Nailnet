@@ -13,7 +13,7 @@ import { ErrorPermanente, encolarJob } from "./jobs.ts";
 import { LimiteExcedido, tokenConFormato } from "./publico.ts";
 import { bloquearAgenda, conReintento, registrarEvento, type Tx } from "./reservas.ts";
 import { aplicarPagoCompra } from "./gift-cards-online.ts";
-import { facturarSena } from "./facturacion.ts";
+import { facturarSena, revertirFacturaDeSena } from "./facturacion.ts";
 import { ACTOR_SISTEMA } from "./ventas.ts";
 
 /**
@@ -248,7 +248,9 @@ export async function aplicarPago(db: Database, cuenta: { sedeId: string; ambien
     if (estadoExterno === "REEMBOLSADO") {
       // La devolución o el contracargo no tocan el turno: lo resuelve una persona (M01).
       if (existente?.estado === "REEMBOLSADO") return { resultado: "SIN_CAMBIOS" };
-      await guardar("REEMBOLSADO", existente?.motivo ?? null);
+      const devuelto = await guardar("REEMBOLSADO", existente?.motivo ?? null);
+      // Doc 36: si la seña estaba facturada, su factura se descarta (no salió) o recibe su nota de crédito.
+      await revertirFacturaDeSena(tx, devuelto.id, ACTOR_SISTEMA);
       return { resultado: "REEMBOLSADO" };
     }
     if (existente && ["APROBADO", "A_DEVOLVER", "REEMBOLSADO"].includes(existente.estado)) return { resultado: "SIN_CAMBIOS" };

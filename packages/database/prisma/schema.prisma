@@ -1496,6 +1496,7 @@ enum FuenteIncidencia {
   TRABAJO
   PAGO
   EMAIL
+  COMPROBANTE
 }
 
 enum TipoAccionIncidencia {

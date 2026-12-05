@@ -34,7 +34,12 @@ export type Incidencia = {
   /** Error resumido o motivo. Nunca payloads ni secretos. */
   detalle: string | null;
   trabajo?: { tipo: string; clave: string; intentos: number; maxIntentos: number; proximoIntento: Date; reservaId: string | null };
-  pago?: { monto: string; moneda: string; externoId: string; estadoExterno: string; detalleExterno: string | null; reservaId: string; estadoReserva: string; reprogramadaA: string | null };
+  pago?: {
+    monto: string; moneda: string; externoId: string; estadoExterno: string; detalleExterno: string | null;
+    /** Seña de un turno (reserva) o pago de una gift card online (giftCard, doc 35): uno de los dos. */
+    reservaId: string | null; estadoReserva: string | null; reprogramadaA: string | null;
+    giftCard: { codigo: string; ventaId: string; anulada: boolean } | null;
+  };
   email?: { tipo: string; clave: string; destinatario: string | null; asunto: string | null; reservaId: string | null; intentos: number };
   /** Comprobante fiscal (doc 36): de una venta o de la seña de un turno. */
   comprobante?: { clase: string; origen: string; ambiente: string; monto: string; descripcion: string; numeroCompleto: string | null; codigoExterno: string; intentos: number; ventaId: string | null; reservaId: string | null };
@@ -110,23 +115,32 @@ async function cargarPagos(db: Cliente, ctx: Alcance, c: Carga, ahora: Date) {
     { estado: "EN_PROCESO", updatedAt: { lte: new Date(ahora.getTime() - POLITICA_INCIDENCIAS.pagoAmbiguoMs) } },
     { estado: "APROBADO", reserva: { estado: { in: ["CANCELADA", "EXPIRADA"] } } },
     { estado: "REEMBOLSADO", motivo: null, reserva: { estado: { in: [...TURNO_VIGENTE] } } },
+    // Gift card online (doc 35) cuyo pago se devolvió y la tarjeta sigue vigente: se anula anulando su venta.
+    { estado: "REEMBOLSADO", motivo: null, compraGiftCard: { giftCard: { anuladaEn: null } } },
   ] };
   const pagos = await db.pago.findMany({
-    // Pagos de señas: los de gift cards online (doc 35) no tienen turno y no entran en estas reglas.
-    where: { AND: [{ organizacionId: ctx.organizacionId, reservaId: { not: null } }, c.ids ? { id: { in: c.ids } } : problema] },
+    where: { AND: [{ organizacionId: ctx.organizacionId }, c.ids ? { id: { in: c.ids } } : problema] },
     select: {
       id: true, organizacionId: true, sedeId: true, reservaId: true, estado: true, motivo: true, monto: true, moneda: true, externoId: true, estadoExterno: true, detalleExterno: true, createdAt: true, updatedAt: true,
       reserva: { select: { estado: true, reemplazadaPor: { select: { id: true } }, pagos: { where: { estado: "APROBADO" }, select: { id: true } } } },
+      compraGiftCard: { select: { giftCard: { select: { codigo: true, ventaId: true, anuladaEn: true } } } },
     },
     orderBy: [{ updatedAt: "desc" }, { id: "asc" }], take: LIMITE,
   });
-  const filas = pagos.flatMap((p): Fila[] => p.reserva && p.reservaId ? [{
-    fuente: "PAGO", id: p.id,
-    tipo: clasificarPago({ estado: p.estado, motivo: p.motivo, actualizado: p.updatedAt, reserva: p.reserva, otroAprobado: p.reserva.pagos.some(o => o.id !== p.id) }, ahora),
-    organizacionId: p.organizacionId, sedeId: p.sedeId, sede: ctx.mapa.get(p.sedeId)?.nombre ?? null,
-    desde: p.updatedAt, creado: p.createdAt, estadoFuente: p.estado, detalle: p.motivo,
-    pago: { monto: p.monto.toFixed(2), moneda: p.moneda, externoId: p.externoId, estadoExterno: p.estadoExterno, detalleExterno: p.detalleExterno, reservaId: p.reservaId, estadoReserva: p.reserva.estado, reprogramadaA: p.reserva.reemplazadaPor?.id ?? null },
-  }] : []);
+  const filas = pagos.map((p): Fila => {
+    const tarjeta = p.compraGiftCard?.giftCard ?? null;
+    return {
+      fuente: "PAGO", id: p.id,
+      tipo: clasificarPago({ estado: p.estado, motivo: p.motivo, actualizado: p.updatedAt, reserva: p.reserva, otroAprobado: !!p.reserva?.pagos.some(o => o.id !== p.id), giftCardVigente: !!tarjeta && !tarjeta.anuladaEn }, ahora),
+      organizacionId: p.organizacionId, sedeId: p.sedeId, sede: ctx.mapa.get(p.sedeId)?.nombre ?? null,
+      desde: p.updatedAt, creado: p.createdAt, estadoFuente: p.estado, detalle: p.motivo,
+      pago: {
+        monto: p.monto.toFixed(2), moneda: p.moneda, externoId: p.externoId, estadoExterno: p.estadoExterno, detalleExterno: p.detalleExterno,
+        reservaId: p.reservaId, estadoReserva: p.reserva?.estado ?? null, reprogramadaA: p.reserva?.reemplazadaPor?.id ?? null,
+        giftCard: tarjeta ? { codigo: tarjeta.codigo, ventaId: tarjeta.ventaId, anulada: !!tarjeta.anuladaEn } : null,
+      },
+    };
+  });
   return { filas, truncado: pagos.length === LIMITE };
 }
 

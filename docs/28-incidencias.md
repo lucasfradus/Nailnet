@@ -20,12 +20,18 @@ Una incidencia **no es una tabla propia**. Sale del estado de su fuente; lo úni
 | | Seña sin imputar | `APROBADO` de un turno `CANCELADA` o `EXPIRADA`. Incluye la reprogramación: el pago sigue contra la reserva original |
 | | Pago en estado ambiguo | `EN_PROCESO` sin cambios hace 30 min (con `binary_mode` no debería pasar) |
 | | Seña reembolsada con turno vigente | `REEMBOLSADO` sin motivo (era la seña de un turno), sin otro pago aprobado, y el turno sigue en pie |
+| | Gift card devuelta y todavía vigente | `REEMBOLSADO` sin motivo del pago de una gift card online (doc 35) cuya tarjeta no está anulada. Su factura ya se anuló sola (doc 36). Se cierra al anular la venta de la tarjeta, que la anula |
 | Emails (doc 24) | Email no enviado, rebotado, marcado como spam | `EnvioEmail` en `FALLIDO`, `REBOTADO` o `QUEJA` |
 | Comprobantes (doc 36) | Comprobante no emitido | `ComprobanteFiscal` en `ERROR`: es seguro que no salió |
 | | Comprobante rechazado por ARCA | `RECHAZADO` |
 | | Comprobante a revisar | `INCIERTO`: no se sabe si salió |
 | | Comprobante demorado en ARCA | `EN_PROCESO` sin cambios hace 2 h (la conciliación lo sigue consultando) |
 
+- **Pagos de gift cards online** (desde el 2026-12-05): entran en las mismas reglas que las señas. Hay dos excepciones:
+  - «Seña sin imputar» no aplica, porque no hay turno.
+  - El reembolso del pago que la compró es «Gift card devuelta».
+  
+  Antes quedaban afuera, así que un pago duplicado de una compra («la compra ya estaba pagada») no avisaba.
 - `OMITIDO` no es una falla: el sistema decidió no mandarlo y dejó el motivo.
 - Un `REEMBOLSADO` que conserva motivo viene de un `A_DEVOLVER`: es la devolución esperada, no una incidencia.
 - **Sin duplicados:** un email `FALLIDO` cuyo trabajo también está `FALLIDO` (o ya rearmado y en la cola) se muestra una sola vez, como trabajo, que es lo que se puede reintentar. La ficha del trabajo enlaza la evidencia del email.

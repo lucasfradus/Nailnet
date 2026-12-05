@@ -7,9 +7,10 @@ import { periodosRapidos } from "@nailnet/domain/comisiones";
 import { formatoPesos } from "@nailnet/domain/ventas";
 import { DatosInvalidos } from "@nailnet/database/access";
 import { comisionesProfesional, resumenComisionesSede } from "@nailnet/database/comisiones";
+import { listarLiquidaciones } from "@nailnet/database/liquidaciones";
 import { db } from "@/lib/db";
 import { requerirOrganizacion } from "@/lib/contexto";
-import { SelectorPeriodo, VistaComisiones, fechaCorta } from "./vista";
+import { ListaLiquidaciones, SelectorPeriodo, VistaComisiones, fechaCorta } from "./vista";
 
 export const metadata: Metadata = { title: "Comisiones · Sicurella" };
 type Params = { desde?: string; hasta?: string };
@@ -49,6 +50,8 @@ export default async function Comisiones({ searchParams }: { searchParams: Promi
         <SelectorPeriodo ruta="/comisiones" hoy={hoy} desde={consulta.r.desde} hasta={consulta.r.hasta} />
         {consulta.error && <p className="alerta error" role="alert">{consulta.error}. Se muestra el mes en curso.</p>}
         <VistaComisiones c={consulta.r} />
+        <h2 className="subtitulo">Mis liquidaciones</h2>
+        <ListaLiquidaciones liquidaciones={await listarLiquidaciones(db(), actorId, organizacion.id)} mostrar="sede" />
       </>}
     </section>;
   }
@@ -78,7 +81,7 @@ export default async function Comisiones({ searchParams }: { searchParams: Promi
     {r.profesionales.length ? <div className="reporte-tabla"><table>
       <thead><tr>
         <th scope="col">Profesional</th><th scope="col" className="num">Servicios</th><th scope="col" className="num">A pagar</th>
-        <th scope="col" className="num">Pendiente</th><th scope="col" className="num">Bonificados</th>
+        <th scope="col" className="num">Pendiente</th><th scope="col" className="num">Bonificados</th><th scope="col" aria-label="Liquidar"></th>
       </tr></thead>
       <tbody>{r.profesionales.map(p => <tr key={p.id}>
         <th scope="row">
@@ -90,8 +93,13 @@ export default async function Comisiones({ searchParams }: { searchParams: Promi
         <td className="num"><strong>{formatoPesos(p.resumen.aCobrar.comision)}</strong></td>
         <td className="num">{formatoPesos(p.resumen.pendientes.comision)}</td>
         <td className="num">{p.resumen.bonificados}</td>
+        <td>{p.reglas > 0 && <Link className="boton secundario" href={`/comisiones/${p.id}/liquidar`}>Liquidar</Link>}</td>
       </tr>)}</tbody>
     </table></div> : <p className="intro">Nadie hizo servicios en el período y ninguna profesional de la sede tiene reglas de comisión. Configuralas desde la ficha de cada profesional.</p>}
+
+    <h2 className="subtitulo">Liquidaciones de la sede</h2>
+    <ListaLiquidaciones liquidaciones={(await listarLiquidaciones(db(), actorId, organizacion.id, { sedeId: sede.id }).catch(e => { if (e instanceof AccesoDenegado) return []; throw e; })).slice(0, 20)} mostrar="profesional" />
+    <p className="ayuda pie-tabla">«Liquidar» cierra lo que se le debe a la profesional por un período (fechas libres, sin pisarse con otra liquidación). Al marcarla pagada se registra un gasto «Comisiones» en la sede.</p>
     <p className="ayuda pie-tabla">Qué servicios van a comisión y con qué porcentaje se configura en la ficha de cada profesional (Profesionales › nombre › Comisiones). La base es el precio en efectivo del servicio al momento de la venta; los bonificados no pagan comisión.</p>
   </section>;
 }

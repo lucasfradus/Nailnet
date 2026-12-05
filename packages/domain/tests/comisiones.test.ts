@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { aPorcentajeComision, comisionDe, comisionServicio, desdePorcentajeDecimal, estadoComision, periodosRapidos, porcentajeAplicable, porcentajeDecimal, porcentajeEditable, resumirComisiones, textoPorcentaje, validarMotivoBonificacion, validarPeriodo, type ServicioRealizado } from "../src/comisiones.ts";
+import { aPorcentajeComision, armarLiquidacion, diaSiguiente, periodosSeSuperponen, validarMotivoAnulacionLiquidacion, validarPeriodoLiquidacion, comisionDe, comisionServicio, desdePorcentajeDecimal, estadoComision, periodosRapidos, porcentajeAplicable, porcentajeDecimal, porcentajeEditable, resumirComisiones, textoPorcentaje, validarMotivoBonificacion, validarPeriodo, type ServicioRealizado } from "../src/comisiones.ts";
 import { tienePermiso, type Asignacion } from "../src/access.ts";
 
 const $ = (pesos: number) => BigInt(pesos) * 100n;
@@ -87,4 +87,26 @@ test("permisos de comisiones por rol", () => {
   assert.ok(!tienePermiso(recepcion, "comision:leer"), "recepción no ve comisiones");
   assert.ok(tienePermiso(profesional, "comision:propia") && !tienePermiso(profesional, "comision:leer"));
   assert.ok(!tienePermiso(master, "comision:propia"));
+});
+
+test("liquidación: comisiones cobradas, pendientes aparte, ajustes por anuladas y total", () => {
+  const s = (id: string, extra: Partial<ServicioRealizado> = {}) => ({ ventaItemId: id, estadoVenta: "COMPLETADA" as const, bonificado: false, base: 10_000_00n, porcentaje: 3000n, ...extra });
+  const p = armarLiquidacion(
+    [s("a"), s("b", { base: 15_500_00n, porcentaje: 4000n }), s("pend", { estadoVenta: "PENDIENTE" }), s("bon", { bonificado: true }), s("sin", { porcentaje: null }), s("cero", { base: 0n })],
+    [{ ventaItemId: "x", base: 10_000_00n, porcentaje: 3000n, monto: 3_000_00n }],
+  );
+  assert.deepEqual(p.lineas.map(l => [l.ventaItemId, l.tipo, l.monto]), [["a", "COMISION", 3_000_00n], ["b", "COMISION", 6_200_00n], ["x", "AJUSTE", -3_000_00n]]);
+  assert.deepEqual([p.comisiones, p.ajustes, p.pendientes, p.total], [{ servicios: 2, monto: 9_200_00n }, { servicios: 1, monto: -3_000_00n }, { servicios: 1, comision: 3_000_00n }, 6_200_00n]);
+  assert.equal(armarLiquidacion([], [{ ventaItemId: "x", base: 1n, porcentaje: 3000n, monto: 500n }]).total, -500n, "el total negativo lo rechaza quien cierra");
+});
+
+test("liquidación: período, superposición, día siguiente y motivo", () => {
+  assert.deepEqual(validarPeriodoLiquidacion("2026-12-01", "2026-12-05", "2026-12-05"), { desde: "2026-12-01", hasta: "2026-12-05" });
+  assert.match((validarPeriodoLiquidacion("2026-12-01", "2026-12-06", "2026-12-05") as { error: string }).error, /todavía no terminó/);
+  assert.ok("error" in validarPeriodoLiquidacion("2026-12-05", "2026-12-01", "2026-12-10"));
+  assert.ok(periodosSeSuperponen({ desde: "2026-12-01", hasta: "2026-12-15" }, { desde: "2026-12-15", hasta: "2026-12-31" }));
+  assert.ok(!periodosSeSuperponen({ desde: "2026-12-01", hasta: "2026-12-15" }, { desde: "2026-12-16", hasta: "2026-12-31" }));
+  assert.equal(diaSiguiente("2026-12-31"), "2027-01-01");
+  assert.ok("error" in validarMotivoAnulacionLiquidacion(" x "));
+  assert.deepEqual(validarMotivoAnulacionLiquidacion("  Faltó un   servicio "), { motivo: "Faltó un servicio" });
 });

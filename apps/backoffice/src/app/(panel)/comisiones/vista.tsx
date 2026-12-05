@@ -2,6 +2,7 @@ import Link from "next/link";
 import { periodosRapidos, textoPorcentaje, type EstadoComision } from "@nailnet/domain/comisiones";
 import { formatoPesos } from "@nailnet/domain/ventas";
 import type { comisionesProfesional } from "@nailnet/database/comisiones";
+import type { listarLiquidaciones } from "@nailnet/database/liquidaciones";
 
 type Comisiones = Awaited<ReturnType<typeof comisionesProfesional>>;
 
@@ -19,6 +20,29 @@ const ESTADO: Record<EstadoComision, { etiqueta: string; clase: string }> = {
   BONIFICADO: { etiqueta: "Bonificado", clase: "bonificado" },
   SIN_COMISION: { etiqueta: "Sin comisión", clase: "sin-comision" },
 };
+
+export const ESTADO_LIQUIDACION: Record<"CERRADA" | "PAGADA" | "ANULADA", { etiqueta: string; clase: string }> = {
+  CERRADA: { etiqueta: "A pagar", clase: "estado-pendiente" },
+  PAGADA: { etiqueta: "Pagada", clase: "estado-completada" },
+  ANULADA: { etiqueta: "Anulada", clase: "sin-comision" },
+};
+
+type Liquidacion = Awaited<ReturnType<typeof listarLiquidaciones>>[number];
+
+/** Liquidaciones (etapa 2): período, profesional o sede, estado y total, con el vínculo al detalle. */
+export function ListaLiquidaciones({ liquidaciones, mostrar }: { liquidaciones: Liquidacion[]; mostrar: "profesional" | "sede" | "nada" }) {
+  if (!liquidaciones.length) return <p className="intro">Todavía no hay liquidaciones.</p>;
+  return <div className="tabla">{liquidaciones.map(l => <article key={l.id} className={`fila comision-servicio${l.estado === "ANULADA" ? " apagada" : ""}`}>
+    <div>
+      <h2><Link href={`/comisiones/liquidaciones/${l.id}`}>Del {fechaCorta(l.desde)} al {fechaCorta(l.hasta)}</Link></h2>
+      {mostrar !== "nada" && <p>{mostrar === "profesional" ? l.profesional.nombre : l.sede}</p>}
+    </div>
+    <div className="comision-importe">
+      <strong>{formatoPesos(l.total)}</strong>
+      <span className={`tag ${ESTADO_LIQUIDACION[l.estado].clase}`}>{ESTADO_LIQUIDACION[l.estado].etiqueta}</span>
+    </div>
+  </article>)}</div>;
+}
 
 /** Atajos de período y fechas a mano. `ruta` es la página a la que vuelven. */
 export function SelectorPeriodo({ ruta, hoy, desde, hasta }: { ruta: string; hoy: string; desde: string; hasta: string }) {

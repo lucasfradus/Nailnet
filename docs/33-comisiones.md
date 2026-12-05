@@ -83,10 +83,84 @@ Dar el acceso a una profesional sigue la regla de delegación de roles: hoy **so
 - Integración (`tests/comisiones.test.ts`): reglas y permisos, congelado del precio en efectivo (lista −10 % con redondeo, y precio fijo en efectivo), bonificado con su validación, pendiente que pasa a cobrado al completar el saldo, regla que cambia sin tocar lo vendido, anulación, resumen de sede, la profesional con usuario que ve solo lo suyo y las restricciones de la base.
 - Verificado en el navegador con la demo: resumen de sede, detalle, cobro con bonificado (también el error sin motivo), reglas desde la ficha y «Mis comisiones» como profesional, en escritorio y en celular.
 
-## Etapa 2 (pendiente)
+## Etapa 2 · Liquidación · 2026-12-05
 
-- **Cierre y pago:** cerrar el período (liquidación), congelar el total y marcar pagado. Las anulaciones posteriores al cierre entran como ajuste en el período siguiente (doc 02).
-- **Delegación del rol Profesional:** que el franquiciado o la administración de sede puedan dar acceso a las profesionales de sus sedes (ahora que existe `ProfesionalSede`).
+Migración `202612050020_liquidacion_comisiones`. Código:
+- reglas puras en `packages/domain/src/comisiones.ts` (`armarLiquidacion` y validaciones);
+- repositorio en `packages/database/src/liquidaciones.ts`;
+- pantallas en `comisiones/[profesionalId]/liquidar` y `comisiones/liquidaciones/[id]`.
+
+### Lo que definió el usuario (2026-12-05)
+
+| Tema | Respuesta |
+|---|---|
+| Período | Fechas libres. Dos liquidaciones de la misma profesional y sede no se pisan |
+| Sedes | Una liquidación por profesional **y sede**: cada sede paga lo que se hizo en ella (las franquicias son negocios separados) |
+| Pago | Se elige el medio y se registra un **gasto «Comisiones»** de la sede. En efectivo sale de la caja abierta |
+| Quién | Los mismos que configuran comisiones (master, franquiciado, administración de sede), cada uno en sus sedes |
+
+### Qué entra
+
+| Línea | Cuándo | Importe |
+|---|---|---|
+| Comisión | Servicio de la profesional en la sede, que va a comisión, con la venta cobrada por completo y todavía sin liquidar. Puede ser del período o de un período ya liquidado en el que estaba pendiente de cobro y se cobró después | La comisión congelada en la venta (base × %) |
+| Ajuste | Servicio ya liquidado (en una liquidación cerrada o pagada) cuya venta se anuló después. Se descuenta en la liquidación siguiente; lo cerrado no se reescribe (doc 02) | − la comisión que se había liquidado |
+
+- **Pendiente de cobro:** no entra y se avisa. Entra en la próxima liquidación, cuando la clienta termine de pagar.
+- **Lo anterior a la primera liquidación no se arrastra solo:** para incluirlo hay que liquidar un período que lo contenga. Un período anterior se puede liquidar después, si no se pisa con otro.
+- **El período** dura hasta 93 días, como las consultas, y termina hoy como mucho.
+- **Al liquidar**, la pantalla propone desde el día siguiente a la última liquidación hasta hoy (o el mes en curso, si es la primera).
+- **No se cierra** una liquidación sin servicios, ni una con total negativo (si los ajustes superan lo generado, hay que tomar un período más largo).
+
+### Estados
+
+`CERRADA` → `PAGADA`, o `CERRADA` → `ANULADA`. No hay otras transiciones (lo controla un trigger).
+
+- **Cerrar** congela las líneas y el total:
+  - un lock por profesional y sede serializa dos cierres simultáneos (el segundo ve la superposición);
+  - un índice único parcial impide que un servicio tenga dos comisiones (o dos ajustes) vigentes.
+- **Pagar:**
+  - se elige el medio y se registra un gasto «Comisiones» de la sede con la descripción «Comisiones de … · período», en la misma transacción;
+  - la categoría se crea la primera vez, a nivel de organización; si alguien la desactivó, se avisa;
+  - en efectivo, con «sale de la caja» marcado, exige la caja abierta y genera el egreso. Si la caja está cerrada, no se paga nada;
+  - con total 0 no hay gasto.
+- **Anular** solo una sin pagar, con motivo (3 a 200 caracteres). Sus líneas dejan de estar vigentes y los servicios quedan libres para otra liquidación. Una pagada no se anula: se anula su gasto y la corrección va en la próxima.
+- **Nada se borra:** de una liquidación solo cambian el estado y sus datos; de una línea, solo `vigente` (de verdadero a falso). Lo controlan triggers.
+- **Auditoría:** `comision.liquidacion.cerrar`, `.pagar` y `.anular`.
+
+### Pantallas
+
+- **Comisiones** (resumen de la sede): botón «Liquidar» por profesional con reglas, y la lista de liquidaciones de la sede.
+- **Comisiones › profesional:** «Liquidar» y sus liquidaciones en la sede elegida.
+- **Liquidar:**
+  - período, con el sugerido y la última liquidación;
+  - servicios que entran (con el vínculo a cada venta), ajustes, pendientes y el total;
+  - «Cerrar liquidación», con confirmación.
+- **Liquidación:**
+  - estado, período, servicios y ajustes, y lo que se pagó y con qué medio;
+  - «Marcar pagada» (medio y si sale de la caja), «Anular» (motivo) e «Imprimir».
+- **Mis comisiones** (la profesional): «Mis liquidaciones», sin las anuladas. Ve el detalle de las suyas sin abrir las ventas.
+
+### Pruebas
+
+- Dominio:
+  - `armarLiquidacion`: comisiones, pendientes, bonificados, sin comisión, ajustes y total;
+  - período, superposición, día siguiente y motivo.
+- Integración (`tests/liquidaciones.test.ts`, Postgres real):
+  - propuesta y permisos;
+  - cierre, superposición y lo anterior a la primera;
+  - dos cierres simultáneos;
+  - arrastre de lo pendiente y ajuste por una venta anulada (una sola vez);
+  - pago con gasto (transferencia, y efectivo con y sin caja abierta);
+  - no pagar dos veces ni anular una pagada;
+  - anular y volver a liquidar;
+  - lectura de la administración y de la profesional;
+  - triggers, índice único y `CHECK` de la base.
+- **No se probó en un navegador:** la carpeta tenía cinco servidores de desarrollo de otras sesiones y no se pudo levantar el de esta rama. Solo tiene el chequeo de tipos y el lint.
+
+## Etapa 2 · Pendiente
+
+- **Delegación del rol Profesional:** que el franquiciado o la administración de sede puedan dar acceso a las profesionales de sus sedes. El usuario lo definió el 2026-12-05 (ver arriba, «Quién»). Va en un cambio aparte, porque toca la delegación de roles de Usuarios.
 - **CSV** del resumen y del detalle, como en Reportes.
 - Reportes (doc 30) sigue mostrando la base comisionable sin porcentaje. Se puede reemplazar por el total de esta pantalla.
 

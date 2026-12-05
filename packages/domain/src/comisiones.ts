@@ -154,3 +154,72 @@ export function periodosRapidos(hoy: string): { clave: string; etiqueta: string;
     { clave: "anterior", etiqueta: "Mes anterior", desde: f(new Date(Date.UTC(finMesAnterior.getUTCFullYear(), finMesAnterior.getUTCMonth(), 1))), hasta: f(finMesAnterior) },
   ];
 }
+
+// ─── Liquidación (etapa 2, definido con el usuario el 2026-12-05) ─────────────
+//
+// Una liquidación por profesional y sede, por fechas libres que no se pisan con otra vigente. Congela lo que se
+// paga: cada servicio cobrado del período (y los de períodos ya liquidados que entonces estaban pendientes de
+// cobro) una sola vez. Si después se anula la venta de un servicio ya liquidado, la liquidación siguiente lo
+// descuenta con un ajuste (doc 02: lo cerrado no se reescribe).
+
+export type TipoLineaLiquidacion = "COMISION" | "AJUSTE";
+export type LineaLiquidacion = { ventaItemId: string; tipo: TipoLineaLiquidacion; base: bigint; porcentaje: bigint; monto: bigint };
+
+/** Un servicio de la profesional en la sede que todavía no se liquidó (venta no anulada). */
+export type CandidatoLiquidacion = ServicioRealizado & { ventaItemId: string };
+/** Una comisión ya liquidada cuya venta se anuló después y todavía no se ajustó. */
+export type ComisionAnulada = { ventaItemId: string; base: bigint; porcentaje: bigint; monto: bigint };
+
+export type PropuestaLiquidacion = {
+  lineas: LineaLiquidacion[];
+  comisiones: { servicios: number; monto: bigint };
+  ajustes: { servicios: number; monto: bigint };
+  /** Servicios del período que van a comisión pero la clienta todavía debe parte: quedan para la próxima. */
+  pendientes: { servicios: number; comision: bigint };
+  total: bigint;
+};
+
+/** Lo que entra en la liquidación: una COMISION por servicio cobrado y un AJUSTE negativo por cada anulada. */
+export function armarLiquidacion(candidatos: readonly CandidatoLiquidacion[], anuladas: readonly ComisionAnulada[]): PropuestaLiquidacion {
+  const p: PropuestaLiquidacion = { lineas: [], comisiones: { servicios: 0, monto: 0n }, ajustes: { servicios: 0, monto: 0n }, pendientes: { servicios: 0, comision: 0n }, total: 0n };
+  for (const c of candidatos) {
+    const estado = estadoComision(c);
+    const monto = comisionServicio(c);
+    if (estado === "PENDIENTE") { p.pendientes.servicios++; p.pendientes.comision += monto; continue; }
+    // Una base 0 (servicio sin precio) no genera nada que pagar.
+    if (estado !== "A_COBRAR" || monto <= 0n) continue;
+    p.lineas.push({ ventaItemId: c.ventaItemId, tipo: "COMISION", base: c.base!, porcentaje: c.porcentaje!, monto });
+    p.comisiones.servicios++; p.comisiones.monto += monto;
+  }
+  for (const a of anuladas) {
+    if (a.monto <= 0n) continue;
+    p.lineas.push({ ventaItemId: a.ventaItemId, tipo: "AJUSTE", base: a.base, porcentaje: a.porcentaje, monto: -a.monto });
+    p.ajustes.servicios++; p.ajustes.monto -= a.monto;
+  }
+  p.total = p.comisiones.monto + p.ajustes.monto;
+  return p;
+}
+
+/** El período a liquidar: el de las consultas (hasta 93 días) y que ya haya llegado (hasta ≤ hoy). */
+export function validarPeriodoLiquidacion(desde: string, hasta: string, hoy: string): { error: string } | { desde: string; hasta: string } {
+  const p = validarPeriodo(desde, hasta);
+  if ("error" in p) return p;
+  if (p.hasta > hoy) return { error: "No se liquida un período que todavía no terminó: «hasta» puede ser hoy como mucho" };
+  return p;
+}
+
+/** ¿Se pisan dos períodos (ambas fechas incluidas)? */
+export const periodosSeSuperponen = (a: { desde: string; hasta: string }, b: { desde: string; hasta: string }) => a.desde <= b.hasta && b.desde <= a.hasta;
+
+/** El día siguiente a una fecha local (para proponer el período que sigue al último liquidado). */
+export function diaSiguiente(fecha: string): string {
+  const d = new Date(`${fecha}T00:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + 1);
+  return d.toISOString().slice(0, 10);
+}
+
+/** Motivo para anular una liquidación sin pagar: de 3 a 200 caracteres. */
+export function validarMotivoAnulacionLiquidacion(texto: string | null | undefined): { error: string } | { motivo: string } {
+  const m = normalizarTexto(texto);
+  return m.length >= 3 && m.length <= 200 ? { motivo: m } : { error: "Indicá el motivo de la anulación (de 3 a 200 caracteres)" };
+}

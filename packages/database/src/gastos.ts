@@ -130,7 +130,13 @@ export const SOLO_DESDE_CAJA = "Recepción registra solo gastos pagados en efect
 
 export async function registrarGasto(db: Database, actorId: string, organizacionId: string, datos: DatosGasto) {
   exigirIds(datos.sedeId, datos.categoriaId);
-  return conReintento(() => db.$transaction(async tx => {
+  return conReintento(() => db.$transaction(tx => registrarGastoEn(tx, actorId, organizacionId, datos)));
+}
+
+/** Lo mismo que `registrarGasto`, dentro de la transacción de quien llama (el pago de una liquidación, doc 33). */
+export async function registrarGastoEn(tx: Prisma.TransactionClient, actorId: string, organizacionId: string, datos: DatosGasto) {
+  exigirIds(datos.sedeId, datos.categoriaId);
+  {
     // Con gasto:registrar se carga cualquier gasto; con gasto:registrar_caja (recepción) solo uno pagado
     // en efectivo con la caja abierta.
     const { actor, franquiciadoDe } = await exigirSede(tx, actorId, organizacionId, datos.sedeId, "gasto:registrar_caja");
@@ -164,7 +170,7 @@ export async function registrarGasto(db: Database, actorId: string, organizacion
     }
     await auditar(tx, organizacionId, actorId, "gasto.registrar", "Gasto", gasto.id, { sedeId: datos.sedeId, fecha: g.fecha, monto: importe(g.montoCentavos), medioPago: g.medioPago, egresoCaja });
     return { ...gasto, egresoCaja };
-  }));
+  }
 }
 
 /**

@@ -8,7 +8,8 @@ import { llaveroDesde } from "@nailnet/domain/secretos";
 import { createDatabase } from "../src/client.ts";
 import { DatosInvalidos } from "../src/access.ts";
 import { crearCategoria, guardarServicio, guardarServicioSede } from "../src/catalogo.ts";
-import { vincularMercadoPago } from "../src/configuracion.ts";
+import { guardarConfiguracionFiscal, guardarCredencial, vincularMercadoPago } from "../src/configuracion.ts";
+import { comprobantesDeVenta, emitirComprobante, facturarVenta, type Facturador } from "../src/facturacion.ts";
 import { consultarCompraGiftCard, iniciarCompraGiftCard, verificarPagoCompra } from "../src/gift-cards-online.ts";
 import { procesarPagoMercadoPago, type PagoExterno, type PasarelaMercadoPago } from "../src/pagos.ts";
 import { ACTOR_SISTEMA } from "../src/ventas.ts";
@@ -112,6 +113,42 @@ test("gift cards compradas online con Mercado Pago (doc 35, etapa 2)", async (t)
       assert.ok(await db.job.findFirst({ where: { clave: { endsWith: `:555:retorno-gift:${(await compraDe(r.token)).id}` } } }));
       await assert.rejects(consultarCompraGiftCard(db, "x".repeat(43)), AccesoDenegado);
       await assert.rejects(verificarPagoCompra(db, r.token, "abc"), DatosInvalidos);
+    });
+
+    await t.test("facturada y devuelta por Mercado Pago: factura a quien la compró y nota de crédito automática (doc 36)", async () => {
+      await guardarConfiguracionFiscal(db, M, O, centro, "PRUEBA", { cuit: "20123456786", razonSocial: "Sicurella SRL", puntoVenta: 2 });
+      await guardarCredencial(db, M, O, centro, "FACTURANTE", "PRUEBA", { companyId: "1", subsidiaryId: "1", posId: "9493", usuario: "api@example.invalid", password: "secreto-123" }, llavero);
+      const facturador: Facturador = {
+        emitir: async (_c, p) => ({ idInterno: "1", estado: "AUTORIZADO", numero: p.clase === "FACTURA" ? 5 : 1, prefijo: 2, numeroCompleto: "X", cae: "75123456789012", caeVence: "2099-12-13", pdfUrl: null, observaciones: null }),
+        consultar: async () => { throw new Error("no se usa"); },
+      };
+      const r = await comprar();
+      const { id } = await pagar(r.token);
+      const ventaId = (await db.giftCard.findFirstOrThrow({ where: { compraOnline: { tokenHash: hashToken(r.token) } } })).ventaId;
+      const [f] = await db.comprobanteFiscal.findMany({ where: { ventaId } });
+      assert.deepEqual([f!.clase, f!.origen, f!.receptorEmail], ["FACTURA", "AUTOMATICO", "marta@example.invalid"], "la factura le llega a quien la compró");
+      await emitirComprobante(db, facturador, { comprobanteId: f!.id }, llavero);
+      assert.ok(await db.job.findUnique({ where: { clave: `email.comprobante:${f!.id}:auto` } }));
+
+      // Mercado Pago informa la devolución: nota de crédito asociada; repetir el aviso no crea otra.
+      const devolver = async (status: string) => { pagos.set(id, { ...pagos.get(id)!, status }); return procesarPagoMercadoPago(db, pasarela, { sedeId: centro, ambiente: "PRUEBA", pagoId: id }, mas(10), llavero); };
+      assert.equal((await devolver("refunded")).resultado, "REEMBOLSADO");
+      assert.equal((await devolver("charged_back")).resultado, "SIN_CAMBIOS");
+      const notas = await db.comprobanteFiscal.findMany({ where: { ventaId, clase: "NOTA_CREDITO" } });
+      assert.deepEqual(notas.map(n => [n.asociadoId, n.origen, n.monto.toFixed(2)]), [[f!.id, "ANULACION", "30000.00"]]);
+      const c = await comprobantesDeVenta(db, M, O, ventaId);
+      assert.deepEqual([c.devuelta, c.puede.facturar, c.emailCliente], [true, false, "marta@example.invalid"]);
+      await assert.rejects(facturarVenta(db, M, O, ventaId), /devolvió esta compra/);
+      assert.equal((await db.giftCard.findFirstOrThrow({ where: { ventaId } })).anuladaEn, null, "la tarjeta la resuelve una persona");
+
+      // Devuelta antes de emitirse: la factura se descarta.
+      const r2 = await comprar();
+      const p2 = await pagar(r2.token);
+      const venta2 = (await db.giftCard.findFirstOrThrow({ where: { compraOnline: { tokenHash: hashToken(r2.token) } } })).ventaId;
+      pagos.set(p2.id, { ...pagos.get(p2.id)!, status: "refunded" });
+      await procesarPagoMercadoPago(db, pasarela, { sedeId: centro, ambiente: "PRUEBA", pagoId: p2.id }, mas(10), llavero);
+      const [f2] = await db.comprobanteFiscal.findMany({ where: { ventaId: venta2 } });
+      assert.deepEqual([f2!.estado, f2!.error], ["DESCARTADO", "Gift card devuelta antes de emitirse"]);
     });
   } finally {
     await db.$disconnect();

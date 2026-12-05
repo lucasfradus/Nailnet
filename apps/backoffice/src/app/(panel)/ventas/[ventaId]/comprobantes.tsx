@@ -1,7 +1,7 @@
 import Link from "next/link";
 import type { comprobantesDeVenta } from "@nailnet/database/facturacion";
 import { Formulario } from "@/components/formulario";
-import { accionEmitirRecibo, accionFacturarVenta, accionReintentarComprobante } from "../acciones";
+import { accionEmitirRecibo, accionEnviarComprobante, accionEnviarRecibo, accionFacturarVenta, accionReintentarComprobante } from "../acciones";
 import { fechaCorta, pesos } from "../comun";
 
 type Datos = Awaited<ReturnType<typeof comprobantesDeVenta>>;
@@ -41,12 +41,14 @@ export function Comprobantes({ ventaId, datos }: { ventaId: string; datos: Datos
           {puede.reintentar && (c.estado === "ERROR" || c.estado === "RECHAZADO") && <Formulario accion={accionReintentarComprobante} boton="Reintentar" className="en-linea" secundario>
             <input type="hidden" name="comprobanteId" value={c.id} />
           </Formulario>}
+          {puede.enviar && c.estado === "AUTORIZADO" && <EnviarEmail accion={accionEnviarComprobante} email={datos.emailCliente} campo={{ comprobanteId: c.id }} />}
           {puede.reintentar && c.estado === "INCIERTO" && <Formulario accion={accionReintentarComprobante} boton="No existe en Facturante: reintentar" className="en-linea" secundario
             confirmar="Facturante no confirmó si este comprobante se emitió. Reintentá solo si en su panel comprobaste que NO existe: si existe, se emitiría dos veces.">
             <input type="hidden" name="comprobanteId" value={c.id} />
           </Formulario>}
         </article>;
       })}
+      {datos.devuelta && <p className="ayuda">Mercado Pago devolvió esta compra: sus facturas se anularon con nota de crédito y no se vuelve a facturar. La gift card sigue vigente hasta que alguien la anule.</p>}
       {!comprobantes.length && <p>{datos.configurada ? "Sin facturas." : "Sin facturas. La sede no tiene configurada la facturación electrónica (Configuración de la sede › Cobros y facturación)."}</p>}
     </div>
 
@@ -70,5 +72,17 @@ export function Comprobantes({ ventaId, datos }: { ventaId: string; datos: Datos
           <input type="hidden" name="ventaId" value={ventaId} />
         </Formulario>}
     </div>
+    {datos.recibo && puede.enviar && <EnviarEmail accion={accionEnviarRecibo} email={datos.emailCliente} campo={{ ventaId }} que="el recibo" />}
   </>;
+}
+
+/** «Enviar por email» desplegable, con el email de la clienta prellenado (se puede cambiar). */
+function EnviarEmail({ accion, email, campo, que = "el comprobante" }: { accion: typeof accionEnviarRecibo; email: string | null; campo: Record<string, string>; que?: string }) {
+  return <details className="desplegable">
+    <summary>Enviar {que} por email</summary>
+    <Formulario accion={accion} boton="Enviar" className="en-linea">
+      {Object.entries(campo).map(([k, v]) => <input key={k} type="hidden" name={k} value={v} />)}
+      <label>Email<input name="email" type="email" required maxLength={254} defaultValue={email ?? ""} /></label>
+    </Formulario>
+  </details>;
 }

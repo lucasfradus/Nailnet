@@ -187,6 +187,61 @@ export function emailGiftCard(d: { marca: string; sede: string; direccion?: stri
   });
 }
 
+// ─── Comprobantes (doc 36) ───────────────────────────────────────────────────
+
+/** Fecha de un comprobante (solo día, «2026-12-05») como «05/12/2026». */
+export const fechaComprobante = (iso: string) => { const [a, m, d] = iso.slice(0, 10).split("-"); return `${d}/${m}/${a}`; };
+
+/**
+ * Factura C o nota de crédito C autorizada, con el enlace al PDF de Facturante (el comprobante con validez fiscal).
+ * Los importes y fechas llegan ya formateados.
+ */
+export function emailFactura(d: {
+  marca: string; sede: string; clase: "FACTURA" | "NOTA_CREDITO"; numero: string; fecha: string; monto: string; descripcion: string;
+  emisor: string; cuit: string; cae: string | null; caeVence: string | null; pdfUrl: string | null; cliente?: string | null;
+}): MensajeEmail {
+  const nombre = d.clase === "FACTURA" ? "Factura C" : "Nota de crédito C";
+  const pdf = d.pdfUrl ? enlaceSeguro(d.pdfUrl) : null;
+  return armar(d.marca, `${nombre} ${d.numero} · ${d.marca} ${d.sede}`, {
+    titulo: `Tu ${d.clase === "FACTURA" ? "factura" : "nota de crédito"}`,
+    parrafos: [
+      saludo(d.cliente ?? ""),
+      d.clase === "FACTURA" ? `Te enviamos la factura de tu compra en ${d.marca} ${d.sede}.` : `Te enviamos la nota de crédito que anula una factura de ${d.marca} ${d.sede}.`,
+    ],
+    detalle: [
+      ["Comprobante", `${nombre} ${d.numero}`],
+      ["Fecha", d.fecha],
+      ["Detalle", d.descripcion],
+      ["Importe", d.monto],
+      ["Emisor", `${d.emisor} · CUIT ${d.cuit}`],
+      ...(d.cae ? [["CAE", d.caeVence ? `${d.cae} (vence ${d.caeVence})` : d.cae] as [string, string]] : []),
+    ],
+    ...(pdf ? { boton: { texto: "Descargar el comprobante (PDF)", url: pdf } } : {}),
+    nota: pdf ? "El PDF es el comprobante con validez fiscal, emitido ante ARCA." : "Si necesitás el PDF, pedilo en la sede.",
+  });
+}
+
+/** Recibo sin validez fiscal de una venta: lo vendido, los totales y los cobros, con la leyenda de la letra X. */
+export function emailRecibo(d: {
+  marca: string; sede: string; direccion?: string | null; numero: string; fecha: string; emisor?: { razonSocial: string; cuit: string } | null;
+  cliente: string | null; items: [string, string][]; totales: [string, string][]; anulada: boolean;
+}): MensajeEmail {
+  return armar(d.marca, `Recibo N.º ${d.numero} · ${d.marca} ${d.sede}`, {
+    titulo: `Recibo X N.º ${d.numero}`,
+    parrafos: [
+      saludo(d.cliente ?? ""),
+      `Te enviamos el recibo de tu compra en ${d.marca} ${d.sede} del ${d.fecha}.`,
+      ...(d.anulada ? ["Esta venta está anulada."] : []),
+    ],
+    detalle: [...d.items, ...d.totales],
+    nota: [
+      d.emisor ? `${d.emisor.razonSocial} · CUIT ${d.emisor.cuit}` : null,
+      d.direccion ? `${d.sede} · ${d.direccion}` : d.sede,
+      "Documento no válido como factura.",
+    ].filter(Boolean).join(" · "),
+  });
+}
+
 // ─── Acceso al backoffice ────────────────────────────────────────────────────
 
 export function emailRecuperacion(d: { marca: string; nombre: string; enlace: string; minutos: number }): MensajeEmail {

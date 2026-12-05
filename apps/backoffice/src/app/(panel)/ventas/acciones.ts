@@ -8,7 +8,7 @@ import { asignarClienteReserva } from "@nailnet/database/reservas";
 import { anularVenta, cambiarPrecioVenta, registrarCobro, registrarVenta, type ServicioComanda } from "@nailnet/database/ventas";
 import { buscarGiftCard, giftCardDeVenta } from "@nailnet/database/gift-cards";
 import { MAX_SERVICIOS_GIFT_CARD } from "@nailnet/domain/gift-cards";
-import { emitirRecibo, facturarVenta, reintentarComprobante } from "@nailnet/database/facturacion";
+import { emitirRecibo, enviarComprobantePorEmail, enviarReciboPorEmail, facturarVenta, reintentarComprobante } from "@nailnet/database/facturacion";
 import { db } from "@/lib/db";
 import { requerirOrganizacion } from "@/lib/contexto";
 import type { Estado } from "@/components/formulario";
@@ -169,6 +169,18 @@ export async function accionReintentarComprobante(_: Estado, form: FormData): Pr
   const r = await ejecutar((actor, org) => reintentarComprobante(db(), actor, org, texto(form, "comprobanteId")));
   if ("error" in r) return r;
   return { ok: "Comprobante enviado de nuevo" };
+}
+
+export async function accionEnviarComprobante(_: Estado, form: FormData): Promise<Estado> {
+  const r = await ejecutar((actor, org) => enviarComprobantePorEmail(db(), actor, org, texto(form, "comprobanteId"), texto(form, "email")));
+  if ("error" in r) return r;
+  return { ok: `Enviando a ${r.ok.para}` };
+}
+
+export async function accionEnviarRecibo(_: Estado, form: FormData): Promise<Estado> {
+  const r = await ejecutar((actor, org) => enviarReciboPorEmail(db(), actor, org, texto(form, "ventaId"), texto(form, "email")));
+  if ("error" in r) return r;
+  return { ok: `Enviando a ${r.ok.para}` };
 }
 
 /** Emite el recibo (o reutiliza el que ya tiene) y lleva a la hoja para imprimirlo. */

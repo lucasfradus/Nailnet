@@ -8,7 +8,8 @@ import { createDatabase } from "../src/client.ts";
 import { DatosInvalidos } from "../src/access.ts";
 import { crearCategoria, guardarServicio, guardarServicioSede } from "../src/catalogo.ts";
 import { guardarConfiguracionFiscal, guardarCredencial, guardarFacturaAutomatica } from "../src/configuracion.ts";
-import { comprobantesDeVenta, conciliarComprobantes, emitirComprobante, emitirRecibo, encabezadoRecibo, estadoFacturacionSede, facturarVenta, reintentarComprobante, type Facturador, type PedidoFacturante, type ResultadoFacturante } from "../src/facturacion.ts";
+import { comprobantesDeVenta, conciliarComprobantes, emitirComprobante, emitirRecibo, encabezadoRecibo, enviarComprobantePorEmail, enviarReciboPorEmail, estadoFacturacionSede, facturarVenta, reintentarComprobante, type Facturador, type PedidoFacturante, type ResultadoFacturante } from "../src/facturacion.ts";
+import { procesarEmail, type TransporteEmail } from "../src/emails.ts";
 import { detalleIncidencia, listarIncidencias, registrarAccionIncidencia } from "../src/incidencias.ts";
 import { guardarMediosPago, listarMediosPago } from "../src/medios-pago.ts";
 import { anularVenta, registrarVenta } from "../src/ventas.ts";
@@ -218,6 +219,60 @@ test("facturación con Facturante y recibos (doc 36)", async (t) => {
       const e = await encabezadoRecibo(db, R, O, v1);
       assert.deepEqual([e!.numero, e!.emisor], [String(r1.numero).padStart(8, "0"), { cuit: "20123456786", razonSocial: "Sicurella SRL" }]);
       assert.equal((await comprobantesDeVenta(db, R, O, v1)).recibo?.numero, r1.numero);
+    });
+
+    await t.test("email: la factura autorizada le llega al receptor; a pedido, factura y recibo", async () => {
+      const mandados: { para: string; asunto: string; html: string; claveIdempotencia: string }[] = [];
+      const transporte: TransporteEmail = { nombre: "simulado", enviar: async m => { mandados.push(m); return { id: `sim-${mandados.length}` }; } };
+      const procesar = async (clave: string) => { const j = await db.job.findUniqueOrThrow({ where: { clave } }); return procesarEmail(db, transporte, { ...j, intentos: 1 }); };
+
+      // Con email del receptor, al autorizarse se encola el envío (una sola vez, aunque la cola repita el trabajo).
+      respuesta = () => autorizado(90);
+      const v = await vender(mp);
+      const [f] = await deVenta(v);
+      await db.comprobanteFiscal.update({ where: { id: f!.id }, data: { receptorEmail: "marta@example.invalid" } });
+      await emitir(f!.id);
+      await emitir(f!.id);
+      assert.equal(await db.job.count({ where: { clave: { startsWith: `email.comprobante:${f!.id}:` } } }), 1);
+      const auto = await procesar(`email.comprobante:${f!.id}:auto`);
+      assert.equal(auto.estado, "SIMULADO");
+      const m = mandados.at(-1)!;
+      assert.equal(m.para, "marta@example.invalid");
+      assert.match(m.asunto, /^Factura C FC 00002-00000090 · /);
+      assert.match(m.html, /\$ 15\.500,00/);
+      assert.match(m.html, /20-12345678-6/);
+      assert.match(m.html, /href="https:\/\/synctest\.facturante\.com\/pdf\/90"/);
+      // Sin email del receptor no se encola nada.
+      const w = await vender(mp);
+      const [g] = await deVenta(w);
+      await emitir(g!.id);
+      assert.equal(await db.job.count({ where: { clave: { startsWith: `email.comprobante:${g!.id}:` } } }), 0);
+
+      // A pedido: solo autorizados, con email válido y permiso; el doble clic no manda dos.
+      await assert.rejects(enviarComprobantePorEmail(db, R, O, g!.id, "no-es-email"), /Email inválido/);
+      await assert.rejects(enviarComprobantePorEmail(db, a.profesional.id, O, g!.id, "sol@example.invalid"), AccesoDenegado);
+      const pendiente = await vender(mp);
+      const [p] = await deVenta(pendiente);
+      await assert.rejects(enviarComprobantePorEmail(db, R, O, p!.id, "sol@example.invalid"), /autorizado/);
+      const cuando = new Date();
+      assert.deepEqual(await enviarComprobantePorEmail(db, R, O, g!.id, " Sol@Example.invalid ", cuando), { para: "sol@example.invalid" });
+      await enviarComprobantePorEmail(db, R, O, g!.id, "sol@example.invalid", cuando);
+      const pedidos = await db.job.findMany({ where: { clave: { startsWith: `email.comprobante:${g!.id}:` } } });
+      assert.equal(pedidos.length, 1);
+      await procesar(pedidos[0]!.clave);
+      assert.equal(mandados.at(-1)!.para, "sol@example.invalid");
+
+      // Recibo: hay que emitirlo antes; el email trae lo vendido, el total y la leyenda.
+      await assert.rejects(enviarReciboPorEmail(db, R, O, w, "sol@example.invalid"), /Emití el recibo/);
+      const recibo = await emitirRecibo(db, R, O, w);
+      await enviarReciboPorEmail(db, R, O, w, "sol@example.invalid", cuando);
+      const jr = await db.job.findFirstOrThrow({ where: { clave: { startsWith: `email.recibo:${w}:` } } });
+      assert.equal((await procesar(jr.clave)).estado, "SIMULADO");
+      const mr = mandados.at(-1)!;
+      assert.match(mr.asunto, new RegExp(`^Recibo N\\.º ${String(recibo.numero).padStart(8, "0")} · `));
+      assert.match(mr.html, /Gift card/);
+      assert.match(mr.html, /Pagado · Mercado Pago/);
+      assert.match(mr.html, /Documento no válido como factura/);
     });
   } finally {
     await db.$disconnect();

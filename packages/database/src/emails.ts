@@ -1,8 +1,10 @@
-import { emailCodigoAcceso, emailGiftCard, emailInvitacion, emailRecuperacion, emailReservaCancelada, emailReservaConfirmada, emailReservaReprogramada, type DatosEmailReserva, type MensajeEmail } from "@nailnet/domain/emails";
+import { emailCodigoAcceso, emailFactura, emailGiftCard, emailInvitacion, emailRecibo, emailRecuperacion, emailReservaCancelada, emailReservaConfirmada, emailReservaReprogramada, fechaComprobante, type DatosEmailReserva, type MensajeEmail } from "@nailnet/domain/emails";
+import { formatearCuit } from "@nailnet/domain/fiscal";
+import { formatoPesos } from "@nailnet/domain/ventas";
 import { RANGO_ENVIO, type EstadoEntrega } from "@nailnet/domain/resend";
 import { cifrar, descifrar, type Llavero } from "@nailnet/domain/secretos";
 import type { Database } from "./client.ts";
-import type { Prisma } from "../generated/client/client.ts";
+import { Prisma } from "../generated/client/client.ts";
 import { llaveroEntorno } from "./configuracion.ts";
 import { ErrorPermanente, encolarJob, resumenError, type JobTomado } from "./jobs.ts";
 
@@ -27,6 +29,8 @@ export const TIPO_EMAIL = {
   invitacion: "email.invitacion",
   codigoCliente: "email.codigo_cliente",
   giftCard: "email.gift_card",
+  comprobante: "email.comprobante",
+  recibo: "email.recibo",
 } as const;
 export const TIPOS_EMAIL: readonly string[] = Object.values(TIPO_EMAIL);
 
@@ -94,6 +98,25 @@ export async function encolarEmailCodigoCliente(tx: Tx, datos: { organizacionId:
 /** Gift card con email (doc 35): el código se manda a quien la recibe. Se arma al enviar, desde la base. */
 export async function encolarEmailGiftCard(tx: Tx, datos: { organizacionId: string; giftCardId: string }) {
   return encolarJob(tx, { tipo: TIPO_EMAIL.giftCard, clave: `${TIPO_EMAIL.giftCard}:${datos.giftCardId}`, maxIntentos: 3, organizacionId: datos.organizacionId, payload: { giftCardId: datos.giftCardId } });
+}
+
+/**
+ * Factura o nota de crédito autorizada (doc 36). `envio` distingue los envíos del mismo comprobante: «auto» al
+ * autorizarse (a su receptor) o uno por pedido desde la venta (a `para`). Se arma al enviar, desde la base.
+ */
+export async function encolarEmailComprobante(tx: Tx | Database, datos: { organizacionId: string; comprobanteId: string; envio: string; para?: string | null }) {
+  return encolarJob(tx, {
+    tipo: TIPO_EMAIL.comprobante, clave: `${TIPO_EMAIL.comprobante}:${datos.comprobanteId}:${datos.envio}`, maxIntentos: 5, organizacionId: datos.organizacionId,
+    payload: { comprobanteId: datos.comprobanteId, ...(datos.para ? { para: datos.para } : {}) },
+  });
+}
+
+/** Recibo sin validez fiscal de una venta (doc 36), a pedido desde la venta. */
+export async function encolarEmailRecibo(tx: Tx | Database, datos: { organizacionId: string; ventaId: string; envio: string; para: string }) {
+  return encolarJob(tx, {
+    tipo: TIPO_EMAIL.recibo, clave: `${TIPO_EMAIL.recibo}:${datos.ventaId}:${datos.envio}`, maxIntentos: 5, organizacionId: datos.organizacionId,
+    payload: { ventaId: datos.ventaId, para: datos.para },
+  });
 }
 
 const contextoInvitacion = (tokenId: string) => `email.invitacion|${tokenId}`;
@@ -191,6 +214,73 @@ async function armarGiftCard(db: Database, job: Pick<JobTomado, "payload">): Pro
   }) };
 }
 
+const MEDIO_ETIQUETA: Record<string, string> = { EFECTIVO: "Efectivo", TRANSFERENCIA: "Transferencia", TARJETA_DEBITO: "Tarjeta de débito", TARJETA_CREDITO: "Tarjeta de crédito", MERCADO_PAGO: "Mercado Pago", OTRO: "Otro" };
+// Como `centavos` de caja.ts (no se importa: caja → reservas → emails sería un ciclo).
+const centavos = (d: Prisma.Decimal) => BigInt(new Prisma.Decimal(d).mul(100).toFixed(0));
+const pesos = (d: Prisma.Decimal) => formatoPesos(centavos(d));
+const fechaDia = (d: Date) => fechaComprobante(d.toISOString());
+
+async function armarComprobante(db: Database, job: Pick<JobTomado, "payload">): Promise<Armado> {
+  const p = (job.payload ?? {}) as Record<string, unknown>;
+  const id = texto(p.comprobanteId);
+  if (!id) throw new ErrorPermanente("Payload de email inválido");
+  const c = await db.comprobanteFiscal.findUnique({
+    where: { id },
+    select: { organizacionId: true, clase: true, estado: true, numeroCompleto: true, fecha: true, monto: true, descripcion: true, razonSocial: true, cuit: true, cae: true, caeVence: true, pdfUrl: true, receptorEmail: true, sede: { select: { nombre: true } } },
+  });
+  if (!c) throw new ErrorPermanente("El comprobante no existe");
+  const ref: Referencias = { organizacionId: c.organizacionId };
+  const para = texto(p.para) ?? c.receptorEmail;
+  if (!para) return { ...ref, omitir: "El comprobante no tiene email del receptor" };
+  if (c.estado !== "AUTORIZADO" || !c.numeroCompleto) return { ...ref, omitir: `El comprobante no está autorizado (${c.estado})` };
+  const org = await db.organizacion.findUniqueOrThrow({ where: { id: c.organizacionId }, select: { nombre: true } });
+  return { ...ref, para, mensaje: emailFactura({
+    marca: org.nombre, sede: c.sede.nombre, clase: c.clase, numero: c.numeroCompleto, fecha: fechaDia(c.fecha), monto: pesos(c.monto), descripcion: c.descripcion,
+    emisor: c.razonSocial, cuit: formatearCuit(c.cuit), cae: c.cae, caeVence: c.caeVence ? fechaDia(c.caeVence) : null, pdfUrl: c.pdfUrl,
+  }) };
+}
+
+async function armarRecibo(db: Database, job: Pick<JobTomado, "payload">): Promise<Armado> {
+  const p = (job.payload ?? {}) as Record<string, unknown>;
+  const ventaId = texto(p.ventaId), para = texto(p.para);
+  if (!ventaId || !para) throw new ErrorPermanente("Payload de email inválido");
+  const v = await db.venta.findUnique({
+    where: { id: ventaId },
+    select: {
+      organizacionId: true, sedeId: true, estado: true, subtotal: true, descuento: true, total: true, anticipo: true, reservaId: true,
+      recibo: { select: { numero: true, createdAt: true } }, sede: { select: { nombre: true, direccion: true, timezone: true } },
+      reserva: { select: { clienteProvisional: true, cliente: { select: { nombre: true, apellido: true } } } },
+      items: { orderBy: { posicion: "asc" }, select: { descripcion: true, subtotal: true, bonificado: true, canjeGiftCard: { select: { giftCard: { select: { codigo: true } } } } } },
+      cobros: { orderBy: { createdAt: "asc" }, select: { id: true, tipo: true, medio: true, medioNombre: true, monto: true, revierteId: true } },
+    },
+  });
+  if (!v) throw new ErrorPermanente("La venta no existe");
+  const ref: Referencias = { organizacionId: v.organizacionId, reservaId: v.reservaId ?? undefined };
+  if (!v.recibo) return { ...ref, omitir: "La venta no tiene recibo" };
+  // Mismo criterio de ambiente que la facturación (facturacion.ts): producción solo con NAILNET_AMBIENTE=produccion.
+  const ambiente = process.env.NAILNET_AMBIENTE === "produccion" ? "PRODUCCION" : "PRUEBA";
+  const fiscal = await db.configuracionFiscalSede.findUnique({ where: { organizacionId_sedeId_ambiente: { organizacionId: v.organizacionId, sedeId: v.sedeId, ambiente } }, include: { emisorFiscal: { select: { cuit: true, razonSocial: true } } } });
+  const org = await db.organizacion.findUniqueOrThrow({ where: { id: v.organizacionId }, select: { nombre: true } });
+  const revertidos = new Set(v.cobros.flatMap(c => c.revierteId ? [c.revierteId] : []));
+  const cobros = v.cobros.filter(c => c.tipo === "COBRO" && !revertidos.has(c.id));
+  const saldo = centavos(v.total) - centavos(v.anticipo) - cobros.reduce((s, c) => s + centavos(c.monto), 0n);
+  const cliente = v.reserva?.cliente ? `${v.reserva.cliente.nombre} ${v.reserva.cliente.apellido ?? ""}`.trim() : v.reserva?.clienteProvisional ?? null;
+  const fecha = v.recibo.createdAt.toLocaleDateString("es-AR", { timeZone: v.sede.timezone, day: "2-digit", month: "2-digit", year: "numeric" });
+  return { ...ref, para, mensaje: emailRecibo({
+    marca: org.nombre, sede: v.sede.nombre, direccion: v.sede.direccion, numero: String(v.recibo.numero).padStart(8, "0"), fecha, cliente,
+    emisor: fiscal ? { razonSocial: fiscal.emisorFiscal.razonSocial, cuit: formatearCuit(fiscal.emisorFiscal.cuit) } : null,
+    items: v.items.map(i => [`${i.descripcion}${i.bonificado ? " (bonificado)" : i.canjeGiftCard ? ` (gift card ${i.canjeGiftCard.giftCard.codigo})` : ""}`, pesos(i.subtotal)]),
+    totales: [
+      ...(v.descuento.isZero() ? [] : [["Subtotal", pesos(v.subtotal)], ["Descuento", `− ${pesos(v.descuento)}`]] as [string, string][]),
+      ["Total", pesos(v.total)],
+      ...(v.anticipo.isZero() ? [] : [["Seña (Mercado Pago)", pesos(v.anticipo)]] as [string, string][]),
+      ...cobros.map(c => [`Pagado · ${c.medioNombre ?? MEDIO_ETIQUETA[c.medio] ?? c.medio}`, pesos(c.monto)] as [string, string]),
+      ...(saldo > 0n && v.estado !== "ANULADA" ? [["Saldo", formatoPesos(saldo)]] as [string, string][] : []),
+    ],
+    anulada: v.estado === "ANULADA",
+  }) };
+}
+
 async function armarCodigoCliente(db: Database, job: Pick<JobTomado, "payload">, ahora: Date, llavero: () => Llavero): Promise<Armado> {
   const p = (job.payload ?? {}) as Record<string, unknown>;
   const codigoId = texto(p.codigoId), cifrado = texto(p.codigo);
@@ -246,6 +336,8 @@ export async function procesarEmail(db: Database, transporte: TransporteEmail, j
   else if (job.tipo === TIPO_EMAIL.codigoCliente) armado = await armarCodigoCliente(db, job, ahora, contexto.llavero ?? llaveroEntorno);
   else if (job.tipo === TIPO_EMAIL.invitacion) armado = await armarInvitacion(db, job, ahora, contexto.llavero ?? llaveroEntorno);
   else if (job.tipo === TIPO_EMAIL.giftCard) armado = await armarGiftCard(db, job);
+  else if (job.tipo === TIPO_EMAIL.comprobante) armado = await armarComprobante(db, job);
+  else if (job.tipo === TIPO_EMAIL.recibo) armado = await armarRecibo(db, job);
   else if (TIPOS_EMAIL.includes(job.tipo)) armado = await armarReserva(db, job, ahora);
   else throw new ErrorPermanente(`Tipo de email desconocido: ${job.tipo}`);
 

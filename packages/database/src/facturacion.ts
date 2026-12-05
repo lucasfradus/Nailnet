@@ -10,7 +10,7 @@
 // Cómo: el comprobante se crea antes de enviar (datos del emisor congelados y un código externo único) y se encola
 // en la misma transacción. El worker lo toma (PENDIENTE → EMITIENDO) y lo envía una sola vez: si no se sabe si se
 // emitió, queda INCIERTO y una persona lo revisa en el panel de Facturante antes de reintentar.
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { AccesoDenegado } from "@nailnet/domain";
 import { aLocal } from "@nailnet/domain/agenda";
 import { importe } from "@nailnet/domain/catalogo";
@@ -21,6 +21,7 @@ import { Prisma } from "../generated/client/client.ts";
 import { DatosInvalidos, auditar, exigirIds } from "./access.ts";
 import { centavos, exigirSedeVenta } from "./caja.ts";
 import { encolarJob } from "./jobs.ts";
+import { encolarEmailComprobante, encolarEmailRecibo } from "./emails.ts";
 import { leerCredencial } from "./configuracion.ts";
 
 type Tx = Prisma.TransactionClient;
@@ -208,6 +209,7 @@ export async function facturarVenta(db: Database, actorId: string, organizacionI
     const ambiente = ambienteFacturacion();
     const emisor = await emisorDeSede(tx, organizacionId, venta.sedeId, ambiente);
     if (!emisor) throw new DatosInvalidos("La sede no tiene configurada la facturación: cargá los datos fiscales y la cuenta de Facturante (con su punto de venta) en Configuración › Cobros y facturación");
+    if (await compraDevuelta(tx, venta.id)) throw new DatosInvalidos("Mercado Pago devolvió esta compra: no se factura");
     const falta = await faltaFacturar(tx, venta);
     if (falta <= 0n) throw new DatosInvalidos("La venta ya está facturada");
     // Condición de venta: el medio con el que más se cobró (sin cobros en recepción, la seña: Mercado Pago).
@@ -229,12 +231,12 @@ export async function facturarVenta(db: Database, actorId: string, organizacionI
  * reciben su nota de crédito, que se emite cuando la factura esté autorizada. La seña sigue cobrada en Mercado
  * Pago, así que su factura no se toca.
  */
-export async function revertirFacturasDeVenta(tx: Tx, organizacionId: string, actorId: string, ventaId: string) {
+export async function revertirFacturasDeVenta(tx: Tx, organizacionId: string, actorId: string, ventaId: string, motivoDescarte = "Venta anulada antes de emitirse") {
   const facturas = await tx.$queryRaw<{ id: string }[]>`
     SELECT id::text AS id FROM "ComprobanteFiscal" WHERE "ventaId" = ${ventaId}::uuid AND "organizacionId" = ${organizacionId}::uuid AND clase = 'FACTURA' AND estado <> 'DESCARTADO' ORDER BY "createdAt" FOR UPDATE`;
   let descartadas = 0, notas = 0;
   for (const { id } of facturas) {
-    const r = await revertirFactura(tx, id, actorId, "Venta anulada antes de emitirse");
+    const r = await revertirFactura(tx, id, actorId, motivoDescarte);
     if (r === "DESCARTADA") descartadas++;
     if (r === "NOTA_CREDITO") notas++;
   }
@@ -250,6 +252,23 @@ export async function revertirFacturaDeSena(tx: Tx, pagoId: string, actorId: str
   const [f] = await tx.$queryRaw<{ id: string }[]>`
     SELECT id::text AS id FROM "ComprobanteFiscal" WHERE "pagoId" = ${pagoId}::uuid AND clase = 'FACTURA' AND estado <> 'DESCARTADO' FOR UPDATE`;
   return f ? revertirFactura(tx, f.id, actorId, "Seña devuelta antes de emitirse") : null;
+}
+
+/**
+ * Mercado Pago devolvió la compra de una gift card online (reembolso o contracargo del pago que la pagó, en la
+ * transacción que lo aplica): las facturas de su venta reciben el mismo trato que al anularla. La tarjeta no se
+ * toca: la resuelve una persona (doc 35).
+ */
+export async function revertirFacturasDeGiftCardDevuelta(tx: Tx, organizacionId: string, actorId: string, ventaId: string) {
+  return revertirFacturasDeVenta(tx, organizacionId, actorId, ventaId, "Gift card devuelta antes de emitirse");
+}
+
+/**
+ * ¿La venta es una gift card online cuyo pago devolvió Mercado Pago? Un reembolso con motivo era un pago a devolver
+ * (duplicado, monto distinto), no el que la pagó.
+ */
+async function compraDevuelta(tx: Tx | Database, ventaId: string) {
+  return (await tx.pago.count({ where: { estado: "REEMBOLSADO", motivo: null, compraGiftCard: { giftCard: { ventaId } } } })) > 0;
 }
 
 /** Descarta la factura que no salió o le crea su nota de crédito (que se emite cuando la factura esté autorizada). */
@@ -349,8 +368,16 @@ export async function emitirComprobante(db: Database, facturador: Facturador, pa
     return { resultado: "INCIERTO" };
   }
   const d = datosResultado(r);
-  await db.comprobanteFiscal.update({ where: { id: c.id }, data: d });
+  await db.$transaction(async tx => {
+    await tx.comprobanteFiscal.update({ where: { id: c.id }, data: d });
+    if (d.estado === "AUTORIZADO") await avisarAutorizado(tx, c);
+  });
   return { resultado: d.estado, numero: r.numeroCompleto };
+}
+
+/** Al autorizarse, el comprobante le llega por email a su receptor (si tiene email), una sola vez. */
+async function avisarAutorizado(tx: Tx, c: { id: string; organizacionId: string; receptorEmail: string | null }) {
+  if (c.receptorEmail) await encolarEmailComprobante(tx, { organizacionId: c.organizacionId, comprobanteId: c.id, envio: "auto" });
 }
 
 /**
@@ -369,7 +396,10 @@ export async function conciliarComprobantes(db: Database, facturador: Facturador
       const datos = await credencial(db, c.sedeId, c.ambiente, llavero);
       if (!datos) { fallas++; continue; }
       const d = datosResultado(await facturador.consultar(datos.cred, c.idExterno!));
-      await db.comprobanteFiscal.updateMany({ where: { id: c.id, estado: "EN_PROCESO" }, data: d });
+      await db.$transaction(async tx => {
+        const { count } = await tx.comprobanteFiscal.updateMany({ where: { id: c.id, estado: "EN_PROCESO" }, data: d });
+        if (count && d.estado === "AUTORIZADO") await avisarAutorizado(tx, c);
+      });
       if (d.estado !== "EN_PROCESO") resueltos++;
     } catch {
       fallas++;
@@ -403,6 +433,7 @@ export async function rearmarComprobante(tx: Tx, c: { id: string; organizacionId
   if (c.clase === "FACTURA" && c.ventaId) {
     const v = await tx.venta.findUniqueOrThrow({ where: { id: c.ventaId }, select: { estado: true } });
     if (v.estado === "ANULADA") throw new DatosInvalidos("La venta está anulada");
+    if (await compraDevuelta(tx, c.ventaId)) throw new DatosInvalidos("Mercado Pago devolvió esta compra");
   }
   if (c.clase === "FACTURA" && !c.ventaId && c.pagoId) {
     const p = await tx.pago.findUniqueOrThrow({ where: { id: c.pagoId }, select: { estado: true } });
@@ -418,7 +449,10 @@ export async function rearmarComprobante(tx: Tx, c: { id: string; organizacionId
 /** Comprobantes de una venta (los suyos y la factura de su seña), lo que falta facturar y qué se puede hacer. */
 export async function comprobantesDeVenta(db: Database, actorId: string, organizacionId: string, ventaId: string) {
   exigirIds(ventaId);
-  const venta = await db.venta.findFirst({ where: { id: ventaId, organizacionId }, select: { id: true, sedeId: true, estado: true, total: true, pagoAnticipoId: true, recibo: { select: { numero: true } } } });
+  const venta = await db.venta.findFirst({ where: { id: ventaId, organizacionId }, select: {
+    id: true, sedeId: true, estado: true, total: true, pagoAnticipoId: true, recibo: { select: { numero: true } },
+    reserva: { select: { cliente: { select: { email: true } } } }, giftCard: { select: { compraOnline: { select: { compradorEmail: true } } } },
+  } });
   if (!venta) throw new AccesoDenegado();
   const { puede } = await exigirSedeVenta(db, actorId, organizacionId, venta.sedeId, "venta:leer");
   const lista = await db.comprobanteFiscal.findMany({
@@ -426,17 +460,63 @@ export async function comprobantesDeVenta(db: Database, actorId: string, organiz
     orderBy: { createdAt: "asc" },
   });
   const configurada = !!(await emisorDeSede(db, organizacionId, venta.sedeId, ambienteFacturacion()));
-  const falta = venta.estado === "COMPLETADA" ? await faltaFacturar(db, venta) : 0n;
+  const devuelta = await compraDevuelta(db, venta.id);
+  const falta = venta.estado === "COMPLETADA" && !devuelta ? await faltaFacturar(db, venta) : 0n;
   return {
     comprobantes: lista.map(c => ({
       id: c.id, clase: c.clase, origen: c.origen, estado: c.estado, ambiente: c.ambiente, deSena: c.pagoId !== null, monto: c.monto.toFixed(2), fecha: fechaTexto(c.fecha),
       numeroCompleto: c.numeroCompleto, cae: c.cae, caeVence: c.caeVence ? fechaTexto(c.caeVence) : null, pdfUrl: c.pdfUrl, error: c.error, observaciones: c.observaciones,
       receptor: c.receptorDocumento ? `${c.receptorNombre ?? ""} · ${c.receptorTipoDocumento} ${c.receptorDocumento}` : "Consumidor final",
     })),
-    configurada, faltaFacturar: importe(falta > 0n ? falta : 0n),
-    puede: { facturar: puede("venta:registrar") && configurada && venta.estado === "COMPLETADA" && falta > 0n, reintentar: puede("venta:registrar"), recibo: puede("venta:registrar") && venta.estado !== "ANULADA" },
+    configurada, devuelta, faltaFacturar: importe(falta > 0n ? falta : 0n),
+    // Para prellenar «Enviar por email»: la ficha de la clienta o quien compró la gift card online.
+    emailCliente: venta.reserva?.cliente?.email ?? venta.giftCard?.compraOnline?.compradorEmail ?? null,
+    puede: { facturar: puede("venta:registrar") && configurada && venta.estado === "COMPLETADA" && falta > 0n, reintentar: puede("venta:registrar"), recibo: puede("venta:registrar") && venta.estado !== "ANULADA", enviar: puede("venta:registrar") },
     recibo: venta.recibo ? { numero: venta.recibo.numero } : null,
   };
+}
+
+// ─── Envío por email ──────────────────────────────────────────────────────────
+
+const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+function validarEmail(para: string) {
+  const e = para.trim().toLowerCase();
+  if (!EMAIL.test(e) || e.length > 254) throw new DatosInvalidos("Email inválido");
+  return e;
+}
+
+/** Un envío por destinatario y minuto: el doble clic no manda dos emails, pero se puede reenviar después. */
+const claveEnvio = (para: string, ahora: Date) => `${createHash("sha256").update(para).digest("hex").slice(0, 16)}-${Math.floor(ahora.getTime() / 60_000)}`;
+
+/** Manda por email una factura o nota de crédito autorizada (el PDF de Facturante va como enlace). */
+export async function enviarComprobantePorEmail(db: Database, actorId: string, organizacionId: string, comprobanteId: string, para: string, ahora = new Date()) {
+  exigirIds(comprobanteId);
+  const email = validarEmail(para);
+  return db.$transaction(async tx => {
+    const c = await tx.comprobanteFiscal.findFirst({ where: { id: comprobanteId, organizacionId }, select: { id: true, sedeId: true, estado: true } });
+    if (!c) throw new AccesoDenegado();
+    await exigirSedeVenta(tx, actorId, organizacionId, c.sedeId, "venta:registrar");
+    if (c.estado !== "AUTORIZADO") throw new DatosInvalidos("Solo se envía un comprobante autorizado");
+    await encolarEmailComprobante(tx, { organizacionId, comprobanteId: c.id, envio: claveEnvio(email, ahora), para: email });
+    await auditar(tx, organizacionId, actorId, "comprobante.enviar", "ComprobanteFiscal", c.id, { para: email });
+    return { para: email };
+  });
+}
+
+/** Manda por email el recibo de una venta (tiene que estar emitido). */
+export async function enviarReciboPorEmail(db: Database, actorId: string, organizacionId: string, ventaId: string, para: string, ahora = new Date()) {
+  exigirIds(ventaId);
+  const email = validarEmail(para);
+  return db.$transaction(async tx => {
+    const v = await tx.venta.findFirst({ where: { id: ventaId, organizacionId }, select: { id: true, sedeId: true, recibo: { select: { numero: true } } } });
+    if (!v) throw new AccesoDenegado();
+    await exigirSedeVenta(tx, actorId, organizacionId, v.sedeId, "venta:registrar");
+    if (!v.recibo) throw new DatosInvalidos("Emití el recibo antes de enviarlo");
+    await encolarEmailRecibo(tx, { organizacionId, ventaId: v.id, envio: claveEnvio(email, ahora), para: email });
+    await auditar(tx, organizacionId, actorId, "venta.recibo_enviar", "Venta", v.id, { para: email, numero: v.recibo.numero });
+    return { para: email };
+  });
 }
 
 // ─── Recibos sin validez fiscal ───────────────────────────────────────────────

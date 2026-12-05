@@ -124,6 +124,7 @@ export function estadoIncidencia(marca: Date, acciones: readonly AccionRegistrad
 const REINTENTABLES = new Set([
   "pagos.mercadopago", "mantenimiento.limpieza", "mercadopago.renovacion",
   "email.reserva_confirmada", "email.reserva_cancelada", "email.reserva_reprogramada", "email.recuperacion", "email.invitacion",
+  "email.comprobante", "email.recibo",
 ]);
 export const reintentable = (tipoTrabajo: string) => REINTENTABLES.has(tipoTrabajo);
 

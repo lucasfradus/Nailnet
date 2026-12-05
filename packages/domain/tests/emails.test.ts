@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createHmac } from "node:crypto";
-import { emailCodigoAcceso, emailInvitacion, emailRecuperacion, emailReservaCancelada, emailReservaConfirmada, emailReservaReprogramada, enlaceSeguro, escaparHtml, fechaHora, limpiarLinea } from "../src/emails.ts";
+import { emailCodigoAcceso, emailFactura, emailInvitacion, emailRecibo, fechaComprobante, emailRecuperacion, emailReservaCancelada, emailReservaConfirmada, emailReservaReprogramada, enlaceSeguro, escaparHtml, fechaHora, limpiarLinea } from "../src/emails.ts";
 import { RANGO_ENVIO, estadoEntregaResend, verificarFirmaResend } from "../src/resend.ts";
 
 const TZ = "America/Argentina/Buenos_Aires";
@@ -129,4 +129,29 @@ test("código de acceso al portal (doc 33): en el asunto y en el cuerpo; solo 6 
   assert.ok(m.html.includes("042917") && m.texto.includes("Código: 042917"));
   assert.match(m.texto, /Vence en 10 minutos/);
   assert.throws(() => emailCodigoAcceso({ marca: "S", codigo: "<b>1</b>", minutos: 10 }));
+});
+
+test("factura y recibo por email (doc 36)", () => {
+  const f = emailFactura({
+    marca: "Sicurella", sede: "Centro", clase: "FACTURA", numero: "FC 00002-00000007", fecha: fechaComprobante("2099-10-13"), monto: "$ 15.500,00", descripcion: "Semi <b>",
+    emisor: "Sicurella SRL", cuit: "20-12345678-6", cae: "75123456789012", caeVence: "23/10/2099", pdfUrl: "https://sync.facturante.com/pdf/7",
+  });
+  assert.equal(f.asunto, "Factura C FC 00002-00000007 · Sicurella Centro");
+  assert.ok(f.html.includes("13/10/2099") && f.html.includes("Semi &lt;b&gt;") && !f.html.includes("<b>"));
+  assert.ok(f.html.includes('href="https://sync.facturante.com/pdf/7"'));
+  assert.match(f.texto, /CAE: 75123456789012 \(vence 23\/10\/2099\)/);
+  // Un enlace que no es https no va al email; la nota de crédito se nombra como tal.
+  const nc = emailFactura({ marca: "Sicurella", sede: "Centro", clase: "NOTA_CREDITO", numero: "NC 00002-00000001", fecha: "13/10/2099", monto: "$ 1,00", descripcion: "Anulación", emisor: "S", cuit: "20-12345678-6", cae: null, caeVence: null, pdfUrl: "javascript:alert(1)" });
+  assert.match(nc.asunto, /^Nota de crédito C /);
+  assert.ok(!nc.html.includes("javascript:") && nc.texto.includes("pedilo en la sede"));
+
+  const r = emailRecibo({
+    marca: "Sicurella", sede: "Centro", direccion: "Av. Siempre Viva 742", numero: "00000012", fecha: "13/10/2099", emisor: { razonSocial: "Sicurella SRL", cuit: "20-12345678-6" },
+    cliente: "Lucía", items: [["Semi", "$ 15.500,00"]], totales: [["Total", "$ 15.500,00"], ["Pagado · Efectivo", "$ 15.500,00"]], anulada: true,
+  });
+  assert.equal(r.asunto, "Recibo N.º 00000012 · Sicurella Centro");
+  assert.match(r.texto, /Hola, Lucía\./);
+  assert.match(r.texto, /Pagado · Efectivo: \$ 15\.500,00/);
+  assert.match(r.texto, /Esta venta está anulada/);
+  assert.match(r.texto, /Documento no válido como factura/);
 });

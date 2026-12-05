@@ -13,6 +13,8 @@ Implementa P03. Migración `202610140020_emails`. Lógica en `packages/database/
 | `email.reserva_reprogramada` | Reprogramación (R03). Lleva el horario nuevo y menciona el anterior; la reserva nueva no manda otra confirmación | `email.reserva_reprogramada:{reservaId original}` | Cliente |
 | `email.recuperacion` | Pedido de «Recuperar acceso» en el backoffice, o «Restablecer contraseña» de un admin en Usuarios (el admin no ve el enlace) | `email.recuperacion:{tokenId}` | Usuario |
 | `email.invitacion` | «Enviar enlace de activación» de un admin en Usuarios, para un usuario sin contraseña (el admin no ve el enlace). Lleva la marca de la organización que invita | `email.invitacion:{tokenId}` | Usuario |
+| `email.comprobante` | Factura o nota de crédito que pasa a `AUTORIZADO` con email del receptor (doc 36), o «Enviar el comprobante por email» en la venta. Lleva los datos del comprobante y el enlace al PDF de Facturante | `email.comprobante:{comprobanteId}:auto`, o `:{hash del email}-{minuto}` a pedido | Cliente (o el email indicado) |
+| `email.recibo` | «Enviar el recibo por email» en la venta, con el recibo ya emitido (doc 36) | `email.recibo:{ventaId}:{hash del email}-{minuto}` | El email indicado |
 
 - **Reservas:** el gancho está en `registrarEvento` (`reservas.ts`), que todas las transiciones ya usan. Así cualquier camino que confirme, cancele o reprograme (recepción, portal, Mercado Pago) avisa sin que cada uno se acuerde.
 - **Sin email del cliente** (frecuente en recepción) no se encola nada.

@@ -8,7 +8,8 @@ import { DatosInvalidos } from "@nailnet/database/access";
 import { comisionesProfesional } from "@nailnet/database/comisiones";
 import { db } from "@/lib/db";
 import { requerirOrganizacion } from "@/lib/contexto";
-import { SelectorPeriodo, VistaComisiones } from "../vista";
+import { listarLiquidaciones } from "@nailnet/database/liquidaciones";
+import { ListaLiquidaciones, SelectorPeriodo, VistaComisiones } from "../vista";
 
 export const metadata: Metadata = { title: "Comisiones de la profesional · Sicurella" };
 
@@ -26,15 +27,24 @@ export default async function ComisionesProfesional({ params, searchParams }: { 
     if (e instanceof DatosInvalidos) { error = e.message; return pedir(mes.desde, mes.hasta); }
     throw e;
   });
+  // Las de la sede elegida arriba, si el actor la administra (la profesional ve las suyas en Mis comisiones).
+  const liquidaciones = !c.propia && sede ? await listarLiquidaciones(db(), sesion.usuario.id, organizacion.id, { sedeId: sede.id, profesionalId: c.profesional.id }).catch(e => { if (e instanceof AccesoDenegado) return null; throw e; }) : null;
 
   return <section className="panel comisiones">
     <p className="eyebrow"><Link href={`/comisiones?${new URLSearchParams({ desde: c.desde, hasta: c.hasta })}`}>COMISIONES</Link></p>
     <div className="fila-cabecera">
       <h1>{c.profesional.nombre}</h1>
-      {!c.propia && <Link className="boton secundario" href={`/profesionales/${c.profesional.id}#comisiones`}>Configurar comisiones</Link>}
+      {!c.propia && <span className="en-linea">
+        {liquidaciones && <Link className="boton" href={`/comisiones/${c.profesional.id}/liquidar`}>Liquidar</Link>}
+        <Link className="boton secundario" href={`/profesionales/${c.profesional.id}#comisiones`}>Configurar comisiones</Link>
+      </span>}
     </div>
     <SelectorPeriodo ruta={`/comisiones/${c.profesional.id}`} hoy={hoy} desde={c.desde} hasta={c.hasta} />
     {error && <p className="alerta error" role="alert">{error}. Se muestra el mes en curso.</p>}
     <VistaComisiones c={c} />
+    {liquidaciones && sede && <>
+      <h2 className="subtitulo">Liquidaciones en {sede.nombre}</h2>
+      <ListaLiquidaciones liquidaciones={liquidaciones} mostrar="nada" />
+    </>}
   </section>;
 }

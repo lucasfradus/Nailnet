@@ -29,6 +29,7 @@
     "./facturacion": "./src/facturacion.ts",
     "./medios-pago": "./src/medios-pago.ts",
     "./comisiones": "./src/comisiones.ts",
+    "./liquidaciones": "./src/liquidaciones.ts",
     "./caja": "./src/caja.ts",
     "./incidencias": "./src/incidencias.ts",
     "./reportes": "./src/reportes.ts",

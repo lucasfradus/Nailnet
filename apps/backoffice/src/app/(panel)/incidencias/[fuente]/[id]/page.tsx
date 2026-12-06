@@ -35,7 +35,8 @@ export default async function Incidencia({ params }: { params: Promise<{ fuente:
       ["Pago de Mercado Pago", i.pago.externoId],
       ["Monto", `${pesos(i.pago.monto)} ${i.pago.moneda}`],
       ["Estado en Mercado Pago", [i.pago.estadoExterno, i.pago.detalleExterno].filter(Boolean).join(" · ")],
-      ["Turno", i.pago.estadoReserva.toLowerCase().replace(/_/g, " ") + (i.pago.reprogramadaA ? " (reprogramado)" : "")],
+      ...i.pago.estadoReserva ? [["Turno", i.pago.estadoReserva.toLowerCase().replace(/_/g, " ") + (i.pago.reprogramadaA ? " (reprogramado)" : "")]] : [],
+      ...i.pago.giftCard ? [["Gift card online", <span key="g">{i.pago.giftCard.codigo}{i.pago.giftCard.anulada ? " (anulada)" : ""} · <Link href={`/ventas/${i.pago.giftCard.ventaId}`}>Ver venta</Link></span>]] : [],
     ] as [string, React.ReactNode][] : [],
     ...i.email ? [
       ["Email", i.email.tipo],

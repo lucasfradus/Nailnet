@@ -12,7 +12,8 @@ import { guardarConfiguracionFiscal, guardarCredencial, vincularMercadoPago } fr
 import { comprobantesDeVenta, emitirComprobante, facturarVenta, type Facturador } from "../src/facturacion.ts";
 import { consultarCompraGiftCard, iniciarCompraGiftCard, verificarPagoCompra } from "../src/gift-cards-online.ts";
 import { procesarPagoMercadoPago, type PagoExterno, type PasarelaMercadoPago } from "../src/pagos.ts";
-import { ACTOR_SISTEMA } from "../src/ventas.ts";
+import { ACTOR_SISTEMA, anularVenta } from "../src/ventas.ts";
+import { listarIncidencias } from "../src/incidencias.ts";
 import { crearFixture } from "../prisma/fixture.ts";
 
 const ahora = new Date("2099-10-01T12:00:00Z");
@@ -140,6 +141,19 @@ test("gift cards compradas online con Mercado Pago (doc 35, etapa 2)", async (t)
       assert.deepEqual([c.devuelta, c.puede.facturar, c.emailCliente], [true, false, "marta@example.invalid"]);
       await assert.rejects(facturarVenta(db, M, O, ventaId), /devolvió esta compra/);
       assert.equal((await db.giftCard.findFirstOrThrow({ where: { ventaId } })).anuladaEn, null, "la tarjeta la resuelve una persona");
+
+      // Incidencias: la tarjeta vigente con el pago devuelto aparece; los pagos a devolver de gift cards también.
+      const pagoDevuelto = await db.pago.findFirstOrThrow({ where: { externoId: id } });
+      const deGift = async () => (await listarIncidencias(db, M, O, { fuente: "PAGO" })).incidencias.filter(i => i.pago?.giftCard);
+      const antes = await deGift();
+      const inc = antes.find(i => i.id === pagoDevuelto.id);
+      assert.equal(inc?.tipo, "PAGO_GIFT_CARD_DEVUELTA");
+      assert.deepEqual([inc!.pago!.giftCard!.ventaId, inc!.pago!.reservaId, inc!.sedeId], [ventaId, null, centro]);
+      assert.ok(antes.some(i => i.tipo === "PAGO_A_DEVOLVER" && i.detalle === "la compra ya estaba pagada"));
+      // Anular la venta anula la tarjeta: la incidencia se cierra sola (la nota de crédito ya existía, no se duplica).
+      await anularVenta(db, M, O, ventaId, { motivo: "Gift card devuelta en Mercado Pago", reponerStock: false });
+      assert.ok(!(await deGift()).some(i => i.id === pagoDevuelto.id));
+      assert.equal(await db.comprobanteFiscal.count({ where: { ventaId, clase: "NOTA_CREDITO" } }), 1);
 
       // Devuelta antes de emitirse: la factura se descarta.
       const r2 = await comprar();

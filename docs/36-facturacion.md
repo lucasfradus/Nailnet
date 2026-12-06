@@ -90,7 +90,7 @@ Además:
 
 Solo cuenta el pago que la pagó. Un pago que ya estaba «a devolver» (duplicado, monto distinto) no tenía venta: su reembolso es la devolución esperada.
 
-**La tarjeta no se anula sola:** puede haberse canjeado ya, y lo resuelve una persona (doc 35).
+**La tarjeta no se anula sola:** puede haberse canjeado ya, y lo resuelve una persona (doc 35). Para eso aparece en Incidencias como «Gift card devuelta y todavía vigente» (doc 28). Anular la venta anula la tarjeta, sin crear otra nota de crédito, y la incidencia se cierra sola.
 
 ## Envío por email · 2026-12-05
 
@@ -148,7 +148,6 @@ El cliente se portó del de Clicnet, que ya emite en producción. Lo que costó 
 ## Pendiente
 
 - **Cargar la credencial en la sede de staging** y probar el circuito completo con un cobro de Mercado Pago.
-- **Gift card online devuelta:** avisar en Incidencias que hay una tarjeta vigente cuyo pago se devolvió. Hoy solo lo dice la venta.
 - **Webhook de Facturante:** no hace falta mientras la conciliación consulte cada 10 minutos.
 - **Adjuntar el PDF** en el email, en lugar del enlace a Facturante.
 

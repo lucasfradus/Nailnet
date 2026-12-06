@@ -30,6 +30,16 @@ test("pagos: a devolver, sin imputar, ambiguo y reembolsado con turno vigente", 
   assert.equal(clasificarPago({ ...base, estado: "RECHAZADO" }, ahora), null);
 });
 
+test("pagos de gift cards online: devuelta con la tarjeta vigente; a devolver y ambiguo como cualquier pago", () => {
+  const gift = { motivo: null, actualizado: hace(1), reserva: null, otroAprobado: false };
+  assert.equal(clasificarPago({ ...gift, estado: "REEMBOLSADO", giftCardVigente: true }, ahora), "PAGO_GIFT_CARD_DEVUELTA");
+  assert.equal(clasificarPago({ ...gift, estado: "REEMBOLSADO", giftCardVigente: false }, ahora), null, "anulada: resuelto");
+  assert.equal(clasificarPago({ ...gift, estado: "REEMBOLSADO", motivo: "la compra ya estaba pagada", giftCardVigente: true }, ahora), null, "devolución esperada");
+  assert.equal(clasificarPago({ ...gift, estado: "A_DEVOLVER", motivo: "la compra ya estaba pagada" }, ahora), "PAGO_A_DEVOLVER");
+  assert.equal(clasificarPago({ ...gift, estado: "EN_PROCESO", actualizado: hace(31) }, ahora), "PAGO_AMBIGUO");
+  assert.equal(clasificarPago({ ...gift, estado: "APROBADO", giftCardVigente: true }, ahora), null);
+});
+
 test("emails: fallido, rebote y queja; omitido no es falla", () => {
   assert.deepEqual(["FALLIDO", "REBOTADO", "QUEJA", "OMITIDO", "ENTREGADO", "PENDIENTE"].map(clasificarEmail), ["EMAIL_FALLIDO", "EMAIL_REBOTADO", "EMAIL_QUEJA", null, null, null]);
 });

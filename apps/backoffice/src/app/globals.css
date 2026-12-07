@@ -391,7 +391,11 @@ a.fila-enlace:focus-visible{outline:2px solid var(--color-ring);outline-offset:-
 .trat-inicio.activo{border-style:solid;border-color:var(--color-primary);background:var(--teal-100)}
 .trat-bloque{position:absolute;z-index:2;display:flex;flex-direction:column;align-items:stretch;gap:0;padding:3px 8px;overflow:hidden;border:1px solid var(--teal-300);border-radius:var(--radius-md);background:var(--color-background);color:var(--color-foreground);text-align:left;white-space:nowrap;font-weight:400;box-shadow:var(--shadow-card)}
 .trat-bloque:hover{background:var(--gris-50);border-color:var(--color-primary)}
-.trat-bloque>span{overflow:hidden;text-overflow:ellipsis}
+.trat-bloque{justify-content:flex-start}
+.trat-bloque>span{flex-shrink:0;overflow:hidden;text-overflow:ellipsis}
+.trat-bloque-linea{font-size:12px;line-height:16px}.trat-bloque-linea b{font-weight:600;font-size:13px}
+.trat-bloque.mini{justify-content:center;padding:1px 8px}
+.trat-bloque.mini .trat-bloque-hora{font-size:11px;color:var(--color-muted-foreground)}
 .trat-bloque-estado{font-size:11px;font-weight:600;line-height:14px;color:var(--color-muted-foreground)}
 .trat-bloque-cliente{font-size:13px;font-weight:600;line-height:16px}
 .trat-bloque-detalle{font-size:12px;line-height:15px;color:var(--color-muted-foreground)}

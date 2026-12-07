@@ -219,14 +219,23 @@ export function GrillaTratamientos({ datos: d }: { datos: DatosGrilla }) {
                   const elegido = sel === t.reservaId;
                   const enMovimiento = moviendo?.reservaId === t.reservaId;
                   const detalle = d.vista === "profesional" ? nombreCabinas(t.recursoIds) : nombreProfesional(t.profesionalId);
+                  const altoBloque = Math.max((t.fin - t.inicio) * PX - 3, 22);
+                  // Lo que entra según el alto: tres renglones, dos (estado / clienta · servicio) o uno solo.
+                  const forma = altoBloque >= 56 ? "" : altoBloque >= 40 ? " compacto" : " mini";
+                  const cliente = t.cliente?.nombre ?? "Sin ficha";
+                  const servicio = `${t.servicio}${detalle ? ` · ${detalle}` : ""}`;
                   return <button key={t.itemId} type="button" aria-pressed={elegido}
-                    className={`trat-bloque e-${e.clase}${enMovimiento ? " moviendose" : ""}`}
-                    style={{ top: y(t.inicio) + 1, height: Math.max((t.fin - t.inicio) * PX - 3, 22), left: `calc(${(100 / lanes.total) * n}% + 3px)`, width: `calc(${100 / lanes.total}% - 6px)` }}
-                    aria-label={`${hora(t.inicio)} a ${hora(t.fin)}, ${t.cliente?.nombre ?? "Sin ficha"}, ${t.servicio}${detalle ? `, ${detalle}` : ""}, ${e.texto}`}
+                    className={`trat-bloque e-${e.clase}${forma}${enMovimiento ? " moviendose" : ""}`}
+                    style={{ top: y(t.inicio) + 1, height: altoBloque, left: `calc(${(100 / lanes.total) * n}% + 3px)`, width: `calc(${100 / lanes.total}% - 6px)` }}
+                    aria-label={`${hora(t.inicio)} a ${hora(t.fin)}, ${cliente}, ${servicio}, ${e.texto}`}
+                    title={`${hora(t.inicio)}–${hora(t.fin)} · ${e.texto}\n${cliente}\n${servicio}`}
                     onClick={() => tocarTurno(t)}>
-                    <span className="trat-bloque-estado">{hora(t.inicio)} · {e.texto}</span>
-                    <span className="trat-bloque-cliente">{t.cliente?.nombre ?? "Sin ficha"}</span>
-                    <span className="trat-bloque-detalle">{t.servicio}{detalle ? ` · ${detalle}` : ""}</span>
+                    {forma === " mini" ? <span className="trat-bloque-linea"><b className="trat-bloque-hora">{hora(t.inicio)}</b> <b>{cliente}</b> <span className="trat-bloque-detalle">· {t.servicio}</span></span>
+                      : <>
+                        <span className="trat-bloque-estado">{hora(t.inicio)} · {e.texto}</span>
+                        {forma === " compacto" ? <span className="trat-bloque-linea"><b>{cliente}</b> <span className="trat-bloque-detalle">· {servicio}</span></span>
+                          : <><span className="trat-bloque-cliente">{cliente}</span><span className="trat-bloque-detalle">{servicio}</span></>}
+                      </>}
                   </button>;
                 })}
               </div>;

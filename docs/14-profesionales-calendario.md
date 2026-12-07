@@ -44,7 +44,7 @@ Implementa C03. Migración `202610010005_profesionales`. Pantallas: Profesionale
 ## Pendiente
 
 - Validar cambios de jornada y ausencias contra reservas vigentes (C04/R01).
-- Asignar el usuario del profesional y su vista de agenda propia; revisar entonces quién concede el rol `PROFESIONAL` (hoy solo el master).
+- Asignar el usuario del profesional y su vista de agenda propia; revisar entonces quién concede el rol `PROFESIONAL`. En Usuarios lo concede solo el master; desde la ficha de la profesional, también el franquiciado y la administración de sede que cubren todas sus sedes (doc 33, 2026-12-07).
 - Grilla de inicio de turnos (D17).
 - Copiar la jornada de un día a otros y plantillas de horario.
 

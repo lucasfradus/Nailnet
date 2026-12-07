@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { administraUsuario, puedeCrearSede, puedeOtorgar, tienePermiso, veUsuario, type Asignacion } from "../src/access.ts";
+import { administraAccesoProfesional, administraUsuario, puedeCrearSede, puedeOtorgar, tienePermiso, veUsuario, type Asignacion } from "../src/access.ts";
 test("un rol con alcance inválido no concede privilegios", () => {
   assert.equal(tienePermiso({ rol: "ADMIN_SEDE", alcance: "ORGANIZACION", sedeId: null, franquiciadoId: null }, "sede:administrar"), false);
   assert.equal(tienePermiso({ rol: "MASTER_FRANQUICIADOR", alcance: "SEDE", sedeId: "sede", franquiciadoId: null }, "sede:leer"), false);
@@ -47,4 +47,17 @@ test("crear sedes solo en franquiciados propios", () => {
   assert.equal(puedeCrearSede([franA], "franB"), false);
   assert.equal(puedeCrearSede([admin("centro")], "franA"), false);
   assert.equal(puedeCrearSede([master], "franB"), true);
+});
+
+test("acceso a «Mis comisiones»: el master, o quien administra todas las sedes de la profesional (2026-12-05)", () => {
+  assert.equal(administraAccesoProfesional([master], [], de), true, "el master, aunque la profesional no tenga sedes");
+  assert.equal(administraAccesoProfesional([admin("centro")], ["centro"], de), true);
+  assert.equal(administraAccesoProfesional([admin("centro")], ["centro", "norte"], de), false, "también trabaja en Norte");
+  assert.equal(administraAccesoProfesional([admin("centro"), admin("norte")], ["centro", "norte"], de), true);
+  assert.equal(administraAccesoProfesional([franA], ["centro", "norte"], de), true);
+  assert.equal(administraAccesoProfesional([franA], ["centro", "sur"], de), false, "Sur es de otro franquiciado");
+  assert.equal(administraAccesoProfesional([franA], [], de), false, "sin sedes, solo el master");
+  assert.equal(administraAccesoProfesional([recepcion("centro")], ["centro"], de), false);
+  assert.equal(administraAccesoProfesional([profesional], ["centro"], de), false);
+  assert.equal(administraAccesoProfesional([{ ...master, alcance: "SEDE", sedeId: "centro" }], ["norte"], de), false, "un master con alcance inválido no cuenta");
 });

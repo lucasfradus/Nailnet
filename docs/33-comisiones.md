@@ -61,7 +61,7 @@ Período: por la **fecha de la venta** (el día en que se hizo el servicio), amb
 - **Comisiones** (menú, administración): resumen de la sede elegida arriba con atajos de período (esta semana, esta quincena, este mes, mes anterior u otras fechas). Muestra el total a pagar, lo pendiente y los bonificados, y una tabla por profesional. Marca a quien no tiene reglas y a quien no tiene usuario.
 - **Comisiones › profesional**: lo mismo que ve ella, con el vínculo a cada venta y «Configurar comisiones».
 - **Mis comisiones** (la profesional con su usuario): «Vas a cobrar $…», servicios realizados, pendiente, bonificados y el detalle por día, con el porcentaje y la base de cada servicio. Pensada para el celular. No abre las ventas: ve el nombre de la clienta con la inicial del apellido.
-- **Profesionales › (profesional) › Comisiones**: reglas (agregar, editar el porcentaje, quitar) y el acceso a «Mis comisiones». Con su email se crea el usuario con el rol Profesional (o se le suma ese rol si ya está en la organización) y se vincula a su ficha. Después se le genera la invitación desde su usuario para que elija la contraseña.
+- **Profesionales › (profesional) › Comisiones**: reglas (agregar, editar el porcentaje, quitar) y el acceso a «Mis comisiones». Con su email se crea el usuario con el rol Profesional (o se le suma ese rol si ya está en la organización) y se vincula a su ficha. Después, «Mandar invitación» le envía el enlace para elegir la contraseña. «Quitar acceso» desvincula la ficha y le revoca el rol Profesional; si el usuario tiene otros roles, los conserva.
 - **Cobrar turno**: cada servicio de la comanda tiene «Bonificado». Al marcarlo aparecen el motivo y «Trabajo original de…», y el precio queda tachado.
 - **Detalle de la venta**: el servicio bonificado lleva la etiqueta, el motivo y quién hizo el trabajo original.
 
@@ -75,7 +75,16 @@ Tabla propia (`PermisoComision`), como reportes:
 | Profesional | `comision:propia`: solo las suyas, en todas las sedes, por la ficha vinculada a su usuario |
 | Recepción | Nada: marca los bonificados al cobrar, pero no ve comisiones |
 
-Dar el acceso a una profesional sigue la regla de delegación de roles: hoy **solo el master** concede el rol Profesional (`puedeOtorgar`). La administración de sede ve el formulario, pero el sistema le responde que lo haga el master.
+### Acceso a «Mis comisiones» · 2026-12-07
+
+Definido por el usuario el 2026-12-05. Dar, quitar y mandar la invitación del acceso de una profesional, desde su ficha, lo pueden:
+- el master;
+- el franquiciado y la administración de sede, solo si cubren **todas** las sedes activas de la profesional (`administraAccesoProfesional`). Así nadie le quita el acceso a una profesional que también trabaja en una sede ajena. Una sede que dejó (vínculo inactivo) no cuenta.
+
+Además:
+- **Cuentas con otros roles:** la invitación desde la ficha es solo para usuarios cuyo único rol es Profesional. Una cuenta con otros roles (por ejemplo, recepción) se invita desde Usuarios.
+- **Usuarios no cambia:** el rol Profesional sigue sin sede, así que allí lo sigue concediendo solo el master (`puedeOtorgar`). La ficha de la profesional usa las versiones sin autorizar (`crearUsuarioEn`, `otorgarRolEn`, `emitirInvitacionEn`), con su propia autorización en la misma transacción.
+- **Auditoría:** queda como siempre: `usuario.crear` / `rol.otorgar`, `profesional.vincular_usuario`, `usuario.invitar`, `rol.revocar` y `profesional.desvincular_usuario`.
 
 ## Pruebas
 
@@ -160,7 +169,8 @@ Migración `202612050020_liquidacion_comisiones`. Código:
 
 ## Etapa 2 · Pendiente
 
-- **Delegación del rol Profesional:** que el franquiciado o la administración de sede puedan dar acceso a las profesionales de sus sedes. El usuario lo definió el 2026-12-05 (ver arriba, «Quién»). Va en un cambio aparte, porque toca la delegación de roles de Usuarios.
+- **CSV** de la liquidación y del resumen, como en Reportes.
+- La delegación del rol Profesional quedó hecha el 2026-12-07 (ver «Permisos › Acceso a Mis comisiones»).
 - **CSV** del resumen y del detalle, como en Reportes.
 - Reportes (doc 30) sigue mostrando la base comisionable sin porcentaje. Se puede reemplazar por el total de esta pantalla.
 

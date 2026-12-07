@@ -116,8 +116,9 @@ export function cubreSede(actor: Asignacion, sedeId: string, franquiciadoDe: Fra
  * Delegación de roles. Nadie concede más de lo que alcanza:
  * - MASTER_FRANQUICIADOR concede cualquier rol de su organización.
  * - FRANQUICIADO concede ADMIN_SEDE y RECEPCIONISTA solo en sedes propias.
- * - PROFESIONAL tiene alcance PROPIO, sin sede todavía: solo el master lo concede hasta que
- *   exista ProfesionalSede (C03); si no, un franquiciado podría revocar profesionales de otro.
+ * - PROFESIONAL tiene alcance PROPIO, sin sede: en Usuarios solo lo concede el master. Desde la ficha
+ *   de la profesional también lo dan el franquiciado y la administración de sede que cubren todas sus
+ *   sedes (ver administraAccesoProfesional).
  * - ADMIN_SEDE y RECEPCIONISTA no conceden roles.
  * La misma regla rige para revocar.
  */
@@ -130,6 +131,18 @@ export function puedeOtorgar(actores: readonly Asignacion[], objetivo: Asignacio
     if (a.rol === "FRANQUICIADO") return (objetivo.rol === "ADMIN_SEDE" || objetivo.rol === "RECEPCIONISTA") && cubreSede(a, objetivo.sedeId!, franquiciadoDe);
     return false;
   });
+}
+
+/**
+ * L01 etapa 2 (definido con el usuario el 2026-12-05): ¿puede el actor dar o quitar a una profesional el acceso a
+ * «Mis comisiones» (el rol Profesional vinculado a su ficha) y mandarle la invitación? El master, siempre. El
+ * franquiciado y la administración de sede (comision:configurar), solo si cubren **todas** las sedes de la
+ * profesional: así nadie le quita el acceso a una profesional que también trabaja en una sede ajena.
+ */
+export function administraAccesoProfesional(actores: readonly Asignacion[], sedesProfesional: readonly string[], franquiciadoDe: FranquiciadoDeSede): boolean {
+  if (actores.some(a => a.rol === "MASTER_FRANQUICIADOR" && tienePermiso(a, "usuario:administrar") && asignacionValida(a))) return true;
+  if (!sedesProfesional.length) return false;
+  return sedesProfesional.every(sedeId => actores.some(a => (a.rol === "FRANQUICIADO" || a.rol === "ADMIN_SEDE") && tienePermiso(a, "comision:configurar") && cubreSede(a, sedeId, franquiciadoDe)));
 }
 
 /**

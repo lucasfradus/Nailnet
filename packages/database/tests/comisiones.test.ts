@@ -8,9 +8,9 @@ import { createDatabase } from "../src/client.ts";
 import { DatosInvalidos } from "../src/access.ts";
 import { crearCategoria, guardarServicio, guardarServicioSede } from "../src/catalogo.ts";
 import { actualizarConfiguracionOrganizacion } from "../src/configuracion.ts";
-import { comisionesProfesional, desvincularUsuarioProfesional, eliminarReglaComision, guardarReglaComision, obtenerReglasComision, reemplazarReglasComision, resumenComisionesSede, vincularUsuarioProfesional } from "../src/comisiones.ts";
+import { comisionesProfesional, desvincularUsuarioProfesional, eliminarReglaComision, guardarReglaComision, invitarProfesional, obtenerReglasComision, reemplazarReglasComision, resumenComisionesSede, vincularUsuarioProfesional } from "../src/comisiones.ts";
 import { guardarMediosPago, listarMediosPago } from "../src/medios-pago.ts";
-import { crearProfesional, guardarHabilidades, guardarHorarioProfesional, guardarHorarioSede, semanaDesdeTextos } from "../src/profesionales.ts";
+import { crearProfesional, guardarHabilidades, guardarHorarioProfesional, guardarHorarioSede, semanaDesdeTextos, vincularSede } from "../src/profesionales.ts";
 import { marcarAtendida, tomarTurno } from "../src/reservas.ts";
 import { anularVenta, cambiarPrecioVenta, obtenerVenta, registrarCobro, registrarVenta } from "../src/ventas.ts";
 import { crearFixture } from "../prisma/fixture.ts";
@@ -146,8 +146,20 @@ test("comisiones de las profesionales (L01, doc 33)", async (t) => {
     await t.test("la profesional con usuario ve solo las suyas", async () => {
       const P = a.profesional.id;
       await assert.rejects(comisionesProfesional(db, P, O, periodo), AccesoDenegado, "sin ficha vinculada");
-      await assert.rejects(vincularUsuarioProfesional(db, ADM, O, ana, a.profesional.email), /Solo el master/);
-      await vincularUsuarioProfesional(db, M, O, ana, a.profesional.email);
+      // El acceso lo da el master o quien administra todas las sedes de la profesional (decisión del 2026-12-05).
+      await vincularSede(db, M, O, ana, a.norte.id, true);
+      await assert.rejects(vincularUsuarioProfesional(db, ADM, O, ana, a.profesional.email), /todas las sedes/, "Ana también trabaja en Norte");
+      assert.equal((await obtenerReglasComision(db, ADM, O, ana)).acceso, false);
+      assert.equal((await obtenerReglasComision(db, a.franquiciado.id, O, ana)).acceso, true, "el franquiciado de Centro y Norte");
+      await assert.rejects(vincularUsuarioProfesional(db, R, O, ana, a.profesional.email), AccesoDenegado);
+      await vincularSede(db, M, O, ana, a.norte.id, false);
+      assert.equal((await obtenerReglasComision(db, ADM, O, ana)).acceso, true, "una sede que dejó no cuenta");
+      await vincularUsuarioProfesional(db, ADM, O, ana, a.profesional.email);
+      // Sin contraseña: la invitación (sin envío de emails vuelve el enlace una sola vez).
+      const inv = await invitarProfesional(db, ADM, O, ana);
+      assert.equal(inv.email, a.profesional.email);
+      assert.ok(inv.token);
+      assert.ok(await db.auditLog.findFirst({ where: { organizacionId: O, actorId: ADM, accion: "usuario.invitar", entidadId: P } }));
       const propia = await comisionesProfesional(db, P, O, periodo);
       assert.equal(propia.profesional.nombre, "Ana Pérez");
       assert.equal(propia.propia, true);
@@ -159,8 +171,17 @@ test("comisiones de las profesionales (L01, doc 33)", async (t) => {
       const { usuarioId } = await vincularUsuarioProfesional(db, M, O, bea, `bea-${O}@example.invalid`);
       assert.equal((await db.asignacionRol.findFirst({ where: { organizacionId: O, usuarioId } }))?.rol, "PROFESIONAL");
       assert.equal((await obtenerReglasComision(db, M, O, bea)).usuario?.activado, false);
-      await desvincularUsuarioProfesional(db, M, O, ana);
+      await desvincularUsuarioProfesional(db, ADM, O, ana);
       await assert.rejects(comisionesProfesional(db, P, O, periodo), AccesoDenegado);
+      assert.equal(await db.asignacionRol.count({ where: { organizacionId: O, usuarioId: P, rol: "PROFESIONAL" } }), 0, "quitar el acceso revoca el rol");
+      await assert.rejects(invitarProfesional(db, ADM, O, ana), /todavía no tiene acceso/);
+      // Un usuario con otros roles (recepción) recibe el rol Profesional, pero se invita desde Usuarios y, al
+      // quitarle el acceso, conserva sus otros roles.
+      await vincularUsuarioProfesional(db, ADM, O, ana, a.recepcion.email);
+      await assert.rejects(invitarProfesional(db, ADM, O, ana), /otros roles/);
+      await desvincularUsuarioProfesional(db, ADM, O, ana);
+      const rolesRecepcion = await db.asignacionRol.findMany({ where: { organizacionId: O, usuarioId: a.recepcion.id }, select: { rol: true } });
+      assert.ok(rolesRecepcion.length > 0 && rolesRecepcion.every(x => x.rol === "RECEPCIONISTA"));
     });
 
     await t.test("eliminar una regla", async () => {

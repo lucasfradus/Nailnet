@@ -2,7 +2,11 @@
 import { revalidatePath } from "next/cache";
 import { AccesoDenegado } from "@nailnet/domain";
 import { DatosInvalidos } from "@nailnet/database/access";
-import { desvincularUsuarioProfesional, eliminarReglaComision, guardarReglaComision, vincularUsuarioProfesional } from "@nailnet/database/comisiones";
+import { desvincularUsuarioProfesional, eliminarReglaComision, guardarReglaComision, invitarProfesional, vincularUsuarioProfesional } from "@nailnet/database/comisiones";
+import { llaveroEntorno } from "@nailnet/database/configuracion";
+import { CifradoNoConfigurado, type Llavero } from "@nailnet/domain/secretos";
+import { recuperacionPorEmail } from "@/lib/emails";
+import { urlBackoffice } from "@/lib/red";
 import { anularLiquidacion, cerrarLiquidacion, pagarLiquidacion } from "@nailnet/database/liquidaciones";
 import { redirect } from "next/navigation";
 import { db } from "@/lib/db";
@@ -61,6 +65,24 @@ export async function accionPagarLiquidacion(_: Estado, form: FormData): Promise
 
 export async function accionAnularLiquidacion(_: Estado, form: FormData): Promise<Estado> {
   return ejecutar((actor, org) => anularLiquidacion(db(), actor, org, texto(form, "liquidacionId"), texto(form, "motivo")), "Liquidación anulada: sus servicios se pueden volver a liquidar", texto(form, "profesionalId"));
+}
+
+/**
+ * Invitación de la profesional para que elija su contraseña. Igual que en Usuarios: con envío de emails el enlace
+ * va solo a su email; sin envío (apagado, o desarrollo sin llavero) se muestra una vez a quien lo generó.
+ */
+export async function accionInvitarProfesional(_: Estado, form: FormData): Promise<Estado> {
+  const profesionalId = texto(form, "profesionalId");
+  let mensaje = "";
+  const r = await ejecutar(async (actor, org) => {
+    const enlace = (token: string) => `${urlBackoffice()}/restablecer#${token}`;
+    let llavero: Llavero | null = null;
+    if (recuperacionPorEmail()) try { llavero = llaveroEntorno(); } catch (e) { if (!(e instanceof CifradoNoConfigurado) || process.env.NODE_ENV === "production") throw e; }
+    const inv = await invitarProfesional(db(), actor, org, profesionalId, llavero ? { enlace, llavero } : undefined);
+    const vence = inv.expiraEn.toLocaleString("es-AR", { timeZone: "America/Argentina/Buenos_Aires" });
+    mensaje = inv.token ? `Enlace de activación (vence ${vence}): ${enlace(inv.token)}` : `Le enviamos a ${inv.email} el enlace para elegir su contraseña (vence ${vence}). Si generás otro, el anterior deja de valer.`;
+  }, "", profesionalId);
+  return r?.error ? r : { ok: mensaje };
 }
 
 export async function accionDesvincularUsuario(_: Estado, form: FormData): Promise<Estado> {

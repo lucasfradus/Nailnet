@@ -122,6 +122,18 @@ export async function crearUsuario(db: Database, actorId: string, organizacionId
   return db.$transaction(async tx => {
     const { actor, franquiciadoDe } = await contexto(tx, actorId, organizacionId);
     if (!puedeOtorgar(actor, asignacion, franquiciadoDe)) throw new AccesoDenegado();
+    return crearUsuarioEn(tx, actorId, organizacionId, { email, nombre, asignacion });
+  });
+}
+
+/**
+ * El alta de `crearUsuario` sin autorizar, en la transacción de quien llama, que ya decidió que el actor puede
+ * conceder ese rol (el acceso de una profesional desde su ficha, doc 33). Email y nombre ya validados.
+ */
+export async function crearUsuarioEn(tx: Tx, actorId: string, organizacionId: string, datos: { email: string; nombre: string; asignacion: Asignacion }) {
+  const { email, nombre } = datos;
+  const asignacion = limpiar(datos.asignacion);
+  {
     let usuario = await tx.usuario.findUnique({ where: { email }, select: { id: true } });
     const nuevo = !usuario;
     if (usuario && await tx.membresiaOrganizacion.count({ where: { organizacionId, usuarioId: usuario.id } })) throw new DatosInvalidos("Ese email ya pertenece a la organización; agregale un rol desde su ficha");
@@ -130,7 +142,7 @@ export async function crearUsuario(db: Database, actorId: string, organizacionId
     await tx.asignacionRol.create({ data: { organizacionId, usuarioId: usuario.id, ...asignacion } });
     await auditar(tx, organizacionId, actorId, "usuario.crear", "Usuario", usuario.id, { nuevo, ...asignacion });
     return { usuarioId: usuario.id, nuevo };
-  });
+  }
 }
 
 export async function otorgarRol(db: Database, actorId: string, organizacionId: string, usuarioId: string, datos: NuevaAsignacion) {
@@ -139,13 +151,19 @@ export async function otorgarRol(db: Database, actorId: string, organizacionId: 
   await db.$transaction(async tx => {
     const { actor, franquiciadoDe } = await contexto(tx, actorId, organizacionId);
     if (!puedeOtorgar(actor, asignacion, franquiciadoDe)) throw new AccesoDenegado();
-    const membresia = await tx.membresiaOrganizacion.findUnique({ where: { organizacionId_usuarioId: { organizacionId, usuarioId } }, select: { activo: true } });
-    if (!membresia) throw new AccesoDenegado();
-    const repetida = await tx.asignacionRol.count({ where: { organizacionId, usuarioId, ...asignacion } });
-    if (repetida) throw new DatosInvalidos("El usuario ya tiene ese rol");
-    const creada = await tx.asignacionRol.create({ data: { organizacionId, usuarioId, ...asignacion }, select: { id: true } });
-    await auditar(tx, organizacionId, actorId, "rol.otorgar", "AsignacionRol", creada.id, { usuarioId, ...asignacion });
+    await otorgarRolEn(tx, actorId, organizacionId, usuarioId, asignacion);
   });
+}
+
+/** Lo que escribe `otorgarRol`, sin autorizar: en la transacción de quien ya autorizó (doc 33). */
+export async function otorgarRolEn(tx: Tx, actorId: string, organizacionId: string, usuarioId: string, datos: Asignacion) {
+  const asignacion = limpiar(datos);
+  const membresia = await tx.membresiaOrganizacion.findUnique({ where: { organizacionId_usuarioId: { organizacionId, usuarioId } }, select: { activo: true } });
+  if (!membresia) throw new AccesoDenegado();
+  const repetida = await tx.asignacionRol.count({ where: { organizacionId, usuarioId, ...asignacion } });
+  if (repetida) throw new DatosInvalidos("El usuario ya tiene ese rol");
+  const creada = await tx.asignacionRol.create({ data: { organizacionId, usuarioId, ...asignacion }, select: { id: true } });
+  await auditar(tx, organizacionId, actorId, "rol.otorgar", "AsignacionRol", creada.id, { usuarioId, ...asignacion });
 }
 
 export async function revocarRol(db: Database, actorId: string, organizacionId: string, asignacionId: string) {
@@ -189,13 +207,23 @@ export async function emitirInvitacion(db: Database, actorId: string, organizaci
     const { actor, franquiciadoDe } = await contexto(tx, actorId, organizacionId);
     const membresia = await tx.membresiaOrganizacion.findUnique({ where: { organizacionId_usuarioId: { organizacionId, usuarioId } }, include: { asignaciones: true, usuario: { select: { email: true, activo: true, passwordHash: true } } } });
     if (!membresia || usuarioId === actorId || !administraUsuario(actor, membresia.asignaciones, franquiciadoDe)) throw new AccesoDenegado();
-    if (!membresia.activo || !membresia.usuario.activo) throw new DatosInvalidos("El usuario está inactivo");
-    if (membresia.usuario.passwordHash) throw new DatosInvalidos("El usuario ya tiene contraseña; puede recuperarla desde el ingreso");
-    const { id, token, expiraEn } = await emitirTokenAcceso(tx, usuarioId, POLITICA_ACCESO.invitacionMs);
-    if (envio) await encolarEmailInvitacion(tx, { organizacionId, usuarioId, tokenId: id, enlace: envio.enlace(token), llavero: envio.llavero });
-    await auditar(tx, organizacionId, actorId, "usuario.invitar", "Usuario", usuarioId, { porEmail: !!envio });
-    return { email: membresia.usuario.email, expiraEn, token: envio ? null : token };
+    return emitirInvitacionEn(tx, actorId, organizacionId, usuarioId, envio);
   });
+}
+
+/**
+ * Lo que hace `emitirInvitacion` después de autorizar, en la transacción de quien ya autorizó (la invitación de
+ * una profesional desde su ficha, doc 33). Mismas reglas: activo y sin contraseña.
+ */
+export async function emitirInvitacionEn(tx: Tx, actorId: string, organizacionId: string, usuarioId: string, envio?: { enlace: (token: string) => string; llavero: Llavero }) {
+  const membresia = await tx.membresiaOrganizacion.findUnique({ where: { organizacionId_usuarioId: { organizacionId, usuarioId } }, include: { usuario: { select: { email: true, activo: true, passwordHash: true } } } });
+  if (!membresia || usuarioId === actorId) throw new AccesoDenegado();
+  if (!membresia.activo || !membresia.usuario.activo) throw new DatosInvalidos("El usuario está inactivo");
+  if (membresia.usuario.passwordHash) throw new DatosInvalidos("El usuario ya tiene contraseña; puede recuperarla desde el ingreso");
+  const { id, token, expiraEn } = await emitirTokenAcceso(tx, usuarioId, POLITICA_ACCESO.invitacionMs);
+  if (envio) await encolarEmailInvitacion(tx, { organizacionId, usuarioId, tokenId: id, enlace: envio.enlace(token), llavero: envio.llavero });
+  await auditar(tx, organizacionId, actorId, "usuario.invitar", "Usuario", usuarioId, { porEmail: !!envio });
+  return { email: membresia.usuario.email, expiraEn, token: envio ? null : token };
 }
 
 /**

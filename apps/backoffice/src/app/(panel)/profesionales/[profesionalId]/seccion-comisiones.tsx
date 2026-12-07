@@ -2,7 +2,7 @@ import Link from "next/link";
 import { PORCENTAJE_POR_DEFECTO, porcentajeEditable, textoPorcentaje } from "@nailnet/domain/comisiones";
 import type { obtenerReglasComision } from "@nailnet/database/comisiones";
 import { Formulario } from "@/components/formulario";
-import { accionDesvincularUsuario, accionEliminarRegla, accionGuardarRegla, accionVincularUsuario } from "../../comisiones/acciones";
+import { accionDesvincularUsuario, accionEliminarRegla, accionGuardarRegla, accionInvitarProfesional, accionVincularUsuario } from "../../comisiones/acciones";
 
 type Reglas = Awaited<ReturnType<typeof obtenerReglasComision>>;
 
@@ -64,19 +64,24 @@ function AccesoComisiones({ r }: { r: Reglas }) {
       {r.usuario ? <div className="tabla"><article className="fila fila-cabecera">
         <div>
           <h2>{r.usuario.email}</h2>
-          <p className="ayuda">{r.usuario.activado ? "Ya entra con su usuario y ve solo sus comisiones." : "Todavía no eligió su contraseña: generale la invitación desde su usuario y mandásela."}</p>
+          <p className="ayuda">{r.usuario.activado ? "Ya entra con su usuario y ve solo sus comisiones." : "Todavía no eligió su contraseña: mandale la invitación."}</p>
         </div>
-        <div className="en-linea">
-          <Link className="boton secundario" href={`/usuarios/${r.usuario.id}`}>{r.usuario.activado ? "Ver usuario" : "Generar invitación"}</Link>
-          <Formulario accion={accionDesvincularUsuario} boton="Quitar acceso" className="en-linea" secundario confirmar="¿Quitar el acceso? El usuario queda, pero deja de ver estas comisiones.">
+        {r.acceso && <div className="en-linea">
+          {r.usuario.activado
+            ? <Link className="boton secundario" href={`/usuarios/${r.usuario.id}`}>Ver usuario</Link>
+            : <Formulario accion={accionInvitarProfesional} boton="Mandar invitación" className="en-linea sin-margen" secundario>
+              <input type="hidden" name="profesionalId" value={p} />
+            </Formulario>}
+          <Formulario accion={accionDesvincularUsuario} boton="Quitar acceso" className="en-linea" secundario confirmar="¿Quitar el acceso? Deja de ver sus comisiones. El usuario queda (sin el rol Profesional).">
             <input type="hidden" name="profesionalId" value={p} />
           </Formulario>
-        </div>
-      </article></div> : <Formulario accion={accionVincularUsuario} boton="Dar acceso" className="en-linea">
+        </div>}
+      </article></div> : r.acceso && <Formulario accion={accionVincularUsuario} boton="Dar acceso" className="en-linea">
         <input type="hidden" name="profesionalId" value={p} />
         <input name="email" type="email" required placeholder="Email de la profesional" aria-label="Email de la profesional" autoComplete="off" />
       </Formulario>}
-      {!r.usuario && <p className="ayuda">Con su email se le crea un usuario con el rol Profesional, que solo ve sus comisiones. Después le generás la invitación para que elija la contraseña.</p>}
+      {!r.usuario && r.acceso && <p className="ayuda">Con su email se le crea un usuario con el rol Profesional, que solo ve sus comisiones. Después le mandás la invitación para que elija la contraseña.</p>}
+      {!r.acceso && <p className="ayuda">El acceso lo da el master o quien administra todas las sedes en las que trabaja la profesional.</p>}
     </>}
   </>;
 }

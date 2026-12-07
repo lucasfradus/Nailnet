@@ -5,15 +5,16 @@
 // Autorización en el repositorio, como el resto: la administración (`comision:leer`/`comision:configurar`)
 // ve a las profesionales de las sedes de su alcance y solo las ventas de esas sedes; la profesional
 // (`comision:propia`) ve las suyas en todas las sedes, por la ficha vinculada a su usuario.
-import { AccesoDenegado, cubreSede, puedeOtorgar, tienePermiso, type PermisoComision } from "@nailnet/domain";
+import { AccesoDenegado, administraAccesoProfesional, cubreSede, tienePermiso, type PermisoComision } from "@nailnet/domain";
+import type { Llavero } from "@nailnet/domain/secretos";
 import { MAX_REGLAS_PROFESIONAL, aPorcentajeComision, comisionServicio, desdePorcentajeDecimal, estadoComision, porcentajeAplicable, porcentajeDecimal, resumirComisiones, validarPeriodo, type ReglaComision, type ServicioRealizado } from "@nailnet/domain/comisiones";
 import { aAjuste, precioDelMedio } from "@nailnet/domain/medios-pago";
 import type { Database } from "./client.ts";
 import { Prisma } from "../generated/client/client.ts";
-import { DatosInvalidos, asignacionesActor, auditar, exigirIds, mapaSedes, sedesConPermiso } from "./access.ts";
+import { DatosInvalidos, asignacionesActor, auditar, bloquearOrganizacion, exigirIds, mapaSedes, sedesConPermiso } from "./access.ts";
 import { centavos } from "./caja.ts";
 import { redondeoSede } from "./medios-pago.ts";
-import { crearUsuario, otorgarRol, validarEmail } from "./usuarios.ts";
+import { crearUsuarioEn, emitirInvitacionEn, otorgarRolEn, validarEmail } from "./usuarios.ts";
 
 type Cliente = Database | Prisma.TransactionClient;
 type Tx = Prisma.TransactionClient;
@@ -87,6 +88,8 @@ export async function obtenerReglasComision(db: Database, actorId: string, organ
     serviciosHabilitados: habilitados.map(h => h.servicioId),
     // El usuario con que la profesional entra a ver sus comisiones (solo para la administración).
     usuario: usuario ? { id: usuario.id, email: usuario.email, activado: !!usuario.passwordHash } : null,
+    // ¿Puede dar o quitar ese acceso y mandar la invitación? (master, o quien administra todas sus sedes)
+    acceso: a.configurable && !a.propia && await puedeAccesoProfesional(db, actorId, organizacionId, a.profesional.id),
   };
 }
 
@@ -301,41 +304,98 @@ export async function resumenComisionesSede(db: Database, actorId: string, organ
  * Dar el rol Profesional sigue la regla de delegación de roles (hoy, solo el master). La invitación para
  * que elija su contraseña se genera después desde su ficha de usuario.
  */
+const ROL_PROFESIONAL = { rol: "PROFESIONAL" as const, alcance: "PROPIO" as const, franquiciadoId: null, sedeId: null };
+const SIN_ACCESO_PROFESIONAL = "Solo quien administra todas las sedes de la profesional (o el master) puede dar o quitar su acceso";
+
+/**
+ * Quien da o quita el acceso de una profesional (decisión del usuario del 2026-12-05): el master, o el franquiciado
+ * y la administración de sede que cubren todas sus sedes. Bloquea la organización, como los cambios de roles.
+ */
+async function exigirAccesoProfesional(tx: Tx, actorId: string, organizacionId: string, profesionalId: string) {
+  await bloquearOrganizacion(tx, organizacionId);
+  const a = await alcanceProfesional(tx, actorId, organizacionId, profesionalId, "comision:configurar");
+  if (!a.configurable) throw new AccesoDenegado();
+  const [actor, franquiciadoDe, sedes] = await Promise.all([
+    asignacionesActor(tx, actorId, organizacionId), mapaSedes(tx, organizacionId),
+    tx.profesionalSede.findMany({ where: { organizacionId, profesionalId, activo: true }, select: { sedeId: true } }),
+  ]);
+  if (!administraAccesoProfesional(actor, sedes.map(s => s.sedeId), franquiciadoDe)) throw new DatosInvalidos(SIN_ACCESO_PROFESIONAL);
+  return a;
+}
+
+/** ¿El actor administra el acceso de la profesional? (para mostrar u ocultar los controles) */
+async function puedeAccesoProfesional(db: Cliente, actorId: string, organizacionId: string, profesionalId: string) {
+  const [actor, franquiciadoDe, sedes] = await Promise.all([
+    asignacionesActor(db, actorId, organizacionId), mapaSedes(db, organizacionId),
+    db.profesionalSede.findMany({ where: { organizacionId, profesionalId, activo: true }, select: { sedeId: true } }),
+  ]);
+  return administraAccesoProfesional(actor, sedes.map(s => s.sedeId), franquiciadoDe);
+}
+
+/**
+ * Vincula la ficha de la profesional con un usuario para que vea sus comisiones. Si el email no está en la
+ * organización, se crea el usuario con el rol Profesional; si está, se le agrega ese rol si no lo tiene. Todo en
+ * una transacción. La invitación para que elija su contraseña se manda después (`invitarProfesional`).
+ */
 export async function vincularUsuarioProfesional(db: Database, actorId: string, organizacionId: string, profesionalId: string, email: string) {
   const correo = validarEmail(email);
-  const a = await alcanceProfesional(db, actorId, organizacionId, profesionalId, "comision:configurar");
-  if (!a.configurable) throw new AccesoDenegado();
-  const asignacion = { rol: "PROFESIONAL" as const, alcance: "PROPIO" as const, franquiciadoId: null, sedeId: null };
-  const actor = await asignacionesActor(db, actorId, organizacionId);
-  if (!puedeOtorgar(actor, asignacion, await mapaSedes(db, organizacionId))) throw new DatosInvalidos("Solo el master puede dar acceso a las profesionales");
-  const existente = await db.usuario.findUnique({ where: { email: correo }, select: { id: true, membresias: { where: { organizacionId }, select: { asignaciones: { select: { rol: true } } } } } });
-  let usuarioId: string;
-  if (existente?.membresias.length) {
-    usuarioId = existente.id;
-    const otra = await db.profesional.findFirst({ where: { organizacionId, usuarioId, id: { not: profesionalId } }, select: { nombre: true, apellido: true } });
-    if (otra) throw new DatosInvalidos(`Ese usuario ya está vinculado a ${nombreCompleto(otra)}`);
-    if (!existente.membresias[0]!.asignaciones.some(x => x.rol === "PROFESIONAL")) await otorgarRol(db, actorId, organizacionId, usuarioId, asignacion);
-  } else {
-    usuarioId = (await crearUsuario(db, actorId, organizacionId, { email: correo, nombre: nombreCompleto(a.profesional), asignacion })).usuarioId;
-  }
+  exigirIds(profesionalId);
   try {
-    await db.$transaction(async tx => {
+    return await db.$transaction(async tx => {
+      const a = await exigirAccesoProfesional(tx, actorId, organizacionId, profesionalId);
+      const existente = await tx.usuario.findUnique({ where: { email: correo }, select: { id: true, membresias: { where: { organizacionId }, select: { asignaciones: { select: { rol: true } } } } } });
+      let usuarioId: string;
+      if (existente?.membresias.length) {
+        usuarioId = existente.id;
+        const otra = await tx.profesional.findFirst({ where: { organizacionId, usuarioId, id: { not: profesionalId } }, select: { nombre: true, apellido: true } });
+        if (otra) throw new DatosInvalidos(`Ese usuario ya está vinculado a ${nombreCompleto(otra)}`);
+        if (!existente.membresias[0]!.asignaciones.some(x => x.rol === "PROFESIONAL")) await otorgarRolEn(tx, actorId, organizacionId, usuarioId, ROL_PROFESIONAL);
+      } else {
+        usuarioId = (await crearUsuarioEn(tx, actorId, organizacionId, { email: correo, nombre: nombreCompleto(a.profesional), asignacion: ROL_PROFESIONAL })).usuarioId;
+      }
       await tx.profesional.update({ where: { id: profesionalId }, data: { usuarioId } });
       await auditar(tx, organizacionId, actorId, "profesional.vincular_usuario", "Profesional", profesionalId, { usuarioId });
+      return { usuarioId };
     });
   } catch (e) {
     if (esUnico(e)) throw new DatosInvalidos("Ese usuario ya está vinculado a otra profesional");
     throw e;
   }
-  return { usuarioId };
 }
 
-/** Quita el vínculo. El usuario y su rol quedan: se desactivan desde Usuarios si hace falta. */
+/**
+ * Manda la invitación (enlace para elegir la contraseña) al usuario vinculado a la profesional. Solo si ese usuario
+ * no tiene otros roles en la organización: una cuenta con más permisos se invita desde Usuarios. Con `envio` el
+ * enlace va solo a su email; sin él (envío apagado, desarrollo) vuelve el token para mostrarlo una vez.
+ */
+export async function invitarProfesional(db: Database, actorId: string, organizacionId: string, profesionalId: string, envio?: { enlace: (token: string) => string; llavero: Llavero }) {
+  exigirIds(profesionalId);
+  return db.$transaction(async tx => {
+    const a = await exigirAccesoProfesional(tx, actorId, organizacionId, profesionalId);
+    if (!a.profesional.usuarioId) throw new DatosInvalidos("La profesional todavía no tiene acceso: dáselo con su email");
+    const roles = await tx.asignacionRol.findMany({ where: { organizacionId, usuarioId: a.profesional.usuarioId }, select: { rol: true } });
+    if (roles.some(r => r.rol !== "PROFESIONAL")) throw new DatosInvalidos("Ese usuario tiene otros roles: la invitación se genera desde Usuarios");
+    return emitirInvitacionEn(tx, actorId, organizacionId, a.profesional.usuarioId, envio);
+  });
+}
+
+/**
+ * Quita el acceso: desvincula la ficha y le revoca el rol Profesional al usuario (si tiene otros roles, los
+ * conserva). El usuario no se borra.
+ */
 export async function desvincularUsuarioProfesional(db: Database, actorId: string, organizacionId: string, profesionalId: string) {
+  exigirIds(profesionalId);
   await db.$transaction(async tx => {
-    const a = await alcanceProfesional(tx, actorId, organizacionId, profesionalId, "comision:configurar");
-    if (!a.configurable) throw new AccesoDenegado();
+    const a = await exigirAccesoProfesional(tx, actorId, organizacionId, profesionalId);
+    const usuarioId = a.profesional.usuarioId;
     await tx.profesional.update({ where: { id: profesionalId }, data: { usuarioId: null } });
-    await auditar(tx, organizacionId, actorId, "profesional.desvincular_usuario", "Profesional", profesionalId, { usuarioId: a.profesional.usuarioId });
+    if (usuarioId) {
+      const roles = await tx.asignacionRol.findMany({ where: { organizacionId, usuarioId, rol: "PROFESIONAL" }, select: { id: true } });
+      for (const r of roles) {
+        await tx.asignacionRol.delete({ where: { id: r.id } });
+        await auditar(tx, organizacionId, actorId, "rol.revocar", "AsignacionRol", r.id, { usuarioId, rol: "PROFESIONAL", sedeId: null, franquiciadoId: null });
+      }
+    }
+    await auditar(tx, organizacionId, actorId, "profesional.desvincular_usuario", "Profesional", profesionalId, { usuarioId });
   });
 }

@@ -1,0 +1,1268 @@
+# Manual de uso del sistema — Sicurella
+
+**Para:** la encargada del local y el equipo de recepción
+
+**Versión:** borrador 0.9 — 9 de diciembre de 2026. Completo: capítulos 1 a 16, referencia por pantalla y glosario.
+
+---
+
+## Cómo usar este manual
+
+Este manual está organizado por **tareas del día**: cada capítulo responde una pregunta concreta ("llega una clienta sin turno, ¿qué hago?"). Si buscás qué hace un botón o una pantalla puntual, andá a la **Parte 4 — Referencia por pantalla**.
+
+Convenciones:
+
+- **Negrita**: nombres de botones, pestañas y secciones del menú, tal como aparecen en pantalla.
+- **Consejo:** atajos y buenas prácticas.
+- ⚠️ **Atención:** cosas que no se pueden deshacer o que afectan la caja.
+
+---
+
+# Parte 1 — Primeros pasos
+
+## 1. Entrar al sistema
+
+El sistema se usa desde el navegador (Chrome, Edge, Safari), en la compu de recepción, una tablet o el celular. No hay nada que instalar: alcanza con la dirección que te pasa la encargada. Guardala en favoritos.
+
+### Tu primer ingreso
+
+Cada persona tiene su propio usuario: no compartas el tuyo. Todo lo que hacés en el sistema (un cobro, una cancelación, un cierre de caja) queda registrado con tu nombre.
+
+1. El franquiciado o la central te crean el usuario con tu email (ver capítulo 15).
+2. Te llega un email con un enlace para **elegir tu contraseña**. El enlace dura 72 horas; si se te venció, pedile a la encargada que te mande otro.
+3. Abrí el enlace, escribí la contraseña dos veces y tocá **Guardar contraseña**. Tiene que tener al menos 12 caracteres: una frase fácil de recordar funciona bien ("la clienta de las diez llega tarde").
+4. Tocá **Ir al ingreso** y entrá con tu email y la contraseña nueva.
+
+### Ingresar
+
+1. En la pantalla **Ingresar**, escribí tu **Email** y tu **Contraseña**.
+2. Tocá **Ingresar**. Entrás a **Inicio**.
+
+![La pantalla de ingreso](img/01-ingresar.png)
+
+Si aparece **Email o contraseña incorrectos**, revisá que el email esté bien escrito y probá de nuevo. Después de 5 intentos fallidos el sistema dice **Demasiados intentos. Esperá unos minutos y volvé a probar.**: esperá un cuarto de hora o usá **Olvidé mi contraseña**.
+
+### Cuánto dura la sesión
+
+- Si no usás el sistema durante **2 horas**, se cierra la sesión y te pide ingresar de nuevo.
+- Aunque lo uses todo el tiempo, la sesión dura como mucho **12 horas**. En un día largo, puede pedirte ingresar otra vez a la tarde.
+
+Lo que estabas cargando y no guardaste se pierde al volver a ingresar, así que si el sistema estuvo quieto un buen rato, refrescá la pantalla antes de empezar a cargar algo largo.
+
+⚠️ **Atención:** En una compu que usa más de una persona, al terminar tu turno tocá **Salir** (abajo a la izquierda, al lado de tu nombre). Si no, la que viene después trabaja con tu usuario y todo queda a tu nombre.
+
+### Si te olvidaste la contraseña
+
+1. En la pantalla de ingreso, tocá **Olvidé mi contraseña**.
+2. Escribí tu email y tocá **Enviar enlace**.
+3. Te llega un email con un enlace que dura **30 minutos**. Abrilo, elegí la contraseña nueva y tocá **Guardar contraseña**.
+
+![Recuperar acceso: el enlace llega a tu email](img/02-recuperar.png)
+
+El sistema siempre muestra el mismo mensaje ("Si el email corresponde a un usuario habilitado, vas a recibir un enlace…"), esté bien o mal el email: así nadie puede averiguar qué emails tienen usuario. Si no te llega en unos minutos, revisá el correo no deseado y que el email sea el mismo con el que ingresás.
+
+Si el enlace dice **El enlace no es válido o ya venció**, pedí otro: vale una sola vez y solo el último que pediste.
+
+Al guardar la contraseña nueva **se cierran todas tus sesiones abiertas**, en cualquier dispositivo.
+
+**Consejo:** Si la pantalla dice "Por ahora la recuperación la gestiona un administrador", pedile a la encargada que gestione con el franquiciado o la central un enlace nuevo para tu usuario (ver capítulo 15).
+
+### Mi cuenta
+
+Tocando tu nombre, abajo a la izquierda, entrás a **Mi cuenta**. Desde ahí podés:
+
+- Corregir tu **nombre y apellido** (es el que aparece en los cobros y cierres de caja).
+- **Cambiar la contraseña**, poniendo primero la actual. Se cierran tus sesiones en otros dispositivos.
+- **Cambiar el email de ingreso**, confirmando con tu contraseña.
+- **Cerrar las demás sesiones**, si dejaste la cuenta abierta en otra compu o en un celular.
+
+![Mi cuenta](img/07-mi-cuenta.png)
+
+### Elegir la sede
+
+Arriba de todo, al lado del nombre de la organización, está la **Sede** con la que estás trabajando. Todo lo que ves y cargás (agenda, recepción, caja, ventas) es de esa sede.
+
+- Si trabajás en una sola sede, aparece fija y no tenés que hacer nada.
+- Si trabajás en más de una, es una lista: elegí la sede y la pantalla se actualiza sola. Queda elegida mientras no cierres el navegador; al abrirlo de nuevo, revisala.
+
+⚠️ **Atención:** Antes de dar un turno o cobrar, mirá que la sede de arriba sea la tuya. Un turno cargado en la sede equivocada le aparece a otra recepción.
+
+## 2. Recorrida por el panel
+
+### Inicio
+
+Es la primera pantalla después de ingresar. Muestra:
+
+- **Tu acceso**: con qué rol entrás y en qué sede (por ejemplo, "Recepción — Centro"). Si dice "Sin roles asignados", pedile acceso a la encargada.
+- **Accesos directos** a las secciones que podés usar, con una línea que explica cada una.
+- Solo para la encargada: el aviso de **incidencias sin revisar**, si hay (ver capítulo 10).
+
+![Inicio con el usuario de recepción](img/05-inicio-recepcion.png)
+
+### El menú
+
+A la izquierda está el menú. Cada persona ve solo las secciones que le corresponden a su rol. En el celular o la tablet, el menú se esconde detrás del botón de arriba a la izquierda y se cierra solo al elegir una sección.
+
+Lo que ve **recepción**:
+
+- **Inicio**: la pantalla de bienvenida.
+- **Recepción**: el tablero del día. Tiene dos pestañas: **Manos y pies** (quién está libre, quién atiende, la lista de espera y lo que falta cobrar) y **Tratamientos** (la grilla por profesional o por cabina). Es la pantalla que más vas a usar (ver capítulos 3 y 6).
+- **Agenda**: todos los turnos del día o de la semana, una fila por profesional, y el botón **Nuevo turno** (ver capítulos 4 y 7).
+- **Clientes**: las fichas de las clientas, con contacto, alergias y observaciones (ver capítulo 11).
+- **Ventas**: las ventas del día, cobradas y por cobrar, y la venta de productos y gift cards (ver capítulo 8).
+- **Caja**: abrir y cerrar la caja, movimientos de efectivo y cierres anteriores (ver capítulos 3 y 9).
+- **Gastos**: registrar un gasto pagado con la plata de la caja (ver capítulo 9).
+- **Stock**: cuánto hay de cada producto y el consumo interno (ver capítulo 14).
+- **Configuración**: se despliega al tocarla. Ahí están **Sedes**, **Catálogo** y **Profesionales**, para consultar horarios, servicios, precios y quién hace qué.
+
+Además, la **encargada** (administración de sede) ve:
+
+- **Reportes**: ventas, cobros, turnos y ocupación del período (ver capítulo 16).
+- **Comisiones**: lo que cobra cada profesional y las liquidaciones (ver capítulo 16).
+- **Usuarios**, dentro de **Configuración**: quién del equipo tiene acceso y con qué rol (ver capítulo 15).
+- **Incidencias**: pagos, emails y procesos que fallaron. El número al lado dice cuántas faltan revisar (ver capítulo 10).
+
+![Inicio con el usuario de la encargada: más secciones y el aviso de incidencias](img/06-inicio-encargada.png)
+
+**Consejo:** Si te falta una sección que necesitás para tu trabajo, no es un error de la pantalla: tu usuario no tiene ese permiso. Pedíselo a la encargada.
+
+### Las pantallas del día
+
+Casi todo el día se trabaja con tres pantallas:
+
+- **Recepción → Manos y pies**: llega una clienta, se la sienta con una profesional libre, termina y pasa a **Por cobrar**. Las profesionales se marcan con **Entrada** al llegar.
+- **Recepción → Tratamientos**: los turnos de masajes, cejas y depilación en una grilla, con los **Huecos de hoy** para ofrecer por teléfono.
+- **Agenda**: para dar, mover o cancelar turnos y ver cómo viene el día o la semana.
+
+Los capítulos de la Parte 2 explican cada una paso a paso, en el orden en que pasan las cosas durante el día.
+
+---
+
+# Parte 2 — El día a día
+
+## 3. Abrir el día
+
+Antes de que llegue la primera clienta hay tres cosas para hacer: abrir la caja, marcar quién vino a trabajar y mirar qué turnos hay. Lleva cinco minutos y evita la mayoría de los problemas del día.
+
+### Abrir la caja
+
+1. En el menú, entrá a **Caja**. Si está todo en orden, arriba dice **Caja cerrada**.
+2. En **Abrir caja**, escribí en **Efectivo inicial** cuánta plata hay en la caja para dar cambio. Contala: es el punto de partida del cierre de la noche.
+3. Tocá **Abrir caja**. Arriba pasa a decir **Caja abierta**, con tu nombre y la hora.
+
+![La caja cerrada, lista para abrir con el efectivo inicial](img/40-abrir-caja.png)
+
+⚠️ **Atención:** Mientras la caja esté cerrada **no se puede cobrar en efectivo**. Con tarjeta, transferencia o Mercado Pago sí, pero conviene abrirla igual a primera hora para no frenar el primer cobro.
+
+**Si dice "Caja abierta" con la fecha de ayer**, alguien no la cerró a la noche. Primero cerrala contando el efectivo que hay (ver capítulo 9) y después abrí la de hoy. Si no, la plata de los dos días queda mezclada en el mismo cierre.
+
+Hay una sola caja por sede. Si otra persona ya la abrió, vas a ver **Caja abierta** con su nombre: no hace falta hacer nada más.
+
+### Marcar quién vino a trabajar
+
+En **Recepción**, pestaña **Manos y pies**, abajo de todo está **No llegaron**, con las profesionales que tienen horario hoy. A medida que cada una llega, tocá **Entrada** al lado de su nombre: recién ahí aparece en **Libres** y se le pueden sentar clientas.
+
+![El tablero al empezar el día: todas en «No llegaron»](img/03-tablero-inicio-dia.png)
+
+**Consejo:** Si una profesional avisa que no viene, no la marques, y revisá sus turnos del día en la **Agenda**: siguen a su nombre. Pasalos a otra profesional con **Cambiar de profesional** (en **Turnos por llegar**) o reprogramalos avisándole a la clienta (ver capítulo 7).
+
+### Mirar los turnos del día
+
+- **Agenda**: una fila por profesional con todos los turnos del día. Sirve para ver de un vistazo dónde hay huecos y quién está más cargada (ver capítulo 4).
+- **Recepción → Manos y pies**: en **Turnos por llegar** están los de las próximas dos horas.
+- **Recepción → Tratamientos**: la grilla por profesional o por cabina, y a la derecha los **Huecos de hoy** para ofrecer por teléfono.
+- **Inicio** (solo encargada): si arriba aparece "Hay incidencias sin revisar", algo falló en un pago online, un email o un proceso automático. Recepción no ve este aviso (ver capítulo 10).
+
+Si hay turnos web esperando la seña, aparecen en la **Agenda** como **Pendiente de seña** (ver capítulo 5).
+
+## 4. Dar un turno
+
+Una clienta llama o escribe por WhatsApp para reservar. El turno se carga en **Agenda → Nuevo turno**, en tres pasos: qué se hace, cuándo y para quién.
+
+**Consejo:** También llegás a **Nuevo turno** desde el botón del mismo nombre en **Recepción**, pestaña **Tratamientos**, o tocando un horario libre en la grilla de esa pestaña (ver "Turnos de tratamientos", más abajo).
+
+![La agenda del día: una fila por profesional, los turnos como bloques y la línea roja de la hora actual](img/20-agenda-dia.png)
+
+### Paso 1 — ¿Qué se hace?
+
+1. En **Elegí un servicio**, elegí el servicio que pidió la clienta.
+2. A la derecha, dejá **Cualquier profesional** o elegí una en particular si la clienta la pidió.
+3. Si quiere más de un servicio, usá **+ Agregar otro servicio a continuación** (hasta tres). Los servicios se hacen uno detrás del otro.
+
+Debajo se ve la duración total y el precio.
+
+### Paso 2 — ¿Cuándo?
+
+1. Elegí el día: hoy y los seis siguientes están a un toque; con **›** pasás a la semana siguiente, y con **Otra fecha** elegís cualquier día.
+2. El sistema muestra solo los horarios en que hay alguien libre que hace ese servicio, agrupados en mañana, tarde y noche. Si pasás el mouse por un horario, te dice con quién sería.
+3. Tocá el horario que la clienta acepta. En el **Resumen** de la derecha queda el día, la hora, la profesional y el total.
+
+![Nuevo turno con el servicio y el horario elegidos, buscando a la clienta](img/21-nuevo-turno-buscar.png)
+
+### Paso 3 — Cliente
+
+1. En el buscador escribí el nombre, el email o el teléfono de la clienta y tocá **Buscar**.
+2. Tocá su nombre en la lista.
+
+**Si es una clienta nueva**, abrí **+ Cliente nuevo** y cargá nombre, apellido y al menos un dato de contacto (email o teléfono). Tocá **Crear y elegir**: la ficha queda creada y elegida para el turno.
+
+⚠️ **Atención:** Si la clienta ya se atendió en otra sede de Sicurella, no aparece en la búsqueda. No le crees otra ficha: buscala en **Clientes** con su email o teléfono completo y vinculala a tu sede.
+
+### Confirmar
+
+Si querés, dejá una nota (por ejemplo, "trae su esmalte") y tocá **Confirmar turno**.
+
+![Todo listo para confirmar](img/22-nuevo-turno-listo.png)
+
+La agenda vuelve a abrirse con el mensaje **Turno reservado** y el turno aparece en la fila de la profesional, en estado **Confirmado**.
+
+![El turno nuevo en la lista del día, con sus acciones](img/24-turno-en-agenda.png)
+
+### Qué recibe la clienta
+
+Si la ficha tiene email, le llega un mail de confirmación con el día, la hora, el servicio, la dirección y el WhatsApp de la sede. Si solo dejó teléfono, no se envía nada: confirmale vos por WhatsApp.
+
+Si después movés o cancelás el turno, también le llega un mail avisándole (ver capítulo 7).
+
+### Si algo no sale
+
+- **"Ese horario ya no está disponible"**: alguien tomó ese horario mientras cargabas (otra recepcionista o una reserva por la web). Elegí otro.
+- **No aparece ningún horario**: ese día no hay nadie libre que haga el servicio. Probá otro día u otra profesional.
+- **El turno quedó "Pendiente de seña"**: tu sede está configurada para pedir seña también en los turnos de recepción. Por ahora el sistema no genera un link de pago para mandarle a la clienta, así que ese turno se libera solo cuando vence la espera (15 minutos). Avisale a la encargada para que revise esa configuración.
+
+### Turnos de tratamientos (masajes, cejas, depilación)
+
+Los tratamientos se reservan casi siempre con anticipación, así que la pestaña **Tratamientos** de **Recepción** muestra la agenda del día como una grilla: una columna por profesional, los turnos como bloques del largo de su duración y las horas de arriba hacia abajo.
+
+![La grilla de Tratamientos: turnos por profesional y huecos del día](img/30-tratamientos-grilla.png)
+
+- **Para reservar**, tocá un horario libre en la columna de la profesional: se abre **Nuevo turno** con la profesional y la hora ya puestas. La cabina la elegís vos entre las libres.
+- **Huecos del día**, a la derecha, lista los espacios libres de una hora o más, para ofrecerlos cuando llaman.
+- **Por profesional / Por cabina** cambia las columnas. En la vista por cabina se ve qué sala está ocupada a cada hora.
+- Con **Anterior**, **Siguiente** o la fecha, mirás otros días.
+
+## 5. Turnos que llegan por la web
+
+Las clientas también reservan solas desde la web de Sicurella: eligen sede, servicio, profesional (o "cualquiera"), día y horario, y dejan sus datos. No tenés que cargar nada: el turno aparece solo en la **Agenda** y en **Recepción**, igual que uno que diste vos.
+
+### Cómo reconocerlos
+
+- En la **Agenda**, la fila del turno dice **online** después del nombre de la profesional.
+- En **Recepción → Tratamientos**, al tocar el turno el panel dice **Reservó online**.
+- En **Recepción → Manos y pies** se ven como cualquier otro turno en **Turnos por llegar**.
+
+![Agenda: turnos web confirmados y uno pendiente de seña](img/70-agenda-turnos-web.png)
+
+Si la clienta cargó alergias o pidió "un momento tranquilo" al reservar, aparece como aviso en el turno (ver capítulo 6).
+
+### La seña
+
+Los servicios que se ofrecen en la web piden una seña, que la clienta paga con Mercado Pago al reservar. Mientras tanto el turno pasa por dos estados:
+
+- **Pendiente de seña**: la clienta reservó y está pagando. El horario queda guardado para ella unos minutos (15, salvo que la franquicia lo cambie), y la fila muestra hasta qué hora: "vence 10:59". Nadie más puede tomar ese horario mientras tanto.
+- **Confirmado**: Mercado Pago aprobó el pago. La clienta recibe el email de confirmación.
+
+Si la clienta no paga a tiempo, el turno **vence solo** y el horario se libera. Los turnos vencidos desaparecen de la agenda; para verlos, marcá **Incluir cancelados y vencidos**.
+
+**Consejo:** Un turno **Pendiente de seña** no se marca ni se reprograma: solo se puede cancelar. Si la clienta llama diciendo que no pudo pagar, lo más simple es esperar a que venza (o cancelarlo) y darle el turno vos desde recepción, que no pide seña.
+
+![Tratamientos: el panel del turno dice "Reservó online"](img/71-tratamientos-turno-web.png)
+
+### Cuando la clienta llega
+
+Se atiende igual que cualquier turno (ver capítulo 6). Al cobrar, la seña aparece como **Seña ya cobrada** y se descuenta sola del total: solo cobrás la diferencia. La seña no entra en la caja, porque ya se cobró por Mercado Pago (ver capítulo 8).
+
+### Si la clienta cancela o cambia el turno
+
+- **Cancela desde la web**: puede hacerlo sola hasta 24 horas antes (ver capítulo 7). La seña no se devuelve automáticamente.
+- **Te pide cambiarlo**: usá **Reprogramar**, que conserva la seña (ver capítulo 7).
+- **Te pide cancelarlo**: cancelalo con el motivo. Si corresponde devolver la seña, avisale a la encargada: la devolución se hace desde Mercado Pago, por fuera del sistema.
+
+### Si algo no cierra con un pago
+
+A veces Mercado Pago aprueba un pago que no puede confirmar el turno: por ejemplo, la clienta pagó cuando la espera ya había vencido y otra persona tomó el horario, o pagó dos veces. Ese turno **no** se confirma, y el pago queda para que la encargada lo revise y devuelva (ver capítulo 10). Si la clienta llama diciendo "pagué y no me llegó la confirmación", buscá el turno en la **Agenda** con **Incluir cancelados y vencidos** y pasale el caso a la encargada.
+
+## 6. Llega una clienta
+
+Todo lo que pasa en el salón se maneja desde **Recepción**, el tablero del día. Responde la pregunta de siempre: **quién está libre ahora y para qué**.
+
+El tablero tiene dos pestañas, porque en el local corren dos negocios a la vez:
+
+- **Manos y pies** (manicuría y pedicuría): llegan con turno y sin turno, y lo que importa es quién está libre ahora.
+- **Tratamientos** (masajes, cejas, depilación): llegan con turno, y lo que importa es el horario.
+
+Cada pestaña muestra un resumen ("1 libre · 2 en espera") para que veas de un vistazo cómo está la otra. El tablero se actualiza solo cada 20 segundos, así que dos o tres recepcionistas pueden trabajar a la vez y todas ven lo mismo.
+
+### Antes de empezar: marcar quién llegó
+
+Solo aparecen como disponibles las profesionales que marcaste como presentes. A la mañana (y en el cambio de turno), bajá hasta **No llegaron** y tocá **Entrada** al lado de cada profesional que llegó. Cuando una se va, tocá **Salida** en su tarjeta. Cómo se ve el tablero al empezar el día está en el capítulo 3.
+
+**Consejo:** Si una profesional figura "en Norte" (u otra sede), tiene la entrada abierta allá. Primero hay que marcarle la salida en esa sede.
+
+### Clienta sin turno (Manos y pies)
+
+1. En **Llegó sin turno** escribí el nombre de la clienta (el teléfono es opcional). Mientras escribís, el sistema busca si ya tiene ficha: si aparece, elegila. Si dice "Ninguna ficha coincide: se anota sin ficha", seguí igual; la ficha se completa al cobrar.
+2. En **Servicio…** escribí parte del nombre (por ejemplo "semi") y elegí el servicio. Al lado de cada uno ves cuánto dura y cuántas profesionales libres lo hacen ahora.
+3. Si quiere dos cosas a la vez (manos y pies), agregá **+ Otro servicio**. Con dos servicios, cada uno lo hace una profesional distinta, al mismo tiempo.
+4. Si pidió a alguien en particular, elegila en **Pidió a**.
+5. Tocá **Anotar y elegir profesional**.
+
+![Cargando a una clienta que llegó sin turno](img/10-llego-sin-turno-form.png)
+
+La clienta queda anotada y elegida. Arriba aparece el aviso **Sentando a …** y se resaltan las profesionales que pueden empezar ese servicio ahora. Tocá **Sentar acá** en la que corresponda (o arrastrá la tarjeta de la clienta hasta la profesional).
+
+![Elegir profesional: se resalta quién puede atenderla ahora](img/11-clienta-seleccionada.png)
+
+- **Borde punteado**: esa profesional tiene un turno reservado al rato y la atención lo pisaría. El sistema te dice cuál ("Pisa su turno de las 17:30"); podés **Sentar igual** si sabés que llega a terminar o vas a reacomodar ese turno.
+- Si quiere dos servicios y elegís una sola profesional, aparece **Sentar solo …**: la clienta sigue en espera para el servicio que falta.
+- Para salir sin sentarla, tocá **Cancelar** o apretá Escape.
+
+#### Si no hay nadie libre: la lista de espera
+
+La clienta queda en **En espera**, con cuánto lleva esperando, qué pidió y quién podría atenderla. Cuando se libere alguien, tocala y sentala como arriba. Si se cansa y se va, tocá **Se fue**.
+
+### Mientras la atienden
+
+La profesional pasa a **Atendiendo**, con la clienta, el servicio y la hora estimada de fin. Si se pasa de esa hora, la tarjeta la marca **Demorada**.
+
+![Una profesional atendiendo: Terminó, Pasar y + servicio](img/12-atendiendo.png)
+
+En la tarjeta tenés tres botones:
+
+- **Terminó**: la profesional terminó y queda libre en ese momento, aunque la clienta todavía no haya pagado.
+- **Pasar**: el servicio sigue con otra profesional (por ejemplo, si a la primera la necesitan para otra cosa).
+- **+ servicio**: la clienta pidió algo más ("ya que estoy, pies"). Se suma con otra profesional y queda todo en la misma comanda.
+
+**Consejo:** La profesional entrega la comanda en papel o la ves libre en el salón: ese es el momento de tocar **Terminó**. No hace falta esperar a que la clienta pague.
+
+### Por cobrar
+
+Después de **Terminó**, la atención pasa a **Por cobrar**, con los servicios y quién los hizo. La caja es una sola: ahí ves las comandas de las dos pestañas. Desde **Cobrar** se abre la venta (ver capítulo 8).
+
+![La comanda pendiente en «Por cobrar»](img/13-por-cobrar.png)
+
+Si la clienta se sentó sin ficha, al cobrar el sistema te pide buscarla o crearla, con el nombre y el teléfono ya cargados. Se puede cobrar sin ficha, pero conviene completarla: así queda su historial.
+
+### Clienta con turno (Manos y pies)
+
+Los turnos de las próximas dos horas están en **Turnos por llegar**. Cuando la clienta llega, tocá **Llegó** (se puede desde una hora antes del turno).
+
+![Un turno por llegar, con «Llegó» y «Cambiar de profesional»](img/14-turno-por-llegar.png)
+
+- **Si su profesional está libre**, la atención empieza en ese momento. Si llegó antes de hora, el turno se adelanta.
+- **Si su profesional está ocupada**, la clienta queda primera en la lista de espera, marcada "Con turno 17:30 · con Bea" y ya elegida. La sentás con su profesional cuando se libere, o con otra si la clienta prefiere no esperar.
+- **"En riesgo"**: el tablero avisa cuando la profesional de un turno no va a estar libre a esa hora (por ejemplo, está con una atención que termina tarde). Con **Cambiar de profesional** pasás el turno a otra que esté libre a esa hora.
+
+![Llegó con turno: empieza la atención con su profesional](img/15-llego-con-turno.png)
+
+### Clienta con turno (Tratamientos)
+
+En **Tratamientos** no se marca la llegada: se marca cuándo **empieza la sesión**.
+
+1. En la grilla, tocá el turno. A la derecha se abre su panel.
+2. Cuando la clienta pasa a la cabina, tocá **Empezó**. Si llegó antes y la profesional y la cabina están libres, la sesión se adelanta.
+3. Al terminar, tocá **Terminó**: pasa a **Por cobrar**, igual que en Manos y pies.
+
+![El panel de un turno de tratamiento con sus acciones](img/31-tratamientos-panel-turno.png)
+
+En el mismo panel están **Mover** (a otro horario o a otra profesional que haga ese tratamiento), **Cambiar cabina**, **Cancelar turno** y, desde la hora del turno, **Ausente** si no vino. **Empezó** y **Terminó** solo aparecen en los turnos de hoy.
+
+### Alergias y datos importantes
+
+Las alergias y sensibilidades se cargan en la ficha de la clienta (**Clientes** → la clienta → **Alergias y sensibilidades** → **Editar alergias**). Se marca de una lista (acetona, acrílico o gel, látex, cera, fragancias, piel sensible, etc.) y hay un campo **Otra** para lo que no esté.
+
+Lo que tenga cargado aparece como aviso en sus turnos, en la agenda, en el tablero y en la grilla. Ahí también se ve si pidió "un momento tranquilo" al reservar por la web. Revisalo antes de sentarla y avisale a la profesional.
+
+⚠️ **Atención:** En la ficha no se cargan datos de salud ni diagnósticos: solo lo necesario para atenderla bien.
+
+### Consentimientos
+
+Algunos servicios exigen que la clienta haya firmado un consentimiento (por ejemplo, ciertas depilaciones). En esos casos:
+
+- No se puede sentar a una clienta **sin ficha**: primero buscala o creale la ficha.
+- Al marcar **Terminó**, si el consentimiento no está registrado, el sistema avisa cuál falta. Se registra en la ficha de la clienta, en **Consentimientos**, como aceptación presencial.
+
+### Otra forma: Atender ahora
+
+El botón **Atender ahora** (arriba a la derecha del tablero y en la agenda) carga una atención que empieza en este momento, eligiendo clienta, servicios y profesional en un formulario. Sirve para casos que el tablero no cubre, como un tratamiento que llega sin turno. Para el día a día de Manos y pies es más rápido el tablero.
+
+## 7. Cambiar, mover o cancelar un turno
+
+Una clienta llama para cambiar el horario, avisa que no puede venir, o directamente no aparece. Todo se resuelve desde la **Agenda**: cada turno confirmado tiene debajo sus botones.
+
+![Un turno en la agenda: Atendido, Ausente, Reprogramar y Cancelar (abierto, con el motivo)](img/50-agenda-acciones-turno.png)
+
+### Cambiar el día o el horario (Reprogramar)
+
+1. En la **Agenda**, buscá el turno (con **Anterior** / **Siguiente** o el filtro por profesional) y tocá **Reprogramar**.
+2. Se abre **Reprogramar turno**, con el servicio y la clienta ya cargados. Si hace falta, cambiá la profesional en la lista del servicio.
+3. Elegí el día y uno de los horarios libres.
+4. Tocá **Mover al …** (el botón dice el día y la hora nuevos).
+
+![Reprogramar: mismo servicio y clienta, se elige el nuevo horario](img/51-reprogramar.png)
+
+- **Precio y seña se mantienen**: si la clienta pagó seña, sigue valiendo para el turno nuevo y se descuenta al cobrar.
+- **El horario viejo se libera solo cuando el nuevo queda confirmado.** Si el horario nuevo se ocupó mientras elegías, no cambia nada y podés elegir otro.
+- **La clienta recibe un email** con el horario nuevo (si su ficha tiene email).
+
+En **Recepción → Turnos por llegar** (Manos y pies) está además **Cambiar de profesional**: mismo horario, otra profesional. Sirve cuando la suya está ocupada o no vino (ver capítulo 6).
+
+### Turnos de tratamientos: Mover y Cambiar cabina
+
+En **Recepción → Tratamientos**, tocá el turno en la grilla y, en su panel:
+
+- **Mover**: la grilla resalta los horarios a los que se puede pasar, con esa profesional o con otra que haga el tratamiento. Tocá uno. Para pasarlo a otro día, cambiá la fecha arriba: el turno sigue "en movimiento". **Dejar de mover** sale sin cambiar nada.
+- **Cambiar cabina**: mismo horario, otra cabina libre.
+
+![Moviendo un turno de tratamiento: el aviso de arriba dice qué se está moviendo](img/52-tratamientos-mover.png)
+
+Mover y Cambiar cabina solo aparecen en turnos que todavía no empezaron.
+
+### Cancelar un turno
+
+1. En la **Agenda**, en el turno, tocá **Cancelar**.
+2. Escribí el **Motivo** (por ejemplo, "Avisó por WhatsApp que está enferma"). Es obligatorio y queda solo para el local: la clienta no lo ve.
+3. Tocá **Cancelar turno** y confirmá.
+
+El horario queda libre en el momento, también para las reservas por la web, y la clienta recibe un email avisándole. En **Tratamientos** se cancela igual, desde el panel del turno (**Cancelar turno**).
+
+⚠️ **Atención:** Cancelar no se puede deshacer. Si la clienta solo quiere otro horario, usá **Reprogramar**, que conserva la seña y el precio.
+
+**Si había pagado seña**, el sistema **no la devuelve solo**. El email a la clienta le dice que el local se va a comunicar por la devolución. Si corresponde devolverla, avisale a la encargada: se hace por fuera del sistema, desde Mercado Pago.
+
+Los turnos cancelados desaparecen de la agenda. Para verlos, marcá **Incluir cancelados y vencidos** y tocá **Filtrar**.
+
+### Cuando la clienta cancela por la web
+
+Si la clienta tiene cuenta en la web, puede cancelar sola un turno confirmado hasta 24 horas antes (el plazo lo define la franquicia). Pasado ese plazo, la web le pide que se comunique con el local. Un turno cancelado por la clienta se ve igual que uno cancelado en recepción.
+
+### La clienta no vino (Ausente)
+
+Si pasó la hora del turno y la clienta no llegó ni avisó, marcá el turno como **Ausente**:
+
+- en la **Agenda**, botón **Ausente** del turno;
+- en **Tratamientos**, en el panel del turno (aparece desde la hora del turno).
+
+Se pide confirmación. El turno queda como **Ausente** en la agenda y cuenta en el ausentismo de **Reportes**.
+
+**Consejo:** No canceles un turno al que la clienta no vino: marcalo **Ausente**. Cancelado es "avisó"; ausente es "no vino". En los reportes se cuentan por separado.
+
+### Si la marcaste mal
+
+- **Ausente por error**: no se puede volver atrás desde la pantalla. Si la clienta llega tarde igual, atendela con **Atender ahora** o anotándola en el tablero (ver capítulo 6).
+- **Cancelado por error**: dale un turno nuevo en el mismo horario, si sigue libre (ver capítulo 4).
+
+## 8. Cobrar
+
+Se cobra **siempre después de atender**. Cuando la profesional termina (**Terminó** en el tablero), la atención queda en **Por cobrar**, en cualquiera de las dos pestañas de **Recepción**: la caja es una sola. Tocá **Cobrar** y se abre la pantalla de cobro.
+
+**Consejo:** También se llega desde la **Agenda**: en un turno atendido aparece el botón **Cobrar**. Si el turno ya tiene una venta, el botón lleva a esa venta.
+
+### La comanda: qué se hizo
+
+Arriba aparecen la clienta y los servicios del turno. Si se sentó sin ficha, primero te ofrece buscarla o crearla (ver capítulo 6). Debajo, en **Servicios realizados**, va la comanda: una línea por servicio, con la profesional que lo hizo y el precio.
+
+Compará con la comanda en papel y corregí lo que haga falta:
+
+- **Se hizo algo más:** **+ Agregar servicio**, buscalo por nombre y elegí la profesional. No ocupa lugar en la agenda: ya está hecho.
+- **No se hizo algo del turno:** tocá la **×** de esa línea.
+- **Lo hizo otra profesional:** cambiala en la lista de esa línea. Esto define a quién le corresponde la comisión.
+- **Un precio distinto, por excepción:** **Cambiar precio** y escribilo. Ese precio queda fijo y no se ajusta según el medio de pago. Para volver al calculado, **Usar el calculado**.
+- **No se le cobra** (un retoque, una cortesía): **Bonificar**. Pide un motivo y, si es el arreglo de un trabajo anterior, de qué profesional era. La profesional no cobra comisión por un servicio bonificado.
+
+Si la clienta compra algo más, sumalo en **Productos**.
+
+### Cómo paga
+
+En **¿Cómo paga?** hay un botón por cada medio de pago del local, cada uno con el total que pagaría con ese medio. El precio cambia según el medio: por ejemplo, con efectivo tiene descuento y con crédito, recargo. Cada línea de la comanda muestra su precio con el medio elegido y el de lista tachado.
+
+![La comanda y «¿Cómo paga?»: cada medio muestra su total](img/41-cobrar-comanda.png)
+
+El caso normal son **dos toques**: el medio con que paga y **Cobrar**. El botón muestra el importe exacto ("Cobrar $16.200").
+
+- **Paga con dos medios** (por ejemplo, una parte en efectivo y el resto con débito): tocá **Paga con dos medios**. Elegí qué precio se aplica (por defecto, el de lista), los dos medios y cuánto paga con el primero: el segundo se completa solo.
+- **Descuento manual**: un importe en pesos que se resta del total.
+- **Referencia**: el número de operación o del cupón de la tarjeta, si lo querés dejar anotado.
+- **Seña**: si la clienta pagó seña por Mercado Pago al reservar, aparece como "Seña ya cobrada" y se descuenta sola. No entra en la caja: ya está cobrada.
+- **Registrar sin cobrar**: guarda la venta con todo lo que debe y la deja con saldo pendiente, para cobrarla más tarde desde **Ventas**.
+
+⚠️ **Atención:** No se registra vuelto. En efectivo se carga el importe exacto de la venta, no el billete que te dio la clienta.
+
+### Después de cobrar
+
+Se abre la venta, con el estado **Cobrada**, el total, lo cobrado y el saldo.
+
+![La venta cobrada, con sus cobros y comprobantes](img/42-venta-cobrada.png)
+
+- **Saldo pendiente**: si quedó algo por cobrar, abajo está **+ Registrar cobro** para cargar el resto.
+- **Cambiar el precio**: en una venta que quedó registrada sin cobrar, si la clienta al final paga con otro medio, se pasa al precio de ese medio. El sistema anula la venta y la vuelve a registrar igual con el precio nuevo. Una vez que hay un cobro cargado ya no se puede: hay que anular la venta y cargarla de nuevo.
+- **Anular venta**: si algo se cargó mal (por ejemplo, el medio de pago equivocado), se anula con un motivo y se vuelve a cargar. Los cobros en efectivo salen de la caja abierta; los de tarjeta o transferencia se devuelven por fuera del sistema. La seña de Mercado Pago queda libre para volver a cobrar el turno.
+
+⚠️ **Atención:** Una venta no se edita ni se borra, y la anulación no se puede deshacer. Para anular un cobro en efectivo la caja tiene que estar abierta.
+
+### Factura y recibo
+
+En la venta, en **Comprobantes**:
+
+- **Factura automática**: lo que se cobra por Mercado Pago se factura solo (Factura C). Lo podés ver en la lista con su número y el estado, por ejemplo **Autorizada**.
+- **Facturar**: cualquier otra venta se factura a mano, desde **Facturar $…**. Sale a nombre de la clienta si su ficha tiene DNI o CUIT; si no, a consumidor final. También podés escribir otro documento y nombre.
+- **Emitir recibo**: un comprobante sin validez fiscal, para la clienta que pide "algo por escrito". Se imprime o se guarda como PDF.
+- **Enviar por email**: una factura autorizada o el recibo se pueden mandar al mail de la clienta, que ya viene cargado.
+
+Si anulás una venta facturada, el sistema emite solo la nota de crédito.
+
+Si una factura dice **No se emitió** o **Rechazada**, tocá **Reintentar**. Si dice **Revisar**, no la reintentes y avisale a la encargada: puede que ya se haya emitido.
+
+### Vender productos sin servicio
+
+Para una clienta que solo compra un producto: **Recepción → Vender productos** (o **Ventas → Venta de productos**). Buscá el producto, poné la cantidad y cobrá igual que un turno.
+
+### Gift cards
+
+Las gift cards de Sicurella son **por servicios** (no por un monto): se regala, por ejemplo, un esmaltado semipermanente.
+
+- El código lo puede usar quien lo tenga.
+- Vale **solo en la sede que la vendió**, durante **6 meses**.
+- Cada servicio se usa una vez, y se pueden usar de a uno, en distintas visitas.
+- Cubre el servicio aunque después suba de precio.
+
+**Vender una gift card**
+
+1. **Ventas → Gift cards → Vender gift card**.
+2. En **¿Qué regala?**, buscá el servicio. Con **+ Agregar servicio** sumás más.
+3. En **¿Para quién?**, completá quién la compra y, si querés, para quién es, un mensaje y un email para mandarle el código.
+4. Elegí el medio de pago y tocá **Vender y cobrar**. La gift card se cobra entera en el momento.
+
+![Vender una gift card: qué regala, para quién y cómo paga](img/43-vender-gift-card.png)
+
+Aparece la tarjeta con su código (SIC-…). Si cargaste un email, el código se manda solo. Si no, tocá **Imprimir** o dictale el código a la clienta.
+
+![La gift card emitida, con el código para entregar](img/44-gift-card-emitida.png)
+
+**Canjear una gift card**
+
+La clienta se atiende como siempre. Al cobrar:
+
+1. En **¿Trae gift card?**, escribí el código y tocá **Buscar**. El sistema dice qué servicios le quedan disponibles, o por qué no se puede usar (es de otra sede, venció, ya se usó o fue anulada).
+2. En la línea del servicio que cubre la tarjeta, tocá **Con gift card**. Esa línea pasa a $0.
+3. Si se hizo algo más, se cobra lo que falta como siempre.
+
+Las gift cards vendidas se ven en **Ventas → Gift cards**, con el estado de cada una.
+
+### Ventas del día
+
+En **Ventas** está el resumen del día de la sede: lo vendido, las señas aplicadas, lo cobrado en recepción (separado en efectivo y otros medios) y lo que quedó pendiente de cobro. Cada venta tiene su botón **Ver**. Con **Anterior** mirás otros días.
+
+![Ventas del día: totales por medio y cada venta](img/45-ventas-del-dia.png)
+
+## 9. Cerrar el día
+
+Al final del día: que no quede nada sin cobrar, cargar los gastos que se pagaron con la caja, contar el efectivo y cerrar la caja.
+
+### Gastos pagados con la caja
+
+Cada vez que sale plata de la caja para pagar algo (insumos de la farmacia, el delivery, la limpieza), cargalo en el momento, no a la noche:
+
+1. **Gastos → + Registrar gasto**.
+2. Completá el **Monto**, la **Categoría** y en **Descripción** qué se pagó y a quién. Si te dieron ticket o factura, anotá el número en **Comprobante**.
+3. Tocá **Registrar gasto**.
+
+![Un gasto en efectivo: sale solo de la caja abierta](img/60-gasto-de-caja.png)
+
+El gasto sale solo de la caja abierta: no hay que hacer una salida aparte. Desde recepción solo se cargan gastos en efectivo pagados con la caja, y la caja tiene que estar abierta. Los pagos con otros medios (una transferencia al proveedor, por ejemplo) los carga la encargada.
+
+⚠️ **Atención:** Un gasto no se edita ni se borra. Si lo cargaste mal, avisale a la encargada para que lo anule y cargalo de nuevo.
+
+### Otros movimientos de efectivo
+
+En **Caja → + Entrada o salida de efectivo** se registra la plata que entra o sale y no es una venta ni un gasto:
+
+- **Salida**: un retiro para depositar en el banco, o la plata que se lleva la dueña.
+- **Entrada**: cambio que se trae del banco, o un aporte.
+
+Siempre con un **Motivo**. Si te equivocaste, en la lista de movimientos tocá **Revertir** en ese movimiento: queda el original y su contra-movimiento.
+
+### Antes de cerrar: nada pendiente
+
+- En **Recepción**, **Por cobrar** tiene que estar vacío, en las dos pestañas.
+- En **Ventas**, **Pendiente de cobro** tiene que estar en $0. Si hay una venta con saldo, entrá con **Ver** y cobrá lo que falta (ver capítulo 8).
+- En **Recepción → Manos y pies**, marcá la **Salida** de las profesionales que se fueron.
+
+### Cerrar la caja
+
+1. Entrá a **Caja**. Arriba ves el **Efectivo esperado**: el inicial, más los cobros en efectivo, menos los gastos y las salidas. Al lado, **Otros medios**: lo que se cobró con tarjeta, transferencia o Mercado Pago. Eso no está en la caja y **no se cuenta**.
+2. Contá los billetes de la caja.
+3. Abrí **Cerrar caja** y escribí lo que contaste en **Efectivo contado**.
+4. Si no coincide con el esperado, explicá la diferencia en **Observaciones**: es obligatorio. Por ejemplo: "Faltan $100: se dio mal un vuelto".
+5. Tocá **Cerrar caja** y confirmá.
+
+![Cerrar la caja: el esperado arriba, el contado y la observación](img/61-cerrar-caja.png)
+
+⚠️ **Atención:** Un cierre no se puede reabrir ni corregir. Antes de confirmar, revisá que hayas cargado todos los gastos y cobros del día: si falta uno, la diferencia queda en este cierre.
+
+Si después del cierre aparece algo que hay que revertir (anular una venta en efectivo, por ejemplo), se descuenta de la caja abierta del día siguiente, no de la cerrada.
+
+### Cierres anteriores
+
+Debajo, en **Cierres anteriores**, están los últimos cierres con el esperado, lo contado, quién cerró y la diferencia (en rojo si faltó plata). **Ver** abre el detalle de todos los movimientos de esa caja. **Ver solo con diferencia** filtra los que no cerraron justo, para revisarlos con la encargada o el franquiciado.
+
+![El historial de cierres: uno sin diferencia y uno con faltante](img/62-cierres.png)
+
+**Consejo:** Si la caja se cierra todas las noches, cada cierre es un día y es fácil encontrar dónde estuvo una diferencia. Si queda abierta, la de mañana arranca mezclada (ver capítulo 3).
+
+## 10. Cuando algo sale mal
+
+Casi siempre que el sistema no te deja hacer algo, el mensaje dice por qué y qué hacer. Este capítulo junta los más comunes y explica qué pasa con lo que falla "por detrás": pagos online, emails y facturas.
+
+### Mensajes frecuentes en recepción
+
+**Turnos**
+
+- **"Ese horario ya no está disponible"** o **"El turno cambió mientras tanto; actualizá la agenda"**: otra recepcionista o una reserva web tocó ese turno o ese horario mientras tenías la pantalla abierta. Recargá la página y volvé a elegir.
+- **"Todavía falta más de una hora para el turno"**: no se puede sentar a una clienta con tanta anticipación. Si llegó muy temprano y hay alguien libre, atendela con **Atender ahora** (ver capítulo 6).
+- **"Solo se mueven turnos confirmados"** o **"La sesión ya empezó: no se puede mover el turno"**: un turno que ya empezó, o uno pendiente de seña, no se mueve.
+- **"Ese servicio exige un consentimiento firmado"**: elegí o cargá la ficha de la clienta antes de sentarla y registrá el consentimiento (ver capítulo 6).
+- **"Tiene una clienta en atención: marcá «Terminó» antes de la salida"**: no podés marcar la salida de una profesional que está atendiendo.
+
+**Cobros y caja**
+
+- **"Para cobrar en efectivo abrí la caja de la sede"**: la caja está cerrada. Abrila desde **Caja** (ver capítulo 3). Con tarjeta, transferencia o Mercado Pago se puede cobrar igual.
+- **"Solo se cobra un turno atendido"**: el turno todavía figura como confirmado. Marcalo **Atendido** en la agenda o **Terminó** en el tablero, y cobralo.
+- **"El turno ya tiene una venta registrada"**: ya lo cobró otra persona. Buscalo en **Ventas**.
+- **"El medio de pago elegido no está habilitado en la sede: recargá la página"**: la encargada cambió los medios de pago mientras cobrabas.
+- **"El turno tiene más de una seña aprobada"** o **"La seña del turno se cobró en otra sede"**: no lo cobres y pasale el caso a la encargada.
+- **"La caja de la sede está cerrada"** al cargar un gasto: abrila, o pedile a la encargada que lo cargue como gasto que no sale de la caja.
+
+**Pantallas y sesión**
+
+- **"No pudimos completar la operación"**: no tenés permiso para eso o algo cambió mientras tanto. Tocá **Reintentar**. Si se repite, anotá el **Código** que aparece y pasáselo a la encargada.
+- **"El formulario venció: recargá la página"**: dejaste la pantalla abierta mucho tiempo. Recargá y cargá de nuevo.
+- **Te manda a la pantalla de ingreso**: se venció tu sesión. Volvé a entrar (ver capítulo 1).
+- **No ves una sección del menú** (Reportes, Incidencias, Configuración): tu usuario no tiene ese permiso. Es normal en recepción.
+
+### Lo que falla por detrás: incidencias
+
+Algunas cosas pasan solas, sin que nadie toque un botón: confirmar la seña cuando Mercado Pago avisa, mandar los emails a las clientas, emitir las facturas. Cuando una falla, el sistema la anota como **incidencia**.
+
+Recepción no ve las incidencias. Las revisa la **encargada** (administración de sede) o el franquiciado, desde **Incidencias** en el menú. Al lado aparece cuántas hay sin revisar, y en **Inicio** un aviso con el enlace.
+
+![La bandeja de Incidencias, que ve la encargada](img/80-incidencias.png)
+
+Las más comunes y qué hacer:
+
+- **Seña sin imputar**: la clienta pagó la seña, pero el turno se canceló o se reprogramó. Hay que devolverla desde Mercado Pago, o dejar constancia de que se pasó al turno nuevo.
+- **Pago a devolver**: Mercado Pago cobró, pero no había turno que confirmar (horario ocupado, pago duplicado, monto distinto). Se devuelve desde Mercado Pago.
+- **Pago en estado ambiguo**: Mercado Pago no terminó de aprobarlo ni rechazarlo. Revisalo en Mercado Pago antes de tocar el turno.
+- **Email rebotado**: la dirección de la clienta no existe. Corregí el email en su ficha y avisale por WhatsApp o teléfono, porque no recibió el aviso.
+- **Email no enviado** o **marcado como spam**: la clienta no recibió el aviso. Contactala por otro medio.
+- **Comprobante no emitido**, **rechazado por ARCA** o **a revisar**: una factura no salió o no se sabe si salió. El detalle dice qué revisar.
+- **Trabajo atrasado** o **fallido**: un proceso automático no corrió. Si es un email o un pago, se puede **Reintentar** desde la incidencia. Si se acumulan, avisá al soporte del sistema.
+
+Al tocar **Ver** se abre el detalle: los datos del pago, email o factura, qué conviene hacer, las acciones posibles y el historial.
+
+![Detalle de una incidencia: seña de un turno cancelado](img/81-incidencia-sena.png)
+
+**Acciones:**
+
+- **Marcar revisada**: "ya la vi, la estoy siguiendo". Deja de contar como sin revisar.
+- **Registrar devolución gestionada**: dejás constancia de que pediste o hiciste la devolución en Mercado Pago (anotá el número de operación). No la da por cerrada: se cierra sola cuando Mercado Pago informa el reembolso.
+- **Marcar resuelta**: cerrás la incidencia. Si el problema vuelve a pasar, reaparece.
+- **Reabrir**: si la cerraste por error.
+
+Todas piden una **nota** que explique qué se revisó o qué se hizo, y queda registrado quién y cuándo. Nada se borra.
+
+⚠️ **Atención:** El sistema todavía **no devuelve plata solo**. Toda devolución de seña se hace desde la cuenta de Mercado Pago de la sede, y después se registra en la incidencia.
+
+**Consejo:** Muchas incidencias se cierran solas cuando el problema se arregla: un email que se reenvía bien, o un reembolso que Mercado Pago confirma. Revisá la bandeja una vez por día, por ejemplo al cerrar la caja.
+
+### A quién recurrir
+
+- **Algo del día a día** (un cobro mal cargado, un turno raro, una diferencia de caja): la encargada.
+- **Algo de plata online** (señas, pagos, devoluciones): la encargada, desde **Incidencias**.
+- **El sistema no anda** (no carga, da error en todas las pantallas, el mismo error se repite): la encargada avisa al soporte, con el **Código** del error si apareció y qué estabas haciendo.
+
+---
+
+# Parte 3 — Administración del local
+
+Esta parte es sobre todo para la **encargada**. Recepción también usa el capítulo 11 (Clientas) todos los días; el resto lo puede consultar pero no cambiar.
+
+Algunas cosas no se configuran desde el local sino desde la central (el franquiciador): crear servicios y categorías, crear productos, publicar los textos de consentimiento y dar de alta usuarios. Cuando algo de eso haga falta, pedíselo.
+
+## 11. Clientas
+
+La ficha de cada clienta es **una sola para toda la organización**: si se atendió en otra sede, ya existe y se vincula a la tuya, no se carga de nuevo. Recepción y la encargada pueden hacer todo lo de este capítulo.
+
+### Buscar una clienta
+
+1. En el menú, entrá a **Clientes**.
+2. Escribí parte del nombre, del apellido, del email o al menos 4 números del teléfono, y tocá **Buscar**.
+3. Tocá el nombre para abrir la ficha.
+
+![Buscando por apellido: cada fila con su contacto y su sede](img/90-clientes-buscar.png)
+
+La búsqueda muestra solo las clientas vinculadas a tu sede, y como mucho 50. Si sale "Se muestran los primeros 50. Refiná la búsqueda.", escribí algo más preciso.
+
+### Si no aparece: ¿ya se atendió en otra sede?
+
+Antes de crearla, buscala en toda la organización:
+
+1. Abajo de la lista, en **¿Ya se atendió en otra sede?**, escribí su **email o teléfono completo** y tocá **Buscar en la organización**.
+2. Si aparece, tocá **Vincular a la sede**. Queda en tu lista con todo lo que ya tenía cargado (alergias, consentimientos).
+3. Si dice "No hay clientes con ese contacto", recién ahí creala.
+
+### Crear una clienta
+
+1. Abajo de todo, en **Nuevo cliente**, completá **Nombre** (obligatorio), **Apellido**, **Email** y **Teléfono**. Hace falta al menos uno de los dos: email o teléfono.
+2. **Sexo** y **Documento** son opcionales. Si cargás documento, completá el tipo y el número juntos.
+3. Tocá **Crear cliente**. Se abre su ficha.
+
+Si sale "Ya existe un cliente con ese email o documento. Buscalo y vinculalo a tu sede.", la clienta ya está cargada: buscala como en el paso anterior.
+
+**Consejo:** Cuando das un turno o atendés a alguien sin turno, podés crear la clienta desde ahí mismo (ver capítulos 4 y 6): el sistema vuelve al turno con la clienta ya elegida.
+
+### La ficha
+
+![La ficha de una clienta: datos, alergias, observaciones de la sede y consentimientos](img/91-ficha-clienta.png)
+
+- **Editar datos**: corregir nombre, contacto o documento. Los cambios se ven en todas las sedes donde se atiende.
+- **Alergias y sensibilidades**: las declara la clienta al reservar online o las cargás vos en **Editar alergias** (acetona, acrílico o gel, adhesivo de pestañas, látex, fragancias, cera, níquel, piel sensible, u **Otra** con texto libre). Se muestran en sus turnos para quien la atiende y valen en todas las sedes.
+- **Sedes y observaciones**: una nota por sede ("prefiere turnos a la mañana", "viene con su hija"). Cada sede ve solo la suya.
+- **Consentimientos**: los textos que la clienta tiene que aceptar (por ejemplo, los términos de la reserva online). Si la clienta lo leyó y aceptó en el local, tocá **Registrar aceptación**; si después lo revoca, **Registrar revocación**. Cuando la central publica una versión nueva, aparece **Aceptó una versión anterior** y hay que volver a registrarla.
+
+⚠️ **Atención:** En las observaciones no anotes datos de salud (diagnósticos, medicación, embarazos). Para lo que importa al atenderla están las alergias.
+
+### Lo que todavía no hace
+
+- La ficha no muestra el historial de visitas ni de compras. Para ver lo que se le vendió, buscá la venta en **Ventas**.
+- No se pueden unir dos fichas duplicadas ni borrar una clienta. Si encontrás una duplicada, avisale a la central.
+
+## 12. Profesionales y horarios
+
+En **Configuración → Profesionales** está el equipo de la sede. Recepción lo ve para consultar; la encargada lo administra.
+
+Igual que las clientas, la ficha de una profesional es de toda la organización: si trabaja en dos sedes, es la misma ficha con una jornada en cada una.
+
+### Dar de alta a una profesional
+
+1. Abajo de la lista, en **Nuevo profesional**, escribí **Nombre** y **Apellido**.
+2. Tocá **Crear profesional**. Se abre su ficha, ya vinculada a tu sede.
+3. Cargale la jornada y los servicios que hace (ver abajo). Sin jornada no se le pueden dar turnos.
+4. Si querés, subile una **foto**: se muestra en la página de reservas online, junto con su nombre y la inicial del apellido.
+
+![La ficha de una profesional: foto, jornada en la sede y servicios que hace](img/92-profesional-ficha.png)
+
+### La jornada de cada semana
+
+En **Jornada por sede**, tocá **Editar jornada**:
+
+1. Marcá los días que trabaja. Al marcar uno se copia el horario del día anterior.
+2. Ajustá el horario de entrada y salida de cada día.
+3. Para un almuerzo o un horario partido, tocá **+ Pausa**: divide el día en dos tramos.
+4. **Copiar a los demás días** repite ese horario en toda la semana.
+5. Tocá **Guardar jornada**.
+
+![Editando la jornada: un tramo por día, con pausa y copiar](img/93-editar-jornada.png)
+
+Si la jornada cae fuera del horario de la sede, la ficha avisa "Fuera del horario de la sede, no se ofrecen turnos": esas horas no se ofrecen.
+
+⚠️ **Atención:** Si el cambio deja afuera turnos ya dados, **no se guarda** y aparece "El cambio deja afuera N turnos (el primero, …). Reprogramalos o cancelalos antes." Mové o cancelá esos turnos (ver capítulo 7) y volvé a guardar.
+
+### Francos, licencias y vacaciones
+
+Un día libre puntual, una licencia o las vacaciones se cargan como **Ausencia**, en la ficha de la profesional:
+
+1. En **Ausencias**, completá **Desde** y **Hasta** (día y hora) y, si querés, el **Motivo**.
+2. Tocá **Agregar ausencia**. Durante ese tiempo no se le dan turnos, en ninguna sede.
+
+Si en ese período ya tiene turnos, no se guarda: primero hay que moverlos. Para sacar una ausencia, tocá **Quitar**. El franco fijo de todas las semanas no es una ausencia: es un día sin marcar en la jornada.
+
+### Qué servicios hace
+
+En **Habilidades y servicios** se marca qué puede hacer cada profesional. Solo aparecen en la agenda, para dar turnos, los servicios que tiene marcados.
+
+- Tildá una **categoría** (Manos, Pies, Masajes…) para habilitarla entera, o marcá servicio por servicio.
+- Si un servicio dice "(le faltan N habilidades)", marcá también la habilidad que pide (por ejemplo, Gel para Kapping gel).
+- Tocá **Guardar**.
+
+En la misma tabla se cargan los porcentajes de **comisión** (ver capítulo 16).
+
+### Dejar de trabajar en la sede
+
+- **Desvincular de la sede**: deja de trabajar en tu sede pero sigue en las otras.
+- **Editar datos → Activo**: desmarcarlo la saca de la agenda en todas las sedes. No se borra: sus ventas y comisiones anteriores quedan.
+
+⚠️ **Atención:** Ni desvincular ni desactivar revisan los turnos que ya tiene dados. Antes, pasá sus turnos a otra profesional o cancelalos (ver capítulo 7).
+
+### El horario de la sede y los feriados
+
+En **Configuración → Sedes → Configurar**, pestaña **Horarios**:
+
+- **Horario de atención**: los días y horas en que abre el local. Ninguna profesional puede tener turnos fuera de este horario.
+- **Feriados y fechas especiales**: con **Agregar fecha** se marca un día cerrado o con horario especial. Igual que con las jornadas, si hay turnos que quedan afuera, no se guarda hasta moverlos.
+
+## 13. Catálogo y precios
+
+En **Configuración → Catálogo** están los servicios de la sede con su duración, seña y precio. Los servicios en sí (el nombre, la categoría, qué habilidades piden) los crea la central y son iguales en todas las sedes. Lo que cada sede define es **cuánto cobra**, cuánto dura y si se puede reservar online.
+
+![Servicios y precios: lista, precio con cada medio de pago y si se reserva online](img/94-catalogo.png)
+
+### Cómo leer la tabla
+
+- **Lista**: el precio base del servicio en la sede.
+- Una columna por cada medio de pago con ajuste: **Efectivo −10 %**, **Crédito +15 %**, etc. El precio que se le cobra a la clienta sale de la lista más ese ajuste (ver "Medios de pago", más abajo).
+- **Seña**: lo que se pide al reservar online.
+- **Estado**:
+  - **Online**: se reserva por la web y por recepción.
+  - **Solo recepción**: no aparece en la web.
+  - **No disponible**: le falta algo para poder reservarse (pasá el mouse para ver qué).
+  - **Inactivo**: la central lo dio de baja.
+
+### Cambiar un precio, la duración o la seña
+
+1. Tocá **Editar** al final de la fila. Se abre el formulario debajo.
+2. **Precio de lista**: el precio base.
+3. **Precio por medio de pago**: dejalo vacío para que se cobre la lista con el ajuste del medio. Si cargás un número, ese servicio se cobra ese precio fijo con ese medio, sin ajuste.
+4. **Duración (min)**: vacía usa la del servicio. Va de 5 en 5 minutos.
+5. **Seña**: **Del servicio** (la que definió la central), **Sin seña**, **Monto fijo** o **Porcentaje del precio**.
+6. **Habilitado**: si se ofrece en la sede. **Reservable online**: si aparece en la web.
+7. Tocá **Guardar**. Sale "Condiciones de la sede guardadas".
+
+![Editando un servicio: lista, precio fijo por medio, duración, seña y si se reserva online](img/95-catalogo-editar.png)
+
+Un cambio de precio, duración o seña **no cambia los turnos ya dados**: cada turno guarda el precio y la seña del momento en que se reservó.
+
+**Consejo:** Para que un servicio se pueda reservar online tiene que estar habilitado, tener precio, tener la seña definida (aunque sea "Sin seña"), con una seña menor al precio, y tener marcado **Reservable online**. Si no aparece en la web, abrí **Editar**: abajo dice "Sin reserva online:" y el motivo.
+
+### Medios de pago: descuentos y recargos
+
+Lo que cambia según cómo paga la clienta se define una sola vez para toda la sede, no servicio por servicio. Está en **Configuración → Sedes → Configurar**, pestaña **Medios de pago** (también llegás desde el link "medios de pago" arriba del catálogo).
+
+![Medios de pago de la sede: el ajuste de cada uno y el ejemplo calculado](img/96-medios-pago.png)
+
+- **Ajuste %**: negativo es descuento (−10 para efectivo) y positivo, recargo (+15 para crédito). La columna de al lado muestra cómo queda un precio de ejemplo.
+- **Activo**: un medio desactivado no aparece al cobrar. Sus cobros anteriores se conservan.
+- **Redondeo** y **Sentido**: cómo se redondean los precios con ajuste (por ejemplo, a $100 hacia abajo).
+- **Agregar un medio**: nombre, tipo y ajuste.
+- Tocá **Guardar medios de pago**.
+
+El **tipo** de cada medio (Efectivo, Tarjeta de débito, Mercado Pago…) no se cambia: define qué entra en la caja, que es solo el efectivo. Los medios no se borran; se desactivan. Tiene que quedar al menos uno activo.
+
+## 14. Stock
+
+En **Stock** se lleva cuánto hay de cada producto en la sede: los que se venden en recepción (cremas, aceites, limas) y los de consumo interno (removedor, algodón). Los productos los crea la central; cada sede lleva su saldo y su precio de venta.
+
+![Stock de la sede: cada producto con su saldo](img/97-stock.png)
+
+### Cómo funciona
+
+El saldo es la suma de los movimientos: entra con las compras, sale con las ventas y el consumo interno. **Nada se edita ni se borra**: un error se corrige con un movimiento inverso. Y **el stock nunca queda negativo**: si no alcanza, el sistema no deja registrar la salida ("No hay stock suficiente…").
+
+Las ventas descuentan stock solas al cobrar (ver capítulo 8). Lo demás se carga a mano:
+
+### Registrar una compra (encargada)
+
+1. En **Stock**, tocá **Compras** y después **+ Nueva compra**.
+2. Completá **Proveedor**, **Comprobante** (opcional) y **Fecha**.
+3. Una fila por producto: **Cantidad** y **Costo unitario**. Hasta 8 productos por compra.
+4. Tocá **Registrar compra**. El stock sube en ese momento.
+
+Una compra no se edita. Si te equivocaste, revertí el ingreso desde la ficha del producto y cargala de nuevo.
+
+### Consumo interno (recepción y encargada)
+
+Lo que se usa en el gabinete y no se vende (removedor, algodón, esmaltes) se descuenta con **+ Registrar consumo interno**: elegí el producto, la cantidad (en su unidad: unidades, ml o gramos) y, si querés, un detalle. Tocá **Registrar consumo**.
+
+### La ficha del producto
+
+Tocando **Ver ficha** se abre el detalle con todos sus movimientos en la sede. Desde ahí la encargada puede:
+
+- **Ajuste por conteo físico**: cuando contás lo que hay y no coincide. Escribí la **Cantidad contada** y el **Motivo**, y tocá **Registrar ajuste**. El sistema registra la diferencia.
+- **Transferir a otra sede**: manda unidades a otra sede. Es inmediato.
+- **Precio de venta en la sede**: el precio al que se vende en recepción. Sin precio no se puede vender.
+- **Revertir** un movimiento (compra, consumo o ajuste) que se cargó mal, con motivo obligatorio. Las ventas no se revierten acá: se anulan desde la venta.
+
+![La ficha de un producto: ajuste por conteo y sus movimientos](img/98-producto-ficha.png)
+
+**Consejo:** Una vez por mes, contá lo que hay en el depósito y cargá un ajuste por cada producto que no coincida. Así los saldos siguen siendo confiables.
+
+El sistema todavía no avisa cuando un producto se está por terminar: revisá los saldos al hacer el pedido.
+
+## 15. Usuarios y permisos
+
+Cada persona que entra al sistema tiene su usuario, con un **rol** que define qué ve y qué puede hacer.
+
+### Los roles
+
+- **Recepción**: atiende el día a día. Recepción, Agenda, Clientes, Ventas y cobros, Caja, gastos en efectivo de la caja, Stock (ver y consumo interno). Consulta Sedes, Catálogo y Profesionales, pero no los cambia.
+- **Administración de sede (la encargada)**: todo lo de recepción, y además cambia precios, señas y medios de pago de la sede, administra profesionales y sus horarios, registra compras y ajustes de stock, anula gastos, ve Reportes, Comisiones e Incidencias y paga las liquidaciones.
+- **Profesional**: solo ve **Mis comisiones** (lo que va a cobrar).
+- **Franquiciado**: lo mismo que la encargada en todas sus sedes, y además da de alta a la encargada y a recepción.
+- **Master (la central)**: todo, en todas las sedes. Es quien crea servicios, productos y textos de consentimiento.
+
+### Ver al equipo
+
+En **Configuración → Usuarios**, la encargada ve a quienes tienen rol de administración o recepción en su sede, con su estado y su último ingreso:
+
+- **Activo**: ya entra al sistema.
+- **Sin activar**: todavía no eligió su contraseña.
+- **Inactivo**: no puede entrar.
+
+![Usuarios de la sede, como los ve la encargada](img/102-usuarios.png)
+
+### Dar de alta a alguien del equipo
+
+La encargada **no da de alta usuarios**: lo hace el franquiciado (para la encargada y recepción) o la central. Pasale el nombre completo, el email y el rol. Después:
+
+1. Le crean el usuario y le mandan desde su ficha el **enlace de activación**, que vence a las 72 horas.
+2. La persona elige su contraseña con ese enlace (ver capítulo 1).
+3. Si el enlace venció, pedí que le manden otro: el anterior deja de valer.
+
+Cuando alguien deja de trabajar, pedí que lo **desactiven** ese mismo día: pierde el acceso en el momento, y todo lo que hizo queda registrado con su nombre.
+
+### El acceso de las profesionales a «Mis comisiones»
+
+Esto sí lo hace la encargada, desde la ficha de la profesional (**Configuración → Profesionales → nombre**, sección **Acceso a «Mis comisiones»**):
+
+1. Escribí el email de la profesional y tocá **Dar acceso**. Se le crea un usuario que solo ve sus comisiones.
+2. Tocá **Mandar invitación**: le llega el email para elegir la contraseña.
+3. Para sacárselo, **Quitar acceso**.
+
+Si la profesional también trabaja en una sede que no es tuya, el acceso lo da la central o quien administra todas sus sedes.
+
+## 16. Reportes y comisiones
+
+### Reportes
+
+En **Reportes** están los números de la sede para un período. Arriba elegís **Desde** y **Hasta** y tocás **Ver período**, o usás **Este mes** y **Mes anterior**. Si la sede tiene manos y pies y tratamientos, las pestañas **Toda la sede**, **Manos y pies** y **Tratamientos** separan cada parte.
+
+![Reportes: ventas del período, por profesional y por servicio](img/103-reportes.png)
+
+Las secciones:
+
+- **Ventas** (por fecha de venta): **Vendido**, **Ticket promedio**, servicios y productos, **Anuladas**, y las tablas **Ventas por profesional** y **Ventas por servicio**.
+- **Cobros** (por fecha del cobro): **Cobrado neto**, señas por Mercado Pago y **Cobros por medio**. Sirve para cruzar con la caja y los resúmenes de tarjeta.
+- **Turnos y clientes**: cantidad de turnos, **Ausentismo**, **Cancelación**, clientas nuevas y recurrentes, y **Turnos por estado**. Una reprogramación no cuenta como cancelación.
+- **Ocupación**: qué parte de las horas disponibles de cada profesional estuvo ocupada con turnos.
+- **Recepción**: cuánto duró de verdad cada atención, cuánto esperaron las clientas y cuántas se fueron sin atenderse.
+- **Comisiones**: la base sobre la que se calculan (para el importe a pagar, usá **Comisiones**, más abajo).
+
+![Turnos, ausentismo, cancelación y ocupación del período](img/104-reportes-turnos.png)
+
+**Vendido** y **Cobrado** no tienen por qué coincidir: una venta de fin de mes puede cobrarse al mes siguiente, y una seña online se cobra antes de la venta.
+
+Cada tabla tiene **Descargar CSV**, para abrirla en Excel o Google Sheets. El reporte es siempre de la sede elegida arriba.
+
+### Comisiones
+
+En **Comisiones** está lo que se le debe a cada profesional.
+
+**Cómo se configuran.** En la ficha de la profesional, tabla **Habilidades y servicios**: un porcentaje por categoría ("Comisión de la categoría") y, si algún servicio paga distinto, un porcentaje propio en ese servicio, que pisa al de la categoría. Un servicio sin porcentaje no va a comisión (profesional a sueldo). Un cambio de porcentaje rige para las ventas que se registren desde ese momento.
+
+**Cómo se calculan.** La base es el **precio en efectivo** del servicio al momento de la venta, sin importar con qué medio pagó la clienta. Solo cuentan las ventas **cobradas completas**; los servicios rehechos sin cargo (bonificados) no pagan comisión, y si una venta se anula, deja de contar.
+
+![Comisiones de la sede: a pagar, pendiente de cobro y una fila por profesional](img/99-comisiones.png)
+
+En la pantalla:
+
+- **A pagar**: lo generado en el período por servicios ya cobrados.
+- **Pendiente de cobro**: servicios cuya venta todavía tiene saldo. Se suman cuando la clienta termina de pagar.
+- **Por profesional**: tocá el nombre para ver el detalle día por día, servicio por servicio. **Sin reglas** quiere decir que no tiene porcentajes cargados; **Sin acceso**, que todavía no tiene usuario para ver «Mis comisiones».
+
+### Liquidar y pagar las comisiones
+
+Liquidar es cerrar lo que se le debe a una profesional por un período. Las fechas son libres (una semana, una quincena, un mes), siempre que no se pisen con una liquidación anterior. Cada sede liquida lo suyo.
+
+1. En **Comisiones**, tocá **Liquidar** en la fila de la profesional. El sistema propone el período que sigue a la última liquidación (o el mes en curso, si es la primera).
+2. Revisá el total y la lista de servicios. Si querés otras fechas, cambiá **Desde** y **Hasta** y tocá **Ver**.
+3. Tocá **Cerrar liquidación por $…** y confirmá. Lo que entra queda congelado.
+
+![La vista previa de una liquidación: total y cada servicio con su porcentaje](img/100-liquidar.png)
+
+Para pagarla, en el detalle de la liquidación:
+
+1. En **Marcar pagada**, elegí el **Medio**.
+2. Si pagás en efectivo de la caja, dejá marcada **En efectivo, sale de la caja abierta de la sede** (la caja tiene que estar abierta).
+3. Tocá **Registrar pago de $…**. Se registra solo un gasto «Comisiones» en la sede, y la liquidación pasa a **Pagada**.
+
+![El detalle de la liquidación, listo para marcar pagada](img/101-liquidacion-pagar.png)
+
+Con **Imprimir** sale el comprobante para que la profesional lo firme.
+
+Qué pasa en los casos especiales:
+
+- Los servicios **pendientes de cobro** no entran: quedan para la próxima liquidación, cuando se terminen de cobrar.
+- Si una venta ya liquidada se **anula** después, se descuenta sola en la próxima liquidación ("Ajustes por ventas anuladas").
+- Si cerraste una liquidación con un error y **todavía no la pagaste**, abrí **Anular**, escribí el motivo y tocá **Anular liquidación**: sus servicios quedan libres para liquidarlos de nuevo.
+
+⚠️ **Atención:** Una liquidación **pagada no se anula**. Si hubo un error, anulá su gasto en **Gastos** y corregí la diferencia en la próxima liquidación.
+
+La profesional ve lo mismo desde su usuario, en **Mis comisiones**: lo que va a cobrar, el detalle por día y sus liquidaciones.
+
+---
+
+# Parte 4 — Referencia por pantalla
+
+Una ficha corta por pantalla, en el orden del menú: para qué sirve, quién la ve, qué tiene y dónde se explica paso a paso. Sirve para ubicarse cuando ya sabés lo que querés hacer y no te acordás dónde está.
+
+## Inicio
+
+**Para qué:** la pantalla de bienvenida.
+**Quién:** todos.
+
+- **Tu acceso**: con qué rol y en qué sede entrás.
+- **Accesos directos** a cada sección que podés usar.
+- Solo la encargada: el aviso "Hay N incidencias sin revisar".
+
+Ver capítulo 2.
+
+## Recepción
+
+**Para qué:** el tablero del día; es la pantalla que más se usa.
+**Quién:** recepción y encargada.
+
+Arriba: **Atender ahora**, **Agenda**, **Vender productos** y las dos pestañas.
+
+**Pestaña Manos y pies**
+- **Llegó sin turno**: nombre, teléfono, a quién pidió y hasta 2 servicios. Termina con **Anotar y elegir profesional**.
+- **En espera**: la lista de espera.
+- **Turnos por llegar**: los de las próximas 2 horas, con **Llegó** y **Cambiar de profesional**.
+- **Libres**: profesionales disponibles, la que espera hace más primero.
+- **Atendiendo**: quién atiende a quién, con **Terminó**, **Pasar** y **+ servicio**.
+- **Por cobrar**: comandas terminadas sin cobrar.
+- **No llegaron**: profesionales con horario hoy que todavía no marcaron **Entrada**.
+
+**Pestaña Tratamientos**
+- La grilla del día **Por profesional** o **Por cabina**, con **← Anterior**, **Hoy** y **Siguiente →**.
+- **Nuevo turno**, y **+ hora** en los huecos libres.
+- El panel de cada turno, con sus acciones (**Llegó**, **Mover**, **Cambiar cabina**, **Cancelar**…).
+- **Huecos de hoy**, para ofrecer por teléfono.
+
+Ver capítulos 3, 6 y 7.
+
+## Agenda
+
+**Para qué:** todos los turnos, para darlos, moverlos y ver cómo viene el día o la semana.
+**Quién:** recepción y encargada.
+
+- **Atender ahora** y **Nuevo turno**.
+- **← Anterior**, **Hoy**, **Siguiente →** y **Ver semana** / **Ver día**.
+- Filtro por profesional, con **Incluir cancelados y vencidos**.
+- La ocupación de cada profesional en el día ("Bea 81% · 6 h 30 de 8 h").
+- Vista día: una fila por profesional, con los turnos como bloques y la línea roja de la hora actual.
+- Vista semana: la lista de turnos con **Atendido**, **Ausente**, **Reprogramar** y **Cancelar**.
+- Los turnos web llevan la etiqueta "online"; los que esperan la seña, **Pendiente de seña** con la hora en que vencen.
+
+Ver capítulos 4, 5 y 7. **Atender ahora** (para una clienta sin turno que entra directo a la agenda) se explica en el capítulo 6.
+
+## Clientes
+
+**Para qué:** las fichas de las clientas.
+**Quién:** recepción y encargada (las dos pueden crear y editar).
+
+- **Buscar**: por nombre, email o parte del teléfono.
+- **¿Ya se atendió en otra sede?**: buscar por email o teléfono completo en toda la organización y **Vincular a la sede**.
+- **Nuevo cliente**: alta de una clienta.
+- **La ficha**: **Editar datos**, **Alergias y sensibilidades**, **Sedes y observaciones** y **Consentimientos**, con **Registrar aceptación** y **Registrar revocación**.
+
+Los textos de consentimiento los redacta y publica la central, en una pantalla que solo ve ella.
+
+Ver capítulo 11.
+
+## Ventas
+
+**Para qué:** lo vendido y cobrado en el día.
+**Quién:** recepción y encargada.
+
+- Pestañas **Ventas del día**, **Venta de productos** y **Gift cards**.
+- Totales del día: **Vendido**, **Señas aplicadas** (cobradas antes por Mercado Pago; no entran en la caja), **Cobrado en recepción** y **Pendiente de cobro**.
+- La lista de ventas. Cada una abre su detalle, con sus cobros, la factura o el recibo y **Anular**.
+- **← Anterior** y **Hoy**, para ver otro día.
+
+Los turnos se cobran desde la agenda o desde **Por cobrar**, una vez atendidos. Una venta no se edita ni se borra: se anula.
+
+Ver capítulo 8.
+
+## Caja
+
+**Para qué:** el efectivo de la sede.
+**Quién:** recepción y encargada.
+
+- **Caja cerrada**: **Abrir caja**, con el efectivo inicial.
+- **Caja abierta**: el efectivo esperado, **+ Entrada o salida de efectivo** y **Cerrar caja**, con lo contado y una observación.
+- **Cierres anteriores**: cada cierre con lo esperado, lo contado y la diferencia. Incluye el filtro **Ver solo con diferencia**.
+
+Ver capítulos 3 y 9.
+
+## Gastos
+
+**Para qué:** los gastos de la sede.
+**Quién:**
+- recepción registra gastos en efectivo con la caja abierta;
+- la encargada registra con cualquier medio, anula y maneja las categorías.
+
+- Filtro por fechas y categoría, con el total del período, lo pagado en efectivo y el total por categoría.
+- **+ Registrar gasto**: fecha, monto, categoría, medio de pago, descripción y comprobante. En efectivo con la caja abierta, sale de la caja.
+- Cada gasto con **Anular**.
+- Pestaña **Categorías**: las categorías de gasto de la sede. Las crea y desactiva la encargada.
+- Los pagos de liquidaciones aparecen solos, con la categoría «Comisiones».
+
+Ver capítulo 9.
+
+## Stock
+
+**Para qué:** cuánto hay de cada producto en la sede.
+**Quién:**
+- recepción ve los saldos y registra consumo interno;
+- la encargada, además, compra, ajusta, transfiere y fija el precio de venta.
+
+- La lista de productos con su saldo y **Ver ficha**.
+- **+ Registrar consumo interno**.
+- **Compras**: la lista de compras y **+ Nueva compra**.
+- **Ficha del producto**:
+  - **Ajuste por conteo físico**;
+  - **Transferir a otra sede**;
+  - **Precio de venta en la sede**;
+  - **Movimientos**, con **Revertir**.
+
+Ver capítulo 14.
+
+## Reportes
+
+**Para qué:** los números de la sede en un período.
+**Quién:** la encargada.
+
+- Período: **Desde**, **Hasta**, **Ver período**, **Este mes** y **Mes anterior**.
+- Pestañas **Toda la sede**, **Manos y pies** y **Tratamientos**.
+- Secciones **Ventas**, **Cobros**, **Turnos y clientes**, **Ocupación**, **Recepción** y **Comisiones**.
+- **Descargar CSV** en cada tabla.
+
+Ver capítulo 16.
+
+## Comisiones
+
+**Para qué:** lo que se le debe a cada profesional, y su liquidación.
+**Quién:** la encargada. La profesional ve las suyas en **Mis comisiones**.
+
+- Período: **Esta semana**, **Esta quincena**, **Este mes**, **Mes anterior** y **Otras fechas**.
+- **A pagar**, **Pendiente de cobro** y **Bonificados**.
+- **Por profesional**: una fila por profesional, con **Liquidar**.
+- **Liquidaciones de la sede**: cada liquidación con su estado (**A pagar**, **Pagada** o **Anulada**). En el detalle están **Marcar pagada**, **Anular** e **Imprimir**.
+
+Ver capítulo 16.
+
+## Configuración → Sedes
+
+**Para qué:** los datos y las reglas de la sede.
+**Quién:** recepción la consulta; la encargada la cambia. Se entra con **Configurar**.
+
+- **Resumen**:
+  - lo que le falta a la sede para tomar turnos;
+  - nombre;
+  - **Link de reservas** para compartir con las clientas;
+  - contacto para clientas (dirección y WhatsApp), que se muestra en la confirmación del turno.
+- **Horarios**: **Horario de atención** y **Feriados y fechas especiales**.
+- **Reservas**:
+  - reglas de la reserva online (cuántos días adelante, anticipación mínima, cada cuántos minutos empiezan los turnos y cuánto se retiene un turno pendiente de seña);
+  - **Seña en reservas de recepción**;
+  - plazo de **Cancelación desde el portal**.
+- **Medios de pago**: ajuste de cada medio sobre la lista y redondeo.
+- **Recursos**: cabinas, boxes y equipos que piden algunos servicios. Uno **Fuera de servicio** no se asigna a turnos nuevos.
+
+Ver capítulos 12 y 13.
+
+## Configuración → Catálogo
+
+**Para qué:** los servicios de la sede, con su precio, duración y seña.
+**Quién:** recepción lo consulta; la encargada cambia precios, duración, seña y si se reserva online. Los servicios los crea la central.
+
+- La tabla por categoría:
+  - **Duración**, **Seña** y **Lista**;
+  - el precio con cada medio de pago;
+  - el **Estado**: **Online**, **Solo recepción**, **No disponible** o **Inactivo**.
+- **Editar** en cada fila:
+  - precio de lista y precio fijo por medio;
+  - duración y seña;
+  - **Habilitado** y **Reservable online**.
+
+Ver capítulo 13.
+
+## Configuración → Profesionales
+
+**Para qué:** el equipo, sus horarios y lo que hace cada una.
+**Quién:** recepción lo consulta; la encargada lo administra.
+
+- La lista, con sedes y habilidades de cada una.
+- **Nuevo profesional**.
+- **Ficha**:
+  - foto;
+  - **Editar datos** (con **Activo**);
+  - **Jornada por sede**, con **Editar jornada** y **Desvincular de la sede**;
+  - **Habilidades y servicios**, con las comisiones;
+  - **Acceso a «Mis comisiones»**;
+  - **Ausencias**.
+
+Ver capítulos 12 y 16.
+
+## Configuración → Usuarios
+
+**Para qué:** quién del equipo tiene acceso y con qué rol.
+**Quién:** la encargada lo consulta. Las altas, los cambios de rol y las bajas los hace el franquiciado o la central.
+
+- **Buscar por nombre o email** y filtro por rol.
+- Cada usuario con su rol, su sede, su estado (**Activo**, **Sin activar** o **Inactivo**) y su último ingreso.
+
+Ver capítulo 15.
+
+## Incidencias
+
+**Para qué:** lo que falló por detrás (pagos online, emails, comprobantes fiscales, procesos automáticos) y necesita que alguien lo mire.
+**Quién:** la encargada. El número al lado del menú dice cuántas faltan revisar.
+
+- Filtros por tipo (**Cola de trabajos**, **Pagos**, **Emails**, **Comprobantes fiscales**), por sede y por estado (**Pendientes**, **Sin revisar**, **Resueltas**, **Todas**).
+- Cada incidencia con **Ver**.
+- **El detalle**:
+  - **Marcar revisada** y **Marcar resuelta**;
+  - **Reabrir**;
+  - **Reintentar**, para trabajos;
+  - **Registrar devolución gestionada**, para pagos.
+- Toda acción pide una nota, y las incidencias se cierran solas cuando el problema se normaliza.
+
+Ver capítulo 10.
+
+## Mi cuenta
+
+**Para qué:** tus datos de ingreso.
+**Quién:** todos. Se entra tocando tu nombre, abajo a la izquierda.
+
+- **Nombre**.
+- **Contraseña**.
+- **Email de ingreso**.
+- **Sesiones**: **Cerrar las demás sesiones**.
+
+Ver capítulo 1.
+
+---
+
+## Glosario
+
+- **Ajuste (de un medio de pago):** el descuento o recargo, en porcentaje sobre el precio de lista, que se aplica según cómo paga la clienta. Se define por sede.
+- **Ajuste por conteo físico:** corrección del stock cuando lo que hay en el depósito no coincide con el sistema.
+- **Ausencia:** un período en que una profesional no trabaja (franco puntual, licencia, vacaciones). No se le dan turnos.
+- **Base comisionable:** el precio en efectivo del servicio al momento de la venta. Sobre eso se calcula la comisión.
+- **Bonificado:** un servicio rehecho sin cargo. No se cobra ni paga comisión.
+- **Caja:** el efectivo de la sede, desde que se abre a la mañana hasta que se cierra a la noche. Hay una sola por sede.
+- **Cierre de caja:** contar el efectivo al final del día y compararlo con lo que el sistema espera. La diferencia queda registrada.
+- **Comanda:** el detalle de servicios que se le hacen a una clienta en una visita.
+- **Consumo interno:** producto que se usa en el gabinete y no se vende (removedor, algodón).
+- **Gift card:** un regalo por servicios, con un código que se canjea en la sede (ver capítulo 8).
+- **Incidencia:** algo que falló por detrás (un pago online, un email, una factura) y necesita revisión. Las ve la encargada.
+- **Jornada:** el horario semanal fijo de una profesional en una sede.
+- **Liquidación:** el cierre de lo que se le debe a una profesional por un período. Se cierra, se paga y queda como gasto de la sede.
+- **Lista (precio de):** el precio base de un servicio en la sede, antes del ajuste por medio de pago.
+- **Pendiente de seña:** turno web reservado que espera el pago de la seña. Retiene el horario un rato (15 minutos, salvo que la sede lo cambie) y, si no se paga, vence solo.
+- **Recurso:** cabina, box o equipo que algunos servicios necesitan, como la cabina de masajes.
+- **Reverso:** el movimiento inverso que corrige un error, porque en el sistema nada se borra (una venta anulada, una compra revertida).
+- **Seña:** pago anticipado para confirmar un turno online. Se descuenta al cobrar.
+- **Universo:** cada una de las dos partes del local: **Manos y pies** (con el tablero de walk-ins) y **Tratamientos** (masajes, cejas, depilación, con grilla y cabinas).
+- **Walk-in:** clienta que llega sin turno previo.

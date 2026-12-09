@@ -252,6 +252,24 @@ a.fila-enlace:focus-visible{outline:2px solid var(--color-ring);outline-offset:-
 .tabla-precios tr.apagada>*{color:var(--color-muted-foreground)}
 .tabla-precios td.edicion{white-space:normal;background:var(--color-muted)}
 .tabla-precios td.edicion .en-linea{margin:0}
+/* Fila abierta y su formulario: misma franja de color y un borde de acento que los une. */
+.tabla-precios tr.abierta>*{background:var(--color-muted);border-bottom-color:transparent}
+.tabla-precios tr.abierta>:first-child,.tabla-precios tr.fila-edicion>td{box-shadow:inset 3px 0 0 var(--color-primary)}
+.tabla-precios td.edicion{padding:4px 16px 16px}
+.tabla-precios{container-type:inline-size}
+/* Si la tabla scrollea de costado, el formulario queda del ancho visible y no se corre con el scroll. */
+.edicion-servicio{display:flex;flex-wrap:wrap;gap:12px;align-items:stretch;position:sticky;left:16px;max-width:calc(100cqi - 32px)}
+.edicion-servicio .bloque{flex:1 1 240px;display:flex;flex-direction:column;gap:12px;padding:14px 16px;border:1px solid var(--color-border);border-radius:var(--radius-md);background:var(--color-background)}
+.edicion-servicio .bloque-precio{flex-grow:1.4}
+.edicion-servicio .bloque h3{margin:0;font-size:12px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:var(--color-muted-foreground)}
+.edicion-servicio .campo{flex:none;align-content:start}
+.edicion-servicio .campo>.titulo{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.edicion-servicio .campo small.ayuda{font-weight:400;font-size:12px;margin:0}
+.edicion-servicio .bloque>.ayuda{margin:0;font-size:12px}
+.edicion-servicio .aviso{padding:8px 10px;border-radius:var(--radius-md);background:var(--gris-50)}
+.edicion-servicio .corte{flex-basis:100%;height:0}
+.edicion-servicio .cancelar{margin-left:auto}
+.edicion-servicio .alerta{flex-basis:100%;margin:0}
 
 /* Tablero de recepción (doc 29): una tarjeta por profesional en el local; el borde izquierdo dice su estado. */
 .contadores{display:flex;flex-wrap:wrap;gap:12px;margin:16px 0}

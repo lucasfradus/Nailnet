@@ -41,5 +41,5 @@ export const EXITO: Record<TipoAccion, string> = {
   REINTENTADA: "Devuelto a la cola", DEVOLUCION_GESTIONADA: "Devolución registrada como gestionada",
 };
 
-export const fechaHora = (d: Date) => new Intl.DateTimeFormat("es-AR", { timeZone: "America/Argentina/Buenos_Aires", dateStyle: "short", timeStyle: "short" }).format(d);
+export const fechaHora = (d: Date) => new Intl.DateTimeFormat("es-AR", { timeZone: "America/Argentina/Buenos_Aires", dateStyle: "short", timeStyle: "short", hourCycle: "h23" }).format(d);
 export const pesos = (v: string) => `$ ${Number(v).toLocaleString("es-AR", { minimumFractionDigits: 0, maximumFractionDigits: 2 })}`;

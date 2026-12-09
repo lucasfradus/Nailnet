@@ -133,7 +133,7 @@ export async function accionInvitar(_: Estado, form: FormData) {
     let llavero: Llavero | null = null;
     if (recuperacionPorEmail()) try { llavero = llaveroEntorno(); } catch (e) { if (!(e instanceof CifradoNoConfigurado) || produccion) throw e; }
     const r = await emitirInvitacion(db(), actor, org, texto(form, "usuarioId"), llavero ? { enlace, llavero } : undefined);
-    const vence = r.expiraEn.toLocaleString("es-AR", { timeZone: "America/Argentina/Buenos_Aires" });
+    const vence = r.expiraEn.toLocaleString("es-AR", { timeZone: "America/Argentina/Buenos_Aires", dateStyle: "short", timeStyle: "short", hourCycle: "h23" });
     if (r.token) return `Enlace de activación (vence ${vence}): ${enlace(r.token)}`;
     return `Le enviamos a ${r.email} el enlace de activación (vence ${vence}). Si generás otro, el anterior deja de valer.`;
   }, "");

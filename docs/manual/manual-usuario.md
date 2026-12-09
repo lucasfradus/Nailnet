@@ -2,7 +2,7 @@
 
 **Para:** la encargada del local y el equipo de recepción
 
-**Versión:** borrador 0.8 — 9 de diciembre de 2026. Completo: capítulos 1 a 16, referencia por pantalla y glosario.
+**Versión:** borrador 0.9 — 9 de diciembre de 2026. Completo: capítulos 1 a 16, referencia por pantalla y glosario.
 
 ---
 
@@ -593,7 +593,7 @@ Siempre con un **Motivo**. Si te equivocaste, en la lista de movimientos tocá *
 1. Entrá a **Caja**. Arriba ves el **Efectivo esperado**: el inicial, más los cobros en efectivo, menos los gastos y las salidas. Al lado, **Otros medios**: lo que se cobró con tarjeta, transferencia o Mercado Pago. Eso no está en la caja y **no se cuenta**.
 2. Contá los billetes de la caja.
 3. Abrí **Cerrar caja** y escribí lo que contaste en **Efectivo contado**.
-4. Si no coincide con el esperado, explicá la diferencia en **Observaciones**: es obligatorio. Por ejemplo: "Faltan $200: se dio mal un vuelto".
+4. Si no coincide con el esperado, explicá la diferencia en **Observaciones**: es obligatorio. Por ejemplo: "Faltan $100: se dio mal un vuelto".
 5. Tocá **Cerrar caja** y confirmá.
 
 ![Cerrar la caja: el esperado arriba, el contado y la observación](img/61-cerrar-caja.png)

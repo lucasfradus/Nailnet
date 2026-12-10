@@ -12,6 +12,7 @@ import { db } from "@/lib/db";
 import { requerirOrganizacion } from "@/lib/contexto";
 import { UNIVERSO, UNIVERSO_SLUG } from "@/lib/etiquetas";
 import { TABLAS, universoDeSlug, type Seccion } from "./tablas";
+import { MEDIOS } from "../gastos/comun";
 
 export const metadata: Metadata = { title: "Reportes · Sicurella" };
 type Params = { desde?: string; hasta?: string; universo?: string };
@@ -133,8 +134,37 @@ export default async function Reportes({ searchParams }: { searchParams: Promise
     <Tabla seccion="recepcion" vacio="Sin presencias ni atenciones terminadas en el tablero en el período." />
     <Tabla seccion="espera" vacio="Nadie se anotó en la lista de espera en el período." />
 
+    {!r.operacion ? <>
+      <h2 className="subtitulo">Caja, gastos y stock</h2>
+      <p className="intro">Son de toda la sede y no se separan por universo: miralos en <Link href={enlace(r.desde, r.hasta, null)}>Toda la sede</Link>.</p>
+    </> : <>
+      <h2 className="subtitulo">Caja</h2>
+      <p className="ayuda">Cierres por el momento en que se cerró la caja, {periodo}. Movimientos de efectivo por el momento en que se registraron. Diferencia = contado − esperado.</p>
+      <div className="resumen indicadores">
+        <Dato titulo="Cierres" valor={numero(r.operacion.caja.cierres.length)} detalle={`${r.operacion.caja.conDiferencia} con diferencia${r.operacion.caja.abiertas ? ` · ${r.operacion.caja.abiertas} abierta ahora` : ""}`} />
+        <Dato titulo="Diferencia neta" valor={formatoPesos(r.operacion.caja.diferencia)} detalle={`Faltantes ${formatoPesos(r.operacion.caja.faltantes)} · sobrantes ${formatoPesos(r.operacion.caja.sobrantes)}`} />
+        <Dato titulo="Efectivo cobrado" valor={formatoPesos(r.operacion.caja.movimientos.cobros)} detalle={`Gastos con la caja ${formatoPesos(r.operacion.caja.movimientos.gastos)} · entradas ${formatoPesos(r.operacion.caja.movimientos.entradas)} · salidas ${formatoPesos(r.operacion.caja.movimientos.salidas)} · reversos ${formatoPesos(r.operacion.caja.movimientos.reversos)}`} />
+      </div>
+      <Tabla seccion="caja" vacio="No se cerró ninguna caja en el período." />
+
+      <h2 className="subtitulo">Gastos</h2>
+      <p className="ayuda">Por la fecha del gasto, {periodo}. Un gasto anulado no suma (su reverso lo compensa).</p>
+      <div className="resumen indicadores">
+        <Dato titulo="Gastado" valor={formatoPesos(r.operacion.gastos.total)} detalle={`${r.operacion.gastos.cantidad} gastos${r.operacion.gastos.anulados ? ` · ${r.operacion.gastos.anulados} anulados` : ""}`} />
+        {r.operacion.gastos.medios.length > 0 && <Dato titulo="Por medio" valor={formatoPesos(r.operacion.gastos.medios[0]!.total)} detalle={r.operacion.gastos.medios.map(m => `${MEDIOS[m.medio as keyof typeof MEDIOS] ?? m.medio} ${formatoPesos(m.total)}`).join(" · ")} />}
+      </div>
+      <Tabla seccion="gastos" vacio="Sin gastos en el período." />
+
+      <h2 className="subtitulo">Stock</h2>
+      <p className="ayuda">Movimientos por el momento en que se registraron, {periodo}; un movimiento revertido se descuenta de su tipo. Costo de compras por la fecha de la compra. El saldo es el de hoy.</p>
+      <div className="resumen indicadores">
+        <Dato titulo="Compras" valor={formatoPesos(r.operacion.stock.compras.total)} detalle={`${r.operacion.stock.compras.cantidad} compras`} />
+      </div>
+      <Tabla seccion="stock" vacio="Sin movimientos de stock en el período." />
+    </>}
+
     <h2 className="subtitulo">Comisiones</h2>
-    <p className="ayuda">Base comisionable: servicios de ventas que quedaron cobradas completas en el período, después de descuentos, sin productos. El porcentaje a pagar todavía no está definido; cuando se defina se agrega el importe.</p>
+    <p className="ayuda">Base comisionable: servicios de ventas que quedaron cobradas completas en el período, después de descuentos, sin productos. Lo que cobra cada profesional (con su porcentaje y sobre el precio en efectivo) y las liquidaciones están en <Link href="/comisiones">Comisiones</Link>.</p>
     <div className="resumen indicadores">
       <Dato titulo="Base comisionable" valor={formatoPesos(r.comisiones.base)} detalle={`${r.comisiones.servicios} servicios`} />
     </div>

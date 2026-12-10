@@ -12,6 +12,8 @@ export const universoDeSlug = (slug: string | null | undefined): Universo | unde
 export type Tabla = { titulo: string; encabezados: string[]; filas: Celda[][] };
 
 const horas = (minutos: number) => Math.round(minutos / 6) / 10;
+/** Cantidad de stock en milésimas → número con hasta 3 decimales (no es dinero). */
+const cantidad = (milesimas: bigint) => Number(milesimas) / 1000;
 
 export const TABLAS = {
   profesionales: (r: ReporteSede): Tabla => ({
@@ -63,7 +65,26 @@ export const TABLAS = {
       ["Espera promedio (min)", r.recepcion.espera.promedioMinutos], ["Espera máxima (min)", r.recepcion.espera.maximoMinutos],
     ] : [],
   }),
+  // Caja, gastos y stock (segunda parte de L03): de toda la sede; con un universo elegido no hay filas.
+  caja: (r: ReporteSede): Tabla => ({
+    titulo: "Cierres de caja",
+    encabezados: ["Abierta", "Cerrada", "Inicial", "Esperado", "Contado", "Diferencia", "Observaciones"],
+    filas: (r.operacion?.caja.cierres ?? []).map(c => [c.abierta, c.cerrada, c.inicial, c.esperado, c.contado, c.diferencia, c.observaciones]),
+  }),
+  gastos: (r: ReporteSede): Tabla => ({
+    titulo: "Gastos por categoría",
+    encabezados: ["Categoría", "Gastos", "Total"],
+    filas: (r.operacion?.gastos.categorias ?? []).map(c => [c.nombre, c.gastos, c.total]),
+  }),
+  stock: (r: ReporteSede): Tabla => ({
+    titulo: "Stock por producto",
+    encabezados: ["Producto", "Unidad", "Comprado", "Costo de compras", "Consumo interno", "Vendido", "Ajustes", "Transferencias", "Saldo actual"],
+    filas: (r.operacion?.stock.productos ?? []).map(p => [p.nombre, p.unidad, cantidad(p.comprado), p.costoCompras, cantidad(p.consumido), cantidad(p.vendido), cantidad(p.ajustes), cantidad(p.transferencias), cantidad(p.saldo)]),
+  }),
 } satisfies Record<string, (r: ReporteSede) => Tabla>;
+
+/** Secciones de toda la sede: no hay versión por universo (el CSV responde 400, como los cobros). */
+export const SIN_UNIVERSO: readonly string[] = ["cobros", "caja", "gastos", "stock"];
 
 export type Seccion = keyof typeof TABLAS;
 export const esSeccion = (s: string | null): s is Seccion => s !== null && Object.hasOwn(TABLAS, s);

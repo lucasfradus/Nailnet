@@ -2,7 +2,7 @@
 
 > Era el doc 29; se renumeró a 30 el 2026-10-23 porque el 29 es el tablero de recepción.
 
-Primera parte de L03: pantalla **Reportes** del backoffice para la sede elegida arriba y un período de fechas locales (por defecto el mes en curso, hasta 366 días). Cada tabla se descarga en CSV. Caja, gastos y stock del período quedan para la segunda parte; los consolidados entre sedes son L04.
+Primera parte de L03: pantalla **Reportes** del backoffice para la sede elegida arriba y un período de fechas locales (por defecto el mes en curso, hasta 366 días). Cada tabla se descarga en CSV. Desde el 2026-12-09 incluye caja, gastos y stock del período (segunda parte, ver abajo); los consolidados entre sedes son L04.
 
 Código: `packages/domain/src/reportes.ts` (prorrateo, porcentajes, CSV), `packages/database/src/reportes.ts` (`reporteSede`), `apps/backoffice/src/app/(panel)/reportes/` (pantalla, `tablas.ts` y `csv/route.ts`).
 
@@ -58,9 +58,23 @@ Para la regla de la profesional se miran todas las que estuvieron vinculadas a l
 
 CSV: `GET /reportes/csv?seccion=…&desde=…&hasta=…&universo=manos|tratamientos`. Mismo alcance y permisos que sin universo; un valor desconocido responde 400. El nombre del archivo lleva el universo.
 
-## Comisiones: qué falta
+## Caja, gastos y stock · 2026-12-09
 
-D10 sigue pendiente: porcentaje y si se calcula sobre el bruto o el neto impositivo. Por eso el reporte muestra la **base**, no un importe a pagar. Cuando se defina, se agrega el porcentaje (versionado por profesional o por servicio) y la columna a pagar. La liquidación cerrada (que no se recalcula y ajusta reembolsos posteriores) es L01.
+Segunda parte de L03. Son de toda la sede: con un universo elegido no se calculan (`operacion` es nulo), la pantalla manda a «Toda la sede» y el CSV responde 400, como los cobros.
+
+| Sección | Fecha de corte | Qué cuenta |
+|---|---|---|
+| Caja | Momento del cierre | Cajas cerradas en el período: apertura, cierre, inicial, esperado, contado y diferencia (contado − esperado), con faltantes y sobrantes por separado. Se avisa si hay una caja abierta ahora. |
+| Efectivo | Momento del movimiento | Movimientos de caja del período por tipo: cobros en efectivo, gastos pagados con la caja, entradas, salidas y reversos. |
+| Gastos | Fecha del gasto | Por categoría y por medio. Un gasto anulado no suma, porque su reverso tiene la misma fecha; se informa cuántos se anularon. |
+| Stock | Momento del movimiento | Por producto: comprado, consumo interno, vendido, ajustes y transferencias (neto). Un reverso descuenta del tipo del movimiento que revierte (un consumo anulado es menos consumo). El saldo es el de hoy. |
+| Compras | Fecha de la compra | Costo de lo comprado (subtotal de cada ítem), sin los ítems cuyo ingreso se revirtió. |
+
+CSV: secciones `caja`, `gastos` y `stock`. Las cantidades de stock van como número con hasta tres decimales, en la unidad del producto.
+
+## Comisiones
+
+D10 quedó definido el 2026-12-01: porcentaje por profesional y servicio, siempre sobre el precio en efectivo, congelado al vender (doc 33). Lo que cobra cada profesional, sus liquidaciones y su CSV están en la pantalla **Comisiones**, no acá. Esta sección sigue mostrando la **base comisionable** neta de descuentos, que sirve para controlar lo vendido; no es lo que se paga.
 
 Se eligió devengar al cobro completo (confirmado por el usuario el 2026-10-22): un servicio atendido en octubre y terminado de pagar en noviembre cae en noviembre, y el número de un mes ya pasado no cambia cuando se cobra un saldo viejo. Lo único que puede cambiarlo es anular una venta de ese mes.
 
@@ -70,7 +84,6 @@ Se eligió devengar al cobro completo (confirmado por el usuario el 2026-10-22):
 
 ## Pendiente
 
-- Segunda parte de L03: caja (cierres y diferencias), gastos por categoría y stock (compras y consumo interno) del período.
 - Desglose de ventas por día o semana y comparación con el período anterior.
 - Las ventas de productos sueltos no tienen cliente (doc 27), así que no entran en clientes nuevos y recurrentes.
 - L04: la misma pantalla para varias sedes, sin revelar sedes ajenas.

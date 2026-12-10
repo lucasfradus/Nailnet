@@ -6,7 +6,7 @@ import { reporteSede } from "@nailnet/database/reportes";
 import { db } from "@/lib/db";
 import { requerirOrganizacion } from "@/lib/contexto";
 import { UNIVERSO_SLUG } from "@/lib/etiquetas";
-import { TABLAS, esSeccion, universoDeSlug } from "../tablas";
+import { SIN_UNIVERSO, TABLAS, esSeccion, universoDeSlug } from "../tablas";
 
 const archivo = (texto: string) => texto.normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^A-Za-z0-9]+/g, "-").replace(/^-|-$/g, "").toLowerCase();
 
@@ -24,8 +24,8 @@ export async function GET(request: Request) {
   if (pedido && !universo) return new NextResponse("Universo inválido: manos o tratamientos", { status: 400 });
   try {
     const reporte = await reporteSede(db(), sesion.usuario.id, organizacion.id, { sedeId: sede.id, desde: q.get("desde") ?? "", hasta: q.get("hasta") ?? "", universo });
-    // Los cobros son de la venta completa: no hay una versión por universo que descargar.
-    if (reporte.universo && !reporte.cobros && seccion === "cobros") return new NextResponse("Los cobros no se separan por universo", { status: 400 });
+    // Cobros, caja, gastos y stock son de toda la sede: no hay una versión por universo que descargar.
+    if (reporte.universo && SIN_UNIVERSO.includes(seccion)) return new NextResponse("Esta tabla es de toda la sede: no se separa por universo", { status: 400 });
     const tabla = TABLAS[seccion](reporte);
     return new NextResponse(aCsv(tabla.encabezados, tabla.filas), { headers: {
       "Content-Type": "text/csv; charset=utf-8",

@@ -13,6 +13,7 @@ import { UNIVERSOS, esUniverso, type Universo } from "@nailnet/domain/catalogo";
 import { aIntervalos, aperturaDelDia, jornadaDelDia, ocupacionDelDia, type Intervalo } from "@nailnet/domain/disponibilidad";
 import { sumarDias, validarPeriodo } from "@nailnet/domain/gastos";
 import { minutosEnVentana, porcentaje, promedio, prorratearDescuento } from "@nailnet/domain/reportes";
+import { ABREVIATURAS, desdeDecimal } from "@nailnet/domain/stock";
 import type { MedioCobro } from "@nailnet/domain/ventas";
 import type { Database } from "./client.ts";
 import { DatosInvalidos, asignacionesActor, exigirIds, mapaSedes } from "./access.ts";
@@ -25,8 +26,9 @@ const sumar = <K>(m: Map<K, bigint>, k: K, v: bigint) => m.set(k, (m.get(k) ?? 0
 
 type FiltroReporte = { sedeId: string; desde: string; hasta: string; universo?: Universo | null };
 /** Sin universo pedido, el reporte es el de toda la sede: trae los cobros y los productos. */
-type ReporteCompleto = Omit<ReporteSede, "universo" | "cobros" | "ventas"> & {
+type ReporteCompleto = Omit<ReporteSede, "universo" | "cobros" | "ventas" | "operacion"> & {
   universo: null; cobros: NonNullable<ReporteSede["cobros"]>; ventas: Omit<ReporteSede["ventas"], "productos"> & { productos: bigint };
+  operacion: NonNullable<ReporteSede["operacion"]>;
 };
 
 export function reporteSede(db: Database, actorId: string, organizacionId: string, filtro: FiltroReporte & { universo?: null }, ahora?: Date): Promise<ReporteCompleto>;
@@ -67,6 +69,12 @@ async function armarReporte(db: Database, actorId: string, organizacionId: strin
     clientes: await clientes(db, base, periodo, universo),
     comisiones: await comisiones(db, base, periodo, universo),
     recepcion: await recepcion(db, base, periodo, ahora, alcance),
+    // Segunda parte de L03 (2026-12-07): caja, gastos y stock son de toda la sede, no se separan por universo.
+    operacion: universo ? null : {
+      caja: await caja(db, base, periodo, sede.timezone),
+      gastos: await gastos(db, base, desde, hasta),
+      stock: await stock(db, base, desde, hasta, periodo),
+    },
   };
 }
 export type ReporteSede = Awaited<ReturnType<typeof armarReporte>>;
@@ -340,4 +348,90 @@ async function comisiones(db: Database, base: Base, periodo: { gte: Date; lt: Da
   }
   const profesionales = [...porProfesional.values()].sort((a, b) => a.nombre.localeCompare(b.nombre, "es"));
   return { profesionales, base: profesionales.reduce((m, p) => m + p.base, 0n), servicios: profesionales.reduce((m, p) => m + p.servicios, 0) };
+}
+
+// ─── Caja: cierres del período y movimientos de efectivo ──────────────────────
+// Cierres por el momento en que se cerró la caja; movimientos por el momento en que se registraron.
+
+async function caja(db: Database, base: Base, periodo: { gte: Date; lt: Date }, timezone: string) {
+  const [cerradas, abiertas, movimientos] = await Promise.all([
+    db.caja.findMany({ where: { ...base, estado: "CERRADA", cerradaEn: periodo }, orderBy: { cerradaEn: "asc" }, select: { abiertaEn: true, cerradaEn: true, montoInicial: true, esperado: true, contado: true, diferencia: true, observaciones: true } }),
+    db.caja.count({ where: { ...base, estado: "ABIERTA" } }),
+    db.movimientoCaja.groupBy({ by: ["tipo"], where: { ...base, createdAt: periodo }, _sum: { monto: true } }),
+  ]);
+  const local = (d: Date) => d.toLocaleString("es-AR", { timeZone: timezone, day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
+  const cierres = cerradas.map(c => ({
+    abierta: local(c.abiertaEn), cerrada: local(c.cerradaEn!), inicial: centavos(c.montoInicial),
+    esperado: c.esperado ? centavos(c.esperado) : 0n, contado: c.contado ? centavos(c.contado) : 0n, diferencia: c.diferencia ? centavos(c.diferencia) : 0n, observaciones: c.observaciones,
+  }));
+  const porTipo = new Map(movimientos.map(m => [m.tipo as string, m._sum.monto ? centavos(m._sum.monto) : 0n]));
+  return {
+    cierres, abiertas,
+    diferencia: cierres.reduce((s, c) => s + c.diferencia, 0n),
+    faltantes: cierres.reduce((s, c) => s + (c.diferencia < 0n ? c.diferencia : 0n), 0n),
+    sobrantes: cierres.reduce((s, c) => s + (c.diferencia > 0n ? c.diferencia : 0n), 0n),
+    conDiferencia: cierres.filter(c => c.diferencia !== 0n).length,
+    // Efectivo: cobros en efectivo, gastos pagados con la caja, entradas y salidas manuales y reversos.
+    movimientos: { cobros: porTipo.get("INGRESO_COBRO") ?? 0n, gastos: porTipo.get("EGRESO_GASTO") ?? 0n, entradas: porTipo.get("ENTRADA") ?? 0n, salidas: porTipo.get("SALIDA") ?? 0n, reversos: porTipo.get("REVERSO") ?? 0n },
+  };
+}
+
+// ─── Gastos: por categoría y por medio, por la fecha del gasto ────────────────
+// Un gasto anulado tiene su reverso (monto negado, misma fecha): suman cero.
+
+async function gastos(db: Database, base: Base, desde: string, hasta: string) {
+  const fecha = { gte: new Date(`${desde}T00:00:00Z`), lte: new Date(`${hasta}T00:00:00Z`) };
+  const filas = await db.gasto.findMany({ where: { ...base, fecha }, select: { tipo: true, monto: true, medioPago: true, categoria: { select: { nombre: true } }, reverso: { select: { id: true } } } });
+  const porCategoria = new Map<string, { gastos: number; total: bigint }>();
+  const porMedio = new Map<string, bigint>();
+  for (const g of filas) {
+    const monto = centavos(g.monto);
+    const c = porCategoria.get(g.categoria.nombre) ?? { gastos: 0, total: 0n };
+    porCategoria.set(g.categoria.nombre, { gastos: c.gastos + (g.tipo === "GASTO" && !g.reverso ? 1 : 0), total: c.total + monto });
+    sumar(porMedio, g.medioPago, monto);
+  }
+  const categorias = [...porCategoria].filter(([, c]) => c.total !== 0n || c.gastos).map(([nombre, c]) => ({ nombre, ...c })).sort((a, b) => (a.total === b.total ? a.nombre.localeCompare(b.nombre, "es") : a.total > b.total ? -1 : 1));
+  return {
+    total: categorias.reduce((s, c) => s + c.total, 0n),
+    cantidad: filas.filter(g => g.tipo === "GASTO" && !g.reverso).length,
+    anulados: filas.filter(g => g.tipo === "GASTO" && g.reverso).length,
+    categorias,
+    medios: [...porMedio].filter(([, v]) => v !== 0n).map(([medio, total]) => ({ medio, total })).sort((a, b) => (a.total > b.total ? -1 : 1)),
+  };
+}
+
+// ─── Stock: movimientos por producto y compras ────────────────────────────────
+// Movimientos por el momento en que se registraron; un reverso suma al tipo del movimiento que revierte
+// (consumo anulado: menos consumo). Compras en pesos por la fecha de la compra, sin los ítems revertidos.
+
+// Con signo: las salidas se guardan negativas (aMilesimas no acepta negativos; desdeDecimal sí).
+const milesimas = (d: { toFixed(n: number): string }) => desdeDecimal(d.toFixed(3));
+
+async function stock(db: Database, base: Base, desde: string, hasta: string, periodo: { gte: Date; lt: Date }) {
+  const [movs, items, saldos] = await Promise.all([
+    db.movimientoStock.findMany({ where: { ...base, createdAt: periodo }, select: { productoId: true, tipo: true, cantidad: true, revierte: { select: { tipo: true } } } }),
+    db.compraItem.findMany({ where: { organizacionId: base.organizacionId, compra: { sedeId: base.sedeId, fecha: { gte: new Date(`${desde}T00:00:00Z`), lte: new Date(`${hasta}T00:00:00Z`) } }, OR: [{ movimiento: null }, { movimiento: { revertidoPor: null } }] }, select: { productoId: true, subtotal: true, compraId: true } }),
+    db.stockSede.findMany({ where: base, select: { productoId: true, cantidad: true } }),
+  ]);
+  type Fila = { comprado: bigint; consumido: bigint; vendido: bigint; ajustes: bigint; transferencias: bigint; costoCompras: bigint };
+  const vacia = (): Fila => ({ comprado: 0n, consumido: 0n, vendido: 0n, ajustes: 0n, transferencias: 0n, costoCompras: 0n });
+  const porProducto = new Map<string, Fila>();
+  const fila = (id: string) => porProducto.get(id) ?? porProducto.set(id, vacia()).get(id)!;
+  for (const m of movs) {
+    const tipo = m.tipo === "REVERSO" ? m.revierte?.tipo ?? "AJUSTE" : m.tipo;
+    const q = milesimas(m.cantidad), f = fila(m.productoId);
+    // Las salidas se informan en positivo (consumido, vendido); compras y transferencias con su signo.
+    if (tipo === "COMPRA") f.comprado += q;
+    else if (tipo === "CONSUMO_INTERNO") f.consumido -= q;
+    else if (tipo === "VENTA") f.vendido -= q;
+    else if (tipo === "TRANSFERENCIA_SALIDA" || tipo === "TRANSFERENCIA_ENTRADA") f.transferencias += q;
+    else f.ajustes += q;
+  }
+  for (const i of items) fila(i.productoId).costoCompras += centavos(i.subtotal);
+  const productos = porProducto.size ? await db.producto.findMany({ where: { organizacionId: base.organizacionId, id: { in: [...porProducto.keys()] } }, select: { id: true, nombre: true, unidad: true } }) : [];
+  const saldo = new Map(saldos.map(s => [s.productoId, milesimas(s.cantidad)]));
+  return {
+    productos: productos.map(p => ({ nombre: p.nombre, unidad: ABREVIATURAS[p.unidad], ...porProducto.get(p.id)!, saldo: saldo.get(p.id) ?? 0n })).sort((a, b) => a.nombre.localeCompare(b.nombre, "es")),
+    compras: { cantidad: new Set(items.map(i => i.compraId)).size, total: items.reduce((s, i) => s + centavos(i.subtotal), 0n) },
+  };
 }

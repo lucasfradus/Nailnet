@@ -167,12 +167,13 @@ Migración `202612050020_liquidacion_comisiones`. Código:
   - triggers, índice único y `CHECK` de la base.
 - **No se probó en un navegador:** la carpeta tenía cinco servidores de desarrollo de otras sesiones y no se pudo levantar el de esta rama. Solo tiene el chequeo de tipos y el lint.
 
-## Etapa 2 · Pendiente
+## CSV · 2026-12-09
 
-- **CSV** de la liquidación y del resumen, como en Reportes.
-- La delegación del rol Profesional quedó hecha el 2026-12-07 (ver «Permisos › Acceso a Mis comisiones»).
-- **CSV** del resumen y del detalle, como en Reportes.
-- Reportes (doc 30) sigue mostrando la base comisionable sin porcentaje. Se puede reemplazar por el total de esta pantalla.
+Mismo formato que Reportes (`;`, coma decimal, BOM UTF-8, fórmulas neutralizadas):
+- **Resumen de la sede** (`GET /comisiones/csv?desde=…&hasta=…`, botón «Descargar CSV» junto a «Por profesional»): por profesional, servicios realizados y cobrados, base, a pagar, pendiente, bonificados y sin comisión. Mismo alcance que la pantalla.
+- **Liquidación** (`GET /comisiones/liquidaciones/{id}/csv`, botón junto a «Imprimir»): una fila por servicio y por ajuste, con base, porcentaje e importe, y una fila final con el total y el estado. La descarga quien ve la liquidación, también la propia profesional.
+
+La delegación del rol Profesional quedó hecha el 2026-12-07 (ver «Permisos › Acceso a Mis comisiones»). Reportes (doc 30) sigue mostrando la base comisionable, que sirve de control; lo que se paga está acá.
 
 ## Preguntas abiertas
 

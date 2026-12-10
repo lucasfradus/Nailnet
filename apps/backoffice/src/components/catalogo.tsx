@@ -137,6 +137,9 @@ type EnSede = Awaited<ReturnType<typeof catalogoSede>>["servicios"][number];
 export type FilaPrecio = { id: string; nombre: string; activo: boolean; duracionBase: number; senaBase: Sena; detalle?: string; enlace?: string; enSede?: EnSede };
 export type MedioPrecio = { id: string; nombre: string; ajuste: bigint; habilitado: boolean };
 
+/** Importe para un input: sin «.00» cuando es entero. */
+const sinCentavos = (v: string | null | undefined) => v?.replace(/\.00$/, "") ?? "";
+
 const ESTADO = (f: FilaPrecio) => !f.activo ? "Inactivo" : !f.enSede?.efectivo.habilitado ? "No disponible" : f.enSede.efectivo.reservableOnline ? "Online" : "Solo recepción";
 
 /**
@@ -180,10 +183,10 @@ export function TablaPrecios({ grupos, sede, medios, puedeEditar, editar }: {
         const e = f.enSede?.efectivo;
         const abierta = editar === f.id && puedeEditar && f.activo && !!sede && !!f.enSede;
         return [
-          <tr key={f.id} id={`s-${f.id}`} className={(conPrecio ? e?.habilitado : f.activo) ? undefined : "apagada"}>
+          <tr key={f.id} id={`s-${f.id}`} className={[(conPrecio ? e?.habilitado : f.activo) ? "" : "apagada", abierta ? "abierta" : ""].join(" ").trim() || undefined}>
             <th scope="row">{f.enlace ? <Link href={f.enlace}>{f.nombre}</Link> : f.nombre}{f.detalle && <small>{f.detalle}</small>}</th>
             <td className="num">{e?.duracionMinutos ?? f.duracionBase} min</td>
-            <td className="num">{!conPrecio ? textoSena(f.senaBase) : e?.sena === null || !e ? "—" : pesos(e.sena)}</td>
+            <td className="num">{!conPrecio ? textoSena(f.senaBase) : e?.sena === null || !e ? "—" : Number(e.sena) === 0 ? <span className="ayuda">sin seña</span> : pesos(e.sena)}</td>
             {conPrecio && <td className="num precio">{pesos(e?.precio ?? null)}</td>}
             {ajustes.map(c => {
               // Un precio fijo del servicio para los medios de la columna reemplaza al que sale del ajuste.
@@ -195,21 +198,33 @@ export function TablaPrecios({ grupos, sede, medios, puedeEditar, editar }: {
               ? <Link href="/catalogo" scroll={false}>Cerrar</Link>
               : <Link href={`/catalogo?editar=${f.id}#s-${f.id}`} scroll={false}>Editar</Link>)}</td>}
           </tr>,
-          abierta && f.enSede && <tr key={`${f.id}-editar`}><td colSpan={total} className="edicion">
-            <Formulario accion={accionServicioSede} boton="Guardar" className="en-linea">
+          abierta && f.enSede && <tr key={`${f.id}-editar`} className="fila-edicion"><td colSpan={total} className="edicion">
+            <Formulario accion={accionServicioSede} boton="Guardar cambios" className="edicion-servicio">
               <input type="hidden" name="sedeId" value={sede.id} /><input type="hidden" name="servicioId" value={f.id} />
-              <label className="campo">Precio de lista<span className="con-unidad" data-unidad="$"><input name="precio" defaultValue={f.enSede.enSede?.precio ?? ""} placeholder="30000" inputMode="decimal" autoFocus /></span></label>
-              {f.enSede.preciosMedio.length > 0 && <fieldset><legend>Precio por medio de pago</legend>
-                {f.enSede.preciosMedio.map(g => <label key={g.medioIds.join()} className="campo">{g.nombres} <span className="opcional">({g.ajuste})</span><span className="con-unidad" data-unidad="$">
-                  <input name={`precioMedio:${g.medioIds.join(",")}`} defaultValue={g.fijo ?? ""} placeholder={g.calculado === null ? "" : `${Number(g.calculado)} (con el ajuste)`} inputMode="decimal" /></span></label>)}
-                <p className="ayuda">Vacío: se cobra la lista con el ajuste del medio. Un precio fijo reemplaza al ajuste para este servicio y se cobra tal cual.</p>
-              </fieldset>}
-              <label className="campo">Duración (min)<input name="duracionMinutos" type="number" min={5} max={480} step={5} defaultValue={f.enSede.enSede?.duracionMinutos ?? ""} placeholder={`${f.duracionBase} (del servicio)`} /></label>
-              <CamposSena sena={f.enSede.enSede?.sena ?? null} heredar={`Del servicio (${textoSena(f.senaBase)})`} />
-              <label className="check"><input type="checkbox" name="habilitado" defaultChecked={f.enSede.enSede?.habilitado} />Habilitado</label>
-              <label className="check"><input type="checkbox" name="reservableOnline" defaultChecked={f.enSede.enSede?.reservableOnline ?? true} />Reservable online</label>
+              <section className="bloque bloque-precio" aria-labelledby={`precio-${f.id}`}>
+                <h3 id={`precio-${f.id}`}>Precio en {sede.nombre}</h3>
+                <label className="campo">Precio de lista<span className="con-unidad" data-unidad="$"><input name="precio" defaultValue={sinCentavos(f.enSede.enSede?.precio)} placeholder="30000" inputMode="decimal" autoFocus /></span></label>
+                {f.enSede.preciosMedio.map(g => <label key={g.medioIds.join()} className="campo">
+                  <span className="titulo">{g.nombres} <span className="tag">{g.ajuste}</span></span>
+                  <span className="con-unidad" data-unidad="$"><input name={`precioMedio:${g.medioIds.join(",")}`} defaultValue={sinCentavos(g.fijo)} placeholder={g.calculado === null ? "Precio fijo (opcional)" : String(Number(g.calculado))} inputMode="decimal" /></span>
+                  <small className="ayuda">{g.calculado === null ? "Vacío: la lista con el ajuste del medio." : `Vacío: ${pesos(g.calculado)}, la lista con ${g.ajuste}.`}</small>
+                </label>)}
+                {f.enSede.preciosMedio.length > 0 && <p className="ayuda">Un precio fijo reemplaza al ajuste del medio para este servicio y se cobra tal cual.</p>}
+              </section>
+              <section className="bloque" aria-labelledby={`turno-${f.id}`}>
+                <h3 id={`turno-${f.id}`}>Turno</h3>
+                <label className="campo">Duración (min)<input name="duracionMinutos" type="number" min={5} max={480} step={5} defaultValue={f.enSede.enSede?.duracionMinutos ?? ""} placeholder={`${f.duracionBase} (del servicio)`} /></label>
+                <CamposSena sena={f.enSede.enSede?.sena ?? null} heredar={`Del servicio (${textoSena(f.senaBase)})`} ocultarValor />
+              </section>
+              <section className="bloque" aria-labelledby={`disp-${f.id}`}>
+                <h3 id={`disp-${f.id}`}>Disponibilidad</h3>
+                <label className="check"><input type="checkbox" name="habilitado" defaultChecked={f.enSede.enSede?.habilitado} />Se ofrece en esta sede</label>
+                <label className="check"><input type="checkbox" name="reservableOnline" defaultChecked={f.enSede.enSede?.reservableOnline ?? true} />Reservable online</label>
+                {f.enSede.efectivo.motivosSinOnline.length > 0 && <p className="ayuda aviso">Hoy no se reserva online: {f.enSede.efectivo.motivosSinOnline.join(", ")}.</p>}
+              </section>
+              <span className="corte" aria-hidden />
+              <Link href="/catalogo" scroll={false} className="boton secundario cancelar">Cancelar</Link>
             </Formulario>
-            {f.enSede.efectivo.motivosSinOnline.length > 0 && <p className="ayuda">Sin reserva online: {f.enSede.efectivo.motivosSinOnline.join(", ")}.</p>}
           </td></tr>,
         ];
       })}</tbody>

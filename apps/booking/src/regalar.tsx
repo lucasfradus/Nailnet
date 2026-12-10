@@ -48,7 +48,6 @@ function FormularioRegalo({ sede, cambiarSede, onVolver }: { sede: SedePublica; 
     } catch (err) { setEstado({ error: err instanceof ErrorApi ? err.message : "No pudimos iniciar el pago. Probá de nuevo." }); }
   }
 
-  const categorias = [...new Set(lista.map(s => s.categoria))];
   return <Paso titulo="Regalá una gift card" ayuda={`Regalás servicios en ${sede.nombre}. Vence a los 6 meses y cada servicio se usa una vez.`}>
     {cambiarSede && <p className="aviso">Sede: <strong>{sede.nombre}</strong> · <button type="button" className="enlace" onClick={cambiarSede}>Cambiar</button></p>}
     <form className="datos" onSubmit={pagar} noValidate>
@@ -57,12 +56,7 @@ function FormularioRegalo({ sede, cambiarSede, onVolver }: { sede: SedePublica; 
         {servicios.cargando && !servicios.datos ? <p className="cargando" role="status">Cargando…</p>
           : servicios.error ? <p className="error" role="alert">{servicios.error.message}</p>
           : !lista.length ? <p className="vacio">Esta sede todavía no tiene servicios para regalar online.</p>
-          : categorias.map(c => <div key={c} className="regalo-grupo">
-            <p className="ayuda">{c}</p>
-            {lista.filter(s => s.categoria === c).map(s => <label key={s.id} className="check">
-              <input type="checkbox" checked={elegidos.includes(s.id)} onChange={() => alternar(s.id)} /><span>{s.nombre} · {dinero(s.precio)}</span>
-            </label>)}
-          </div>)}
+          : <ElegirServicios lista={lista} elegidos={elegidos} alternar={alternar} total={total} />}
       </fieldset>
       <label>Tu nombre<input required maxLength={80} autoComplete="name" {...campo("nombre")} /></label>
       <label>Tu email<input required type="email" maxLength={254} autoComplete="email" inputMode="email" {...campo("email")} /><small>Si no ponés el email de quien la recibe, el código te llega a vos.</small></label>
@@ -75,6 +69,63 @@ function FormularioRegalo({ sede, cambiarSede, onVolver }: { sede: SedePublica; 
     </form>
     <button type="button" className="enlace" onClick={onVolver}>Volver a reservar</button>
   </Paso>;
+}
+
+type ServicioRegalable = { id: string; nombre: string; categoria: string; precio: string };
+
+// Sin tildes ni mayúsculas: "unas" encuentra "Uñas" y "semi" encuentra "Semipermanente".
+const plano = (texto: string) => texto.normalize("NFD").replace(/\p{Diacritic}/gu, "").toLowerCase();
+
+/**
+ * Selector de servicios para regalar. El catálogo es largo, así que las categorías van plegadas (como en
+ * «Elegí el servicio») y arriba hay un buscador que, mientras tiene texto, muestra los resultados sueltos.
+ * Lo elegido queda siempre a la vista como chips, con el total y cuántos quedan hasta el máximo.
+ */
+function ElegirServicios({ lista, elegidos, alternar, total }: { lista: ServicioRegalable[]; elegidos: string[]; alternar: (id: string) => void; total: number }) {
+  const [busqueda, setBusqueda] = useState("");
+  const lleno = elegidos.length >= MAX_SERVICIOS;
+  const elegidosEnOrden = elegidos.map(id => lista.find(s => s.id === id)).filter((s): s is ServicioRegalable => !!s);
+  const termino = plano(busqueda.trim());
+  const encontrados = termino ? lista.filter(s => plano(`${s.nombre} ${s.categoria}`).includes(termino)) : [];
+  const categorias = [...new Set(lista.map(s => s.categoria))];
+
+  const opcion = (s: ServicioRegalable, conCategoria = false) => {
+    const marcado = elegidos.includes(s.id);
+    return <li key={s.id}><label className="check regalo-opcion">
+      <input type="checkbox" checked={marcado} disabled={!marcado && lleno} onChange={() => alternar(s.id)} />
+      <span className="regalo-nombre">{s.nombre}{conCategoria && <small>{s.categoria}</small>}</span>
+      <span className="precio">{dinero(s.precio)}</span>
+    </label></li>;
+  };
+
+  return <>
+    <label className="regalo-buscar">
+      <span className="visualmente-oculto">Buscar un servicio</span>
+      <input type="search" value={busqueda} onChange={e => setBusqueda(e.target.value)} placeholder="Buscá un servicio" autoComplete="off" enterKeyHint="search"
+        onKeyDown={e => { if (e.key === "Enter") e.preventDefault(); }} />
+    </label>
+    {termino
+      ? encontrados.length
+        ? <ul className="regalo-servicios regalo-resultados">{encontrados.map(s => opcion(s, true))}</ul>
+        : <p className="vacio">No encontramos «{busqueda.trim()}». Probá con otra palabra o mirá las categorías.</p>
+      : categorias.map(c => {
+        const deCategoria = lista.filter(s => s.categoria === c);
+        const marcados = deCategoria.filter(s => elegidos.includes(s.id)).length;
+        return <details key={c} className="categoria regalo-categoria">
+          <summary><span>{c}</span><small>{marcados ? `${marcados} ${marcados === 1 ? "elegido" : "elegidos"} · ` : ""}{deCategoria.length} {deCategoria.length === 1 ? "servicio" : "servicios"}</small></summary>
+          <ul className="regalo-servicios">{deCategoria.map(s => opcion(s))}</ul>
+        </details>;
+      })}
+    {/* Al pie y no arriba: si apareciera sobre la lista, al marcar el primero todo se correría hacia abajo. */}
+    <div className="regalo-elegidos" aria-live="polite">
+      {elegidosEnOrden.length > 0 && <ul className="chips">{elegidosEnOrden.map(s => <li key={s.id}>
+        <button type="button" className="chip regalo-chip" onClick={() => alternar(s.id)} aria-label={`Quitar ${s.nombre}`}>{s.nombre}<span aria-hidden="true">×</span></button>
+      </li>)}</ul>}
+      <p className="ayuda">{elegidos.length
+        ? <>Tu regalo: {elegidos.length} de {MAX_SERVICIOS} servicios · <strong>{dinero(String(total))}</strong>{lleno && " · llegaste al máximo"}</>
+        : `Podés elegir hasta ${MAX_SERVICIOS} servicios.`}</p>
+    </div>
+  </>;
 }
 
 /**

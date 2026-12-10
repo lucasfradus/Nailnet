@@ -79,7 +79,7 @@ export async function accionInvitarProfesional(_: Estado, form: FormData): Promi
     let llavero: Llavero | null = null;
     if (recuperacionPorEmail()) try { llavero = llaveroEntorno(); } catch (e) { if (!(e instanceof CifradoNoConfigurado) || process.env.NODE_ENV === "production") throw e; }
     const inv = await invitarProfesional(db(), actor, org, profesionalId, llavero ? { enlace, llavero } : undefined);
-    const vence = inv.expiraEn.toLocaleString("es-AR", { timeZone: "America/Argentina/Buenos_Aires" });
+    const vence = inv.expiraEn.toLocaleString("es-AR", { timeZone: "America/Argentina/Buenos_Aires", dateStyle: "short", timeStyle: "short", hourCycle: "h23" });
     mensaje = inv.token ? `Enlace de activación (vence ${vence}): ${enlace(inv.token)}` : `Le enviamos a ${inv.email} el enlace para elegir su contraseña (vence ${vence}). Si generás otro, el anterior deja de valer.`;
   }, "", profesionalId);
   return r?.error ? r : { ok: mensaje };

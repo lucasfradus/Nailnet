@@ -15,4 +15,4 @@ export function cantidad(valor: string, unidad: UnidadMedida, signo = false) {
 }
 export const pesos = (v: string | null) => v === null ? "—" : `$ ${Number(v).toLocaleString("es-AR", { minimumFractionDigits: 0, maximumFractionDigits: 2 })}`;
 export const hoy = (timezone: string) => new Intl.DateTimeFormat("en-CA", { timeZone: timezone }).format(new Date());
-export const fechaHora = (d: Date, timezone: string) => new Intl.DateTimeFormat("es-AR", { timeZone: timezone, dateStyle: "short", timeStyle: "short" }).format(d);
+export const fechaHora = (d: Date, timezone: string) => new Intl.DateTimeFormat("es-AR", { timeZone: timezone, dateStyle: "short", timeStyle: "short", hourCycle: "h23" }).format(d);

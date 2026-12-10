@@ -75,6 +75,6 @@ export default async function Liquidacion({ params }: { params: Promise<{ liquid
         <p className="ayuda">Solo mientras no esté pagada. Una pagada no se anula: si hubo un error, anulá su gasto y corregilo en la próxima.</p>
       </Formulario>
     </details>}
-    <div className="acciones no-imprimir"><Imprimir /></div>
+    <div className="acciones no-imprimir"><Imprimir /><a className="boton secundario" href={`/comisiones/liquidaciones/${l.id}/csv`} download>Descargar CSV</a></div>
   </section>;
 }

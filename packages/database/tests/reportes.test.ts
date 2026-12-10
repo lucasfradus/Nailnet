@@ -14,7 +14,9 @@ import { atenderAhora, cancelarReserva, marcarAtendida, marcarAusente, reprogram
 import { agregarEspera, esperaSeFue, registrarEntrada, registrarSalida } from "../src/tablero.ts";
 import { reporteSede } from "../src/reportes.ts";
 import { anularVenta, registrarVenta } from "../src/ventas.ts";
-import { guardarPrecioProducto, guardarProducto, registrarCompra } from "../src/stock.ts";
+import { guardarPrecioProducto, guardarProducto, registrarCompra, registrarConsumo, revertirMovimiento } from "../src/stock.ts";
+import { abrirCaja, cerrarCaja } from "../src/caja.ts";
+import { anularGasto, crearCategoriaGasto, registrarGasto } from "../src/gastos.ts";
 import { crearFixture } from "../prisma/fixture.ts";
 
 const TZ = "America/Argentina/Buenos_Aires";
@@ -133,6 +135,43 @@ test("reportes de sede (L03)", async (t) => {
       assert.deepEqual([otro.recepcion.profesionales, otro.recepcion.atenciones.duracionReal, otro.recepcion.espera.tasaAbandono], [[], null, null]);
     });
 
+    await t.test("caja, gastos y stock del período (segunda parte de L03)", async () => {
+      const ADM = a.admin.id;
+      const vacio = (await reporteSede(db, ADM, O, { sedeId: centro, desde: hoy, hasta: hoy })).operacion;
+      assert.deepEqual([vacio.caja.cierres.length, vacio.gastos.total, vacio.stock.productos.length], [0, 0n, 0]);
+      // Caja: abre con 10.000, un gasto en efectivo de 1.500 sale de ella y al cerrar faltan 100.
+      const cajaId = (await abrirCaja(db, ADM, O, { sedeId: centro, montoInicial: "10000" })).id;
+      const insumos = (await crearCategoriaGasto(db, ADM, O, { nombre: "Insumos", sedeId: centro }))!.id;
+      const gasto = (datos: Partial<Parameters<typeof registrarGasto>[3]>) => registrarGasto(db, ADM, O, { sedeId: centro, categoriaId: insumos, fecha: hoy, monto: "1500", medioPago: "EFECTIVO", descripcion: "Algodón", ...datos });
+      await gasto({});
+      const anulado = await gasto({ monto: "9999", medioPago: "TRANSFERENCIA", descripcion: "Cargado de más" });
+      await anularGasto(db, ADM, O, anulado.id, "Se cargó dos veces");
+      await gasto({ monto: "2500", medioPago: "TRANSFERENCIA", descripcion: "Guantes" });
+      await cerrarCaja(db, ADM, O, { cajaId, contado: "8400", observaciones: "Faltan 100" });
+      // Stock: compra de 10 esmaltes a 2.000, consumo de 3 (uno se revierte) y saldo de hoy.
+      const esmalte = (await guardarProducto(db, M, O, { nombre: "Esmalte base", unidad: "UNIDAD", vendible: false, activo: true })).id;
+      await registrarCompra(db, ADM, O, { sedeId: centro, proveedor: "Distribuidora", fecha: hoy, items: [{ productoId: esmalte, cantidad: "10", costoUnitario: "2000" }] });
+      await registrarConsumo(db, ADM, O, { sedeId: centro, items: [{ productoId: esmalte, cantidad: "2" }] });
+      await registrarConsumo(db, ADM, O, { sedeId: centro, items: [{ productoId: esmalte, cantidad: "1" }] });
+      const ultimo = await db.movimientoStock.findFirstOrThrow({ where: { productoId: esmalte, tipo: "CONSUMO_INTERNO" }, orderBy: { orden: "desc" } });
+      await revertirMovimiento(db, ADM, O, ultimo.id, "Se cargó de más");
+
+      const { operacion } = await reporteSede(db, ADM, O, { sedeId: centro, desde: hoy, hasta: hoy });
+      assert.equal(operacion.caja.cierres.length, 1);
+      assert.deepEqual([operacion.caja.cierres[0]!.inicial, operacion.caja.cierres[0]!.esperado, operacion.caja.cierres[0]!.contado, operacion.caja.cierres[0]!.diferencia], [1000000n, 850000n, 840000n, -10000n]);
+      assert.deepEqual([operacion.caja.diferencia, operacion.caja.faltantes, operacion.caja.sobrantes, operacion.caja.conDiferencia, operacion.caja.abiertas], [-10000n, -10000n, 0n, 1, 0]);
+      assert.equal(operacion.caja.movimientos.gastos, -150000n);
+      assert.deepEqual([operacion.gastos.total, operacion.gastos.cantidad, operacion.gastos.anulados], [400000n, 2, 1], "el anulado no suma");
+      assert.deepEqual(operacion.gastos.categorias, [{ nombre: "Insumos", gastos: 2, total: 400000n }]);
+      assert.deepEqual(operacion.gastos.medios.map(m => [m.medio, m.total]), [["TRANSFERENCIA", 250000n], ["EFECTIVO", 150000n]]);
+      const p = operacion.stock.productos.find(x => x.nombre === "Esmalte base")!;
+      assert.deepEqual([p.unidad, p.comprado, p.consumido, p.costoCompras, p.saldo], ["u.", 10000n, 2000n, 2000000n, 8000n], "el consumo revertido se descuenta");
+      assert.deepEqual(operacion.stock.compras, { cantidad: 1, total: 2000000n });
+      // Otro período: nada (la caja se cerró hoy, el gasto es de hoy).
+      const ayer = (await reporteSede(db, ADM, O, { sedeId: centro, desde: "2099-10-14", hasta: "2099-10-14" })).operacion;
+      assert.deepEqual([ayer.caja.cierres.length, ayer.gastos.total, ayer.stock.productos.length], [0, 0n, 0]);
+    });
+
     await t.test("alcance: recepción no ve reportes; nadie ve sedes ajenas; período acotado", async () => {
       await assert.rejects(reporteSede(db, R, O, { sedeId: centro, desde: hoy, hasta: hoy }), AccesoDenegado);
       await assert.rejects(reporteSede(db, a.admin.id, O, { sedeId: a.norte.id, desde: hoy, hasta: hoy }), AccesoDenegado, "admin de otra sede");
@@ -201,6 +240,8 @@ test("reportes por universo (doc 31, etapa 5)", async (t) => {
       const r = await reporte(hoy);
       assert.deepEqual([r.universo, r.universos], [null, ["MANOS_PIES", "TRATAMIENTOS"]]);
       assert.equal((await reporte(hoy, "TRATAMIENTOS")).universo, "TRATAMIENTOS");
+      assert.equal((await reporte(hoy, "TRATAMIENTOS")).operacion, null, "caja, gastos y stock son de toda la sede");
+      assert.ok(r.operacion);
       await assert.rejects(reporteSede(db, a.admin.id, O, { sedeId: centro, desde: hoy, hasta: hoy, universo: "OTRO" as "MANOS_PIES" }), DatosInvalidos);
       await assert.rejects(reporteSede(db, R, O, { sedeId: centro, desde: hoy, hasta: hoy, universo: "MANOS_PIES" }), AccesoDenegado, "mismo permiso que sin universo");
     });

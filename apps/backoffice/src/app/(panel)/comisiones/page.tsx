@@ -77,7 +77,8 @@ export default async function Comisiones({ searchParams }: { searchParams: Promi
       <article className="fila"><p>Bonificados</p><strong>{r.total.bonificados}</strong><small>Servicios rehechos sin cargo: no pagan comisión</small></article>
     </div>
 
-    <h2 className="subtitulo">Por profesional</h2>
+    <div className="fila-cabecera"><h2 className="subtitulo">Por profesional</h2>
+      {r.profesionales.length > 0 && <a className="boton secundario" href={`/comisiones/csv?${periodo}`} download>Descargar CSV</a>}</div>
     {r.profesionales.length ? <div className="reporte-tabla"><table>
       <thead><tr>
         <th scope="col">Profesional</th><th scope="col" className="num">Servicios</th><th scope="col" className="num">A pagar</th>

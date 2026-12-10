@@ -7,7 +7,7 @@ import { aLocal, validarFecha } from "@nailnet/domain/agenda";
 import { aCentavos } from "@nailnet/domain/catalogo";
 import { DatosInvalidos } from "@nailnet/database/access";
 import { catalogoSede } from "@nailnet/database/catalogo";
-import { listarClientes, obtenerCliente } from "@nailnet/database/clientes";
+import { obtenerCliente } from "@nailnet/database/clientes";
 import { ConfiguracionIncompleta, consultarDisponibilidad } from "@nailnet/database/disponibilidad";
 import { listarProfesionales } from "@nailnet/database/profesionales";
 import { resumenReserva } from "@nailnet/database/reservas";
@@ -17,6 +17,8 @@ import { db } from "@/lib/db";
 import { requerirOrganizacion } from "@/lib/contexto";
 import { CamposCliente } from "../../clientes/campos";
 import { accionCrearCliente, accionReprogramar, accionReservar } from "../../acciones";
+import { BuscarCliente } from "./buscar-cliente";
+import { ServiciosTurno } from "./servicios-turno";
 
 export const metadata: Metadata = { title: "Nuevo turno · Sicurella" };
 type Params = { fecha?: string; s?: string | string[]; p?: string | string[]; inicio?: string; cliente?: string; buscar?: string; reprogramar?: string };
@@ -50,7 +52,6 @@ export default async function NuevoTurno({ searchParams }: { searchParams: Promi
     listarProfesionales(db(), actorId, organizacion.id, { sedeId }).catch(e => { if (e instanceof AccesoDenegado) return []; throw e; }),
   ]);
   const cliente = original?.clienteId ? await obtenerCliente(db(), actorId, organizacion.id, original.clienteId).catch(() => null) : q.cliente ? await obtenerCliente(db(), actorId, organizacion.id, q.cliente).catch(e => { if (e instanceof AccesoDenegado) return null; throw e; }) : null;
-  const candidatos = !cliente && q.buscar ? await listarClientes(db(), actorId, organizacion.id, { texto: q.buscar }).catch(e => { if (e instanceof AccesoDenegado) return []; throw e; }) : [];
   const habilitados = catalogo.servicios.filter(s => s.efectivo.habilitado);
   const servicio = new Map(catalogo.servicios.map(s => [s.id, s]));
   // Servicio y profesional viajan como pares posicionales (s, p): se filtran juntos para no desalinearlos.
@@ -95,7 +96,6 @@ export default async function NuevoTurno({ searchParams }: { searchParams: Promi
   const desde = sumar(fecha, -3) < hoy ? hoy : sumar(fecha, -3);
   const dias = Array.from({ length: 7 }, (_, i) => sumar(desde, i));
   const franja = (iso: string) => FRANJAS.findIndex(f => Number(hora(iso).slice(0, 2)) < f.hasta);
-  const filas = original ? elegidos.length : Math.min(MAX_SERVICIOS, elegidos.length + 1);
   const faltan = [!elegidos.length && "servicio", !turno && "horario", !cliente && !original && "cliente"].filter(Boolean);
   const sugerido = q.buscar?.trim() ?? "";
   const valoresNuevo = sugerido.includes("@") ? { email: sugerido } : /^[\d\s+()-]+$/.test(sugerido) ? { telefono: sugerido } : { nombre: sugerido };
@@ -109,14 +109,10 @@ export default async function NuevoTurno({ searchParams }: { searchParams: Promi
       <div className="reserva-pasos">
         <article className={elegidos.length ? "paso hecho" : "paso"}>
           <h2><span className="paso-numero">1</span>{original ? "Servicios" : "¿Qué se hace?"}</h2>
-          <FormularioVivo action="/agenda/nuevo" className="servicios">
+          {original ? <FormularioVivo action="/agenda/nuevo" className="servicios">
             {ocultos(parametros({ inicio: undefined }, false))}
-            {Array.from({ length: filas }, (_, i) => <div key={i} className="servicio-fila">
-              {original ? <><input type="hidden" name="s" value={elegidos[i]} /><span className="servicio-fijo">{original.items[i]!.servicio}</span></>
-                : <select name="s" defaultValue={elegidos[i] ?? ""} aria-label={`Servicio ${i + 1}`}>
-                  <option value="">{i === 0 ? "Elegí un servicio" : "+ Agregar otro servicio a continuación"}</option>
-                  {habilitados.map(s => <option key={s.id} value={s.id}>{s.nombre} · {s.efectivo.duracionMinutos} min</option>)}
-                </select>}
+            {elegidos.map((s, i) => <div key={i} className="servicio-fila">
+              <input type="hidden" name="s" value={s} /><span className="servicio-fijo">{original.items[i]!.servicio}</span>
               <select name="p" defaultValue={prefer[i] ?? ""} aria-label={`Profesional para el servicio ${i + 1}`}>
                 <option value="">Cualquier profesional</option>
                 {activos.map(p => <option key={p.id} value={p.id}>{p.nombre} {p.apellido}</option>)}
@@ -124,6 +120,10 @@ export default async function NuevoTurno({ searchParams }: { searchParams: Promi
             </div>)}
             <noscript><button className="secundario">Ver horarios</button></noscript>
           </FormularioVivo>
+          : <ServiciosTurno key={pares.map(x => x.join(":")).join(",")} maximo={MAX_SERVICIOS} base={parametros({ inicio: undefined }, false).toString()}
+            pares={pares.map(([s, p]) => ({ s, p }))}
+            servicios={habilitados.map(s => ({ id: s.id, nombre: s.nombre, categoria: s.categoria, duracionMinutos: s.efectivo.duracionMinutos }))}
+            profesionales={activos.map(p => ({ id: p.id, nombre: `${p.nombre} ${p.apellido ?? ""}`.trim() }))} />}
           {!habilitados.length && <p className="ayuda">No hay servicios habilitados en esta sede. Configuralos en <Link href="/catalogo">Catálogo</Link>.</p>}
           {!original && elegidos.length > 0 && <p className="ayuda total">{minutos} min{precio > 0n ? ` · ${pesos(precio)}` : ""}{elegidos.length > 1 ? " · uno a continuación del otro" : ""}</p>}
         </article>
@@ -182,17 +182,8 @@ export default async function NuevoTurno({ searchParams }: { searchParams: Promi
             <div><strong>{cliente.nombre} {cliente.apellido}</strong><small>{[cliente.telefono, cliente.email].filter(Boolean).join(" · ")}</small></div>
             {!original && <Link href={url({ cliente: undefined })} scroll={false}>Cambiar</Link>}
           </div> : <>
-            <Form action="/agenda/nuevo" scroll={false} className="en-linea sin-margen" role="search">
-              {ocultos(parametros({ cliente: undefined, buscar: undefined }))}
-              <input name="buscar" defaultValue={q.buscar} placeholder="Nombre, email o teléfono" aria-label="Buscar cliente" required />
-              <button className="secundario">Buscar</button>
-            </Form>
-            {candidatos.length > 0 && <ul className="lista candidatos">{candidatos.map(c => <li key={c.id}>
-              <Link href={url({ cliente: c.id, buscar: undefined })} scroll={false}>{c.nombre} {c.apellido}</Link>
-              <small>{[c.telefono, c.email].filter(Boolean).join(" · ")}</small>
-            </li>)}</ul>}
-            {q.buscar && !candidatos.length && <p className="ayuda">Sin resultados en tus sedes. Si ya es cliente de otra sede, <Link href="/clientes">vinculala desde Clientes</Link>.</p>}
-            {puede.editarClientes && <details open={!!q.buscar && !candidatos.length}>
+            <BuscarCliente base={parametros({ cliente: undefined, buscar: undefined }).toString()} />
+            {puede.editarClientes && <details>
               <summary>+ Cliente nuevo</summary>
               <Formulario accion={accionCrearCliente} boton="Crear y elegir">
                 <input type="hidden" name="sedeId" value={sedeId} />

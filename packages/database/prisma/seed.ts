@@ -14,7 +14,8 @@ try {
   else {
     await crearFixture(db, id);
     // Slug público para probar el portal: /api/public/v1/organizaciones/demo/sedes
-    await db.organizacion.update({ where: { id }, data: { slug: "demo" } });
+    // Nombre de la marca: es lo que firma los emails a clientes («Sicurella · Distrito 57»), no «NailNet».
+    await db.organizacion.update({ where: { id }, data: { slug: "demo", nombre: "Sicurella" } });
     console.info("Demo creada (slug «demo»). Usuarios sintéticos sin contraseña.");
   }
   // También se agrega a una demo creada antes del portal, siempre que no tenga catálogo propio.

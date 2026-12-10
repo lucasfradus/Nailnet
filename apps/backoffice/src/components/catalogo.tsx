@@ -133,8 +133,11 @@ export function FormTipoRecurso({ cat, tipo }: { cat: Catalogo; tipo?: TipoRecur
 }
 
 type EnSede = Awaited<ReturnType<typeof catalogoSede>>["servicios"][number];
-/** Un servicio en la tabla: lo común del catálogo y, si hay sede elegida, sus condiciones ahí. */
-export type FilaPrecio = { id: string; nombre: string; activo: boolean; duracionBase: number; senaBase: Sena; detalle?: string; enlace?: string; enSede?: EnSede };
+/**
+ * Un servicio en la tabla: lo común del catálogo y, si hay sede elegida, sus condiciones ahí. `imagenId` se
+ * pasa para mostrar la miniatura; con `enlace` (quien edita el catálogo), `null` muestra el atajo para subirla.
+ */
+export type FilaPrecio = { id: string; nombre: string; activo: boolean; duracionBase: number; senaBase: Sena; detalle?: string; enlace?: string; enSede?: EnSede; imagenId?: string | null };
 export type MedioPrecio = { id: string; nombre: string; ajuste: bigint; habilitado: boolean };
 
 /** Importe para un input: sin «.00» cuando es entero. */
@@ -184,7 +187,14 @@ export function TablaPrecios({ grupos, sede, medios, puedeEditar, editar }: {
         const abierta = editar === f.id && puedeEditar && f.activo && !!sede && !!f.enSede;
         return [
           <tr key={f.id} id={`s-${f.id}`} className={[(conPrecio ? e?.habilitado : f.activo) ? "" : "apagada", abierta ? "abierta" : ""].join(" ").trim() || undefined}>
-            <th scope="row">{f.enlace ? <Link href={f.enlace}>{f.nombre}</Link> : f.nombre}{f.detalle && <small>{f.detalle}</small>}</th>
+            <th scope="row"><div className="servicio-celda">
+              {f.imagenId !== undefined && (f.imagenId
+                // <img> y no next/image: ya viene procesada en WebP y con caché inmutable.
+                ? <img src={`/api/public/v1/imagenes/${f.imagenId}?w=96`} alt="" className="miniatura-fila" loading="lazy" width={36} height={36} />
+                : <span className="miniatura-fila vacia" aria-hidden />)}
+              <div>{f.enlace ? <Link href={f.enlace}>{f.nombre}</Link> : f.nombre}{f.detalle && <small>{f.detalle}</small>}
+                {f.imagenId === null && f.enlace && <small><Link href={`${f.enlace}#imagen`}>+ Subir imagen</Link></small>}</div>
+            </div></th>
             <td className="num">{e?.duracionMinutos ?? f.duracionBase} min</td>
             <td className="num">{!conPrecio ? textoSena(f.senaBase) : e?.sena === null || !e ? "—" : Number(e.sena) === 0 ? <span className="ayuda">sin seña</span> : pesos(e.sena)}</td>
             {conPrecio && <td className="num precio">{pesos(e?.precio ?? null)}</td>}

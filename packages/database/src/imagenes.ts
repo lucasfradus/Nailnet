@@ -70,3 +70,27 @@ export async function imagenPublica(db: Database, imagenId: string) {
   if (!imagen) throw new AccesoDenegado();
   return imagen;
 }
+
+/**
+ * Anchos reducidos que se pueden pedir con `?w=`: una miniatura de 36 px no tiene por qué bajar la
+ * versión de 1200 px. Lista cerrada para acotar el trabajo y el caché (nadie pide un ancho arbitrario).
+ */
+export const ANCHOS_IMAGEN = [96, 320, 640] as const;
+export type AnchoImagen = (typeof ANCHOS_IMAGEN)[number];
+export const anchoImagen = (v: string | null): AnchoImagen | null => ANCHOS_IMAGEN.find(a => String(a) === v) ?? null;
+
+// Caché chico en memoria de las versiones reducidas: unos KB cada una, acotado en cantidad. Las imágenes
+// son inmutables (reemplazar crea otro id), así que una entrada nunca queda vieja.
+const REDUCIDAS = new Map<string, Uint8Array<ArrayBuffer>>();
+const MAX_REDUCIDAS = 300;
+
+/** Versión de `ancho` px de lado (sin agrandar), en WebP calidad 75. */
+export async function reducirImagen(imagenId: string, datos: Uint8Array, ancho: AnchoImagen): Promise<Uint8Array<ArrayBuffer>> {
+  const clave = `${imagenId}:${ancho}`;
+  const guardada = REDUCIDAS.get(clave);
+  if (guardada) { REDUCIDAS.delete(clave); REDUCIDAS.set(clave, guardada); return guardada; } // LRU: al final
+  const salida = new Uint8Array(await sharp(datos).resize(ancho, ancho, { fit: "inside", withoutEnlargement: true }).webp({ quality: 75 }).toBuffer());
+  REDUCIDAS.set(clave, salida);
+  if (REDUCIDAS.size > MAX_REDUCIDAS) REDUCIDAS.delete(REDUCIDAS.keys().next().value!);
+  return salida;
+}

@@ -36,7 +36,7 @@ export default async function Catalogo({ searchParams }: { searchParams: Promise
     const grupos = new Map<string, FilaPrecio[]>();
     for (const s of enSede.servicios) {
       if (!grupos.has(s.categoria)) grupos.set(s.categoria, []);
-      grupos.get(s.categoria)!.push({ id: s.id, nombre: s.nombre, activo: s.activo, duracionBase: s.duracionBase, senaBase: s.senaBase, enSede: s });
+      grupos.get(s.categoria)!.push({ id: s.id, nombre: s.nombre, activo: s.activo, duracionBase: s.duracionBase, senaBase: s.senaBase, enSede: s, imagenId: s.imagenId });
     }
     return <section className="panel">
       <p className="eyebrow">CATÁLOGO · {sede.nombre.toUpperCase()}</p><h1>Servicios y precios</h1>
@@ -54,13 +54,12 @@ export default async function Catalogo({ searchParams }: { searchParams: Promise
     s.bufferAntesMinutos + s.bufferDespuesMinutos ? `+${s.bufferAntesMinutos + s.bufferDespuesMinutos} min de preparación` : "",
     s.skills.length ? `requiere ${s.skills.map(x => skills.get(x.skillId)).join(", ")}` : "",
     s.recursos.length ? `ocupa ${s.recursos.map(r => `${r.cantidad} ${tipos.get(r.tipoRecursoId)}`).join(", ")}` : "",
-    s.imagenId ? "" : "sin imagen",
   ].filter(Boolean).join(" · ");
   const grupos = cat.categorias.map(c => ({
     categoria: c.nombre,
     filas: c.servicios.map((s): FilaPrecio => ({
       id: s.id, nombre: s.nombre, activo: s.activo, duracionBase: s.duracionMinutos, senaBase: s.sena,
-      detalle: detalle(s) || undefined, enlace: `/catalogo/servicios/${s.id}`, enSede: deSede.get(s.id),
+      detalle: detalle(s) || undefined, enlace: `/catalogo/servicios/${s.id}`, enSede: deSede.get(s.id), imagenId: s.imagenId,
     })),
   }));
 

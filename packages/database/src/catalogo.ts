@@ -257,7 +257,7 @@ export async function catalogoSede(db: Database, actorId: string, organizacionId
         fijo: g.fijo === null ? null : importe(g.fijo),
       }));
       return {
-        id: s.id, nombre: s.nombre, categoria: s.categoria.nombre, universo: s.categoria.universo, activo: s.activo, duracionBase: s.duracionMinutos, senaBase: senaDe(s.senaTipo, s.senaValor),
+        id: s.id, nombre: s.nombre, categoria: s.categoria.nombre, universo: s.categoria.universo, activo: s.activo, duracionBase: s.duracionMinutos, senaBase: senaDe(s.senaTipo, s.senaValor), imagenId: s.imagenId,
         enSede, preciosMedio, efectivo: servicioEfectivo({ duracionMinutos: s.duracionMinutos, bufferAntesMinutos: s.bufferAntesMinutos, bufferDespuesMinutos: s.bufferDespuesMinutos, sena: senaDe(s.senaTipo, s.senaValor), activo: s.activo }, enSede),
       };
     }),

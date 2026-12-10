@@ -2,6 +2,10 @@
 
 Implementa O03. Migración `202610140015_stock`. Pantallas: Stock (listado por sede y ficha de producto) y Compras.
 
+## Pantalla Productos (ABM)
+
+«Configuración → Productos» (`/productos`) concentra el alta, la edición, la baja (inactivar: nada se borra) y el precio de venta en la sede elegida, con pestañas «Para la venta», «Consumo interno» y «Todos». Avisa cuántos vendibles no tienen precio en la sede (no se pueden cobrar). Crear y editar es de `producto:administrar` (master); el precio, de `catalogo:precios`. El saldo, las compras y los movimientos siguen en Stock.
+
 ## Global y local
 
 Sigue el mismo criterio que el catálogo (D12, todavía sin confirmar; ver 13-catalogo.md):

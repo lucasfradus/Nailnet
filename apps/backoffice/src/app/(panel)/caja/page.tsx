@@ -9,6 +9,7 @@ import { requerirOrganizacion } from "@/lib/contexto";
 import { instante, pesos } from "../ventas/comun";
 import { accionAbrirCaja, accionCerrarCaja, accionMovimientoCaja } from "./acciones";
 import { MovimientosCaja, ResumenCaja } from "./detalle";
+import { CamposCierre } from "./campos-cierre";
 
 export const metadata: Metadata = { title: "Caja · Sicurella" };
 
@@ -56,9 +57,8 @@ export default async function Caja({ searchParams }: { searchParams: Promise<{ d
           <summary>Cerrar caja</summary>
           <Formulario accion={accionCerrarCaja} boton="Cerrar caja" confirmar="¿Cerrar la caja? El cierre queda fijo y no se puede reabrir.">
             <input type="hidden" name="cajaId" value={caja.id} />
-            <label>Efectivo contado ($)<input name="contado" required inputMode="decimal" pattern="\d{1,10}([.,]\d{1,2})?" /></label>
-            <label>Observaciones<input name="observaciones" maxLength={500} placeholder="Obligatorias si hay diferencia" /></label>
-            <p className="ayuda">Contá solo el efectivo. La diferencia es contado − esperado ({pesos(caja.esperado)}); si hay diferencia, explicala en las observaciones. Los cobros con otros medios no se cuentan.</p>
+            <CamposCierre esperado={caja.esperado} />
+            <p className="ayuda">Contá solo el efectivo. Si falta o sobra plata respecto de lo esperado ({pesos(caja.esperado)}), la caja se cierra igual y la diferencia queda registrada. Los cobros con otros medios no se cuentan.</p>
           </Formulario>
         </details>
       </div>}

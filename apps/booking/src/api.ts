@@ -6,7 +6,8 @@ const crudo = (import.meta.env.VITE_API_URL ?? "http://localhost:3000").trim().r
 const ORIGEN_API = /^https?:\/\//.test(crudo) ? crudo : `https://${crudo}`;
 const BASE = `${ORIGEN_API}/api/public/v1`;
 /** Las imágenes llegan como rutas relativas al origen de la API. */
-export const urlImagen = (ruta: string | null) => (ruta ? `${ORIGEN_API}${ruta}` : null);
+/** `ancho` pide una versión reducida (96, 320 o 640 px): ninguna foto del portal se muestra a 1200 px. */
+export const urlImagen = (ruta: string | null, ancho?: 96 | 320 | 640) => (ruta ? `${ORIGEN_API}${ruta}${ancho ? `?w=${ancho}` : ""}` : null);
 export const ORGANIZACION = import.meta.env.VITE_ORGANIZACION ?? "demo";
 
 /** Error del contrato público, o "RED" si no hubo respuesta (en ese caso reintentar es seguro). */

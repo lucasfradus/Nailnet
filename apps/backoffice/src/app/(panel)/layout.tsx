@@ -29,6 +29,9 @@ export default async function Panel({ children }: { children: React.ReactNode })
       ...puede.verSedes ? [
         { href: "/sedes", etiqueta: "Sedes", icono: "sedes" } as const,
         { href: "/catalogo", etiqueta: "Catálogo", icono: "catalogo" } as const,
+      ] : [],
+      ...puede.verStock ? [{ href: "/productos", etiqueta: "Productos", icono: "productos" } as const] : [],
+      ...puede.verSedes ? [
         { href: "/profesionales", etiqueta: "Profesionales", icono: "profesionales" } as const,
       ] : [],
       ...puede.verUsuarios ? [{ href: "/usuarios", etiqueta: "Usuarios", icono: "usuarios" } as const] : [],

@@ -16,7 +16,8 @@ Las imágenes se guardan en PostgreSQL (tabla `Imagen`, columna `bytea`), no en 
 - **Entrada:** JPG, PNG, WebP o AVIF de hasta 8 MB y 50 megapíxeles. Se decodifica de verdad: un archivo que no es imagen, un SVG o un GIF se rechaza aunque la extensión diga otra cosa.
 - **Servicio:** hasta 1200 px de lado, sin recorte ni agrandar; el portal encuadra.
 - **Retrato:** cuadrado de 600 px tomado desde arriba, donde suele estar la cara. La estrategia «attention» de sharp se descartó: en la demo eligió la ropa y cortó la cabeza.
-- **Salida:** WebP calidad 80, con orientación corregida y **sin metadatos**. EXIF puede traer la ubicación GPS de quien sacó la foto, y la imagen se publica. En la demo quedan entre 15 y 120 KB.
+- **Salida:** WebP calidad 80, con orientación corregida y **sin metadatos**.
+- **Versiones reducidas (`?w=96|320|640`):** la ruta pública entrega la imagen achicada (WebP calidad 75, sin agrandar) para miniaturas y tarjetas; sin `w`, la de 1200 px. Lista cerrada de anchos y caché en memoria acotado (300 entradas de pocos KB). La miniatura de 36 px del catálogo baja de ~30 KB a ~1,2 KB; las tarjetas del portal piden 640 px, los avatares 96 y el resto 320. EXIF puede traer la ubicación GPS de quien sacó la foto, y la imagen se publica. En la demo quedan entre 15 y 120 KB.
 
 ## Permisos
 
@@ -29,7 +30,7 @@ Cada cambio queda auditado (`catalogo.servicio.imagen`, `profesional.foto` y sus
 
 ## Backoffice
 
-- **Catálogo:** en «Catálogo de la organización», al abrir un servicio aparecen la vista previa, subir/reemplazar y quitar. El resumen indica «sin imagen» cuando falta.
+- **Catálogo:** la tabla de servicios muestra la miniatura de cada uno; si falta, un atajo «+ Subir imagen» lleva a la sección Imagen de la ficha del servicio (nombre del servicio → ficha). Solo para quien administra el catálogo (master).
 - **Profesional:** en su ficha, foto redonda con las mismas acciones.
 - **Límite de subida:** las Server Actions admiten cuerpos de hasta 9 MB (`experimental.serverActions.bodySizeLimit`).
 

@@ -7,7 +7,7 @@ import { createDatabase } from "../src/client.ts";
 import { DatosInvalidos } from "../src/access.ts";
 import { crearCategoria, guardarImagenServicio, guardarServicio, guardarServicioSede } from "../src/catalogo.ts";
 import { rutaImagen } from "@nailnet/contracts/publico";
-import { imagenPublica, procesarImagen } from "../src/imagenes.ts";
+import { anchoImagen, imagenPublica, procesarImagen, reducirImagen } from "../src/imagenes.ts";
 import { crearProfesional, guardarFotoProfesional, guardarHabilidades } from "../src/profesionales.ts";
 import { profesionalesPublicos, serviciosPublicos } from "../src/publico.ts";
 import { crearFixture } from "../prisma/fixture.ts";
@@ -100,4 +100,24 @@ test("imágenes de servicios y profesionales", async (t) => {
   } finally {
     await db.$disconnect();
   }
+});
+
+test("versiones reducidas para miniaturas y tarjetas", async () => {
+  assert.equal(anchoImagen("96"), 96);
+  assert.equal(anchoImagen("640"), 640);
+  for (const v of [null, "", "100", "1200", "96px", "-1"]) assert.equal(anchoImagen(v), null, `«${v}» no es un ancho admitido`);
+
+  const original = await procesarImagen(await jpegConExif(2000, 1000), "SERVICIO");
+  const chica = await reducirImagen("prueba-reducida", original.datos, 96);
+  const meta = await sharp(chica).metadata();
+  assert.equal(meta.format, "webp");
+  assert.equal(meta.width, 96);
+  assert.equal(meta.height, 48);
+  assert.ok(chica.byteLength < original.datos.byteLength, "la reducida pesa menos que la original");
+  assert.equal(meta.exif, undefined, "sin metadatos");
+  assert.strictEqual(await reducirImagen("prueba-reducida", original.datos, 96), chica, "la segunda vez sale del caché");
+
+  // Nunca se agranda: un retrato de 600 px pedido a 640 queda en 600.
+  const retrato = await procesarImagen(await jpegConExif(900, 900), "RETRATO");
+  assert.equal((await sharp(await reducirImagen("prueba-retrato", retrato.datos, 640)).metadata()).width, 600);
 });

@@ -29,7 +29,9 @@ function Cargado<T>({ carga, vacio, children }: { carga: Carga<T[]>; vacio: stri
  */
 export function Foto({ ruta, nombre, className }: { ruta: string | null; nombre: string; className: string }) {
   const [fallo, setFallo] = useState(false);
-  const src = urlImagen(ruta);
+  // Avatares chicos a 96 px; tarjetas de servicio a 640 (dos columnas en escritorio, pantallas densas); el resto a 320.
+  const clases = className.split(" ");
+  const src = urlImagen(ruta, clases.includes("avatar") && !clases.includes("grande") ? 96 : clases.includes("servicio-foto") ? 640 : 320);
   if (!src || fallo) return <span className={`${className} sin-foto`} aria-hidden="true">{nombre.trim()[0]?.toUpperCase()}</span>;
   return <img src={src} alt="" className={className} loading="lazy" decoding="async" onError={() => setFallo(true)} />;
 }

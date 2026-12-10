@@ -18,6 +18,7 @@ async function ejecutar(fn: (actorId: string, organizacionId: string) => Promise
     const { sesion, organizacion } = await requerirOrganizacion();
     const mensaje = await fn(sesion.usuario.id, organizacion.id);
     revalidatePath("/stock", "layout");
+    revalidatePath("/productos");
     return { ok: mensaje || exito };
   } catch (e) {
     if (e instanceof AccesoDenegado) return { error: "No tenés permiso para esa operación" };

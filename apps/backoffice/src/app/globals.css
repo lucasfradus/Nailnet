@@ -164,6 +164,8 @@ a.dia:hover{background:var(--gris-50);border-color:var(--teal-200)}
 .falta{color:var(--color-muted-foreground);font-weight:400}
 .reserva article>h2.separado{margin-top:20px;padding-top:18px;border-top:1px solid var(--gris-200)}
 .cliente-elegido{display:flex;justify-content:space-between;gap:12px;align-items:flex-start;padding:10px 12px;background:var(--gris-50);border:1px solid var(--gris-200);border-radius:var(--radius-md)}
+.buscar-cliente{display:grid;gap:6px}.buscar-cliente>input{width:100%}.buscar-cliente .candidatos{margin:0;max-width:none}.buscar-cliente .candidatos li{padding:0}
+.candidato,.candidato:hover{display:grid;gap:2px;width:100%;text-align:left;white-space:normal;background:transparent;border:0;border-radius:0;padding:10px 14px;color:inherit;font-weight:400}.candidato[aria-selected=true]{background:var(--gris-50)}.candidato small{color:var(--color-muted-foreground)}
 .candidatos{margin-top:8px}.candidatos li{display:grid}
 .resumen-turno details{margin-top:8px}.resumen-turno .grilla{grid-template-columns:1fr}
 .confirmar{margin-top:20px;padding-top:18px;border-top:1px solid var(--gris-200);display:grid;gap:8px}
@@ -616,3 +618,5 @@ button.quitar:hover{background:var(--fondo-error);color:var(--texto-error)}
 .recibo-totales dd{margin:0;text-align:right}
 .recibo-anulado{margin-top:14px!important;font-weight:700;color:var(--texto-error);letter-spacing:.06em}
 .recibo-pie{margin-top:18px!important;padding-top:10px;border-top:1px solid var(--gris-200);font-size:12px;color:var(--color-muted-foreground)}
+.servicio-celda{display:flex;gap:10px;align-items:center}.servicio-celda>div{display:grid}.miniatura-fila{width:36px;height:36px;flex:none;border-radius:var(--radius-md);object-fit:cover;background:var(--gris-100);border:1px solid var(--gris-200)}.miniatura-fila.vacia{border-style:dashed;background:transparent}
+.precio-en-linea{justify-content:flex-end;margin:0;flex-wrap:wrap}.precio-en-linea .alerta{flex-basis:100%;margin:2px 0 0;padding:2px 8px;font-size:11px;text-align:right;white-space:normal}

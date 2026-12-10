@@ -186,7 +186,7 @@ export async function stockSede(db: Database, actorId: string, organizacionId: s
     orderBy: [{ activo: "desc" }, { nombre: "asc" }],
   });
   return {
-    puede: { consumir: puede("stock:consumir"), gestionar: puede("stock:gestionar"), administrarProductos: actor.some(a => tienePermiso(a, "producto:administrar")) },
+    puede: { consumir: puede("stock:consumir"), gestionar: puede("stock:gestionar"), precio: puede("catalogo:precios"), administrarProductos: actor.some(a => tienePermiso(a, "producto:administrar")) },
     productos: productos.map(p => ({
       id: p.id, nombre: p.nombre, sku: p.sku, unidad: p.unidad, vendible: p.vendible, activo: p.activo,
       cantidad: cantidadTexto(desdeDecimal(p.saldos[0]?.cantidad.toFixed(3) ?? "0")), precio: p.sedes[0]?.precio?.toFixed(2) ?? null,

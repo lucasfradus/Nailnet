@@ -11,7 +11,7 @@ export function EditorImagen({ accion, ocultos, imagenId, titulo, retrato = fals
   return <div className="editor-imagen">
     {imagenId
       // <img> y no next/image: la imagen ya viene procesada y con caché propia.
-      ? <img src={`/api/public/v1/imagenes/${imagenId}`} alt={titulo} className={retrato ? "miniatura retrato" : "miniatura"} />
+      ? <img src={`/api/public/v1/imagenes/${imagenId}?w=320`} alt={titulo} className={retrato ? "miniatura retrato" : "miniatura"} />
       : <div className={retrato ? "miniatura retrato vacia" : "miniatura vacia"}>Sin imagen</div>}
     <div>
       <Formulario accion={accion} boton={imagenId ? "Reemplazar" : "Subir"} className="en-linea">

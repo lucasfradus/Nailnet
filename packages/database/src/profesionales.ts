@@ -151,16 +151,26 @@ export async function vincularSede(db: Database, actorId: string, organizacionId
   });
 }
 
-/** Skills y servicios habilitados son atributos del profesional en toda la organización. */
+/**
+ * Skills y servicios habilitados son atributos del profesional en toda la organización. Servicios propios
+ * de una sede (D23): solo de sedes del profesional que el actor administra; los propios de sedes fuera de
+ * su alcance no se ven en la pantalla, así que se conservan como estaban.
+ */
 export async function guardarHabilidades(db: Database, actorId: string, organizacionId: string, profesionalId: string, datos: { skillIds: string[]; servicioIds: string[] }) {
-  exigirIds(...datos.skillIds, ...datos.servicioIds);
+  const servicioIds = [...new Set(datos.servicioIds)];
+  exigirIds(...datos.skillIds, ...servicioIds);
   try {
     await db.$transaction(async tx => {
-      await contextoProfesional(tx, actorId, organizacionId, profesionalId, "profesional:administrar");
+      const ctx = await contextoProfesional(tx, actorId, organizacionId, profesionalId, "profesional:administrar");
+      const administra = (sedeId: string) => ctx.organizacional || ctx.ids.has(sedeId);
+      const propios = await tx.servicio.findMany({ where: { organizacionId, id: { in: servicioIds }, sedeId: { not: null } }, select: { sedeId: true } });
+      if (propios.some(s => !administra(s.sedeId!) || !ctx.prof.sedes.some(p => p.sedeId === s.sedeId))) throw new AccesoDenegado();
+      const ajenos = await tx.profesionalServicio.findMany({ where: { profesionalId, servicio: { sedeId: { not: null } } }, select: { servicioId: true, servicio: { select: { sedeId: true } } } });
+      const conservar = ajenos.filter(a => !administra(a.servicio.sedeId!)).map(a => a.servicioId);
       await tx.profesionalSkill.deleteMany({ where: { profesionalId } });
-      await tx.profesionalServicio.deleteMany({ where: { profesionalId } });
+      await tx.profesionalServicio.deleteMany({ where: { profesionalId, servicioId: { notIn: conservar } } });
       await tx.profesionalSkill.createMany({ data: [...new Set(datos.skillIds)].map(skillId => ({ organizacionId, profesionalId, skillId })) });
-      await tx.profesionalServicio.createMany({ data: [...new Set(datos.servicioIds)].map(servicioId => ({ organizacionId, profesionalId, servicioId })) });
+      await tx.profesionalServicio.createMany({ data: servicioIds.filter(id => !conservar.includes(id)).map(servicioId => ({ organizacionId, profesionalId, servicioId })) });
       await auditar(tx, organizacionId, actorId, "profesional.habilidades", "Profesional", profesionalId, { skills: datos.skillIds.length, servicios: datos.servicioIds.length });
     });
   } catch (e) {

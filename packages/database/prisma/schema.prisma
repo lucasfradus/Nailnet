@@ -203,6 +203,7 @@ model Sede {
   recursos                Recurso[]
   reservas                Reserva[]
   categoriasGasto         CategoriaGasto[]
+  serviciosPropios        Servicio[]
   gastos                  Gasto[]
   liquidaciones           LiquidacionComision[]
   productos               ProductoSede[]
@@ -517,6 +518,10 @@ model CategoriaServicio {
 model Servicio {
   id                   String                     @id @default(uuid()) @db.Uuid
   organizacionId       String                     @db.Uuid
+  // Catálogo por sede (D23, doc 33): null = global (master); con valor = propio de esa sede, que solo
+  // existe ahí. No cambia después del alta (trigger). Nombre único entre lo que ve cada sede (índices
+  // parciales y trigger en la migración 202612100010).
+  sedeId               String?                    @db.Uuid
   categoriaId          String                     @db.Uuid
   nombre               String
   descripcion          String?
@@ -532,6 +537,7 @@ model Servicio {
   createdAt            DateTime                   @default(now())
   updatedAt            DateTime                   @updatedAt
   organizacion         Organizacion               @relation(fields: [organizacionId], references: [id], onDelete: Restrict)
+  sede                 Sede?                      @relation(fields: [organizacionId, sedeId], references: [organizacionId, id], onDelete: Restrict)
   categoria            CategoriaServicio          @relation(fields: [organizacionId, categoriaId], references: [organizacionId, id], onDelete: Restrict)
   imagen               Imagen?                    @relation(fields: [organizacionId, imagenId], references: [organizacionId, id], onDelete: Restrict)
   skills               ServicioSkill[]
@@ -547,7 +553,7 @@ model Servicio {
   simultaneosB         ServicioSimultaneo[]       @relation("SimultaneoB")
 
   @@unique([organizacionId, id])
-  @@unique([organizacionId, nombre])
+  @@index([organizacionId, sedeId])
 }
 
 /// Par de servicios que se pueden hacer a la vez sobre la misma clienta, con dos profesionales (manos + pies).

@@ -3,7 +3,7 @@ import { aCentavos, esUniverso, importe, servicioEfectivo, validarBuffer, valida
 import { aAjuste, gruposPrecioFijo, precioConAjuste, textoAjuste } from "@nailnet/domain/medios-pago";
 import type { Database } from "./client.ts";
 import { Prisma } from "../generated/client/client.ts";
-import { DatosInvalidos, asignacionesActor, auditar, bloquearOrganizacion, exigirIds, mapaSedes } from "./access.ts";
+import { DatosInvalidos, asignacionesActor, auditar, bloquearOrganizacion, exigirIds, mapaSedes, sedesConPermiso } from "./access.ts";
 import { borrarImagenHuerfana, insertarImagen, procesarImagen } from "./imagenes.ts";
 import { redondeoSede } from "./medios-pago.ts";
 import { paresSimultaneos } from "./simultaneos.ts";
@@ -42,23 +42,71 @@ function senaAColumnas(sena: Sena) {
   return { senaTipo: sena?.tipo ?? null, senaValor: valor };
 }
 
-// ─── Catálogo global (solo master: propuesta D12) ─────────────────────────────
+// ─── Catálogo: global (master, D12) y propio de cada sede (D23, doc 33) ───────
 
+/**
+ * Servicio global: `catalogo:administrar` (master). Propio de una sede: `catalogo:sede` sobre esa sede
+ * (franquiciado en sus sedes, admin en la suya, master en todas).
+ */
+async function exigirAlcanceServicio(tx: Tx | Database, actorId: string, organizacionId: string, sedeId: string | null) {
+  if (sedeId === null) return exigirOrganizacional(tx, actorId, organizacionId, "catalogo:administrar");
+  return exigirSede(tx, actorId, organizacionId, sedeId, "catalogo:sede");
+}
+/** Lee el servicio y exige el permiso de su alcance. */
+async function servicioEditable(tx: Tx, actorId: string, organizacionId: string, servicioId: string) {
+  const s = await tx.servicio.findFirst({ where: { id: servicioId, organizacionId }, select: { sedeId: true, imagenId: true } });
+  if (!s) throw new AccesoDenegado();
+  await exigirAlcanceServicio(tx, actorId, organizacionId, s.sedeId);
+  return s;
+}
+/**
+ * Nombre único entre lo que ve cada sede: un global no repite ningún nombre de la organización; un propio
+ * no repite un global ni otro propio de su sede. El trigger `servicio_alcance` es el respaldo en la base.
+ */
+async function exigirNombreLibre(tx: Tx, organizacionId: string, sedeId: string | null, nombre: string, servicioId?: string) {
+  const choca = await tx.servicio.findFirst({
+    where: { organizacionId, nombre, ...(servicioId ? { id: { not: servicioId } } : {}), ...(sedeId ? { OR: [{ sedeId: null }, { sedeId }] } : {}) },
+    select: { sedeId: true, sede: { select: { nombre: true } } },
+  });
+  if (!choca) return;
+  throw new DatosInvalidos(choca.sede && !sedeId ? `Ya existe un servicio con ese nombre en la sede ${choca.sede.nombre}` : "Ya existe un servicio con ese nombre");
+}
+
+/**
+ * Globales y propios de las sedes que el actor ve. `alcances`: dónde puede dar de alta servicios
+ * (`global` solo el master; `sedes`, las activas en las que tiene `catalogo:sede`).
+ */
 export async function listarCatalogo(db: Database, actorId: string, organizacionId: string) {
   await exigirOrganizacional(db, actorId, organizacionId, "sede:leer");
-  const [categorias, skills, tiposRecurso, claves] = await Promise.all([
+  const actor = await asignacionesActor(db, actorId, organizacionId);
+  const franquiciadoDe = await mapaSedes(db, organizacionId);
+  const ve = (sedeId: string | null) => sedeId === null || actor.some(a => tienePermiso(a, "sede:leer") && cubreSede(a, sedeId, franquiciadoDe));
+  const edita = (sedeId: string | null) => sedeId === null ? actor.some(a => tienePermiso(a, "catalogo:administrar")) : actor.some(a => tienePermiso(a, "catalogo:sede") && cubreSede(a, sedeId, franquiciadoDe));
+  const [categorias, skills, tiposRecurso, claves, sedes] = await Promise.all([
     db.categoriaServicio.findMany({
       where: { organizacionId }, orderBy: [{ orden: "asc" }, { nombre: "asc" }],
-      include: { servicios: { orderBy: { nombre: "asc" }, include: { skills: { select: { skillId: true } }, recursos: { select: { tipoRecursoId: true, cantidad: true } }, consentimientos: { select: { clave: true } } } } },
+      include: { servicios: { orderBy: { nombre: "asc" }, include: { sede: { select: { nombre: true } }, skills: { select: { skillId: true } }, recursos: { select: { tipoRecursoId: true, cantidad: true } }, consentimientos: { select: { clave: true } } } } },
     }),
     db.skill.findMany({ where: { organizacionId }, orderBy: { nombre: "asc" }, include: { servicios: { select: { servicioId: true } }, _count: { select: { profesionales: true } } } }),
     db.tipoRecurso.findMany({ where: { organizacionId }, orderBy: { nombre: "asc" }, include: { requisitos: { select: { servicioId: true, cantidad: true } }, _count: { select: { recursos: true } } } }),
     db.consentimientoVersion.findMany({ where: { organizacionId, tipo: "PRACTICA" }, distinct: ["clave"], select: { clave: true, titulo: true }, orderBy: [{ clave: "asc" }, { version: "desc" }] }),
+    sedesConPermiso(db, actorId, organizacionId, "catalogo:sede"),
   ]);
   const pares = await paresSimultaneos(db, organizacionId);
+  // Los propios de sedes que el actor no ve no se listan ni se nombran (tampoco por id en skills o recursos).
+  const visibles = new Set(categorias.flatMap(c => c.servicios.filter(s => ve(s.sedeId)).map(s => s.id)));
   return {
-    categorias: categorias.map(c => ({ ...c, servicios: c.servicios.map(s => ({ ...s, sena: senaDe(s.senaTipo, s.senaValor), senaValor: undefined, senaTipo: undefined, simultaneos: [...(pares.get(s.id) ?? [])] })) })),
-    skills, tiposRecurso, consentimientos: claves,
+    categorias: categorias.map(c => ({
+      ...c,
+      servicios: c.servicios.filter(s => visibles.has(s.id)).map(s => ({
+        ...s, sena: senaDe(s.senaTipo, s.senaValor), senaValor: undefined, senaTipo: undefined, editable: edita(s.sedeId),
+        simultaneos: [...(pares.get(s.id) ?? [])].filter(id => visibles.has(id)),
+      })),
+    })),
+    skills: skills.map(k => ({ ...k, servicios: k.servicios.filter(x => visibles.has(x.servicioId)) })),
+    tiposRecurso: tiposRecurso.map(t => ({ ...t, requisitos: t.requisitos.filter(x => visibles.has(x.servicioId)) })),
+    consentimientos: claves,
+    alcances: { global: edita(null), sedes: sedes.sedes.map(s => ({ id: s.id, nombre: s.nombre })) },
   };
 }
 
@@ -146,11 +194,16 @@ export type DatosServicio = {
   duracionMinutos: number; bufferAntesMinutos: number; bufferDespuesMinutos: number;
   sena: Sena; activo: boolean;
   skillIds: string[]; recursos: { tipoRecursoId: string; cantidad: number }[]; consentimientos: string[];
+  /** Solo en el alta: null o ausente = global; con valor = propio de esa sede (D23). En la edición se ignora. */
+  sedeId?: string | null;
 };
 
-/** Alta (sin id) o edición completa. Cambios de duración o precio no alteran reservas ya tomadas (snapshots). */
+/**
+ * Alta (sin id) o edición completa. Cambios de duración o precio no alteran reservas ya tomadas (snapshots).
+ * El alcance (global o propio de una sede) se fija en el alta y no cambia; define quién puede editarlo.
+ */
 export async function guardarServicio(db: Database, actorId: string, organizacionId: string, datos: DatosServicio, servicioId?: string) {
-  exigirIds(servicioId, datos.categoriaId, ...datos.skillIds, ...datos.recursos.map(r => r.tipoRecursoId));
+  exigirIds(servicioId, datos.categoriaId, ...datos.skillIds, ...datos.recursos.map(r => r.tipoRecursoId), ...(servicioId || !datos.sedeId ? [] : [datos.sedeId]));
   const nombre = nombreValido(datos.nombre);
   for (const error of [validarDuracion(datos.duracionMinutos), validarBuffer(datos.bufferAntesMinutos), validarBuffer(datos.bufferDespuesMinutos), validarSena(datos.sena, null)]) if (error) throw new DatosInvalidos(error);
   if (datos.recursos.some(r => !Number.isInteger(r.cantidad) || r.cantidad < 1 || r.cantidad > 10)) throw new DatosInvalidos("Cantidad de recursos entre 1 y 10");
@@ -163,22 +216,29 @@ export async function guardarServicio(db: Database, actorId: string, organizacio
   try {
     return await db.$transaction(async tx => {
       await bloquearOrganizacion(tx, organizacionId);
-      await exigirOrganizacional(tx, actorId, organizacionId, "catalogo:administrar");
+      let sedeId: string | null;
+      if (servicioId) sedeId = (await servicioEditable(tx, actorId, organizacionId, servicioId)).sedeId;
+      else {
+        sedeId = datos.sedeId ?? null;
+        await exigirAlcanceServicio(tx, actorId, organizacionId, sedeId);
+        // Un propio nace en una sede activa (las inactivas no operan ni se cubren en sedesConPermiso).
+        if (sedeId && !await tx.sede.count({ where: { id: sedeId, organizacionId, activo: true } })) throw new AccesoDenegado();
+      }
+      await exigirNombreLibre(tx, organizacionId, sedeId, nombre, servicioId);
       const claves = [...new Set(datos.consentimientos)];
       const existentes = await tx.consentimientoVersion.findMany({ where: { organizacionId, clave: { in: claves }, tipo: "PRACTICA" }, distinct: ["clave"], select: { clave: true } });
       if (existentes.length !== claves.length) throw new DatosInvalidos("Consentimiento inexistente o que no es de práctica");
       // Las FK compuestas (organización, id) rechazan categorías, skills o tipos de otra organización.
-      if (servicioId && !await tx.servicio.count({ where: { id: servicioId, organizacionId } })) throw new AccesoDenegado();
       const s = servicioId
         ? await tx.servicio.update({ where: { id: servicioId }, data: base, select: { id: true } })
-        : await tx.servicio.create({ data: { organizacionId, ...base }, select: { id: true } });
+        : await tx.servicio.create({ data: { organizacionId, sedeId, ...base }, select: { id: true } });
       await tx.servicioSkill.deleteMany({ where: { servicioId: s.id } });
       await tx.servicioRequisitoRecurso.deleteMany({ where: { servicioId: s.id } });
       await tx.servicioConsentimiento.deleteMany({ where: { servicioId: s.id } });
       await tx.servicioSkill.createMany({ data: [...new Set(datos.skillIds)].map(skillId => ({ organizacionId, servicioId: s.id, skillId })) });
       await tx.servicioRequisitoRecurso.createMany({ data: datos.recursos.map(r => ({ organizacionId, servicioId: s.id, ...r })) });
       await tx.servicioConsentimiento.createMany({ data: claves.map(clave => ({ organizacionId, servicioId: s.id, clave })) });
-      await auditar(tx, organizacionId, actorId, servicioId ? "catalogo.servicio.editar" : "catalogo.servicio.crear", "Servicio", s.id, { nombre, duracionMinutos: datos.duracionMinutos });
+      await auditar(tx, organizacionId, actorId, servicioId ? "catalogo.servicio.editar" : "catalogo.servicio.crear", "Servicio", s.id, { nombre, duracionMinutos: datos.duracionMinutos, ...(sedeId ? { sedeId } : {}) });
       return s;
     });
   } catch (e) {
@@ -191,13 +251,15 @@ export async function guardarServicio(db: Database, actorId: string, organizacio
  * Servicios en simultáneo (reunión con Sicurella, 2026-12-02): con qué otros servicios se puede hacer este
  * a la vez (dos profesionales sobre la misma clienta). Reemplaza todos los pares del servicio. El par no
  * tiene orden: se guarda con el menor id primero.
+ * Un servicio propio de una sede solo se combina con globales o con propios de la misma sede (D23).
  */
 export async function guardarSimultaneos(db: Database, actorId: string, organizacionId: string, servicioId: string, otros: string[]) {
   const ids = [...new Set(otros)].filter(id => id !== servicioId);
   exigirIds(servicioId, ...ids);
   await db.$transaction(async tx => {
-    await exigirOrganizacional(tx, actorId, organizacionId, "catalogo:administrar");
-    if (await tx.servicio.count({ where: { organizacionId, id: { in: [servicioId, ...ids] } } }) !== ids.length + 1) throw new AccesoDenegado();
+    const { sedeId } = await servicioEditable(tx, actorId, organizacionId, servicioId);
+    const compatibles = sedeId ? { OR: [{ sedeId: null }, { sedeId }] } : {};
+    if (await tx.servicio.count({ where: { organizacionId, id: { in: ids }, ...compatibles } }) !== ids.length) throw new AccesoDenegado();
     await tx.servicioSimultaneo.deleteMany({ where: { organizacionId, OR: [{ servicioAId: servicioId }, { servicioBId: servicioId }] } });
     await tx.servicioSimultaneo.createMany({ data: ids.map(id => (id < servicioId ? { organizacionId, servicioAId: id, servicioBId: servicioId } : { organizacionId, servicioAId: servicioId, servicioBId: id })) });
     await auditar(tx, organizacionId, actorId, "catalogo.servicio.simultaneos", "Servicio", servicioId, { con: ids });
@@ -212,9 +274,7 @@ export async function guardarImagenServicio(db: Database, actorId: string, organ
   exigirIds(servicioId);
   const imagen = archivo ? await procesarImagen(archivo, "SERVICIO") : null;
   await db.$transaction(async tx => {
-    await exigirOrganizacional(tx, actorId, organizacionId, "catalogo:administrar");
-    const servicio = await tx.servicio.findFirst({ where: { id: servicioId, organizacionId }, select: { imagenId: true } });
-    if (!servicio) throw new AccesoDenegado();
+    const servicio = await servicioEditable(tx, actorId, organizacionId, servicioId);
     const imagenId = imagen ? await insertarImagen(tx, organizacionId, actorId, imagen) : null;
     await tx.servicio.update({ where: { id: servicioId }, data: { imagenId } });
     await borrarImagenHuerfana(tx, servicio.imagenId);
@@ -234,7 +294,8 @@ export async function catalogoSede(db: Database, actorId: string, organizacionId
   const franquiciadoDe = await mapaSedes(db, organizacionId);
   const [servicios, medios, redondeo] = await Promise.all([
     db.servicio.findMany({
-      where: { organizacionId },
+      // Globales y propios de esta sede: los propios de otras no existen acá (D23).
+      where: { organizacionId, OR: [{ sedeId: null }, { sedeId }] },
       include: { categoria: { select: { nombre: true, orden: true, universo: true } }, sedes: { where: { sedeId }, include: { preciosMedio: { select: { medioPagoId: true, precio: true } } } } },
       orderBy: [{ categoria: { orden: "asc" } }, { nombre: "asc" }],
     }),
@@ -257,7 +318,7 @@ export async function catalogoSede(db: Database, actorId: string, organizacionId
         fijo: g.fijo === null ? null : importe(g.fijo),
       }));
       return {
-        id: s.id, nombre: s.nombre, categoria: s.categoria.nombre, universo: s.categoria.universo, activo: s.activo, duracionBase: s.duracionMinutos, senaBase: senaDe(s.senaTipo, s.senaValor), imagenId: s.imagenId,
+        id: s.id, nombre: s.nombre, propio: s.sedeId !== null, categoria: s.categoria.nombre, universo: s.categoria.universo, activo: s.activo, duracionBase: s.duracionMinutos, senaBase: senaDe(s.senaTipo, s.senaValor), imagenId: s.imagenId,
         enSede, preciosMedio, efectivo: servicioEfectivo({ duracionMinutos: s.duracionMinutos, bufferAntesMinutos: s.bufferAntesMinutos, bufferDespuesMinutos: s.bufferDespuesMinutos, sena: senaDe(s.senaTipo, s.senaValor), activo: s.activo }, enSede),
       };
     }),
@@ -290,7 +351,8 @@ export async function guardarServicioSede(db: Database, actorId: string, organiz
   await db.$transaction(async tx => {
     await bloquearOrganizacion(tx, organizacionId);
     await exigirSede(tx, actorId, organizacionId, sedeId, "catalogo:precios");
-    const servicio = await tx.servicio.findFirst({ where: { id: servicioId, organizacionId }, select: { senaTipo: true, senaValor: true } });
+    // Un propio de otra sede no existe acá (también lo frena el trigger ServicioSede_coherente).
+    const servicio = await tx.servicio.findFirst({ where: { id: servicioId, organizacionId, OR: [{ sedeId: null }, { sedeId }] }, select: { senaTipo: true, senaValor: true } });
     if (!servicio) throw new AccesoDenegado();
     // La seña heredada también debe caber en el precio de esta sede.
     const heredada = datos.sena ? null : senaDe(servicio.senaTipo, servicio.senaValor);

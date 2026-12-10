@@ -61,3 +61,11 @@ test("acceso a «Mis comisiones»: el master, o quien administra todas las sedes
   assert.equal(administraAccesoProfesional([profesional], ["centro"], de), false);
   assert.equal(administraAccesoProfesional([{ ...master, alcance: "SEDE", sedeId: "centro" }], ["norte"], de), false, "un master con alcance inválido no cuenta");
 });
+
+test("catálogo por sede (D23): el global es del master; el propio de la sede, también de franquiciado y admin", () => {
+  const a = (rol: Asignacion["rol"], alcance: Asignacion["alcance"], extra: Partial<Asignacion> = {}): Asignacion => ({ rol, alcance, franquiciadoId: null, sedeId: null, ...extra });
+  const master = a("MASTER_FRANQUICIADOR", "ORGANIZACION"), fran = a("FRANQUICIADO", "FRANQUICIADO", { franquiciadoId: "f" }), admin = a("ADMIN_SEDE", "SEDE", { sedeId: "s" });
+  const recepcion = a("RECEPCIONISTA", "SEDE", { sedeId: "s" }), profesional = a("PROFESIONAL", "PROPIO");
+  assert.deepEqual([master, fran, admin, recepcion, profesional].map(x => tienePermiso(x, "catalogo:sede")), [true, true, true, false, false]);
+  assert.deepEqual([master, fran, admin].map(x => tienePermiso(x, "catalogo:administrar")), [true, false, false]);
+});

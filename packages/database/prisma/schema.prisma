@@ -518,7 +518,7 @@ model CategoriaServicio {
 model Servicio {
   id                   String                     @id @default(uuid()) @db.Uuid
   organizacionId       String                     @db.Uuid
-  // Catálogo por sede (D23, doc 33): null = global (master); con valor = propio de esa sede, que solo
+  // Catálogo por sede (D23, doc 37): null = global (master); con valor = propio de esa sede, que solo
   // existe ahí. No cambia después del alta (trigger). Nombre único entre lo que ve cada sede (índices
   // parciales y trigger en la migración 202612100010).
   sedeId               String?                    @db.Uuid

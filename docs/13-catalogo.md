@@ -35,7 +35,7 @@ Los cambios de precio, duración o seña no alteran reservas ya tomadas: la rese
 ## Pendiente
 
 - Confirmar D12 y D3 (tipo e importe inicial de seña).
-- Catálogo por sede (D23): servicios propios de la sede y personalización de los globales. Propuesta en 33-catalogo-por-sede.md.
+- Catálogo por sede (D23): servicios propios de la sede y personalización de los globales. Propuesta en 37-catalogo-por-sede.md.
 - Variantes y adicionales de servicio: el sistema actual los tiene habilitados pero no los usa; fuera del MVP.
 - Unidades de recurso concretas y requisito de «unidad específica» (C03).
 - Imágenes de servicios y categorías para el portal (P01).

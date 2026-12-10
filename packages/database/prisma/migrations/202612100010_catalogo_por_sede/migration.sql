@@ -1,4 +1,4 @@
--- Catálogo por sede (D23, doc 33). Servicio.sedeId: null = global (master), con valor = propio de esa sede.
+-- Catálogo por sede (D23, doc 37). Servicio.sedeId: null = global (master), con valor = propio de esa sede.
 -- Aditiva: todos los servicios existentes quedan globales.
 
 ALTER TABLE "Servicio" ADD COLUMN "sedeId" UUID;

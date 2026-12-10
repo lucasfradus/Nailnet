@@ -1,6 +1,6 @@
 export type Rol = "MASTER_FRANQUICIADOR" | "FRANQUICIADO" | "ADMIN_SEDE" | "RECEPCIONISTA" | "PROFESIONAL";
 export type Permiso = "sede:leer" | "sede:administrar" | "sede:crear" | "sede:credenciales" | "franquiciado:administrar" | "organizacion:configurar" | "usuario:leer" | "usuario:administrar" | "cliente:leer" | "cliente:editar" | "consentimiento:administrar" | "catalogo:administrar" | "catalogo:precios" | "profesional:administrar" | "reserva:gestionar"
-  // Catálogo por sede (D23, doc 33): "catalogo:administrar" es el catálogo global (solo master);
+  // Catálogo por sede (D23, doc 37): "catalogo:administrar" es el catálogo global (solo master);
   // "catalogo:sede" son los servicios propios de una sede, y siempre va junto con cubreSede.
   | "catalogo:sede"
   // Incidencias (M04): bandeja de trabajos, pagos y emails con problemas, y acciones sobre ellos.

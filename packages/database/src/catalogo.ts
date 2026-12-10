@@ -42,7 +42,7 @@ function senaAColumnas(sena: Sena) {
   return { senaTipo: sena?.tipo ?? null, senaValor: valor };
 }
 
-// ─── Catálogo: global (master, D12) y propio de cada sede (D23, doc 33) ───────
+// ─── Catálogo: global (master, D12) y propio de cada sede (D23, doc 37) ───────
 
 /**
  * Servicio global: `catalogo:administrar` (master). Propio de una sede: `catalogo:sede` sobre esa sede

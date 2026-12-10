@@ -8,7 +8,7 @@ import { catalogoSede, crearCategoria, guardarImagenServicio, guardarServicio, g
 import { crearProfesional, guardarHabilidades, vincularSede } from "../src/profesionales.ts";
 import { crearFixture } from "../prisma/fixture.ts";
 
-// Catálogo por sede (D23, doc 33). Fixture: franquiciado A = Centro y Norte; admin = Centro; Sur es de B.
+// Catálogo por sede (D23, doc 37). Fixture: franquiciado A = Centro y Norte; admin = Centro; Sur es de B.
 test("servicios propios de cada sede", async (t) => {
   if (!process.env.TEST_DATABASE_URL) throw new Error("TEST_DATABASE_URL es obligatoria");
   const db = createDatabase(process.env.TEST_DATABASE_URL);

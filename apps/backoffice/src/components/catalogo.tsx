@@ -135,7 +135,7 @@ export function FormTipoRecurso({ cat, tipo }: { cat: Catalogo; tipo?: TipoRecur
 type EnSede = Awaited<ReturnType<typeof catalogoSede>>["servicios"][number];
 /**
  * Un servicio en la tabla: lo común del catálogo y, si hay sede elegida, sus condiciones ahí. `imagenId` se
- * pasa solo donde se puede editar el servicio: `null` muestra el atajo para subirla.
+ * pasa para mostrar la miniatura; con `enlace` (quien edita el catálogo), `null` muestra el atajo para subirla.
  */
 export type FilaPrecio = { id: string; nombre: string; activo: boolean; duracionBase: number; senaBase: Sena; detalle?: string; enlace?: string; enSede?: EnSede; imagenId?: string | null };
 export type MedioPrecio = { id: string; nombre: string; ajuste: bigint; habilitado: boolean };

@@ -36,7 +36,7 @@ export default async function Catalogo({ searchParams }: { searchParams: Promise
     const grupos = new Map<string, FilaPrecio[]>();
     for (const s of enSede.servicios) {
       if (!grupos.has(s.categoria)) grupos.set(s.categoria, []);
-      grupos.get(s.categoria)!.push({ id: s.id, nombre: s.nombre, activo: s.activo, duracionBase: s.duracionBase, senaBase: s.senaBase, enSede: s });
+      grupos.get(s.categoria)!.push({ id: s.id, nombre: s.nombre, activo: s.activo, duracionBase: s.duracionBase, senaBase: s.senaBase, enSede: s, imagenId: s.imagenId });
     }
     return <section className="panel">
       <p className="eyebrow">CATÁLOGO · {sede.nombre.toUpperCase()}</p><h1>Servicios y precios</h1>

@@ -2,7 +2,13 @@
 
 **Para:** la encargada del local y el equipo de recepción
 
-**Versión:** borrador 0.9 — 9 de diciembre de 2026. Completo: capítulos 1 a 16, referencia por pantalla y glosario.
+**Versión:** borrador 0.10 — 10 de diciembre de 2026. Completo: capítulos 1 a 16, referencia por pantalla y glosario.
+
+**Novedades de la 0.10:**
+- **Nuevo turno**: el servicio se busca escribiendo, y la clienta aparece mientras escribís su nombre (capítulo 4).
+- **Cierre de caja**: el sistema muestra cuánto falta o sobra antes de cerrar (capítulo 9).
+- Nueva pantalla **Configuración → Productos** (capítulo 14).
+- Fotos de los servicios en el catálogo (capítulo 13).
 
 ---
 
@@ -113,7 +119,7 @@ Lo que ve **recepción**:
 - **Caja**: abrir y cerrar la caja, movimientos de efectivo y cierres anteriores (ver capítulos 3 y 9).
 - **Gastos**: registrar un gasto pagado con la plata de la caja (ver capítulo 9).
 - **Stock**: cuánto hay de cada producto y el consumo interno (ver capítulo 14).
-- **Configuración**: se despliega al tocarla. Ahí están **Sedes**, **Catálogo** y **Profesionales**, para consultar horarios, servicios, precios y quién hace qué.
+- **Configuración**: se despliega al tocarla. Ahí están **Sedes**, **Catálogo**, **Productos** y **Profesionales**, para consultar horarios, servicios, precios de servicios y productos, y quién hace qué.
 
 Además, la **encargada** (administración de sede) ve:
 
@@ -185,9 +191,9 @@ Una clienta llama o escribe por WhatsApp para reservar. El turno se carga en **A
 
 ### Paso 1 — ¿Qué se hace?
 
-1. En **Elegí un servicio**, elegí el servicio que pidió la clienta.
+1. En **Buscá un servicio…** escribí parte del nombre o de la categoría ("semi", "pies", "cejas") y tocá el servicio en la lista. No importan las tildes ni el orden de las palabras. También podés moverte con las flechas y elegir con Enter.
 2. A la derecha, dejá **Cualquier profesional** o elegí una en particular si la clienta la pidió.
-3. Si quiere más de un servicio, usá **+ Agregar otro servicio a continuación** (hasta tres). Los servicios se hacen uno detrás del otro.
+3. Si quiere más de un servicio, usá **+ Agregar otro servicio a continuación** (hasta tres). Los servicios se hacen uno detrás del otro. Para sacar uno, tocá la **×** de su buscador.
 
 Debajo se ve la duración total y el precio.
 
@@ -201,8 +207,8 @@ Debajo se ve la duración total y el precio.
 
 ### Paso 3 — Cliente
 
-1. En el buscador escribí el nombre, el email o el teléfono de la clienta y tocá **Buscar**.
-2. Tocá su nombre en la lista.
+1. En el buscador empezá a escribir el nombre, el email o el teléfono de la clienta. Desde la tercera letra aparecen las fichas que coinciden, sin apretar ningún botón.
+2. Tocá su nombre en la lista (o elegila con las flechas y Enter). Queda elegida en el **Resumen**; con **Cambiar** elegís otra.
 
 **Si es una clienta nueva**, abrí **+ Cliente nuevo** y cargá nombre, apellido y al menos un dato de contacto (email o teléfono). Tocá **Crear y elegir**: la ficha queda creada y elegida para el turno.
 
@@ -592,9 +598,10 @@ Siempre con un **Motivo**. Si te equivocaste, en la lista de movimientos tocá *
 
 1. Entrá a **Caja**. Arriba ves el **Efectivo esperado**: el inicial, más los cobros en efectivo, menos los gastos y las salidas. Al lado, **Otros medios**: lo que se cobró con tarjeta, transferencia o Mercado Pago. Eso no está en la caja y **no se cuenta**.
 2. Contá los billetes de la caja.
-3. Abrí **Cerrar caja** y escribí lo que contaste en **Efectivo contado**.
-4. Si no coincide con el esperado, explicá la diferencia en **Observaciones**: es obligatorio. Por ejemplo: "Faltan $100: se dio mal un vuelto".
-5. Tocá **Cerrar caja** y confirmá.
+3. Abrí **Cerrar caja** y escribí lo que contaste en **Efectivo contado**, como te salga: `15000`, `15.000` o `15.000,50`.
+4. Mientras escribís, el sistema te dice si **coincide**, si **faltan** o si **sobran** pesos respecto de lo esperado.
+5. Si hay diferencia, la caja **se cierra igual**: puede faltar plata (un vuelto mal dado) o sobrar (una propina que quedó en la caja). Lo único que pide es que la expliques en **Observaciones**, que pasan a ser obligatorias. Por ejemplo: "Faltan $100: se dio mal un vuelto".
+6. Tocá **Cerrar caja** y confirmá. El mensaje final repite el esperado, lo contado y el faltante o sobrante.
 
 ![Cerrar la caja: el esperado arriba, el contado y la observación](img/61-cerrar-caja.png)
 
@@ -809,6 +816,7 @@ En **Configuración → Catálogo** están los servicios de la sede con su durac
 
 ### Cómo leer la tabla
 
+- **Foto**: al lado del nombre, la miniatura de la foto que se ve en la web de reservas. Si el cuadrito está vacío (borde punteado), el servicio todavía no tiene foto. Las fotos las carga la central: avisale si falta alguna.
 - **Lista**: el precio base del servicio en la sede.
 - Una columna por cada medio de pago con ajuste: **Efectivo −10 %**, **Crédito +15 %**, etc. El precio que se le cobra a la clienta sale de la lista más ese ajuste (ver "Medios de pago", más abajo).
 - **Seña**: lo que se pide al reservar online.
@@ -851,6 +859,17 @@ El **tipo** de cada medio (Efectivo, Tarjeta de débito, Mercado Pago…) no se 
 ## 14. Stock
 
 En **Stock** se lleva cuánto hay de cada producto en la sede: los que se venden en recepción (cremas, aceites, limas) y los de consumo interno (removedor, algodón). Los productos los crea la central; cada sede lleva su saldo y su precio de venta.
+
+### La lista de productos y sus precios (Configuración → Productos)
+
+En **Configuración → Productos** están todos los productos en una tabla, con pestañas **Para la venta**, **Consumo interno** y **Todos**. Cada fila muestra el stock en la sede, el **Precio de venta** y si está **Activo**.
+
+![Productos: la lista para la venta, con el stock y el precio de cada uno en la sede](img/105-productos.png)
+
+- **Cargar o cambiar un precio (encargada):** escribilo en la columna **Precio de venta** y tocá **Guardar** (o Enter). Vale solo para tu sede.
+- Si arriba dice **"Hay N productos vendibles sin precio"**, esos no se pueden cobrar hasta que les pongas uno.
+- **Crear o editar un producto** (nombre, código, unidad, si se vende, activo) es de la central, con **+ Nuevo producto** y **Editar**. Un producto no se borra: se desactiva y deja de ofrecerse al cobrar.
+- El nombre del producto abre su ficha de stock (ver "La ficha del producto", más abajo).
 
 ![Stock de la sede: cada producto con su saldo](img/97-stock.png)
 
@@ -1089,7 +1108,7 @@ Ver capítulo 8.
 **Quién:** recepción y encargada.
 
 - **Caja cerrada**: **Abrir caja**, con el efectivo inicial.
-- **Caja abierta**: el efectivo esperado, **+ Entrada o salida de efectivo** y **Cerrar caja**, con lo contado y una observación.
+- **Caja abierta**: el efectivo esperado, **+ Entrada o salida de efectivo** y **Cerrar caja**, con lo contado. Muestra en vivo si falta o sobra plata; con diferencia se cierra igual y pide una observación.
 - **Cierres anteriores**: cada cierre con lo esperado, lo contado y la diferencia. Incluye el filtro **Ver solo con diferencia**.
 
 Ver capítulos 3 y 9.
@@ -1124,6 +1143,18 @@ Ver capítulo 9.
   - **Transferir a otra sede**;
   - **Precio de venta en la sede**;
   - **Movimientos**, con **Revertir**.
+
+Ver capítulo 14.
+
+## Configuración → Productos
+
+**Para qué:** la lista de productos y su precio de venta en la sede.
+**Quién:** recepción la consulta; la encargada carga los precios de su sede; la central crea, edita y desactiva productos.
+
+- Pestañas **Para la venta**, **Consumo interno** y **Todos**.
+- Por producto: stock en la sede, **Precio de venta** (con **Guardar**) y estado.
+- Aviso de productos vendibles sin precio.
+- **+ Nuevo producto** y **Editar** (central).
 
 Ver capítulo 14.
 
@@ -1177,6 +1208,7 @@ Ver capítulos 12 y 13.
 **Quién:** recepción lo consulta; la encargada cambia precios, duración, seña y si se reserva online. Los servicios los crea la central.
 
 - La tabla por categoría:
+  - la miniatura de la foto de cada servicio (vacía si no tiene);
   - **Duración**, **Seña** y **Lista**;
   - el precio con cada medio de pago;
   - el **Estado**: **Online**, **Solo recepción**, **No disponible** o **Inactivo**.

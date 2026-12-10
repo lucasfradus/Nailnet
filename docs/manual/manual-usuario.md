@@ -9,6 +9,7 @@
 - **Cierre de caja**: el sistema muestra cuánto falta o sobra antes de cerrar (capítulo 9).
 - Nueva pantalla **Configuración → Productos** (capítulo 14).
 - Fotos de los servicios en el catálogo (capítulo 13).
+- Dos gráficos nuevos: el recorrido de una clienta en el día (capítulo 6) y quién puede hacer cada servicio (capítulo 12).
 
 ---
 
@@ -298,6 +299,16 @@ El tablero tiene dos pestañas, porque en el local corren dos negocios a la vez:
 - **Tratamientos** (masajes, cejas, depilación): llegan con turno, y lo que importa es el horario.
 
 Cada pestaña muestra un resumen ("1 libre · 2 en espera") para que veas de un vistazo cómo está la otra. El tablero se actualiza solo cada 20 segundos, así que dos o tres recepcionistas pueden trabajar a la vez y todas ven lo mismo.
+
+### El recorrido de una clienta, de un vistazo
+
+Este gráfico resume todo el capítulo. Cada caja es un momento por el que pasa la clienta, y cada flecha dice qué la hace avanzar: el botón que tocás o algo que pasa solo (como el pago de la seña).
+
+![El recorrido de una clienta: puede llegar esperando la seña, con turno o sin turno; de ahí pasa a atendiéndose, por cobrar y cobrado. Los caminos sin atención terminan en vencido, ausente o cancelado, o se fue.](img/diagrama-recorrido-clienta.png)
+
+- **Con turno** y **sin turno** terminan en el mismo lugar: atendiéndose, por cobrar y cobrado.
+- **En espera** es solo de Manos y pies: la clienta ya está en el local pero todavía no se sentó.
+- Si una clienta quedó en **Por cobrar**, la atención terminó pero falta la plata: no la dejes ir sin pasar por caja.
 
 ### Antes de empezar: marcar quién llegó
 
@@ -787,6 +798,12 @@ Si en ese período ya tiene turnos, no se guarda: primero hay que moverlos. Para
 ### Qué servicios hace
 
 En **Habilidades y servicios** se marca qué puede hacer cada profesional. Solo aparecen en la agenda, para dar turnos, los servicios que tiene marcados.
+
+El sistema cruza tres cosas: las **habilidades** (lo que hay que saber hacer), los **servicios** (cada uno pide ciertas habilidades) y lo que tiene marcado cada **profesional**. Una profesional aparece para dar un turno solo si cumple las tres condiciones del gráfico:
+
+![Quién puede hacer cada servicio: la profesional tiene que trabajar en la sede, tener el servicio tildado y tener todas las habilidades que pide. Ejemplo con Kapping gel, que pide Gel: Ana aparece; Bea no, porque le falta Gel; Carla no, porque no tiene el servicio tildado.](img/diagrama-quien-hace-cada-servicio.png)
+
+Si una profesional no aparece al dar un turno, revisá su ficha en este orden: ¿trabaja en esta sede y tiene horario ese día? ¿tiene el servicio tildado? ¿tiene todas las habilidades que pide?
 
 - Tildá una **categoría** (Manos, Pies, Masajes…) para habilitarla entera, o marcá servicio por servicio.
 - Si un servicio dice "(le faltan N habilidades)", marcá también la habilidad que pide (por ejemplo, Gel para Kapping gel).

@@ -154,7 +154,16 @@ Proyecto `Nailnet`, ambiente `production`, desplegado desde la rama `production`
 
 Ambiente `staging` nuevo, creado duplicando producción. Tiene Postgres propio con el seed demo, clave de cifrado propia y `EMAIL_SIMULADO=true`. Despliega desde `main`.
 
-- Dominios: se generan al crearlo; agregar su redirect URI de Mercado Pago (ver arriba).
+- Backoffice: https://backoffice-staging-f21a16e0.up.railway.app
+- Portal: https://booking-staging-6a7a0412.up.railway.app
+- Al duplicar heredó todas las variables de producción. Por eso se cambiaron:
+  - la rama, a `main`;
+  - el pre-deploy, que ahora hace migraciones y seed;
+  - `NAILNET_AMBIENTE=staging`, `ALLOW_DEMO_SEED=true` y `VITE_ORGANIZACION=demo`.
+- En el worker se dejó `RESEND_API_KEY` vacía y `EMAIL_SIMULADO=true`: con la API key, el worker manda emails reales aunque `EMAIL_SIMULADO` esté en `true`.
+- Pendiente:
+  - cargar una `NAILNET_CLAVES_CIFRADO` propia (hoy comparte la de producción);
+  - registrar la redirect URI de Mercado Pago de este dominio.
 
 Verificado el 2026-10-12 (cuando era staging):
 - `/api/health` responde `ok`, y `/login` y el portal dan 200;

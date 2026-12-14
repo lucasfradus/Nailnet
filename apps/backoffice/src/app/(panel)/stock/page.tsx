@@ -12,7 +12,7 @@ import { UNIDADES_ETIQUETA, cantidad, pesos } from "./formato";
 
 export const metadata: Metadata = { title: "Stock · Sicurella" };
 
-/** Stock de la sede elegida arriba: saldo de cada producto, consumo interno rápido y alta de productos (master). */
+/** Stock de la sede elegida arriba: saldo de cada producto, consumo interno rápido y alta de productos (globales: master; propios de la sede: también franquiciado y admin, doc 39). */
 export default async function Stock() {
   const { sesion, organizacion, sede, puede } = await requerirOrganizacion();
   if (!puede.verStock) notFound();
@@ -58,9 +58,12 @@ export default async function Stock() {
           <label>Nombre<input name="nombre" required maxLength={120} placeholder="Esmalte semipermanente rojo 15 ml" /></label>
           <label>Código (opcional)<input name="sku" maxLength={40} /></label>
           <label>Unidad de medida<select name="unidad" defaultValue="UNIDAD">{UNIDADES.map(u => <option key={u} value={u}>{UNIDADES_ETIQUETA[u]}</option>)}</select></label>
+          {stock.puede.productoGlobal && stock.puede.productoSede
+          ? <label>Para<select name="sedeId" defaultValue={sede.id}><option value={sede.id}>Solo {sede.nombre}</option><option value="">Todas las sedes</option></select></label>
+          : !stock.puede.productoGlobal && <input type="hidden" name="sedeId" value={sede.id} />}
         </div>
         <label className="check"><input type="checkbox" name="vendible" />Se vende en recepción (si no, es solo de consumo interno)</label>
-        <p className="ayuda">Los productos son comunes a todas las sedes; cada sede tiene su stock y su precio de venta. La unidad no se puede cambiar una vez que hay movimientos.</p>
+        <p className="ayuda">{stock.puede.productoGlobal ? "Un producto para todas las sedes lo ven todas; uno de esta sede, solo ella." : `El producto queda solo para ${sede.nombre}.`} Cada sede tiene su stock y su precio de venta. La unidad no se puede cambiar una vez que hay movimientos.</p>
       </Formulario>
     </details>}
   </section>;

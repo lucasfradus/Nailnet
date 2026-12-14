@@ -347,7 +347,8 @@ async function registrarVentaEn(tx: Tx, actorId: string, organizacionId: string,
   }
   if (productos.length) {
     const encontrados = await tx.producto.findMany({
-      where: { organizacionId, id: { in: productos.map(p => p.productoId) } },
+      // Globales y propios de esta sede (doc 39): uno propio de otra sede es acceso denegado.
+      where: { organizacionId, id: { in: productos.map(p => p.productoId) }, OR: [{ sedeId: null }, { sedeId: datos.sedeId }] },
       select: { id: true, nombre: true, activo: true, vendible: true, sedes: { where: { sedeId: datos.sedeId }, select: { precio: true } } },
     });
     if (encontrados.length !== productos.length) throw new AccesoDenegado();
@@ -629,7 +630,7 @@ export async function prepararVenta(db: Database, actorId: string, organizacionI
     };
   }
   const productos = await db.producto.findMany({
-    where: { organizacionId, vendible: true, activo: true, sedes: { some: { sedeId, precio: { not: null } } } },
+    where: { organizacionId, vendible: true, activo: true, OR: [{ sedeId: null }, { sedeId }], sedes: { some: { sedeId, precio: { not: null } } } },
     select: { id: true, nombre: true, unidad: true, sedes: { where: { sedeId }, select: { precio: true } }, saldos: { where: { sedeId }, select: { cantidad: true } } },
     orderBy: { nombre: "asc" },
   });

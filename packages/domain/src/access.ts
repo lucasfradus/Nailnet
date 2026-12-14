@@ -6,7 +6,10 @@ export type Permiso = "sede:leer" | "sede:administrar" | "sede:crear" | "sede:cr
   // Incidencias (M04): bandeja de trabajos, pagos y emails con problemas, y acciones sobre ellos.
   | "incidencia:gestionar"
   // Stock (O03): productos globales; saldos y movimientos por sede.
-  | "producto:administrar" | "stock:leer" | "stock:consumir" | "stock:gestionar";
+  | "producto:administrar" | "stock:leer" | "stock:consumir" | "stock:gestionar"
+  // Productos propios de una sede (doc 39): como "catalogo:sede", siempre va junto con cubreSede.
+  // "producto:administrar" sigue siendo el de los productos globales (solo master).
+  | "producto:sede";
 export type Asignacion = {
   rol: Rol;
   alcance: "ORGANIZACION" | "FRANQUICIADO" | "SEDE" | "PROPIO";
@@ -14,10 +17,10 @@ export type Asignacion = {
   sedeId: string | null;
 };
 const permisos: Record<Rol, readonly Permiso[]> = {
-  MASTER_FRANQUICIADOR: ["sede:leer", "sede:administrar", "sede:crear", "sede:credenciales", "franquiciado:administrar", "organizacion:configurar", "usuario:leer", "usuario:administrar", "cliente:leer", "cliente:editar", "consentimiento:administrar", "catalogo:administrar", "catalogo:precios", "catalogo:sede", "profesional:administrar", "reserva:gestionar", "producto:administrar", "stock:leer", "stock:consumir", "stock:gestionar"],
+  MASTER_FRANQUICIADOR: ["sede:leer", "sede:administrar", "sede:crear", "sede:credenciales", "franquiciado:administrar", "organizacion:configurar", "usuario:leer", "usuario:administrar", "cliente:leer", "cliente:editar", "consentimiento:administrar", "catalogo:administrar", "catalogo:precios", "catalogo:sede", "profesional:administrar", "reserva:gestionar", "producto:administrar", "producto:sede", "stock:leer", "stock:consumir", "stock:gestionar"],
   // Credenciales de proveedores: solo quien es dueño comercial de la sede (o el master), no la operación diaria.
-  FRANQUICIADO: ["sede:leer", "sede:administrar", "sede:crear", "sede:credenciales", "usuario:leer", "usuario:administrar", "cliente:leer", "cliente:editar", "catalogo:precios", "catalogo:sede", "profesional:administrar", "reserva:gestionar", "stock:leer", "stock:consumir", "stock:gestionar"],
-  ADMIN_SEDE: ["sede:leer", "sede:administrar", "usuario:leer", "cliente:leer", "cliente:editar", "catalogo:precios", "catalogo:sede", "profesional:administrar", "reserva:gestionar", "stock:leer", "stock:consumir", "stock:gestionar"],
+  FRANQUICIADO: ["sede:leer", "sede:administrar", "sede:crear", "sede:credenciales", "usuario:leer", "usuario:administrar", "cliente:leer", "cliente:editar", "catalogo:precios", "catalogo:sede", "profesional:administrar", "reserva:gestionar", "producto:sede", "stock:leer", "stock:consumir", "stock:gestionar"],
+  ADMIN_SEDE: ["sede:leer", "sede:administrar", "usuario:leer", "cliente:leer", "cliente:editar", "catalogo:precios", "catalogo:sede", "profesional:administrar", "reserva:gestionar", "producto:sede", "stock:leer", "stock:consumir", "stock:gestionar"],
   // Stock: recepción ve saldos y registra consumo interno (y ventas, con O01). Compras, ajustes y
   // transferencias quedan para administración de sede, franquiciado o master.
   RECEPCIONISTA: ["sede:leer", "cliente:leer", "cliente:editar", "reserva:gestionar", "stock:leer", "stock:consumir"],

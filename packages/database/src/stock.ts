@@ -115,10 +115,13 @@ function items<T extends { productoId: string }>(lista: T[]): T[] {
   return lista;
 }
 
-/** Productos de la organización; un ID ajeno o inexistente es acceso denegado. */
-async function productosDe(tx: Tx, organizacionId: string, ids: string[], opciones: { activos?: boolean; vendibles?: boolean } = {}) {
+/**
+ * Productos de la organización que se ven en la sede: los globales y los propios de esa sede (doc 39). Un ID
+ * ajeno, inexistente o propio de otra sede es acceso denegado.
+ */
+async function productosDe(tx: Tx, organizacionId: string, sedeId: string, ids: string[], opciones: { activos?: boolean; vendibles?: boolean } = {}) {
   const unicos = [...new Set(ids)];
-  const productos = await tx.producto.findMany({ where: { organizacionId, id: { in: unicos } }, select: { id: true, nombre: true, activo: true, vendible: true } });
+  const productos = await tx.producto.findMany({ where: { organizacionId, id: { in: unicos }, OR: [{ sedeId: null }, { sedeId }] }, select: { id: true, nombre: true, activo: true, vendible: true, sedeId: true } });
   if (productos.length !== unicos.length) throw new AccesoDenegado();
   for (const p of productos) {
     if (opciones.activos && !p.activo) throw new DatosInvalidos(`«${p.nombre}» está inactivo`);
@@ -127,12 +130,41 @@ async function productosDe(tx: Tx, organizacionId: string, ids: string[], opcion
   return new Map(productos.map(p => [p.id, p]));
 }
 
-// ─── Productos (definición global: solo master, como el catálogo, D12) ────────
+// ─── Productos: globales (master, D12) y propios de sede (doc 39) ─────────────
 
-export type DatosProducto = { nombre: string; sku?: string | null; unidad: UnidadMedida; vendible: boolean; activo: boolean };
+/**
+ * `sedeId` solo cuenta en el alta: sin él el producto es global y exige `producto:administrar`; con él es
+ * propio de esa sede (que tiene que estar activa) y exige `producto:sede` sobre ella. En la edición el
+ * permiso sale del alcance del producto, que no cambia.
+ */
+export type DatosProducto = { nombre: string; sku?: string | null; unidad: UnidadMedida; vendible: boolean; activo: boolean; sedeId?: string | null };
+
+/** ¿Puede el actor crear o editar un producto de ese alcance (null = global)? */
+function editaProducto(actor: Awaited<ReturnType<typeof asignacionesActor>>, franquiciadoDe: Awaited<ReturnType<typeof mapaSedes>>, sedeId: string | null) {
+  return sedeId === null
+    ? actor.some(a => tienePermiso(a, "producto:administrar"))
+    : actor.some(a => tienePermiso(a, "producto:sede") && cubreSede(a, sedeId, franquiciadoDe));
+}
+
+/**
+ * Nombre y código únicos entre lo que ve cada sede: un global no repite ninguno de la organización; un propio
+ * no repite un global ni otro propio de su sede. El trigger `producto_alcance` es el respaldo en la base.
+ */
+async function exigirProductoLibre(tx: Tx, organizacionId: string, sedeId: string | null, nombre: string, sku: string | null, productoId?: string) {
+  const choca = await tx.producto.findFirst({
+    where: {
+      organizacionId, ...(productoId ? { id: { not: productoId } } : {}),
+      AND: [{ OR: [{ nombre }, ...(sku ? [{ sku }] : [])] }, ...(sedeId ? [{ OR: [{ sedeId: null }, { sedeId }] }] : [])],
+    },
+    select: { nombre: true, sede: { select: { nombre: true } } },
+  });
+  if (!choca) return;
+  const que = choca.nombre === nombre ? "ese nombre" : "ese código";
+  throw new DatosInvalidos(choca.sede && !sedeId ? `Ya existe un producto con ${que} en la sede ${choca.sede.nombre}` : `Ya existe un producto con ${que}`);
+}
 
 export async function guardarProducto(db: Database, actorId: string, organizacionId: string, datos: DatosProducto, productoId?: string) {
-  exigirIds(productoId);
+  exigirIds(productoId, productoId ? undefined : datos.sedeId ?? undefined);
   const nombre = texto(datos.nombre, "Nombre", 120);
   const sku = datos.sku?.trim() ? texto(datos.sku, "Código", 40) : null;
   if (!UNIDADES.includes(datos.unidad)) throw new DatosInvalidos("Unidad de medida inválida");
@@ -140,18 +172,27 @@ export async function guardarProducto(db: Database, actorId: string, organizacio
   try {
     return await db.$transaction(async tx => {
       const actor = await asignacionesActor(tx, actorId, organizacionId);
-      if (!actor.some(a => tienePermiso(a, "producto:administrar"))) throw new AccesoDenegado();
-      let p: { id: string };
+      const franquiciadoDe = await mapaSedes(tx, organizacionId);
+      let p: { id: string }, sedeId: string | null;
       if (productoId) {
         // Lock de la fila: un movimiento concurrente no se cuela entre la verificación y el cambio de unidad.
-        const [actual] = await tx.$queryRaw<{ unidad: UnidadMedida }[]>`SELECT "unidad"::text AS unidad FROM "Producto" WHERE id = ${productoId}::uuid AND "organizacionId" = ${organizacionId}::uuid FOR UPDATE`;
+        const [actual] = await tx.$queryRaw<{ unidad: UnidadMedida; sedeId: string | null }[]>`SELECT "unidad"::text AS unidad, "sedeId"::text AS "sedeId" FROM "Producto" WHERE id = ${productoId}::uuid AND "organizacionId" = ${organizacionId}::uuid FOR UPDATE`;
         if (!actual) throw new AccesoDenegado();
+        sedeId = actual.sedeId;
+        if (!editaProducto(actor, franquiciadoDe, sedeId)) throw new AccesoDenegado();
+        await exigirProductoLibre(tx, organizacionId, sedeId, nombre, sku, productoId);
         if (actual.unidad !== datos.unidad && await tx.movimientoStock.count({ where: { organizacionId, productoId } })) {
           throw new DatosInvalidos("La unidad no se puede cambiar: el producto ya tiene movimientos. Creá un producto nuevo.");
         }
         p = await tx.producto.update({ where: { id: productoId }, data, select: { id: true } });
-      } else p = await tx.producto.create({ data: { organizacionId, ...data }, select: { id: true } });
-      await auditar(tx, organizacionId, actorId, productoId ? "stock.producto.editar" : "stock.producto.crear", "Producto", p.id, data);
+      } else {
+        sedeId = datos.sedeId || null;
+        if (!editaProducto(actor, franquiciadoDe, sedeId)) throw new AccesoDenegado();
+        if (sedeId && !await tx.sede.count({ where: { id: sedeId, organizacionId, activo: true } })) throw new DatosInvalidos("La sede está inactiva");
+        await exigirProductoLibre(tx, organizacionId, sedeId, nombre, sku);
+        p = await tx.producto.create({ data: { organizacionId, sedeId, ...data }, select: { id: true } });
+      }
+      await auditar(tx, organizacionId, actorId, productoId ? "stock.producto.editar" : "stock.producto.crear", "Producto", p.id, { ...data, sedeId });
       return p;
     });
   } catch (e) {
@@ -167,7 +208,7 @@ export async function guardarPrecioProducto(db: Database, actorId: string, organ
   if (precio?.trim() && (centavos === null || centavos <= 0n)) throw new DatosInvalidos("Precio inválido");
   await db.$transaction(async tx => {
     await exigirSede(tx, actorId, organizacionId, sedeId, "catalogo:precios");
-    const [p] = [...(await productosDe(tx, organizacionId, [productoId])).values()];
+    const [p] = [...(await productosDe(tx, organizacionId, sedeId, [productoId])).values()];
     if (centavos !== null && !p!.vendible) throw new DatosInvalidos("Solo los productos vendibles llevan precio");
     const valor = centavos === null ? null : importe(centavos);
     await tx.productoSede.upsert({ where: { productoId_sedeId: { productoId, sedeId } }, create: { organizacionId, productoId, sedeId, precio: valor }, update: { precio: valor } });
@@ -179,16 +220,22 @@ export async function guardarPrecioProducto(db: Database, actorId: string, organ
 
 /** Stock de una sede: todos los productos de la organización con su saldo y precio local. */
 export async function stockSede(db: Database, actorId: string, organizacionId: string, sedeId: string) {
-  const { puede, actor } = await exigirSede(db, actorId, organizacionId, sedeId, "stock:leer");
+  const { puede, actor, franquiciadoDe } = await exigirSede(db, actorId, organizacionId, sedeId, "stock:leer");
   const productos = await db.producto.findMany({
-    where: { organizacionId },
-    select: { id: true, nombre: true, sku: true, unidad: true, vendible: true, activo: true, saldos: { where: { sedeId }, select: { cantidad: true } }, sedes: { where: { sedeId }, select: { precio: true } } },
+    where: { organizacionId, OR: [{ sedeId: null }, { sedeId }] },
+    select: { id: true, nombre: true, sku: true, unidad: true, vendible: true, activo: true, sedeId: true, saldos: { where: { sedeId }, select: { cantidad: true } }, sedes: { where: { sedeId }, select: { precio: true } } },
     orderBy: [{ activo: "desc" }, { nombre: "asc" }],
   });
   return {
-    puede: { consumir: puede("stock:consumir"), gestionar: puede("stock:gestionar"), precio: puede("catalogo:precios"), administrarProductos: actor.some(a => tienePermiso(a, "producto:administrar")) },
+    puede: {
+      consumir: puede("stock:consumir"), gestionar: puede("stock:gestionar"), precio: puede("catalogo:precios"),
+      // Crear productos: globales (master) o propios de esta sede (master, franquiciado y admin de sede, doc 39).
+      productoGlobal: editaProducto(actor, franquiciadoDe, null), productoSede: puede("producto:sede"),
+      administrarProductos: editaProducto(actor, franquiciadoDe, null) || puede("producto:sede"),
+    },
     productos: productos.map(p => ({
       id: p.id, nombre: p.nombre, sku: p.sku, unidad: p.unidad, vendible: p.vendible, activo: p.activo,
+      propio: p.sedeId !== null, editable: editaProducto(actor, franquiciadoDe, p.sedeId),
       cantidad: cantidadTexto(desdeDecimal(p.saldos[0]?.cantidad.toFixed(3) ?? "0")), precio: p.sedes[0]?.precio?.toFixed(2) ?? null,
     })),
   };
@@ -199,8 +246,8 @@ export async function fichaProducto(db: Database, actorId: string, organizacionI
   exigirIds(productoId);
   const { puede, actor, franquiciadoDe } = await exigirSede(db, actorId, organizacionId, sedeId, "stock:leer");
   const producto = await db.producto.findFirst({
-    where: { id: productoId, organizacionId },
-    select: { id: true, nombre: true, sku: true, unidad: true, vendible: true, activo: true, sedes: { where: { sedeId }, select: { precio: true } }, saldos: { select: { sedeId: true, cantidad: true, sede: { select: { nombre: true, activo: true } } } } },
+    where: { id: productoId, organizacionId, OR: [{ sedeId: null }, { sedeId }] },
+    select: { id: true, nombre: true, sku: true, unidad: true, vendible: true, activo: true, sedeId: true, sedes: { where: { sedeId }, select: { precio: true } }, saldos: { select: { sedeId: true, cantidad: true, sede: { select: { nombre: true, activo: true } } } } },
   });
   if (!producto) throw new AccesoDenegado();
   const visibles = producto.saldos.filter(s => s.sede.activo && actor.some(a => tienePermiso(a, "stock:leer") && cubreSede(a, s.sedeId, franquiciadoDe)));
@@ -215,8 +262,8 @@ export async function fichaProducto(db: Database, actorId: string, organizacionI
   const nombreActor = new Map(actores.map(u => [u.id, u.nombre]));
   const otraSede = new Map(contrapartes.map(c => [c.transferenciaId!, c.sede.nombre]));
   return {
-    puede: { consumir: puede("stock:consumir"), gestionar: puede("stock:gestionar"), precio: puede("catalogo:precios"), administrar: actor.some(a => tienePermiso(a, "producto:administrar")) },
-    producto: { id: producto.id, nombre: producto.nombre, sku: producto.sku, unidad: producto.unidad, vendible: producto.vendible, activo: producto.activo, precio: producto.sedes[0]?.precio?.toFixed(2) ?? null },
+    puede: { consumir: puede("stock:consumir"), gestionar: puede("stock:gestionar"), precio: puede("catalogo:precios"), administrar: editaProducto(actor, franquiciadoDe, producto.sedeId) },
+    producto: { id: producto.id, nombre: producto.nombre, sku: producto.sku, unidad: producto.unidad, vendible: producto.vendible, activo: producto.activo, propio: producto.sedeId !== null, precio: producto.sedes[0]?.precio?.toFixed(2) ?? null },
     cantidad: cantidadTexto(desdeDecimal(producto.saldos.find(s => s.sedeId === sedeId)?.cantidad.toFixed(3) ?? "0")),
     otrasSedes: visibles.filter(s => s.sedeId !== sedeId).map(s => ({ sedeId: s.sedeId, sede: s.sede.nombre, cantidad: cantidadTexto(desdeDecimal(s.cantidad.toFixed(3))) })),
     movimientos: movimientos.map(m => ({
@@ -261,7 +308,7 @@ export async function registrarCompra(db: Database, actorId: string, organizacio
   const total = lineas.reduce((s, l) => s + l.subtotal, 0n);
   return conReintento(() => db.$transaction(async tx => {
     await exigirSede(tx, actorId, organizacionId, datos.sedeId, "stock:gestionar");
-    await productosDe(tx, organizacionId, lineas.map(l => l.productoId), { activos: true });
+    await productosDe(tx, organizacionId, datos.sedeId, lineas.map(l => l.productoId), { activos: true });
     const compra = await tx.compra.create({ data: { organizacionId, sedeId: datos.sedeId, proveedor, comprobante, fecha: new Date(`${datos.fecha}T00:00:00Z`), total: importe(total), actorId }, select: { id: true } });
     const creados = await tx.compraItem.createManyAndReturn({
       data: lineas.map((l, posicion) => ({ organizacionId, compraId: compra.id, posicion, productoId: l.productoId, cantidad: decimal(l.cantidad), costoUnitario: importe(l.costo), subtotal: importe(l.subtotal) })),
@@ -280,8 +327,9 @@ export async function registrarConsumo(db: Database, actorId: string, organizaci
   const lineas = items(datos.items).map(i => ({ productoId: i.productoId, cantidad: cantidadDe(i.cantidad) }));
   await conReintento(() => db.$transaction(async tx => {
     await exigirSede(tx, actorId, organizacionId, datos.sedeId, "stock:consumir");
-    await productosDe(tx, organizacionId, lineas.map(l => l.productoId));
+    await productosDe(tx, organizacionId, datos.sedeId, lineas.map(l => l.productoId));
     await aplicarMovimientos(tx, organizacionId, actorId, lineas.map(l => ({ sedeId: datos.sedeId, productoId: l.productoId, tipo: "CONSUMO_INTERNO", cantidad: -l.cantidad, motivo })));
+    await auditar(tx, organizacionId, actorId, "stock.consumo", "Sede", datos.sedeId, { motivo, items: lineas.map(l => ({ productoId: l.productoId, cantidad: cantidadTexto(l.cantidad) })) });
   }));
 }
 
@@ -296,11 +344,13 @@ export async function ajustarStock(db: Database, actorId: string, organizacionId
   if (contado === null || contado > 999_999_999_999n) throw new DatosInvalidos("Cantidad contada inválida: hasta 3 decimales");
   return conReintento(() => db.$transaction(async tx => {
     await exigirSede(tx, actorId, organizacionId, datos.sedeId, "stock:gestionar");
-    await productosDe(tx, organizacionId, [datos.productoId]);
+    await productosDe(tx, organizacionId, datos.sedeId, [datos.productoId]);
     const saldos = await bloquearSaldos(tx, organizacionId, [datos]);
-    const delta = deltaAjuste(saldos.get(claveSaldo(datos.sedeId, datos.productoId)) ?? 0n, contado);
+    const anterior = saldos.get(claveSaldo(datos.sedeId, datos.productoId)) ?? 0n;
+    const delta = deltaAjuste(anterior, contado);
     if (delta === 0n) throw new DatosInvalidos("El conteo coincide con el stock registrado: no hay nada que ajustar");
     await escribirMovimientos(tx, organizacionId, actorId, saldos, [{ sedeId: datos.sedeId, productoId: datos.productoId, tipo: "AJUSTE", cantidad: delta, motivo }]);
+    await auditar(tx, organizacionId, actorId, "stock.ajuste", "Producto", datos.productoId, { sedeId: datos.sedeId, anterior: cantidadTexto(anterior), contado: cantidadTexto(contado), diferencia: cantidadTexto(delta), motivo });
     return { diferencia: cantidadTexto(delta) };
   }));
 }
@@ -319,11 +369,14 @@ export async function transferirStock(db: Database, actorId: string, organizacio
     await exigirSede(tx, actorId, organizacionId, datos.origenId, "stock:gestionar");
     await exigirSede(tx, actorId, organizacionId, datos.destinoId, "stock:gestionar");
     if (!await tx.sede.count({ where: { id: datos.destinoId, organizacionId, activo: true } })) throw new DatosInvalidos("La sede de destino está inactiva");
-    await productosDe(tx, organizacionId, lineas.map(l => l.productoId));
+    const productos = await productosDe(tx, organizacionId, datos.origenId, lineas.map(l => l.productoId));
+    const propio = [...productos.values()].find(p => p.sedeId !== null);
+    if (propio) throw new DatosInvalidos(`«${propio.nombre}» es un producto propio de la sede: no se transfiere a otra`);
     await aplicarMovimientos(tx, organizacionId, actorId, [
       ...lineas.map(l => ({ sedeId: datos.origenId, productoId: l.productoId, tipo: "TRANSFERENCIA_SALIDA" as const, cantidad: -l.cantidad, motivo, transferenciaId })),
       ...lineas.map(l => ({ sedeId: datos.destinoId, productoId: l.productoId, tipo: "TRANSFERENCIA_ENTRADA" as const, cantidad: l.cantidad, motivo, transferenciaId })),
     ]);
+    await auditar(tx, organizacionId, actorId, "stock.transferencia", "Sede", datos.origenId, { transferenciaId, destinoId: datos.destinoId, motivo, items: lineas.map(l => ({ productoId: l.productoId, cantidad: cantidadTexto(l.cantidad) })) });
   }));
   return { transferenciaId };
 }
@@ -343,7 +396,7 @@ export async function revertirMovimiento(db: Database, actorId: string, organiza
       if (!reversible(original.tipo)) throw new DatosInvalidos("Solo se revierten compras, consumos y ajustes. Las ventas se anulan desde la venta y las transferencias con otra transferencia");
       if (original.revertidoPor) throw new DatosInvalidos("Ese movimiento ya fue revertido");
       await aplicarMovimientos(tx, organizacionId, actorId, [{ sedeId: original.sedeId, productoId: original.productoId, tipo: "REVERSO", cantidad: -desdeDecimal(original.cantidad.toFixed(3)), motivo: m, revierteId: movimientoId }]);
-      await auditar(tx, organizacionId, actorId, "stock.reverso", "MovimientoStock", movimientoId, { motivo: m });
+      await auditar(tx, organizacionId, actorId, "stock.reverso", "MovimientoStock", movimientoId, { motivo: m, sedeId: original.sedeId, productoId: original.productoId, tipo: original.tipo, cantidad: cantidadTexto(-desdeDecimal(original.cantidad.toFixed(3))) });
     }));
   } catch (e) {
     if (e instanceof Prisma.PrismaClientKnownRequestError && e.code === "P2002") throw new DatosInvalidos("Ese movimiento ya fue revertido");
@@ -361,7 +414,7 @@ export async function egresarPorVenta(tx: Tx, actorId: string, organizacionId: s
   exigirIds(datos.ventaId);
   const lineas = items(datos.items).map(i => ({ productoId: i.productoId, cantidad: cantidadDe(i.cantidad) }));
   await exigirSede(tx, actorId, organizacionId, datos.sedeId, "stock:consumir");
-  await productosDe(tx, organizacionId, lineas.map(l => l.productoId), { vendibles: true });
+  await productosDe(tx, organizacionId, datos.sedeId, lineas.map(l => l.productoId), { vendibles: true });
   await aplicarMovimientos(tx, organizacionId, actorId, lineas.map(l => ({ sedeId: datos.sedeId, productoId: l.productoId, tipo: "VENTA", cantidad: -l.cantidad, ventaId: datos.ventaId ?? null })));
 }
 

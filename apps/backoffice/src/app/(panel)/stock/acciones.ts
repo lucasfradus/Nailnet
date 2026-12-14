@@ -33,6 +33,8 @@ export async function accionGuardarProducto(_: Estado, form: FormData) {
     await guardarProducto(db(), actor, org, {
       nombre: texto(form, "nombre"), sku: texto(form, "sku"), unidad: texto(form, "unidad") as UnidadMedida,
       vendible: marcado(form, "vendible"), activo: productoId ? marcado(form, "activo") : true,
+      // Solo en el alta: vacío = producto global (master); con sede = propio de esa sede (doc 39).
+      sedeId: productoId ? undefined : texto(form, "sedeId") || null,
     }, productoId);
   }, productoId ? "Producto actualizado" : "Producto creado");
 }

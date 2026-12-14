@@ -159,6 +159,8 @@ async function actualizarPassword(tx: Prisma.TransactionClient, usuarioId: strin
   await tx.usuario.update({ where: { id: usuarioId }, data: { passwordHash, passwordActualizadaEn: ahora } });
   await tx.sesion.updateMany({ where: { usuarioId, revocadaEn: null }, data: { revocadaEn: ahora } });
   await tx.tokenRecuperacion.updateMany({ where: { usuarioId, usadoEn: null }, data: { usadoEn: ahora } });
+  // Las conexiones con Claude (D24) son sesiones más: si la cuenta se recupera, se cortan también.
+  await tx.tokenOAuth.updateMany({ where: { usuarioId, revocadoEn: null }, data: { revocadoEn: ahora } });
 }
 
 /** Organizaciones y roles vigentes del usuario, para mostrar su contexto. No concede permisos. */

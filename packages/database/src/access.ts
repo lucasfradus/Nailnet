@@ -1,6 +1,7 @@
 import { AccesoDenegado, cubreSede, puedeCrearSede, tienePermiso, type Asignacion, type FranquiciadoDeSede, type Permiso, type PermisoComision } from "@nailnet/domain";
 import { redactar } from "@nailnet/domain/secretos";
 import type { Database } from "./client.ts";
+import { origenActual } from "./origen.ts";
 import { Prisma } from "../generated/client/client.ts";
 import { LARGO_MAXIMO_DIRECCION, normalizarWhatsapp, problemaSlug, slugLibre } from "@nailnet/domain/sedes";
 
@@ -52,7 +53,8 @@ export async function bloquearOrganizacion(tx: Prisma.TransactionClient, organiz
 
 export async function auditar(tx: Prisma.TransactionClient, organizacionId: string, actorId: string, accion: string, entidad: string, entidadId: string, datos?: Prisma.InputJsonValue) {
   // Redacción defensiva: aunque alguien pase un secreto por error, no queda en la auditoría.
-  await tx.auditLog.create({ data: { organizacionId, actorId, accion, entidad, entidadId, datos: datos === undefined ? undefined : redactar(datos) } });
+  // El origen (panel o conector MCP) sale del contexto de la llamada: ver origen.ts.
+  await tx.auditLog.create({ data: { organizacionId, actorId, accion, entidad, entidadId, datos: datos === undefined ? undefined : redactar(datos), origen: origenActual() } });
 }
 
 // usuarioId debe provenir de una sesión validada en servidor, nunca del body del navegador.

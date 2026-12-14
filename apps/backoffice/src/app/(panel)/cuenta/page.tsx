@@ -1,16 +1,18 @@
 import type { Metadata } from "next";
 import { datosCuenta } from "@nailnet/database/cuenta";
+import { conexionesClaude } from "@nailnet/database/oauth";
 import { Formulario } from "@/components/formulario";
 import { db } from "@/lib/db";
 import { requerirSesion } from "@/lib/sesion";
 import { fechaHora } from "@/lib/etiquetas";
-import { accionCerrarOtrasSesiones, accionMiEmail, accionMiNombre, accionMiPassword } from "./acciones";
+import { urlMcp } from "@/lib/oauth";
+import { accionCerrarOtrasSesiones, accionDesconectarClaude, accionMiEmail, accionMiNombre, accionMiPassword } from "./acciones";
 
 export const metadata: Metadata = { title: "Mi cuenta · Sicurella", referrer: "no-referrer" };
 
 export default async function MiCuenta() {
   const sesion = await requerirSesion();
-  const cuenta = await datosCuenta(db(), sesion.usuario.id, sesion.sesionId);
+  const [cuenta, conexiones] = await Promise.all([datosCuenta(db(), sesion.usuario.id, sesion.sesionId), conexionesClaude(db(), sesion.usuario.id)]);
 
   return <section className="panel ficha-form">
     <p className="eyebrow">CONFIGURACIÓN</p><h1>Mi cuenta</h1>
@@ -23,7 +25,7 @@ export default async function MiCuenta() {
 
     <h2 className="subtitulo">Contraseña</h2>
     {/* La fecha va al final: «12:06 p. m.» ya termina en punto. */}
-    <p className="ayuda">Al cambiarla se cierran tus sesiones en otros dispositivos.{cuenta.passwordActualizadaEn && ` Último cambio: ${fechaHora(cuenta.passwordActualizadaEn)}`}</p>
+    <p className="ayuda">Al cambiarla se cierran tus sesiones en otros dispositivos y se desconecta Claude.{cuenta.passwordActualizadaEn && ` Último cambio: ${fechaHora(cuenta.passwordActualizadaEn)}`}</p>
     <Formulario accion={accionMiPassword} boton="Cambiar contraseña">
       <label>Contraseña actual<input name="actual" type="password" autoComplete="current-password" required maxLength={128} /></label>
       <label>Nueva contraseña<input name="nueva" type="password" autoComplete="new-password" required minLength={12} maxLength={128} /></label>
@@ -42,5 +44,19 @@ export default async function MiCuenta() {
     <p className="ayuda">{cuenta.otrasSesiones ? `Tenés ${cuenta.otrasSesiones === 1 ? "1 sesión abierta" : `${cuenta.otrasSesiones} sesiones abiertas`} en otros dispositivos.` : "Solo tenés abierta esta sesión."} Si dejaste la cuenta abierta en una compu compartida, cerralas desde acá.</p>
     {cuenta.otrasSesiones > 0 && <Formulario accion={accionCerrarOtrasSesiones} boton="Cerrar las demás sesiones" className="en-linea" secundario
       confirmar="¿Cerrar tus sesiones en todos los demás dispositivos? Esta sigue abierta." />}
+
+    {/* D24, doc 38: conector MCP. Cada conexión es una autorización dada desde la pantalla «Conectar con Claude». */}
+    <h2 className="subtitulo">Conexiones con Claude</h2>
+    <p className="ayuda">Podés usar NailNet desde Claude (web, escritorio o celular) agregando un conector personalizado con la dirección <code>{urlMcp()}</code>. Claude usa tus mismos permisos y nunca mueve dinero. Al cambiar tu contraseña o tu email se desconecta.</p>
+    {conexiones.length
+      ? <ul className="lista">{conexiones.map(c => <li key={c.familia}>
+        <strong>{c.cliente}</strong> · {c.organizacion}
+        <p className="ayuda">{c.desde && `Conectado el ${fechaHora(c.desde)}. `}{c.ultimoUso ? `Último uso: ${fechaHora(c.ultimoUso)}.` : "Todavía no se usó."}</p>
+        <Formulario accion={accionDesconectarClaude} boton="Desconectar" className="en-linea" secundario
+          confirmar="¿Desconectar Claude? Deja de tener acceso hasta que lo vuelvas a conectar.">
+          <input type="hidden" name="familia" value={c.familia} />
+        </Formulario>
+      </li>)}</ul>
+      : <p className="ayuda">No tenés ninguna conexión activa.</p>}
   </section>;
 }

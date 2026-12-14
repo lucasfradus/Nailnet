@@ -8,9 +8,10 @@ function Mensaje({ estado }: { estado: EstadoFormulario }) {
   return null;
 }
 
-export function FormularioIngreso() {
+export function FormularioIngreso({ siguiente }: { siguiente?: string | null }) {
   const [estado, accion, pendiente] = useActionState(ingresar, undefined);
   return <form action={accion} className="formulario">
+    {siguiente && <input type="hidden" name="siguiente" value={siguiente} />}
     <label>Email<input name="email" type="email" autoComplete="username" required maxLength={254} autoFocus /></label>
     <label>Contraseña<input name="password" type="password" autoComplete="current-password" required maxLength={128} /></label>
     <Mensaje estado={estado} />

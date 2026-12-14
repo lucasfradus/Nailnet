@@ -2,7 +2,10 @@
 
 **Para:** la encargada del local y el equipo de recepción
 
-**Versión:** borrador 0.10 — 10 de diciembre de 2026. Completo: capítulos 1 a 16, referencia por pantalla y glosario.
+**Versión:** borrador 0.11 — 14 de diciembre de 2026. Completo: capítulos 1 a 16, referencia por pantalla y glosario.
+
+**Novedades de la 0.11:**
+- **Mi cuenta**: nueva sección **Conexiones con Claude**, para ver y desconectar a Claude si lo conectaste a tu usuario (capítulo 1).
 
 **Novedades de la 0.10:**
 - **Nuevo turno**: el servicio se busca escribiendo, y la clienta aparece mientras escribís su nombre (capítulo 4).
@@ -78,9 +81,19 @@ Al guardar la contraseña nueva **se cierran todas tus sesiones abiertas**, en c
 Tocando tu nombre, abajo a la izquierda, entrás a **Mi cuenta**. Desde ahí podés:
 
 - Corregir tu **nombre y apellido** (es el que aparece en los cobros y cierres de caja).
-- **Cambiar la contraseña**, poniendo primero la actual. Se cierran tus sesiones en otros dispositivos.
+- **Cambiar la contraseña**, poniendo primero la actual. Se cierran tus sesiones en otros dispositivos y se desconecta Claude.
 - **Cambiar el email de ingreso**, confirmando con tu contraseña.
 - **Cerrar las demás sesiones**, si dejaste la cuenta abierta en otra compu o en un celular.
+- Ver tus **Conexiones con Claude** y **Desconectar** cualquiera de ellas.
+
+#### Conectar Claude
+
+Si te habilitaron, podés usar el sistema desde Claude (en la web, la app de escritorio o el celular). En Claude agregás un conector personalizado con la dirección que figura en **Mi cuenta → Conexiones con Claude**. Claude te manda a la pantalla **Conectar con Claude** del sistema: ahí ves con qué usuario se conecta, elegís la organización si tenés más de una y tocás **Permitir**.
+
+- Claude usa **tus mismos permisos**: no puede hacer nada que vos no puedas hacer desde el panel.
+- Nunca cobra, toca la caja ni mueve dinero.
+- Por ahora solo puede contarte tu rol, tus sedes y qué podés hacer en el sistema.
+- Para cortarlo, **Mi cuenta → Conexiones con Claude → Desconectar**. Deja de funcionar en el momento.
 
 ![Mi cuenta](img/07-mi-cuenta.png)
 
@@ -1271,6 +1284,7 @@ Ver capítulo 10.
 - **Contraseña**.
 - **Email de ingreso**.
 - **Sesiones**: **Cerrar las demás sesiones**.
+- **Conexiones con Claude**: cada conexión con la fecha y el último uso; **Desconectar** la corta en el momento.
 
 Ver capítulo 1.
 

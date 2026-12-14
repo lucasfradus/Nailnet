@@ -42,10 +42,12 @@ async function auditarEnSusOrganizaciones(tx: Prisma.TransactionClient, usuarioI
   for (const m of membresias) await auditar(tx, m.organizacionId, usuarioId, accion, "Usuario", usuarioId);
 }
 
-// Cierra las demás sesiones y anula enlaces pendientes; la sesión desde la que se hizo el cambio sigue abierta.
+// Cierra las demás sesiones, las conexiones con Claude y anula enlaces pendientes; la sesión desde la que
+// se hizo el cambio sigue abierta.
 async function cerrarOtras(tx: Prisma.TransactionClient, usuarioId: string, sesionId: string, ahora: Date) {
   await tx.sesion.updateMany({ where: { usuarioId, id: { not: sesionId }, revocadaEn: null }, data: { revocadaEn: ahora } });
   await tx.tokenRecuperacion.updateMany({ where: { usuarioId, usadoEn: null }, data: { usadoEn: ahora } });
+  await tx.tokenOAuth.updateMany({ where: { usuarioId, revocadoEn: null }, data: { revocadoEn: ahora } });
 }
 
 export async function cambiarMiNombre(db: Database, usuarioId: string, nombre: string) {

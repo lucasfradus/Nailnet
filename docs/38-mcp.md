@@ -1,6 +1,6 @@
 # Conector MCP para Claude · propuesta · 2026-12-14
 
-Propuesta (D24). Sale de una charla con el usuario el 2026-12-14, la semana de la salida a producción. Nada implementado todavía.
+Propuesta (D24). Sale de una charla con el usuario el 2026-12-14, la semana de la salida a producción. **Etapa 1 «Conexión» implementada** (rama `feat/mcp-etapa-1`); falta probarla en staging desde claude.ai. Ver «Etapa 1: cómo quedó».
 
 ## Qué se busca
 
@@ -172,6 +172,21 @@ La matriz no agrega permisos: es lo que ya da `access.ts`, recortado a las tools
 | 3 · Lectura | Tools de lectura salvo reportes y comisiones | Pruebas por rol: cada tool solo aparece para quien tiene el permiso; una sede ajena devuelve `AccesoDenegado` |
 | 4 · Escritura | Tools de catálogo, agenda, feriados y clientas; `guardarPreciosSede` | Pruebas: editar la duración conserva skills, recursos y consentimientos; corregir el teléfono conserva el documento; el masivo es todo o nada y vence a los 10 minutos; un precio que cambió entre la vista previa y la confirmación no se aplica; la auditoría queda con origen `MCP` |
 | 5 · Resto | `reporte_sede`, `mis_comisiones` | Pruebas por rol |
+
+### Etapa 1: cómo quedó
+
+- **Transporte.** `WebStandardStreamableHTTPServerTransport` del SDK (1.32.2) corre en un route handler de Next 16 sin cambios: un `McpServer` por request, `sessionIdGenerator: undefined` y respuesta JSON. `GET` y `DELETE` en `/api/mcp` devuelven 405 (sin estado no hay stream ni sesión). No hizo falta `apps/mcp`.
+- **Código.** `packages/database/src/oauth.ts` (registro, código, canje, rotación, revocación, validación, conexiones de «Mi cuenta»), `mcp.ts` (`misPermisos`) y `origen.ts` (`conOrigen` / `origenActual` sobre `AsyncLocalStorage`). En el backoffice: `/.well-known/*`, `/oauth/{registro,token,revocar}`, `/conectar`, `/api/mcp` y `lib/{oauth,mcp}.ts`.
+- **Decisiones al implementar:**
+  - El registro siempre da un cliente público (`token_endpoint_auth_method: none`) aunque pida otro método, y `/oauth/token` acepta el `client_id` en el cuerpo o en Basic.
+  - Un código se consume en el primer intento, aunque el PKCE falle. Presentarlo otra vez revoca lo que se emitió con él (`CodigoOAuth.familia`).
+  - Revocar cualquier token (acceso o renovación) corta la conexión entera.
+  - Si al validar un token la membresía ya no vale, la conexión queda revocada: reactivar al usuario no la revive.
+  - Cambiar o restablecer la contraseña, o cambiar el email, corta las conexiones, como las sesiones.
+  - El parámetro `resource` (RFC 8707) se acepta y no se valida: los tokens solo sirven en este servidor.
+  - Límites: 30 canjes fallidos por IP y 20 por cliente cada 15 minutos; 10 registros por IP y 200 en total por hora. Se guardan en `IntentoAcceso` (`OAUTH_TOKEN` usa `email` como clave del `client_id`).
+  - `/login?siguiente=` solo acepta volver a `/conectar`.
+- **Pruebas:** `packages/database/tests/oauth.test.ts` cubre el criterio de aceptación. Falta la conexión real desde claude.ai en staging.
 
 Salida:
 

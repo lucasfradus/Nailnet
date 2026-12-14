@@ -25,7 +25,7 @@ export default defineRailway((ctx) => {
     source: fuente,
     build: {
       buildCommand: "npm run db:generate && npm run build -w @nailnet/backoffice",
-      watchPatterns: [...COMUNES, "/apps/backoffice/**", "/packages/**", "/brand/**"],
+      watchPatterns: [...COMUNES, "/apps/backoffice/**", "/packages/**", "/brand/**", "/docs/manual/**"],
     },
     start: "npm run start -w @nailnet/backoffice",
     // Una sola app migra (y en staging carga la demo, idempotente) antes de cada deploy; si falla, no se publica.

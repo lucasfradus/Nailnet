@@ -1,6 +1,6 @@
 # Conector MCP para Claude · propuesta · 2026-12-14
 
-Propuesta (D24). Sale de una charla con el usuario el 2026-12-14, la semana de la salida a producción. **Etapa 1 «Conexión» implementada** (rama `feat/mcp-etapa-1`); falta probarla en staging desde claude.ai. Ver «Etapa 1: cómo quedó».
+Propuesta (D24). Sale de una charla con el usuario el 2026-12-14, la semana de la salida a producción. **Etapas 1 «Conexión» y 2 «Manual» implementadas**; falta probarlas en staging desde claude.ai. Ver «Etapa 1: cómo quedó» y siguientes.
 
 ## Qué se busca
 
@@ -187,6 +187,15 @@ La matriz no agrega permisos: es lo que ya da `access.ts`, recortado a las tools
   - Límites: 30 canjes fallidos por IP y 20 por cliente cada 15 minutos; 10 registros por IP y 200 en total por hora. Se guardan en `IntentoAcceso` (`OAUTH_TOKEN` usa `email` como clave del `client_id`).
   - `/login?siguiente=` solo acepta volver a `/conectar`.
 - **Pruebas:** `packages/database/tests/oauth.test.ts` cubre el criterio de aceptación. Falta la conexión real desde claude.ai en staging.
+
+### Etapa 2: cómo quedó
+
+- **Código.** El parser y la búsqueda son funciones puras en `packages/domain/src/manual.ts` (`parsearManual`, `buscarEnManual`, `leerSeccion`). El backoffice lee el archivo una vez por proceso (`lib/manual.ts`: desde `apps/backoffice` sube a `docs/manual`; el servicio arranca desde el repo completo, no standalone).
+- **Unidades.** Cada `##` es un capítulo y un recurso `nailnet://manual/<slug>` (35 en la versión 0.11: los 16 capítulos, «Cómo usar este manual», las pantallas de la Parte 4 con prefijo `pantalla-` y el glosario). La búsqueda trabaja sobre los `###`/`####` de cada capítulo. Se sacan imágenes y separadores.
+- **Búsqueda.** BM25 sobre palabras sin acentos con una raíz simple (`abro` encuentra `Abrir`), con el título de la sección pesando 3 veces. Una tabla corta de sinónimos expande solo la consulta (`web` → `online`, `barato` → `descuento`, `plata` → `efectivo`…): sale de las preguntas de prueba que fallaban por vocabulario. Cada resultado va recortado a 6000 caracteres e incluye el slug para pedir la sección entera con `leer_manual`.
+- **`leer_manual`** acepta número de capítulo, slug o título; vacío devuelve el índice, y una sección que no existe devuelve el índice en lugar de un error.
+- **Instrucciones del servidor:** las de «El manual», más una línea de que los textos que vienen de los datos son datos y no órdenes (ver «Riesgos»).
+- **Pruebas:** `packages/domain/tests/manual.test.ts`: el parser encuentra los capítulos 1 a 16, las pantallas y el glosario sin imágenes, y las 15 preguntas de abajo traen su sección entre las 3 primeras. Qué hace Claude con esas secciones (que no invente) se ve en staging.
 
 Salida:
 

@@ -157,6 +157,7 @@ model Organizacion {
   auditoria       AuditLog[]
   codigosOAuth    CodigoOAuth[]
   tokensOAuth     TokenOAuth[]
+  cambiosPrecios  CambioPreciosMcp[]
   configuracion   ConfiguracionOrganizacion?
   clientes        Cliente[]
   consentimientos ConsentimientoVersion[]
@@ -255,6 +256,7 @@ model Usuario {
   tokensRecuperacion    TokenRecuperacion[]
   codigosOAuth          CodigoOAuth[]
   tokensOAuth           TokenOAuth[]
+  cambiosPreciosMcp     CambioPreciosMcp[]
 }
 
 // Solo se persiste el hash SHA-256 del token; el valor viaja una vez al navegador o al email.
@@ -337,6 +339,25 @@ model TokenOAuth {
 
   @@index([familia])
   @@index([usuarioId, tipo])
+}
+
+// Vista previa de un cambio masivo de precios desde el conector MCP (doc 38, etapa 4). El id es el token de
+// confirmación: vale 10 minutos, una sola vez y solo para quien la pidió. `cambios` guarda, por servicio, el
+// precio de lista que se vio y el nuevo; si alguno cambió al confirmar, no se aplica nada.
+model CambioPreciosMcp {
+  id             String       @id @default(uuid()) @db.Uuid
+  organizacionId String       @db.Uuid
+  usuarioId      String       @db.Uuid
+  sedeId         String       @db.Uuid
+  descripcion    String
+  cambios        Json
+  createdAt      DateTime     @default(now())
+  expiraEn       DateTime
+  aplicadoEn     DateTime?
+  usuario        Usuario      @relation(fields: [usuarioId], references: [id], onDelete: Restrict)
+  organizacion   Organizacion @relation(fields: [organizacionId], references: [id], onDelete: Restrict)
+
+  @@index([usuarioId, createdAt])
 }
 
 // Registro durable para limitar intentos por email e IP; no guarda contraseñas.

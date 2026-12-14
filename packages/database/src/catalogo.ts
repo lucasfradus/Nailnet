@@ -325,6 +325,57 @@ export async function catalogoSede(db: Database, actorId: string, organizacionId
   };
 }
 
+/** Un precio del cambio masivo: el de lista que se vio en la vista previa (null = sin precio) y el nuevo. */
+export type CambioPrecio = { servicioId: string; anterior: string | null; nuevo: string };
+
+/**
+ * Cambio de precios de lista de varios servicios en una sede, todo o nada (conector MCP, doc 38, etapa 4).
+ * Si el precio de alguno ya no es el que se vio (`anterior`), no aplica ninguno. La seña de cada servicio
+ * (propia de la sede o heredada) tiene que seguir cabiendo en el precio nuevo. Los precios fijos por medio
+ * de pago no se tocan. `enLaTransaccion` corre antes de confirmar, para marcar la vista previa como usada.
+ */
+export async function guardarPreciosSede(db: Database, actorId: string, organizacionId: string, sedeId: string, cambios: CambioPrecio[], enLaTransaccion?: (tx: Tx) => Promise<void>) {
+  exigirIds(sedeId, ...cambios.map(c => c.servicioId));
+  if (!cambios.length) throw new DatosInvalidos("No hay precios para cambiar");
+  if (cambios.length > 500) throw new DatosInvalidos("Demasiados servicios en un solo cambio");
+  if (new Set(cambios.map(c => c.servicioId)).size !== cambios.length) throw new DatosInvalidos("Servicio repetido");
+  const nuevos = cambios.map(c => {
+    const v = aCentavos(c.nuevo);
+    if (v === null || v <= 0n) throw new DatosInvalidos("Precio inválido");
+    return { ...c, centavos: v, anteriorCentavos: c.anterior === null ? null : aCentavos(c.anterior) };
+  });
+  await db.$transaction(async tx => {
+    await bloquearOrganizacion(tx, organizacionId);
+    await exigirSede(tx, actorId, organizacionId, sedeId, "catalogo:precios");
+    const actuales = await tx.servicio.findMany({
+      where: { organizacionId, id: { in: nuevos.map(c => c.servicioId) }, OR: [{ sedeId: null }, { sedeId }] },
+      select: { id: true, nombre: true, senaTipo: true, senaValor: true, sedes: { where: { sedeId }, select: { precio: true, senaTipo: true, senaValor: true } } },
+    });
+    if (actuales.length !== nuevos.length) throw new AccesoDenegado();
+    const porId = new Map(actuales.map(s => [s.id, s]));
+    const cambiados: string[] = [];
+    for (const c of nuevos) {
+      const s = porId.get(c.servicioId)!;
+      const ss = s.sedes[0];
+      const hoy = ss?.precio ? aCentavos(ss.precio.toFixed(2)) : null;
+      if (hoy !== c.anteriorCentavos) { cambiados.push(s.nombre); continue; }
+      const sena = ss && ss.senaTipo ? senaDe(ss.senaTipo, ss.senaValor) : senaDe(s.senaTipo, s.senaValor);
+      const error = validarSena(sena, c.centavos);
+      if (error) throw new DatosInvalidos(`${s.nombre}: ${error}`);
+    }
+    if (cambiados.length) throw new DatosInvalidos(`El precio cambió desde la vista previa en: ${cambiados.join(", ")}. No se aplicó ningún cambio; prepará uno nuevo.`);
+    for (const c of nuevos) {
+      await tx.servicioSede.upsert({
+        where: { servicioId_sedeId: { servicioId: c.servicioId, sedeId } },
+        create: { organizacionId, servicioId: c.servicioId, sedeId, habilitado: false, precio: importe(c.centavos), reservableOnline: false },
+        update: { precio: importe(c.centavos) },
+      });
+    }
+    await auditar(tx, organizacionId, actorId, "catalogo.precios.masivo", "Sede", sedeId, { cambios: nuevos.map(c => ({ servicioId: c.servicioId, anterior: c.anterior, nuevo: importe(c.centavos) })) });
+    await enLaTransaccion?.(tx);
+  });
+}
+
 /** Precio fijo de un servicio para un medio de la sede. `precio` null o vacío = sin fijo (rige el ajuste). */
 export type PrecioMedioEntrada = { medioPagoId: string; precio: string | null };
 

@@ -2,7 +2,10 @@
 
 **Para:** la encargada del local y el equipo de recepción
 
-**Versión:** borrador 0.11 — 14 de diciembre de 2026. Completo: capítulos 1 a 16, referencia por pantalla y glosario.
+**Versión:** borrador 0.12 — 15 de diciembre de 2026. Completo: capítulos 1 a 16, referencia por pantalla y glosario.
+
+**Novedades de la 0.12:**
+- **Claude** ya responde con este manual, consulta la agenda, el catálogo, las profesionales y las clientas, y puede cambiar precios, francos, jornadas, feriados y datos de contacto, siempre con tu confirmación (capítulo 1, «Conectar Claude»).
 
 **Novedades de la 0.11:**
 - **Mi cuenta**: nueva sección **Conexiones con Claude**, para ver y desconectar a Claude si lo conectaste a tu usuario (capítulo 1).
@@ -91,8 +94,15 @@ Tocando tu nombre, abajo a la izquierda, entrás a **Mi cuenta**. Desde ahí pod
 Si te habilitaron, podés usar el sistema desde Claude (en la web, la app de escritorio o el celular). En Claude agregás un conector personalizado con la dirección que figura en **Mi cuenta → Conexiones con Claude**. Claude te manda a la pantalla **Conectar con Claude** del sistema: ahí ves con qué usuario se conecta, elegís la organización si tenés más de una y tocás **Permitir**.
 
 - Claude usa **tus mismos permisos**: no puede hacer nada que vos no puedas hacer desde el panel.
-- Nunca cobra, toca la caja ni mueve dinero.
-- Por ahora solo puede contarte tu rol, tus sedes y qué podés hacer en el sistema.
+- Nunca cobra, toca la caja ni mueve dinero. Tampoco da, mueve ni cancela turnos.
+- **Qué podés pedirle**, según tu rol:
+  - Cómo se hace algo en el sistema: responde con este manual y te dice en qué sección está.
+  - Consultar la agenda del día, el catálogo y los precios de la sede, las profesionales con sus jornadas y francos, los feriados y las fichas de las clientas.
+  - Administración: cambiar el precio, la duración o la seña de un servicio en la sede, aumentar varios precios juntos (primero te muestra la lista y después confirmás), crear servicios propios, cargar francos, licencias y vacaciones, cambiar jornadas y cargar feriados. También ver el reporte de la sede.
+  - Recepción: corregir el teléfono o el email de una clienta y anotar en sus observaciones.
+  - Profesionales: ver sus propias comisiones.
+- **Antes de cambiar algo, Claude te pregunta.** Leé lo que va a hacer antes de aceptar. Si un cambio pisa turnos tomados (por ejemplo un franco el día que la profesional tiene clientas), el sistema no lo hace y Claude te dice cuáles son.
+- Alergias, consentimientos, usuarios y roles no se cambian desde Claude: se hacen en el panel.
 - Para cortarlo, **Mi cuenta → Conexiones con Claude → Desconectar**. Deja de funcionar en el momento.
 
 ![Mi cuenta](img/07-mi-cuenta.png)

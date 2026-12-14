@@ -1,4 +1,4 @@
-import { AccesoDenegado, tienePermiso, type Permiso, type PermisoComision, type PermisoGasto, type PermisoReporte, type PermisoVenta, type Rol } from "@nailnet/domain";
+import { AccesoDenegado, cubreSede, tienePermiso, type Permiso, type PermisoComision, type PermisoGasto, type PermisoReporte, type PermisoVenta, type Rol } from "@nailnet/domain";
 import type { Database } from "./client.ts";
 import { aHora, aLocal, aMinutos, aUtc, formatearRangos, parsearRangos, validarFecha, type Rango } from "@nailnet/domain/agenda";
 import { aCentavos, importe, type Sena, type TipoSena, type Universo } from "@nailnet/domain/catalogo";
@@ -7,6 +7,8 @@ import { AJUSTE_MAX, AJUSTE_MIN, aAjuste, precioConAjuste, textoAjuste } from "@
 import { DatosInvalidos, asignacionesActor, exigirIds, listarSedes, sedesConPermiso } from "./access.ts";
 import { agendaDia } from "./agenda-dia.ts";
 import { catalogoSede, guardarPreciosSede, guardarServicio, guardarServicioSede } from "./catalogo.ts";
+import { comisionesProfesional } from "./comisiones.ts";
+import { reporteSede } from "./reportes.ts";
 import { actualizarCliente, actualizarObservaciones, listarClientes, obtenerCliente } from "./clientes.ts";
 import { redondeoSede } from "./medios-pago.ts";
 import { calendarioSede, crearBloqueo, crearExcepcion, eliminarBloqueo, eliminarExcepcion, guardarHorarioProfesional, listarProfesionales, obtenerProfesional } from "./profesionales.ts";
@@ -74,7 +76,9 @@ export const TOOLS_LECTURA = {
   agenda_dia: "reserva:gestionar",
   buscar_clientas: "cliente:leer",
   ver_clienta: "cliente:leer",
-} as const satisfies Record<string, Permiso>;
+  reporte_sede: "reporte:leer",
+  mis_comisiones: "comision:propia",
+} as const satisfies Record<string, Permiso | PermisoReporte | PermisoComision>;
 export type ToolLectura = keyof typeof TOOLS_LECTURA;
 
 export async function toolsLecturaVisibles(db: Database, usuarioId: string, organizacionId: string): Promise<ToolLectura[]> {
@@ -99,9 +103,12 @@ const fechaHoraLocal = (d: Date, tz: string) => { const l = aLocal(d, tz); retur
  * La sede de la tool: la pedida (la función que se llama después valida el alcance) o, si el usuario tiene
  * una sola con ese permiso, esa. Con varias y sin pedido, DatosInvalidos con la lista para que Claude pregunte.
  */
-export async function sedeDeLaTool(db: Database, usuarioId: string, organizacionId: string, permiso: Permiso, sedeId?: string | null) {
-  const { sedes } = await sedesConPermiso(db, usuarioId, organizacionId, permiso);
-  // sedesConPermiso ya trae solo sedes activas.
+export async function sedeDeLaTool(db: Database, usuarioId: string, organizacionId: string, permiso: Permiso | PermisoReporte, sedeId?: string | null) {
+  // Mismo criterio que sedesConPermiso (solo sedes activas), para cualquier familia de permisos.
+  const actor = await asignacionesActor(db, usuarioId, organizacionId);
+  const todas = await db.sede.findMany({ where: { organizacionId, activo: true }, select: { id: true, franquiciadoId: true, nombre: true }, orderBy: { nombre: "asc" } });
+  const franquiciado = new Map(todas.map(s => [s.id, s.franquiciadoId]));
+  const sedes = todas.filter(s => actor.some(a => tienePermiso(a, permiso) && cubreSede(a, s.id, id => franquiciado.get(id))));
   const activas = sedes;
   if (sedeId) {
     const s = sedes.find(x => x.id === sedeId);
@@ -204,6 +211,41 @@ export async function mcpVerClienta(db: Database, usuarioId: string, organizacio
     sedes: c.sedes.map(s => ({ sede: s.sede, observaciones: libre(s.observaciones, 500) })),
     consentimientos: c.consentimientos.map(x => ({ titulo: x.titulo, estado: x.estado })),
     clientaDesde: c.createdAt.toISOString().slice(0, 10),
+  };
+}
+
+// ── Reportes y comisiones (etapa 5) ──────────────────────────────────────────
+
+/** Los importes (bigint, en centavos) pasan a pesos «12345.67»; las fechas, a texto. */
+export function enPesos(x: unknown): unknown {
+  if (typeof x === "bigint") return importe(x);
+  if (x instanceof Date) return x.toISOString();
+  if (Array.isArray(x)) return x.map(enPesos);
+  if (x && typeof x === "object") return Object.fromEntries(Object.entries(x).map(([k, v]) => [k, enPesos(v)]));
+  return x;
+}
+
+export async function mcpReporteSede(db: Database, usuarioId: string, organizacionId: string, filtro: { sedeId?: string | null; desde: string; hasta: string; universo?: Universo | null }) {
+  const sede = await sedeDeLaTool(db, usuarioId, organizacionId, "reporte:leer", filtro.sedeId);
+  const r = await reporteSede(db, usuarioId, organizacionId, { sedeId: sede.id, desde: filtro.desde, hasta: filtro.hasta, universo: filtro.universo ?? null });
+  const resto: Partial<typeof r> = { ...r };
+  delete resto.sede;
+  return { sede: sede.nombre, importes: "en pesos", ...(enPesos(resto) as object) };
+}
+
+/** Las comisiones de la profesional conectada (su ficha vinculada al usuario). Nunca las de otra. */
+export async function mcpMisComisiones(db: Database, usuarioId: string, organizacionId: string, filtro: { desde: string; hasta: string }) {
+  const actor = await asignacionesActor(db, usuarioId, organizacionId);
+  if (actor.some(a => tienePermiso(a, "comision:propia")) && !(await db.profesional.count({ where: { organizacionId, usuarioId } }))) {
+    throw new DatosInvalidos("Tu usuario todavía no está vinculado a tu ficha de profesional. Pedile a la administración de tu sede que lo vincule (manual, capítulo 15, «El acceso de las profesionales a Mis comisiones»).");
+  }
+  const c = await comisionesProfesional(db, usuarioId, organizacionId, { profesionalId: null, desde: filtro.desde, hasta: filtro.hasta });
+  if (!c.propia) throw new AccesoDenegado();
+  return {
+    profesional: c.profesional.nombre, desde: c.desde, hasta: c.hasta, importes: "en pesos",
+    resumen: enPesos(c.resumen),
+    servicios: c.servicios.slice(0, 200).map(s => enPesos({ fecha: s.fecha, sede: s.sede, servicio: s.servicio, clienta: s.clienta, estado: s.estado, base: s.base, porcentaje: s.porcentaje, comision: s.comision, motivo: libre(s.motivo, 200) })),
+    ...(c.servicios.length > 200 ? { aviso: `Hay ${c.servicios.length} servicios; se muestran los primeros 200. Pedí un período más corto para verlos todos.` } : {}),
   };
 }
 

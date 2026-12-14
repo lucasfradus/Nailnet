@@ -6,7 +6,7 @@ import { createDatabase } from "../src/client.ts";
 import { crearFixture } from "../prisma/fixture.ts";
 import { DatosInvalidos } from "../src/access.ts";
 import {
-  TOOLS_LECTURA, libre, mcpAgendaDia, mcpBuscarClientas, mcpCalendarioSede, mcpCatalogoSede, mcpListarProfesionales,
+  TOOLS_LECTURA, enPesos, libre, mcpAgendaDia, mcpMisComisiones, mcpReporteSede, mcpBuscarClientas, mcpCalendarioSede, mcpCatalogoSede, mcpListarProfesionales,
   mcpMisSedes, mcpVerClienta, mcpVerProfesional, toolsLecturaVisibles,
 } from "../src/mcp.ts";
 
@@ -34,8 +34,27 @@ test("conector MCP: tools de lectura por rol", async (t) => {
     const todas = Object.keys(TOOLS_LECTURA).sort();
 
     await t.test("cada tool aparece solo para quien tiene el permiso", async () => {
-      for (const u of [f.master, f.franquiciado, f.admin, f.recepcion]) assert.deepEqual((await toolsLecturaVisibles(db, u.id, o)).sort(), todas);
-      assert.deepEqual(await toolsLecturaVisibles(db, f.profesional.id, o), []);
+      const sin = (...fuera: string[]) => todas.filter(x => !fuera.includes(x));
+      for (const u of [f.master, f.franquiciado, f.admin]) assert.deepEqual((await toolsLecturaVisibles(db, u.id, o)).sort(), sin("mis_comisiones"));
+      assert.deepEqual((await toolsLecturaVisibles(db, f.recepcion.id, o)).sort(), sin("mis_comisiones", "reporte_sede"));
+      assert.deepEqual(await toolsLecturaVisibles(db, f.profesional.id, o), ["mis_comisiones"]);
+    });
+
+    await t.test("reportes por sede y comisiones solo propias", async () => {
+      const r = await mcpReporteSede(db, f.admin.id, o, { desde: "2026-12-01", hasta: "2026-12-14" });
+      assert.equal(r.sede, f.centro.nombre);
+      assert.ok(!JSON.stringify(r).includes(f.centro.id), "sin ids internos de la sede");
+      await assert.rejects(mcpReporteSede(db, f.admin.id, o, { sedeId: f.sur.id, desde: "2026-12-01", hasta: "2026-12-14" }), AccesoDenegado);
+      await assert.rejects(mcpReporteSede(db, f.recepcion.id, o, { sedeId: f.centro.id, desde: "2026-12-01", hasta: "2026-12-14" }), AccesoDenegado);
+      await assert.rejects(mcpReporteSede(db, f.franquiciado.id, o, { desde: "2026-12-01", hasta: "2026-12-14" }), (e: unknown) => e instanceof DatosInvalidos);
+      // La profesional sin ficha vinculada no tiene comisiones que ver; con ficha, ve las suyas.
+      await assert.rejects(mcpMisComisiones(db, f.profesional.id, o, { desde: "2026-12-01", hasta: "2026-12-14" }), (e: unknown) => e instanceof DatosInvalidos && e.message.includes("vinculado"));
+      await db.profesional.create({ data: { organizacionId: o, nombre: "Pro", apellido: "Vinculada", usuarioId: f.profesional.id, sedes: { create: { sedeId: f.centro.id } } } });
+      const c = await mcpMisComisiones(db, f.profesional.id, o, { desde: "2026-12-01", hasta: "2026-12-14" });
+      assert.equal(c.profesional, "Pro Vinculada");
+      assert.deepEqual(c.servicios, []);
+      await assert.rejects(mcpMisComisiones(db, f.admin.id, o, { desde: "2026-12-01", hasta: "2026-12-14" }), AccesoDenegado, "el admin no tiene comisiones propias");
+      assert.deepEqual(enPesos({ a: 123456n, b: [5n], c: "x", d: 3 }), { a: "1234.56", b: ["0.05"], c: "x", d: 3 });
     });
 
     await t.test("una sede ajena devuelve AccesoDenegado en todas las tools con sede", async () => {

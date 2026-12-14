@@ -31,6 +31,14 @@ export async function requerirSesion() {
   return sesion;
 }
 
+/**
+ * Adónde volver después de ingresar. Solo la pantalla de conexión con Claude (D24): cualquier otro valor
+ * se descarta, así el parámetro no sirve para mandar a nadie a una URL externa.
+ */
+export function destinoTrasIngreso(valor: string | null | undefined): string | null {
+  return valor && valor.length <= 2000 && /^\/conectar(\?[\x21-\x5b\x5d-\x7e]*)?$/.test(valor) ? valor : null;
+}
+
 /** IP del cliente según la configuración del proxy (ver red.ts). */
 export async function ipCliente(): Promise<string | null> {
   return ipDesdeCabeceras(await headers());

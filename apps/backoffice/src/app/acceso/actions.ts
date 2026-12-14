@@ -6,7 +6,7 @@ import { CifradoNoConfigurado, type Llavero } from "@nailnet/domain/secretos";
 import { db } from "@/lib/db";
 import { recuperacionPorEmail } from "@/lib/emails";
 import { urlBackoffice } from "@/lib/red";
-import { borrarCookieSesion, guardarCookieSesion, ipCliente, leerTokenSesion } from "@/lib/sesion";
+import { borrarCookieSesion, destinoTrasIngreso, guardarCookieSesion, ipCliente, leerTokenSesion } from "@/lib/sesion";
 
 export type EstadoFormulario = { error?: string; ok?: string } | undefined;
 const texto = (f: FormData, k: string) => { const v = f.get(k); return typeof v === "string" ? v : ""; };
@@ -21,7 +21,8 @@ export async function ingresar(_: EstadoFormulario, form: FormData): Promise<Est
     if (conocido(e)) return { error: (e as Error).message };
     throw e;
   }
-  redirect("/");
+  // Si venía de conectar Claude, vuelve a esa pantalla; nunca a otro destino (ver destinoTrasIngreso).
+  redirect(destinoTrasIngreso(texto(form, "siguiente")) ?? "/");
 }
 
 export async function salir() {

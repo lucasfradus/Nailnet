@@ -34,7 +34,10 @@
     "./incidencias": "./src/incidencias.ts",
     "./reportes": "./src/reportes.ts",
     "./tablero": "./src/tablero.ts",
-    "./agenda-dia": "./src/agenda-dia.ts"
+    "./agenda-dia": "./src/agenda-dia.ts",
+    "./origen": "./src/origen.ts",
+    "./oauth": "./src/oauth.ts",
+    "./mcp": "./src/mcp.ts"
   },
   "scripts": {
     "generate": "prisma generate",

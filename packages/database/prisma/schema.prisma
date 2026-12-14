@@ -25,6 +25,20 @@ enum Alcance {
 enum TipoIntentoAcceso {
   LOGIN
   RECUPERACION
+  // Conector MCP (D24, doc 38): canje fallido en /oauth/token y alta en /oauth/registro.
+  OAUTH_TOKEN
+  OAUTH_REGISTRO
+}
+
+// Desde dónde vino un cambio auditado (D24, doc 38). PANEL es todo lo que no entra por el conector MCP.
+enum OrigenAuditoria {
+  PANEL
+  MCP
+}
+
+enum TipoTokenOAuth {
+  ACCESO
+  RENOVACION
 }
 
 enum Proveedor {
@@ -141,6 +155,8 @@ model Organizacion {
   membresias      MembresiaOrganizacion[]
   emisores        EmisorFiscal[]
   auditoria       AuditLog[]
+  codigosOAuth    CodigoOAuth[]
+  tokensOAuth     TokenOAuth[]
   configuracion   ConfiguracionOrganizacion?
   clientes        Cliente[]
   consentimientos ConsentimientoVersion[]
@@ -237,6 +253,8 @@ model Usuario {
   membresias            MembresiaOrganizacion[]
   sesiones              Sesion[]
   tokensRecuperacion    TokenRecuperacion[]
+  codigosOAuth          CodigoOAuth[]
+  tokensOAuth           TokenOAuth[]
 }
 
 // Solo se persiste el hash SHA-256 del token; el valor viaja una vez al navegador o al email.
@@ -263,6 +281,62 @@ model TokenRecuperacion {
   usuario   Usuario   @relation(fields: [usuarioId], references: [id], onDelete: Restrict)
 
   @@index([usuarioId])
+}
+
+// Conector MCP para Claude (D24, doc 38). El backoffice es servidor de autorización OAuth 2.1: registro
+// dinámico restringido a las redirect URIs de Claude, PKCE S256 y tokens opacos de los que solo se guarda
+// el hash SHA-256, como en Sesion.
+model ClienteOAuth {
+  id           String        @id @default(uuid()) @db.Uuid
+  nombre       String
+  redirectUris String[]
+  createdAt    DateTime      @default(now())
+  codigos      CodigoOAuth[]
+  tokens       TokenOAuth[]
+}
+
+// Código de autorización: uso único, vence a los 60 s. familia se completa al canjearlo, para revocar lo
+// emitido con él si alguien lo vuelve a presentar.
+model CodigoOAuth {
+  id             String       @id @default(uuid()) @db.Uuid
+  codigoHash     String       @unique @db.Char(64)
+  usuarioId      String       @db.Uuid
+  organizacionId String       @db.Uuid
+  clienteId      String       @db.Uuid
+  codeChallenge  String
+  redirectUri    String
+  createdAt      DateTime     @default(now())
+  expiraEn       DateTime
+  usadoEn        DateTime?
+  familia        String?      @db.Uuid
+  usuario        Usuario      @relation(fields: [usuarioId], references: [id], onDelete: Restrict)
+  organizacion   Organizacion @relation(fields: [organizacionId], references: [id], onDelete: Restrict)
+  cliente        ClienteOAuth @relation(fields: [clienteId], references: [id], onDelete: Restrict)
+
+  @@index([usuarioId])
+}
+
+// Una familia es una conexión con Claude: nace al canjear el código y cada renovación le suma un par nuevo.
+// usadoEn marca una renovación ya rotada; si vuelve a presentarse, se revoca toda la familia.
+model TokenOAuth {
+  id             String         @id @default(uuid()) @db.Uuid
+  tokenHash      String         @unique @db.Char(64)
+  tipo           TipoTokenOAuth
+  familia        String         @db.Uuid
+  usuarioId      String         @db.Uuid
+  organizacionId String         @db.Uuid
+  clienteId      String         @db.Uuid
+  createdAt      DateTime       @default(now())
+  expiraEn       DateTime
+  usadoEn        DateTime?
+  revocadoEn     DateTime?
+  ultimoUso      DateTime?
+  usuario        Usuario        @relation(fields: [usuarioId], references: [id], onDelete: Restrict)
+  organizacion   Organizacion   @relation(fields: [organizacionId], references: [id], onDelete: Restrict)
+  cliente        ClienteOAuth   @relation(fields: [clienteId], references: [id], onDelete: Restrict)
+
+  @@index([familia])
+  @@index([usuarioId, tipo])
 }
 
 // Registro durable para limitar intentos por email e IP; no guarda contraseñas.
@@ -339,15 +413,16 @@ model ConfiguracionFiscalSede {
 
 // Trazabilidad mínima de cambios de estructura y permisos. Nunca guarda secretos, tokens ni contraseñas.
 model AuditLog {
-  id             String       @id @default(uuid()) @db.Uuid
-  organizacionId String       @db.Uuid
-  actorId        String?      @db.Uuid
+  id             String          @id @default(uuid()) @db.Uuid
+  organizacionId String          @db.Uuid
+  actorId        String?         @db.Uuid
   accion         String
   entidad        String
   entidadId      String
   datos          Json?
-  createdAt      DateTime     @default(now())
-  organizacion   Organizacion @relation(fields: [organizacionId], references: [id], onDelete: Restrict)
+  origen         OrigenAuditoria @default(PANEL)
+  createdAt      DateTime        @default(now())
+  organizacion   Organizacion    @relation(fields: [organizacionId], references: [id], onDelete: Restrict)
 
   @@index([organizacionId, createdAt])
   @@index([entidad, entidadId])

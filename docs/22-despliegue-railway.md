@@ -113,6 +113,16 @@ Los límites de intentos (login, recuperación, reservas del portal) dependen de
    - los logs del worker: «Worker …: tareas cada 30 s» y la limpieza horaria;
    - en el canvas, el worker sano.
 
+## Antes de mergear a main
+
+Cada merge a `main` despliega. El checklist está en `.github/pull_request_template.md` y aparece en cada PR:
+
+- **CI en verde.**
+- **Migraciones:** si hay, que corran sobre datos reales sin perder información.
+- **Variables:** las nuevas, en el IaC y en este doc; los secretos, cargados a mano.
+- **Manual de uso actualizado** si cambia algo que ve el equipo: versión nueva, «Novedades» y capturas. El conector de Claude responde con el manual (doc 38), así que un manual atrasado son respuestas equivocadas.
+- **Docs técnicos y decisiones** al día.
+
 ## Pendiente y riesgos
 
 - **Dependencias de desarrollo:** el pre-deploy usa `prisma` (migraciones) y, en staging, `tsx` (seed). Railpack no las borra por defecto. Si se activa la poda (`RAILPACK_PRUNE_DEPS`), las migraciones fallan.

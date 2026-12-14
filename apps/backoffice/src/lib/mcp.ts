@@ -4,7 +4,7 @@ import { AccesoDenegado } from "@nailnet/domain";
 import { DatosInvalidos } from "@nailnet/database/access";
 import {
   mcpAgendaDia, mcpBuscarClientas, mcpCalendarioSede, mcpCatalogoSede, mcpListarProfesionales, mcpMisSedes, mcpVerClienta,
-  mcpVerProfesional, misPermisos, toolsLecturaVisibles,
+  mcpVerProfesional, misPermisos, toolsLecturaVisibles, mcpMisComisiones, mcpReporteSede,
   mcpActualizarContactoClienta, mcpActualizarObservacionesClienta, mcpActualizarServicioEnSede, mcpBloquearAgenda, mcpCambiarJornada,
   mcpCargarFeriado, mcpConfirmarCambioPrecios, mcpCrearServicio, mcpEditarServicio, mcpPrepararCambioPrecios, mcpQuitarBloqueo,
   mcpQuitarFeriado, toolsEscrituraVisibles,
@@ -174,6 +174,24 @@ async function registrarLectura(server: McpServer, acceso: AccesoMcp) {
     title: "Ver una clienta", description: "Ficha de una clienta: contacto, alergias, observaciones de cada sede y consentimientos.",
     inputSchema: { clienteId: id("la clienta (de buscar_clientas o agenda_dia)") }, annotations: SOLO_LECTURA,
   }, ({ clienteId }) => ejecutar(async () => json(`Ficha. ${LIBRE}`, await mcpVerClienta(db(), u, o, clienteId))));
+
+  const periodo = {
+    desde: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).describe("Primer día, AAAA-MM-DD"),
+    hasta: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).describe("Último día, AAAA-MM-DD (inclusive)"),
+  };
+
+  if (visibles.has("reporte_sede")) server.registerTool("reporte_sede", {
+    title: "Reporte de la sede",
+    description: "El reporte de la sede en un período, el mismo de la pantalla Reportes: ventas, cobros por medio, turnos, ocupación, clientas, comisiones, recepción, caja, gastos y stock. Importes en pesos.",
+    inputSchema: { sedeId: sedeOpcional, ...periodo, universo: z.enum(["MANOS_PIES", "TRATAMIENTOS"]).optional().describe("Solo un universo (sin caja, gastos ni stock)") },
+    annotations: SOLO_LECTURA,
+  }, a => ejecutar(async () => json("Reporte:", await mcpReporteSede(db(), u, o, a))));
+
+  if (visibles.has("mis_comisiones")) server.registerTool("mis_comisiones", {
+    title: "Mis comisiones",
+    description: "Las comisiones de la profesional conectada en un período: resumen (a cobrar, pendientes, bonificados) y cada servicio. Solo las propias.",
+    inputSchema: periodo, annotations: SOLO_LECTURA,
+  }, a => ejecutar(async () => json(`Comisiones. ${LIBRE}`, await mcpMisComisiones(db(), u, o, a))));
 }
 
 const ESCRITURA = { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false } as const;

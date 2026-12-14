@@ -1,6 +1,6 @@
 # Conector MCP para Claude · propuesta · 2026-12-14
 
-Propuesta (D24). Sale de una charla con el usuario el 2026-12-14, la semana de la salida a producción. **Etapas 1 a 4 implementadas** (conexión, manual, lectura y escritura); falta probarlas en staging desde claude.ai. Ver «Etapa 1: cómo quedó» y siguientes.
+Propuesta (D24). Sale de una charla con el usuario el 2026-12-14, la semana de la salida a producción. **Las 5 etapas están implementadas**; falta probarlas en staging desde claude.ai. Ver «Etapa 1: cómo quedó» y siguientes.
 
 ## Qué se busca
 
@@ -106,7 +106,7 @@ Claude puede reintentar una llamada. En lugar de pedirle una clave de idempotenc
 | `agenda_dia(sedeId, fecha, universo?)` | `agendaDia` | `reserva:gestionar` |
 | `buscar_clientas(sedeId, texto)` | `listarClientes` | `cliente:leer` |
 | `ver_clienta(clienteId)` | `obtenerCliente` | `cliente:leer` |
-| `reporte_sede(sedeId, desde, hasta)` | `reporteSede` | `reporte:leer` (etapa 5) |
+| `reporte_sede(sedeId, desde, hasta, universo?)` | `reporteSede` | `reporte:leer` (etapa 5) |
 | `mis_comisiones(desde, hasta)` | `comisionesProfesional` | `comision:propia` (etapa 5) |
 
 ### Escritura
@@ -217,6 +217,14 @@ La matriz no agrega permisos: es lo que ya da `access.ts`, recortado a las tools
 - **Límites.** `quitar_feriado` solo quita fechas de una sede; las de toda la organización, desde el panel. `crear_servicio` crea sin habilidades, cabinas ni consentimientos y sin precio: la respuesta lo dice. Alergias y consentimientos no se editan.
 - **Anotaciones.** Escrituras con `readOnlyHint: false`; `quitar_bloqueo`, `quitar_feriado` y `confirmar_cambio_precios` con `destructiveHint: true`. `preparar_cambio_precios` es de solo lectura para Claude (guarda la vista previa, no cambia nada).
 - **Pruebas:** `packages/database/tests/mcp-escritura.test.ts`: tools visibles por rol; editar la duración conserva habilidades, recursos y consentimientos; corregir el teléfono conserva el documento; el masivo es todo o nada (precio cambiado en el medio, seña que no cabe), se aplica una sola vez, solo para quien lo pidió y vence a los 10 minutos; bloqueos y feriados idempotentes; jornada parcial; auditoría con origen `MCP`. Además, un cliente MCP del SDK contra la base con la demo.
+
+### Etapa 5: cómo quedó
+
+- **`reporte_sede`** devuelve el mismo reporte de la pantalla Reportes (`reporteSede`), con los importes en pesos (`enPesos` pasa los `bigint` en centavos a «12345.67») y sin el id de la sede. Con la demo, un mes da unos 2,5 KB.
+- **`mis_comisiones`** llama a `comisionesProfesional` sin `profesionalId`: solo devuelve las de la ficha vinculada al usuario, nunca las de otra profesional, aunque quien pregunte tenga `comision:leer`. Si el usuario es profesional y no tiene la ficha vinculada, el error lo dice y apunta al capítulo 15 del manual. Hasta 200 servicios por consulta.
+- **`sedeDeLaTool`** ya no usa `sedesConPermiso`, que solo admite permisos de sede y comisiones: hace la misma cuenta con `cubreSede` para cualquier familia de permisos (hacía falta para `reporte:leer`).
+- **Manual 0.12:** «Conectar Claude» (capítulo 1) dice qué se le puede pedir según el rol, que confirma antes de cambiar algo y qué queda afuera.
+- **Pruebas:** en `mcp-lectura.test.ts`: tools visibles por rol (`reporte_sede` para master, franquiciado y admin; `mis_comisiones` solo para la profesional), reporte de sede ajena y de recepción denegados, comisiones solo propias.
 
 Salida:
 

@@ -1,0 +1,218 @@
+# Conector MCP para Claude · propuesta · 2026-12-14
+
+Propuesta (D24). Sale de una charla con el usuario el 2026-12-14, la semana de la salida a producción. Nada implementado todavía.
+
+## Qué se busca
+
+Que el equipo pueda usar NailNet desde Claude (claude.ai, app de escritorio y celular) conectando un servidor MCP propio. Hay tres usos y este es el orden de prioridad que dio el usuario:
+
+1. **Cómo se usa.** Un operador pregunta "llega una clienta sin turno, ¿qué hago?" y Claude responde con el manual de uso (`docs/manual/manual-usuario.md`).
+2. **Consulta de datos.** Catálogo y precios de la sede, profesionales y sus horarios, agenda del día, clientas. Por ahora hay pocos datos, así que esto va después del manual.
+3. **Cambios acotados.** Altas y cambios de servicios y precios, francos y jornadas de las profesionales, feriados de la sede, y datos de contacto de clientas. **Nada que mueva dinero.**
+
+## Principios
+
+- **El MCP no decide permisos.** Cada tool llama a las funciones de `packages/database` con el `actorId` del usuario que conectó. Esas funciones ya validan permiso y alcance (`tienePermiso`, `cubreSede`) y auditan, igual que cuando las llaman las server actions del panel. Si alguien no puede hacer algo desde el panel, tampoco puede hacerlo desde Claude.
+- **Nada de dinero ni de turnos.** No hay tools sobre ventas, cobros, caja, pagos, señas, gift cards, facturación, gastos, comisiones, stock, medios de pago ni reservas. Ver «Fuera de alcance».
+- **Tools específicas.** Por ejemplo `actualizar_servicio_en_sede` o `bloquear_agenda`; nada genérico tipo `update_entity`. Con tools acotadas el modelo se equivoca menos y lo que se puede tocar queda explícito en el código.
+- **Cada usuario ve solo sus tools.** La lista de tools se arma según los permisos del usuario. El servidor igual valida en cada llamada.
+- **Las escrituras se confirman.** Las tools de escritura llevan `readOnlyHint: false` (y `destructiveHint` cuando corresponde), así Claude pide confirmación antes de ejecutarlas. Los cambios masivos van en dos pasos: preparar y confirmar.
+
+## Arquitectura
+
+### Dónde vive
+
+Un route handler `/api/mcp` en el backoffice, con el SDK oficial de MCP (`@modelcontextprotocol/sdk`) en transporte Streamable HTTP sin estado: cada request se autentica y se resuelve sola, sin sesión de transporte.
+
+Que esté en el backoffice permite reusar el login del panel para la pantalla de autorización, `db()` y los paquetes, sin un servicio más en Railway. La etapa 1 verifica que el transporte del SDK corra dentro de un route handler de Next 16. Si no corre, va a una app aparte, `apps/mcp`, con las mismas funciones.
+
+### Autenticación: OAuth propio
+
+Claude conecta los servidores remotos por OAuth 2.1, con registro dinámico de clientes (RFC 7591) y PKCE. El backoffice hace de servidor de autorización y de recurso.
+
+| Endpoint | Qué hace |
+|---|---|
+| `/.well-known/oauth-protected-resource` | Metadata del recurso (RFC 9728): apunta al servidor de autorización |
+| `/.well-known/oauth-authorization-server` | Metadata del servidor (RFC 8414): endpoints, `S256`, `authorization_code` y `refresh_token` |
+| `POST /oauth/registro` | Registro dinámico. Solo acepta las redirect URIs de Claude: `https://claude.ai/api/mcp/auth_callback` y `https://claude.com/api/mcp/auth_callback`. Así ningún otro cliente puede pedir tokens |
+| `/conectar` | Pantalla de autorización del panel. Usa la sesión del panel (o manda a `/login`), muestra quién conecta, permite elegir la organización y lista en lenguaje simple qué va a poder hacer Claude. Emite el código |
+| `POST /oauth/token` | Canjea el código (PKCE `S256` obligatorio) y renueva tokens |
+| `POST /oauth/revocar` | Revocación (RFC 7009) |
+
+Tokens:
+
+- **Opacos y con hash en la base**, como `Sesion`: se guarda el SHA-256, nunca el token.
+- **Duración:** acceso de 1 hora; renovación de 30 días con rotación. Si se reusa un token de renovación ya usado, se revoca toda la familia.
+- **Validación en cada request** contra la base: token vigente, usuario activo y membresía vigente. Sin JWT ni caché, con el mismo criterio que el panel ("no se cachean membresías ni roles"): un rol revocado deja de valer en la siguiente llamada.
+- **Una organización por conexión,** la que se elige en `/conectar`.
+- **Revocables desde «Mi cuenta»**, en una sección «Conexiones con Claude».
+- **Límites de intentos** en `/oauth/token` y `/oauth/registro`, con el mismo mecanismo que el login (`IntentoAcceso`).
+
+Modelo nuevo:
+
+- `ClienteOAuth`: id, nombre, redirect URIs, fecha de alta.
+- `CodigoOAuth`: hash, usuario, organización, cliente, `code_challenge`, redirect URI, expira a los 60 s, uso único.
+- `TokenOAuth`: hash, tipo (acceso o renovación), familia, usuario, organización, cliente, expiración, revocación y último uso.
+
+### Sede
+
+Las tools reciben `sedeId`. `mis_sedes` lista las sedes del usuario. Si tiene una sola, las tools la usan sin pedirla.
+
+### Origen en la auditoría
+
+`AuditLog` hoy no distingue desde dónde vino un cambio. Se agrega la columna `origen` (`PANEL` por defecto, `MCP`). El handler del MCP corre cada llamada dentro de un `AsyncLocalStorage` con origen `MCP` y `auditar()` lo lee. Así no se tocan las llamadas a `auditar` que ya existen.
+
+### Altas sin duplicados
+
+Claude puede reintentar una llamada. En lugar de pedirle una clave de idempotencia al modelo, las altas son idempotentes por contenido:
+
+- un servicio con el mismo nombre ya lo rechaza `exigirNombreLibre`;
+- un bloqueo idéntico (misma profesional, mismo inicio y mismo fin) devuelve el que ya existe;
+- un feriado repetido en la misma fecha y sede devuelve el que ya existe.
+
+### El manual
+
+- **Fuente:** `docs/manual/manual-usuario.md`. Se parte por títulos, se cachea en memoria y se le sacan las imágenes. Cada capítulo y cada pantalla de la Parte 4 es un recurso (`nailnet://manual/<slug>`).
+- **`buscar_en_manual(consulta)`:** búsqueda por palabras, sin acentos ni mayúsculas, que devuelve las 3 secciones más relevantes con su título. El manual pesa unos 80 KB, así que no se manda entero en cada pregunta.
+- **Instrucciones del servidor** (campo `instructions` de MCP):
+  - responder en lenguaje simple y sin tecnicismos;
+  - basarse en el manual y nombrar la sección;
+  - si algo no está en el manual, decirlo en lugar de inventar pantallas o botones;
+  - antes de explicar algo, revisar con `mis_permisos` si el usuario puede hacerlo.
+- **Despliegue:**
+  - Agregar `/docs/manual/**` a los `watchPatterns` del backoffice en `.railway/railway.ts`; hoy un cambio en el manual no lo redespliega.
+  - Una prueba verifica que el parser encuentre los capítulos 1 a 16 y la Parte 4.
+- **Riesgo:** si el manual queda atrasado respecto de las pantallas, Claude explica mal. Por eso actualizarlo pasa a ser parte del checklist de cada PR (`.github/pull_request_template.md` y doc 22).
+
+## Tools
+
+### Ayuda (todos los roles)
+
+| Tool | Qué devuelve |
+|---|---|
+| `buscar_en_manual(consulta)` | Las secciones del manual que responden la pregunta |
+| `leer_manual(seccion)` | Una sección completa |
+| `mis_permisos()` | Rol, sedes y qué puede hacer y qué no, en lenguaje simple. Sale de `asignacionesActor` + `tienePermiso`, como `contextoPanel().puede` |
+
+### Lectura
+
+| Tool | Función | Permiso que ya exige |
+|---|---|---|
+| `mis_sedes()` | `listarSedes` | `sede:leer` |
+| `catalogo_sede(sedeId)` | `catalogoSede` | `sede:leer` |
+| `listar_profesionales(sedeId)` | `listarProfesionales` | `sede:leer` |
+| `ver_profesional(profesionalId)` | `obtenerProfesional` | `sede:leer` |
+| `calendario_sede(sedeId)` | `calendarioSede` (horario, feriados, recursos) | `sede:leer` |
+| `agenda_dia(sedeId, fecha, universo?)` | `agendaDia` | `sede:leer` |
+| `buscar_clientas(sedeId, texto)` | `listarClientes` | `cliente:leer` |
+| `ver_clienta(clienteId)` | `obtenerCliente` | `cliente:leer` |
+| `reporte_sede(sedeId, desde, hasta)` | `reporteSede` | `reporte:leer` (etapa 5) |
+| `mis_comisiones(desde, hasta)` | `comisionesProfesional` | `comision:propia` (etapa 5) |
+
+### Escritura
+
+| Tool | Función | Permiso |
+|---|---|---|
+| `actualizar_servicio_en_sede` | `guardarServicioSede`: precio, duración, seña, habilitado y reservable online | `catalogo:precios` |
+| `crear_servicio` | `guardarServicio` sin id | Global: `catalogo:administrar` (solo master). Propio de la sede: `catalogo:sede` |
+| `editar_servicio` | `guardarServicio` con id | Igual que el alta |
+| `preparar_cambio_precios` / `confirmar_cambio_precios` | Función nueva `guardarPreciosSede` | `catalogo:precios` |
+| `bloquear_agenda` / `quitar_bloqueo` | `crearBloqueo` / `eliminarBloqueo` (francos, licencias, vacaciones) | `profesional:administrar` |
+| `cambiar_jornada` | `guardarHorarioProfesional` | `profesional:administrar` |
+| `cargar_feriado` / `quitar_feriado` | `crearExcepcion` / `eliminarExcepcion`, solo con sede | `sede:administrar` |
+| `actualizar_contacto_clienta` | `actualizarCliente` | `cliente:editar` |
+| `actualizar_observaciones_clienta` | `actualizarObservaciones` | `cliente:editar` |
+
+Detalles:
+
+- **`guardarServicio` y `actualizarCliente` reemplazan el registro completo.** `guardarServicio` reescribe skills, recursos y consentimientos; `DatosCliente` reescribe todos los datos de la ficha. Las tools leen el registro, cambian solo los campos pedidos y guardan. Sin eso, "cambiale la duración" borra las skills del servicio, y "corregí el teléfono" borra el documento de la clienta.
+- **Cambio masivo de precios.**
+  - `preparar_cambio_precios` recibe la sede, un filtro (categoría, universo o lista de servicios) y un ajuste (porcentaje o monto). Devuelve el precio actual y el nuevo de cada servicio, más un token de confirmación válido por 10 minutos. El token guarda el resultado de la vista previa.
+  - `confirmar_cambio_precios(token)` aplica exactamente esa vista previa, en una sola transacción con `guardarPreciosSede`. Si algún precio cambió desde la vista previa, no aplica nada.
+  - Hoy cada `guardarServicioSede` abre su propia transacción, así que encadenarlos dejaría cambios a medias si uno falla.
+- **Bloqueos, jornadas y feriados** ya rechazan el cambio si pisa turnos tomados (`exigirSinTurnosAfectados`). Claude recibe ese error y lo explica.
+- **Las fechas y horas que vienen de Claude** se interpretan en la zona horaria de la sede, como en el panel.
+
+### Fuera de alcance
+
+| Qué | Por qué |
+|---|---|
+| Ventas, cobros, caja, pagos y señas, gift cards, facturación, gastos | Mueven dinero o emiten comprobantes |
+| Tomar, cancelar o reprogramar turnos | Tocan señas y mandan avisos a la clienta |
+| Reglas y liquidación de comisiones | Dinero de las profesionales |
+| Movimientos de stock | Afectan saldos y costos |
+| Medios de pago y sus ajustes | Definen lo que se cobra en el mostrador |
+| Alergias y consentimientos de clientas | Datos de salud y legales. Se leen en `ver_clienta`, no se editan |
+| Usuarios, roles e invitaciones | Dar roles desde un chat es una escalada de privilegios a un prompt de distancia. Ver pregunta 4 |
+| Sedes, franquiciados, credenciales de proveedores y configuración | Estructura y secretos |
+
+## Matriz por rol
+
+| | Master | Franquiciado | Admin de sede | Recepción | Profesional |
+|---|---|---|---|---|---|
+| Manual y `mis_permisos` | ✓ | ✓ | ✓ | ✓ | ✓ |
+| Catálogo, profesionales, calendario y agenda (lectura) | ✓ | sus sedes | su sede | su sede | — |
+| Clientas (lectura) | ✓ | sus sedes | su sede | su sede | — |
+| Precios, duración y seña en la sede; cambio masivo | ✓ | sus sedes | su sede | — | — |
+| Servicios globales | ✓ | — | — | — | — |
+| Servicios propios de la sede | ✓ | sus sedes | su sede | — | — |
+| Francos, jornadas de profesionales y feriados | ✓ | sus sedes | su sede | — | — |
+| Contacto y observaciones de clientas | ✓ | sus sedes | su sede | su sede | — |
+| Reportes (lectura, etapa 5) | ✓ | sus sedes | su sede | — | — |
+| Sus comisiones (lectura, etapa 5) | — | — | — | — | ✓ |
+
+La matriz no agrega permisos: es lo que ya da `access.ts`, recortado a las tools de arriba.
+
+## Etapas
+
+| Etapa | Entrega | Aceptación |
+|---|---|---|
+| 1 · Conexión | Tablas OAuth, metadata, registro dinámico, `/conectar`, token, revocación (también desde «Mi cuenta»), `/api/mcp` solo con `mis_permisos`, columna `AuditLog.origen` | En staging se conecta como conector personalizado desde claude.ai y responde `mis_permisos`. Pruebas: redirect URI ajena rechazada, PKCE incorrecto rechazado, código de un solo uso, rotación y reuso de renovación, token revocado o usuario desactivado cortan en la siguiente llamada, organización ajena denegada |
+| 2 · Manual | Parser, recursos, `buscar_en_manual`, `leer_manual`, instrucciones del servidor, `watchPatterns` | Prueba del parser. Un set de 15 preguntas reales de recepción y administración (en este doc) responde con la sección correcta y no inventa pantallas |
+| 3 · Lectura | Tools de lectura salvo reportes y comisiones | Pruebas por rol: cada tool solo aparece para quien tiene el permiso; una sede ajena devuelve `AccesoDenegado` |
+| 4 · Escritura | Tools de catálogo, agenda, feriados y clientas; `guardarPreciosSede` | Pruebas: editar la duración conserva skills, recursos y consentimientos; corregir el teléfono conserva el documento; el masivo es todo o nada y vence a los 10 minutos; un precio que cambió entre la vista previa y la confirmación no se aplica; la auditoría queda con origen `MCP` |
+| 5 · Resto | `reporte_sede`, `mis_comisiones` | Pruebas por rol |
+
+Salida:
+
+- **Staging:** se prueba con la organización demo.
+- **Producción, de a poco:** primero el master; después la administración (franquiciados y admins de sede); al final recepción.
+- **Qué se mira antes de abrir a cada grupo:** la auditoría con origen `MCP` y las preguntas que el manual no pudo responder.
+
+## Riesgos
+
+- **Instrucciones escondidas en textos de terceros.** El nombre o las observaciones de una clienta, o el motivo de un bloqueo, pueden traer texto que Claude lea como una orden. Mitigaciones:
+  - las escrituras se confirman siempre;
+  - ninguna tool toca dinero;
+  - en las respuestas, el texto libre va recortado y marcado como dato.
+- **Manual atrasado.** Lo cubre el checklist de cada PR.
+- **Datos personales de clientas en Claude.** Teléfono, email y alergias pasan por Claude cuando se consultan. Ver pregunta 2.
+
+## Preguntas abiertas
+
+1. ¿Recepción usa el conector? Propuesta: sí, con el manual, lectura y contacto de clientas.
+2. ¿Sicurella está de acuerdo con que los datos de clientas pasen por Claude? Si no, `buscar_clientas` y `ver_clienta` quedan afuera y el resto sigue igual.
+3. ¿Hace falta personalizar los servicios globales en la sede (D23, etapa 3) desde Claude? Propuesta: después, cuando esté en el panel.
+4. ¿Hace falta ver el equipo desde Claude? Propuesta: más adelante, solo lectura (`listarUsuarios`, `usuario:leer`) y nunca altas ni roles.
+
+## Preguntas de prueba del manual
+
+Para la aceptación de la etapa 2. Cada una tiene que responderse con la sección indicada.
+
+| Pregunta | Sección |
+|---|---|
+| ¿Cómo abro la caja a la mañana? | 3 · Abrir la caja |
+| Llega una clienta sin turno y no hay nadie libre, ¿qué hago? | 6 · La lista de espera |
+| ¿Cómo sé si un turno vino por la web? | 5 · Cómo reconocerlos |
+| La clienta no vino, ¿cómo lo marco? | 7 · La clienta no vino |
+| Marqué ausente a la clienta equivocada | 7 · Si la marcaste mal |
+| ¿Cómo cobro con dos medios de pago? | 8 · Cómo paga |
+| ¿Cómo vendo una gift card? | 8 · Gift cards |
+| Me falta plata al cerrar la caja | 9 · Cerrar la caja |
+| ¿Qué es una incidencia? | 10 · Lo que falla por detrás |
+| ¿Cómo cargo las vacaciones de una profesional? | 12 · Francos, licencias y vacaciones |
+| ¿Cómo cambio el precio de un servicio? | 13 · Cambiar un precio, la duración o la seña |
+| ¿Por qué el efectivo sale más barato? | 13 · Medios de pago: descuentos y recargos |
+| ¿Cómo registro una compra de esmaltes? | 14 · Registrar una compra |
+| ¿Cómo le doy acceso a alguien nuevo del equipo? | 15 · Dar de alta a alguien del equipo |
+| ¿Dónde veo cuánto vendimos en el mes? | 16 · Reportes |

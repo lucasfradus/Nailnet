@@ -14,7 +14,9 @@ const COMUNES = ["/package.json", "/package-lock.json", "/.nvmrc", "/.npmrc"];
 
 export default defineRailway((ctx) => {
   const staging = ctx.isEnvironment("staging");
-  const fuente = github(REPO, { branch: "main" });
+  // Staging sigue a `main`; producción despliega desde `production`, que se adelanta a mano (merge de main)
+  // cuando se quiere publicar. Así mergear un PR no llega directo a Sicurella.
+  const fuente = github(REPO, { branch: staging ? "main" : "production" });
   const db = postgres("Postgres");
 
   // Las URLs cruzadas usan la sintaxis de referencias de Railway: backoffice y portal se apuntan entre sí

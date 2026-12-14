@@ -11,7 +11,9 @@ Completa F04 (staging). La infraestructura está descrita en `.railway/railway.t
 | `worker` | `npm run db:generate && npm run build -w @nailnet/worker` | `npm run start -w @nailnet/worker` | `/health` | No |
 | `Postgres` | Plantilla de Railway (PostgreSQL 18, igual que en local) | — | — | No |
 
-- **Fuente:** las tres apps se construyen desde `lucasfradus/Nailnet`, rama `main`, con Railpack. Node sale de `.nvmrc`.
+- **Fuente:** las tres apps se construyen desde `lucasfradus/Nailnet` con Railpack. Node sale de `.nvmrc`.
+  - `staging` despliega desde `main`: cada PR mergeado llega solo.
+  - `production` despliega desde la rama `production`. Para publicar, adelantarla a `main`: `git push origin origin/main:production` (fast-forward; si la rechaza, alguien commiteó directo en `production` y hay que revisarlo).
 - **Watch paths:**
   - Cada app se redespliega solo si cambian sus archivos, los paquetes que usa o las dependencias.
   - Un cambio en el portal no redespliega el worker.
@@ -29,9 +31,11 @@ El comportamiento depende del **nombre** del ambiente de Railway:
 | Ambiente | `NAILNET_AMBIENTE` | Pre-deploy | `VITE_ORGANIZACION` |
 |---|---|---|---|
 | `staging` | `staging` | Migraciones + seed demo (`ALLOW_DEMO_SEED=true`) | `demo` |
-| cualquier otro, incluido `production` | `produccion` | Solo migraciones | Se carga a mano (slug real) |
+| cualquier otro, incluido `production` | `produccion` | Solo migraciones | Se carga a mano (slug real: `sicurella`) |
 
 Railway crea por defecto un ambiente llamado `production`. Si el primer ambiente va a ser de pruebas, conviene crear uno llamado `staging`. Si no, queda tratado como producción real: sin datos demo, que es lo seguro.
+
+Con `NAILNET_AMBIENTE=produccion`, Mercado Pago usa las credenciales reales (`ambientePagos()`): las sedes vinculadas en staging tienen que volver a vincularse con su cuenta real. El worker envía emails reales si tiene `RESEND_API_KEY`; en staging, `EMAIL_SIMULADO=true` los simula aunque la clave esté.
 
 El seed demo exige `ALLOW_DEMO_SEED=true`. Si `NODE_ENV=production` (como en un build real), exige además `NAILNET_AMBIENTE=staging`. Con `NAILNET_AMBIENTE=produccion` no corre nunca. Las cinco combinaciones se probaron.
 
@@ -130,14 +134,29 @@ Cada merge a `main` despliega. El checklist está en `.github/pull_request_templ
 - **Emails (P03):** implementados (doc 24). Falta verificar el dominio en Resend y cargar `RESEND_API_KEY`, `RESEND_FROM` y `RESEND_WEBHOOK_SECRET`. Hasta entonces la recuperación de contraseña en producción la gestiona un administrador. Las variables nuevas están en el IaC con `preserve()` y no se aplicaron: revisar `railway config plan` antes de aplicar.
 - **Aplicar desde CI:** el action `railwayapp/config` puede planificar en cada PR y aplicar al mergear. Requiere un token de proyecto (`RAILWAY_TOKEN`) y queda para cuando el IaC esté probado contra el proyecto real.
 
-## Staging desplegado
+## Producción desplegada
 
-Proyecto `Nailnet`, ambiente `staging`, desplegado desde `main` el 2026-10-06.
+El 2026-12-14 el ambiente que era `staging` pasó a ser **producción** de Sicurella, con su base y sus dominios:
+- se conservó la base tal cual: el catálogo real y los movimientos de prueba;
+- el backup previo se llama `pre-pase-a-produccion-2026-12-14`.
+
+Proyecto `Nailnet`, ambiente `production`, desplegado desde la rama `production`.
 
 - Backoffice: https://app-sicurella.up.railway.app (conector de Claude: `/api/mcp`)
 - Portal: https://booking-sicurella.up.railway.app
+- La organización pasó del slug `demo` a `sicurella`, igual que `VITE_ORGANIZACION`.
+- Variables: `NAILNET_AMBIENTE=produccion` y `ALLOW_DEMO_SEED=false`. El pre-deploy solo migra.
+- Antes los dominios fueron `backoffice-staging-d26b` y `booking-staging-d764` (`.up.railway.app`).
 
-Verificado el 2026-10-12:
+**Si cambia el dominio del backoffice**, hay que agregar la nueva redirect URI (`https://<dominio>/api/mercadopago/callback`) en la aplicación Nailnet de Mercado Pago (Configuración de la aplicación → Configuración avanzada). Si no, la vinculación OAuth falla con «Lo sentimos, la aplicación no puede conectarse a tu cuenta». Pasó el 2026-12-09.
+
+## Staging
+
+Ambiente `staging` nuevo, creado duplicando producción. Tiene Postgres propio con el seed demo, clave de cifrado propia y `EMAIL_SIMULADO=true`. Despliega desde `main`.
+
+- Dominios: se generan al crearlo; agregar su redirect URI de Mercado Pago (ver arriba).
+
+Verificado el 2026-10-12 (cuando era staging):
 - `/api/health` responde `ok`, y `/login` y el portal dan 200;
 - `GET /api/public/v1/organizaciones/demo/terminos` devuelve los términos del seed demo;
 - `..%2f` en el portal da 404;

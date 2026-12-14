@@ -12,6 +12,7 @@ import { mediosHabilitados, redondeoSede } from "./medios-pago.ts";
 import { preciosPortal } from "@nailnet/domain/medios-pago";
 import { enlaceWhatsapp, whatsappLegible } from "@nailnet/domain/sedes";
 import { paresSimultaneos } from "./simultaneos.ts";
+import { imagenEnSede, imagenesPropias } from "./imagen-sede.ts";
 import { TurnoNoDisponible, tomarTurno, type Tx } from "./reservas.ts";
 
 /** Valores técnicos anti-abuso (propuesta; ajustables cuando haya tráfico real). */
@@ -68,7 +69,7 @@ export async function serviciosPublicos(db: Database, sedeId: string): Promise<S
     const ss = s.sedes[0]!;
     const e = servicioEfectivo({ duracionMinutos: s.duracionMinutos, bufferAntesMinutos: s.bufferAntesMinutos, bufferDespuesMinutos: s.bufferDespuesMinutos, sena: senaDe(s.senaTipo, s.senaValor), activo: s.activo },
       { habilitado: ss.habilitado, precio: ss.precio?.toFixed(2) ?? null, duracionMinutos: ss.duracionMinutos, sena: senaDe(ss.senaTipo, ss.senaValor), reservableOnline: ss.reservableOnline });
-    return e.reservableOnline ? [{ id: s.id, nombre: s.nombre, categoria: s.categoria.nombre, descripcion: s.descripcion, imagenUrl: rutaImagen(s.imagenId), duracionMinutos: e.duracionMinutos, precio: e.precio!, sena: e.sena!,
+    return e.reservableOnline ? [{ id: s.id, nombre: s.nombre, categoria: s.categoria.nombre, descripcion: s.descripcion, imagenUrl: rutaImagen(ss.imagenId ?? s.imagenId), duracionMinutos: e.duracionMinutos, precio: e.precio!, sena: e.sena!,
       preciosMedio: preciosPortal(aCentavos(e.precio!)!, medios.map(m => ({ ...m, fijo: aCentavos(ss.preciosMedio.find(f => f.medioPagoId === m.id)?.precio.toFixed(2) ?? "") })), redondeo).map(p => ({ precio: importe(p.precio), medios: p.medios })), simultaneos: [] as string[] }] : [];
   });
   // Servicios a la vez (pares del catálogo), solo entre los que esta sede ofrece online.
@@ -203,10 +204,11 @@ export async function consultarReservaPublica(db: Database, token: string | null
   if (!tokenConFormato(token)) throw new AccesoDenegado();
   const t = await db.tokenReserva.findFirst({
     where: { tokenHash: hashToken(token), revocadoEn: null, expiraEn: { gt: ahora } },
-    include: { reserva: { include: { sede: { select: { nombre: true, direccion: true, whatsapp: true } }, pagos: { orderBy: { updatedAt: "desc" }, take: 1, select: { estado: true } }, items:{ orderBy: { posicion: "asc" }, include: { servicio: { select: { nombre: true, imagenId: true } }, profesional: { select: { nombre: true, fotoId: true } } } } } } },
+    include: { reserva: { include: { sede: { select: { nombre: true, direccion: true, whatsapp: true } }, pagos: { orderBy: { updatedAt: "desc" }, take: 1, select: { estado: true } }, items:{ orderBy: { posicion: "asc" }, include: { servicio: { select: { id: true, nombre: true, imagenId: true } }, profesional: { select: { nombre: true, fotoId: true } } } } } } },
   });
   if (!t) throw new AccesoDenegado();
   const r = t.reserva;
+  const propias = await imagenesPropias(db, r.items.map(i => ({ sedeId: r.sedeId, servicioId: i.servicioId })));
   const vencida = ["PENDIENTE_PAGO", "PAGO_EN_REVISION"].includes(r.estado) && r.expiraEn !== null && r.expiraEn <= ahora;
   return {
     estado: vencida ? "EXPIRADA" : r.estado, expiraEn: r.expiraEn?.toISOString() ?? null, sede: r.sede.nombre,
@@ -214,7 +216,7 @@ export async function consultarReservaPublica(db: Database, token: string | null
     pago: r.pagos[0]?.estado ?? null,
     direccion: r.sede.direccion,
     whatsapp: r.sede.whatsapp ? { texto: whatsappLegible(r.sede.whatsapp), url: enlaceWhatsapp(r.sede.whatsapp) } : null,
-    items: r.items.map(i => ({ servicio: i.servicio.nombre, imagenUrl: rutaImagen(i.servicio.imagenId), profesional: i.profesional.nombre, fotoUrl: rutaImagen(i.profesional.fotoId), inicio: i.inicio.toISOString(), fin: i.fin.toISOString() })),
+    items: r.items.map(i => ({ servicio: i.servicio.nombre, imagenUrl: rutaImagen(imagenEnSede(propias, r.sedeId, i.servicio)), profesional: i.profesional.nombre, fotoUrl: rutaImagen(i.profesional.fotoId), inicio: i.inicio.toISOString(), fin: i.fin.toISOString() })),
   };
 }
 

@@ -5,8 +5,9 @@ import type { catalogoSede, listarCatalogo } from "@nailnet/database/catalogo";
 import { Formulario } from "./formulario";
 import { CamposSena } from "./campos-sena";
 import { Pestanas } from "./pestanas";
+import { EditorImagen } from "./imagen";
 import { UNIVERSO } from "@/lib/etiquetas";
-import { accionGuardarCategoria, accionGuardarServicio, accionGuardarSkill, accionGuardarTipoRecurso, accionServicioSede } from "@/app/(panel)/acciones";
+import { accionGuardarCategoria, accionGuardarServicio, accionGuardarSkill, accionGuardarTipoRecurso, accionImagenServicio, accionImagenServicioSede, accionServicioSede } from "@/app/(panel)/acciones";
 
 export const pesos = (v: string | null) => v === null ? "—" : `$ ${Number(v).toLocaleString("es-AR", { minimumFractionDigits: 0, maximumFractionDigits: 2 })}`;
 export const textoSena = (s: Sena) => !s ? "sin definir" : s.tipo === "NINGUNA" ? "sin seña" : s.tipo === "FIJA" ? pesos(s.valor) : `${s.valor}%`;
@@ -149,13 +150,13 @@ const ESTADO = (f: FilaPrecio) => !f.activo ? "Inactivo" : !f.enSede?.efectivo.h
  * Servicios y precios en una sola tabla por categoría: lo común del catálogo (duración, requisitos) y lo de la
  * sede elegida (precio de lista, seña, si se ofrece online), con una columna por cada ajuste de los medios de
  * pago activos de la sede: los medios con el mismo porcentaje comparten columna. `editar` abre, debajo de la
- * fila, el formulario de sus condiciones en la sede.
+ * fila, el formulario de sus condiciones en la sede y, con `puedeEditarImagen`, la imagen que se ve en ella.
  */
-export function TablaPrecios({ grupos, sede, medios, puedeEditar, editar }: {
+export function TablaPrecios({ grupos, sede, medios, puedeEditar, puedeEditarImagen = false, editar }: {
   grupos: { categoria: string; filas: FilaPrecio[] }[];
   sede: { id: string; nombre: string } | null;
   medios: { medios: MedioPrecio[]; redondeo: Redondeo } | null;
-  puedeEditar: boolean; editar?: string;
+  puedeEditar: boolean; puedeEditarImagen?: boolean; editar?: string;
 }) {
   const columnas: { ajuste: bigint; ids: string[]; nombres: string[] }[] = [];
   for (const m of medios?.medios ?? []) {
@@ -235,9 +236,30 @@ export function TablaPrecios({ grupos, sede, medios, puedeEditar, editar }: {
               <span className="corte" aria-hidden />
               <Link href="/catalogo" scroll={false} className="boton secundario cancelar">Cancelar</Link>
             </Formulario>
+            {puedeEditarImagen && <ImagenEnSede fila={f.enSede} sede={sede} />}
           </td></tr>,
         ];
       })}</tbody>
     </table></div> : <p className="ayuda">Sin servicios en esta categoría.</p>}
   </div>)}</>;
+}
+
+/**
+ * Imagen del servicio en una sede (D23, doc 37). En un global, la propia de la sede: reemplaza a la general solo
+ * acá y, si se quita, vuelve la general. En un propio, la del servicio, que ya es solo de esta sede.
+ */
+function ImagenEnSede({ fila, sede }: { fila: EnSede; sede: { id: string; nombre: string } }) {
+  const titulo = `Imagen de ${fila.nombre} en ${sede.nombre}`;
+  return <section className="bloque bloque-imagen" aria-labelledby={`imagen-${fila.id}`}>
+    <h3 id={`imagen-${fila.id}`}>Imagen en {sede.nombre}</h3>
+    {fila.propio
+      ? <EditorImagen accion={accionImagenServicio} ocultos={{ servicioId: fila.id }} imagenId={fila.imagenServicioId} titulo={titulo} />
+      : <>
+        <EditorImagen accion={accionImagenServicioSede} ocultos={{ sedeId: sede.id, servicioId: fila.id }} imagenId={fila.imagenSedeId} titulo={titulo}
+          confirmarQuitar={fila.imagenServicioId ? "¿Quitar la imagen de esta sede? Vuelve a verse la general del servicio." : "¿Quitar la imagen? Deja de verse en el portal de esta sede."} />
+        <p className="ayuda">{fila.imagenSedeId
+          ? `Solo se ve en ${sede.nombre}; las demás sedes siguen con la general del servicio.`
+          : fila.imagenServicioId ? `Hoy se ve la imagen general del servicio. Subí otra para usarla solo en ${sede.nombre}.` : `El servicio no tiene imagen general. La que subas se ve solo en ${sede.nombre}.`}</p>
+      </>}
+  </section>;
 }

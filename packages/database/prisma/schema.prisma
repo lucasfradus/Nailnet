@@ -734,14 +734,18 @@ model ServicioSede {
   senaTipo         TipoSena?
   senaValor        Decimal?                  @db.Decimal(12, 2)
   reservableOnline Boolean                   @default(true)
+  // Imagen propia de la sede para un servicio global (D23, doc 37, etapa 3). Null = la del servicio.
+  imagenId         String?                   @db.Uuid
   updatedAt        DateTime                  @updatedAt
   servicio         Servicio                  @relation(fields: [organizacionId, servicioId], references: [organizacionId, id], onDelete: Restrict)
   sede             Sede                      @relation(fields: [organizacionId, sedeId], references: [organizacionId, id], onDelete: Restrict)
+  imagen           Imagen?                   @relation(fields: [organizacionId, imagenId], references: [organizacionId, id], onDelete: Restrict)
   preciosMedio     ServicioSedePrecioMedio[]
 
   @@id([servicioId, sedeId])
   @@unique([organizacionId, servicioId, sedeId])
   @@index([organizacionId, sedeId])
+  @@index([imagenId])
 }
 
 // D22 (doc 32, «Precio fijo por servicio»). Precio de un servicio en una sede para un medio de pago: reemplaza
@@ -1260,6 +1264,7 @@ model Imagen {
   createdAt      DateTime      @default(now())
   organizacion   Organizacion  @relation(fields: [organizacionId], references: [id], onDelete: Restrict)
   servicios      Servicio[]
+  serviciosSede  ServicioSede[]
   profesionales  Profesional[]
 
   @@unique([organizacionId, id])

@@ -52,19 +52,19 @@ export async function insertarImagen(tx: Tx, organizacionId: string, actorId: st
 /** Borra una imagen que dejó de estar referenciada (después de actualizar la referencia). */
 export async function borrarImagenHuerfana(tx: Tx, imagenId: string | null) {
   if (!imagenId) return;
-  await tx.imagen.deleteMany({ where: { id: imagenId, servicios: { none: {} }, profesionales: { none: {} } } });
+  await tx.imagen.deleteMany({ where: { id: imagenId, servicios: { none: {} }, serviciosSede: { none: {} }, profesionales: { none: {} } } });
 }
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /**
- * Imagen para el portal: solo si está en uso por un servicio o profesional de una organización activa.
+ * Imagen para el portal: solo si está en uso por un servicio, una sede (imagen propia de un servicio) o un profesional de una organización activa.
  * Inexistente, huérfana o de una organización inactiva: AccesoDenegado (404), sin distinguir.
  */
 export async function imagenPublica(db: Database, imagenId: string) {
   if (!UUID.test(imagenId)) throw new AccesoDenegado();
   const imagen = await db.imagen.findFirst({
-    where: { id: imagenId, organizacion: { activo: true }, OR: [{ servicios: { some: {} } }, { profesionales: { some: {} } }] },
+    where: { id: imagenId, organizacion: { activo: true }, OR: [{ servicios: { some: {} } }, { serviciosSede: { some: {} } }, { profesionales: { some: {} } }] },
     select: { datos: true, mime: true, sha256: true },
   });
   if (!imagen) throw new AccesoDenegado();

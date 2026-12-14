@@ -11,6 +11,7 @@ import { CANCELACION_ONLINE_HORAS } from "./configuracion.ts";
 import { encolarEmailCodigoCliente } from "./emails.ts";
 import { LimiteExcedido, bloquearClave, organizacionPublica, tokenConFormato } from "./publico.ts";
 import { cancelarReservaDeCliente } from "./reservas.ts";
+import { imagenEnSede, imagenesPropias } from "./imagen-sede.ts";
 
 /**
  * Cuenta de cliente en el portal (doc 33). Sin contraseñas: la clienta escribe su email, recibe un código de
@@ -176,9 +177,10 @@ export async function turnosCliente(db: Database, token: string | null, ahora = 
       id: true, estado: true, expiraEn: true, iniciadaEn: true, llegoEn: true,
       sede: { select: { id: true, slug: true, nombre: true, timezone: true } },
       pagos: { orderBy: { updatedAt: "desc" }, take: 1, select: { estado: true } },
-      items: { orderBy: { posicion: "asc" }, select: { servicioId: true, profesionalId: true, inicio: true, fin: true, sena: true, servicio: { select: { nombre: true, imagenId: true } }, profesional: { select: { nombre: true, fotoId: true } } } },
+      items: { orderBy: { posicion: "asc" }, select: { servicioId: true, profesionalId: true, inicio: true, fin: true, sena: true, servicio: { select: { id: true, nombre: true, imagenId: true } }, profesional: { select: { nombre: true, fotoId: true } } } },
     },
   });
+  const propias = await imagenesPropias(db, reservas.flatMap(r => r.items.map(i => ({ sedeId: r.sede.id, servicioId: i.servicioId }))));
   const limiteMs = horas * 3_600_000;
   const turnos = reservas.flatMap((r): TurnoOrdenado[] => {
     const primero = r.items[0], ultimo = r.items.at(-1);
@@ -197,7 +199,7 @@ export async function turnosCliente(db: Database, token: string | null, ahora = 
       sena: importe(r.items.reduce((t, i) => t + (aCentavos(i.sena?.toFixed(2) ?? "0") ?? 0n), 0n)),
       pago: r.pagos[0]?.estado ?? null,
       sede: { id: r.sede.id, slug: r.sede.slug, nombre: r.sede.nombre, timezone: r.sede.timezone },
-      items: r.items.map(i => ({ servicioId: i.servicioId, servicio: i.servicio.nombre, imagenUrl: rutaImagen(i.servicio.imagenId), profesionalId: i.profesionalId, profesional: i.profesional.nombre, fotoUrl: rutaImagen(i.profesional.fotoId), inicio: i.inicio.toISOString(), fin: i.fin.toISOString() })),
+      items: r.items.map(i => ({ servicioId: i.servicioId, servicio: i.servicio.nombre, imagenUrl: rutaImagen(imagenEnSede(propias, r.sede.id, i.servicio)), profesionalId: i.profesionalId, profesional: i.profesional.nombre, fotoUrl: rutaImagen(i.profesional.fotoId), inicio: i.inicio.toISOString(), fin: i.fin.toISOString() })),
       cancelableHasta, puedeCancelar: cancelableHasta !== null,
     }];
   });

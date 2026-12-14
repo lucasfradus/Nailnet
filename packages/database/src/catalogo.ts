@@ -282,6 +282,29 @@ export async function guardarImagenServicio(db: Database, actorId: string, organ
   });
 }
 
+/**
+ * Imagen propia de una sede para un servicio global (D23, doc 37, etapa 3): reemplaza (o quita, con null) la
+ * que se ve en esa sede sin tocar la del resto. Exige `catalogo:sede` sobre la sede. Sin imagen propia, la
+ * sede muestra la del servicio. Un servicio propio no la usa: su imagen ya es solo de su sede.
+ */
+export async function guardarImagenServicioSede(db: Database, actorId: string, organizacionId: string, sedeId: string, servicioId: string, archivo: Uint8Array | null) {
+  exigirIds(sedeId, servicioId);
+  const imagen = archivo ? await procesarImagen(archivo, "SERVICIO") : null;
+  await db.$transaction(async tx => {
+    await exigirSede(tx, actorId, organizacionId, sedeId, "catalogo:sede");
+    const servicio = await tx.servicio.findFirst({ where: { id: servicioId, organizacionId, OR: [{ sedeId: null }, { sedeId }] }, select: { sedeId: true } });
+    if (!servicio) throw new AccesoDenegado();
+    if (servicio.sedeId) throw new DatosInvalidos("Es un servicio propio de la sede: su imagen se cambia en el servicio");
+    const anterior = (await tx.servicioSede.findUnique({ where: { servicioId_sedeId: { servicioId, sedeId } }, select: { imagenId: true } }))?.imagenId ?? null;
+    if (!imagen && !anterior) return;
+    const imagenId = imagen ? await insertarImagen(tx, organizacionId, actorId, imagen) : null;
+    // Sin fila, nace como hasta ahora: no habilitada (el resto queda en los valores por defecto).
+    await tx.servicioSede.upsert({ where: { servicioId_sedeId: { servicioId, sedeId } }, create: { organizacionId, servicioId, sedeId, imagenId }, update: { imagenId } });
+    await borrarImagenHuerfana(tx, anterior);
+    await auditar(tx, organizacionId, actorId, imagen ? "catalogo.sede.imagen" : "catalogo.sede.imagen.quitar", "Servicio", servicioId, { sedeId, ...(imagenId ? { imagenId } : {}) });
+  });
+}
+
 // ─── Condiciones por sede ─────────────────────────────────────────────────────
 
 /**
@@ -305,6 +328,8 @@ export async function catalogoSede(db: Database, actorId: string, organizacionId
   const mediosPrecio = medios.map(m => ({ id: m.id, nombre: m.nombre, ajuste: aAjuste(m.ajustePct.toFixed(2))!, habilitado: m.habilitado }));
   return {
     puedeEditar: actor.some(a => tienePermiso(a, "catalogo:precios") && cubreSede(a, sedeId, franquiciadoDe)),
+    // Imagen en la sede: la propia de un global (guardarImagenServicioSede) o la del servicio propio.
+    puedeEditarImagen: actor.some(a => tienePermiso(a, "catalogo:sede") && cubreSede(a, sedeId, franquiciadoDe)),
     servicios: servicios.map(s => {
       const ss = s.sedes[0];
       const enSede = ss ? { habilitado: ss.habilitado, precio: ss.precio?.toFixed(2) ?? null, duracionMinutos: ss.duracionMinutos, sena: senaDe(ss.senaTipo, ss.senaValor), reservableOnline: ss.reservableOnline } : null;
@@ -318,7 +343,9 @@ export async function catalogoSede(db: Database, actorId: string, organizacionId
         fijo: g.fijo === null ? null : importe(g.fijo),
       }));
       return {
-        id: s.id, nombre: s.nombre, propio: s.sedeId !== null, categoria: s.categoria.nombre, universo: s.categoria.universo, activo: s.activo, duracionBase: s.duracionMinutos, senaBase: senaDe(s.senaTipo, s.senaValor), imagenId: s.imagenId,
+        id: s.id, nombre: s.nombre, propio: s.sedeId !== null, categoria: s.categoria.nombre, universo: s.categoria.universo, activo: s.activo, duracionBase: s.duracionMinutos, senaBase: senaDe(s.senaTipo, s.senaValor),
+        // La que se ve en la sede (la propia o, si no hay, la del servicio), y de dónde sale.
+        imagenId: ss?.imagenId ?? s.imagenId, imagenServicioId: s.imagenId, imagenSedeId: ss?.imagenId ?? null,
         enSede, preciosMedio, efectivo: servicioEfectivo({ duracionMinutos: s.duracionMinutos, bufferAntesMinutos: s.bufferAntesMinutos, bufferDespuesMinutos: s.bufferDespuesMinutos, sena: senaDe(s.senaTipo, s.senaValor), activo: s.activo }, enSede),
       };
     }),

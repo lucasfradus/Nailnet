@@ -23,21 +23,25 @@ Las imágenes se guardan en PostgreSQL (tabla `Imagen`, columna `bytea`), no en 
 
 | Operación | Quién |
 |---|---|
-| Imagen de servicio | `catalogo:administrar` (master), igual que editar el servicio |
+| Imagen de servicio global (la general) | `catalogo:administrar` (master), igual que editar el servicio |
+| Imagen de un servicio global en una sede (D23, doc 37) | `catalogo:sede` sobre esa sede (admin de sede, franquiciado, master). Solo cambia lo que se ve ahí |
+| Imagen de un servicio propio de una sede | `catalogo:sede` sobre su sede, igual que editar el servicio |
 | Foto de profesional | `profesional:administrar` sobre alguna sede del profesional (admin de sede, franquiciado, master), igual que editar sus datos |
 
-Cada cambio queda auditado (`catalogo.servicio.imagen`, `profesional.foto` y sus variantes `.quitar`).
+Cada cambio queda auditado (`catalogo.servicio.imagen`, `catalogo.sede.imagen`, `profesional.foto` y sus variantes `.quitar`).
+
+**Imagen por sede.** `ServicioSede.imagenId` (null = hereda la del servicio). Se ve la de la sede si la hay y, si no, la general: en el portal (`serviciosPublicos`), en el estado de la reserva, en «Mis turnos» de la clienta (`imagenesPropias`/`imagenEnSede`, `imagen-sede.ts`) y en la tabla del catálogo de la sede. Quitarla vuelve a la general. Cambiar la general no toca las de las sedes.
 
 ## Backoffice
 
-- **Catálogo:** la tabla de servicios muestra la miniatura de cada uno; si falta, un atajo «+ Subir imagen» lleva a la sección Imagen de la ficha del servicio (nombre del servicio → ficha). Solo para quien administra el catálogo (master).
+- **Catálogo:** la tabla de servicios muestra la miniatura de cada uno; si falta, un atajo «+ Subir imagen» lleva a la sección Imagen de la ficha del servicio (nombre del servicio → ficha). Solo para quien administra el catálogo (master). Con una sede elegida, «Editar» en la fila abre también **Imagen en {sede}**: quien tiene `catalogo:sede` sube, reemplaza o quita la imagen de esa sede.
 - **Profesional:** en su ficha, foto redonda con las mismas acciones.
 - **Límite de subida:** las Server Actions admiten cuerpos de hasta 9 MB (`experimental.serverActions.bodySizeLimit`).
 
 ## API pública
 
 - `GET /api/public/v1/imagenes/{id}`: `image/webp`, `Cache-Control: public, max-age=31536000, immutable`, `ETag` con el SHA-256 (responde 304 a `If-None-Match`), `Cross-Origin-Resource-Policy: cross-origin` y una CSP que impide interpretarla como documento.
-- **Qué se sirve:** solo una imagen en uso por un servicio o profesional de una organización activa. Cualquier otro caso responde 404 `no-store`, sin distinguir el motivo.
+- **Qué se sirve:** solo una imagen en uso por un servicio, una sede (imagen propia de un servicio) o un profesional de una organización activa. Cualquier otro caso responde 404 `no-store`, sin distinguir el motivo.
 - **Contrato:**
   - `ServicioPublico` suma `descripcion` e `imagenUrl`.
   - `ProfesionalPublico` suma `fotoUrl`.

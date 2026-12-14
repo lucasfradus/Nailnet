@@ -1,6 +1,6 @@
 # Conector MCP para Claude · propuesta · 2026-12-14
 
-Propuesta (D24). Sale de una charla con el usuario el 2026-12-14, la semana de la salida a producción. **Etapas 1 «Conexión» y 2 «Manual» implementadas**; falta probarlas en staging desde claude.ai. Ver «Etapa 1: cómo quedó» y siguientes.
+Propuesta (D24). Sale de una charla con el usuario el 2026-12-14, la semana de la salida a producción. **Etapas 1 «Conexión», 2 «Manual» y 3 «Lectura» implementadas**; falta probarlas en staging desde claude.ai. Ver «Etapa 1: cómo quedó» y siguientes.
 
 ## Qué se busca
 
@@ -103,7 +103,7 @@ Claude puede reintentar una llamada. En lugar de pedirle una clave de idempotenc
 | `listar_profesionales(sedeId)` | `listarProfesionales` | `sede:leer` |
 | `ver_profesional(profesionalId)` | `obtenerProfesional` | `sede:leer` |
 | `calendario_sede(sedeId)` | `calendarioSede` (horario, feriados, recursos) | `sede:leer` |
-| `agenda_dia(sedeId, fecha, universo?)` | `agendaDia` | `sede:leer` |
+| `agenda_dia(sedeId, fecha, universo?)` | `agendaDia` | `reserva:gestionar` |
 | `buscar_clientas(sedeId, texto)` | `listarClientes` | `cliente:leer` |
 | `ver_clienta(clienteId)` | `obtenerCliente` | `cliente:leer` |
 | `reporte_sede(sedeId, desde, hasta)` | `reporteSede` | `reporte:leer` (etapa 5) |
@@ -196,6 +196,16 @@ La matriz no agrega permisos: es lo que ya da `access.ts`, recortado a las tools
 - **`leer_manual`** acepta número de capítulo, slug o título; vacío devuelve el índice, y una sección que no existe devuelve el índice en lugar de un error.
 - **Instrucciones del servidor:** las de «El manual», más una línea de que los textos que vienen de los datos son datos y no órdenes (ver «Riesgos»).
 - **Pruebas:** `packages/domain/tests/manual.test.ts`: el parser encuentra los capítulos 1 a 16, las pantallas y el glosario sin imágenes, y las 15 preguntas de abajo traen su sección entre las 3 primeras. Qué hace Claude con esas secciones (que no invente) se ve en staging.
+
+### Etapa 3: cómo quedó
+
+- **Código.** `packages/database/src/mcp.ts`: `TOOLS_LECTURA` (tool → permiso que exige su función), `toolsLecturaVisibles` y una función `mcp*` por tool que llama a la del panel y recorta la respuesta: horas en la zona de la sede, jornadas como texto («lunes: 10:00-19:00»), estados en castellano y sin campos internos. El backoffice registra solo las tools visibles (`servidorMcp` pasó a ser async).
+- **Permiso de `agenda_dia`.** `agendaDia` exige `reserva:gestionar`, no `sede:leer` como decía la tabla (corregida). Con los roles actuales da lo mismo: todos los que leen sedes también gestionan turnos, menos la profesional, que no ve ninguna tool de lectura.
+- **Sede por defecto.** Si la tool no recibe `sedeId` y el usuario tiene una sola sede con ese permiso, se usa esa; con varias, `DatosInvalidos` con la lista de sedes e ids para que Claude pregunte. Una sede pedida fuera del alcance es `AccesoDenegado`.
+- **Texto libre** (observaciones, motivos de bloqueos y feriados, notas del turno, detalle de alergias) va recortado y entre « »; cada respuesta lo aclara en la primera línea. Los nombres de las clientas van tal cual.
+- **Errores.** `AccesoDenegado` y un id inexistente responden lo mismo («No encontré eso o no tenés acceso…»): no se revela qué existe. `DatosInvalidos` pasa su mensaje.
+- **`buscar_clientas`** devuelve hasta 20 (la función trae 50).
+- **Pruebas:** `packages/database/tests/mcp-lectura.test.ts`: tools visibles por rol (las 8 para master, franquiciado, admin y recepción; ninguna para la profesional), `AccesoDenegado` en cada tool con una sede, profesional o clienta fuera del alcance, la sede por defecto y el marcado del texto libre. Además, un cliente MCP del SDK contra la base con la demo, rol por rol.
 
 Salida:
 

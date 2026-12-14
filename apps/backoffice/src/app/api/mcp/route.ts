@@ -20,7 +20,7 @@ export async function POST(req: Request) {
   const acceso = await validarTokenAcceso(db(), token);
   if (!token || !acceso) return noAutorizado(token ? "invalid_token" : undefined);
 
-  const server = servidorMcp(acceso);
+  const server = await servidorMcp(acceso);
   const transporte = new WebStandardStreamableHTTPServerTransport({ sessionIdGenerator: undefined, enableJsonResponse: true });
   await server.connect(transporte);
   try {

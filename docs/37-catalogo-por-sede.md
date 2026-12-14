@@ -1,6 +1,6 @@
 # Catálogo por sede · propuesta · 2026-12-10
 
-Propuesta (D23). Sale de una charla con el usuario el 2026-12-10. Cambia el reparto global/local de D12 que aplica el catálogo (13-catalogo.md). **Etapas 1 y 2 (servicios propios de sede, sin pantallas) implementadas el 2026-12-10.** Ver «Etapas 1 y 2: cómo quedó».
+Propuesta (D23). Sale de una charla con el usuario el 2026-12-10. Cambia el reparto global/local de D12 que aplica el catálogo (13-catalogo.md). **Etapas 1 y 2 (servicios propios de sede, sin pantallas) implementadas el 2026-12-10.** Ver «Etapas 1 y 2: cómo quedó». **Imagen por sede (parte de las etapas 3 y 4) implementada el 2026-12-14.** Ver «Imagen por sede: cómo quedó».
 
 ## El problema
 
@@ -85,6 +85,17 @@ Migración `202612100010_catalogo_por_sede`, aditiva: los servicios que ya exist
 - **Operación.** Disponibilidad, web pública, recepción, cobro y gift cards ya exigen un `ServicioSede` habilitado en la sede. Como el trigger impide que un propio tenga fila en otra sede, esas consultas quedan aisladas sin cambios.
 - **Fuera de estas etapas.** La personalización de nombre, descripción e imagen de los globales (`ServicioSede`) pasó entera a la etapa 3, junto con el resolvedor de nombre efectivo, porque solo hace falta cuando existe esa personalización. Las pantallas son la etapa 4: hasta entonces el backoffice no ofrece crear un servicio propio.
 - **Tests.** `packages/database/tests/catalogo-sede.test.ts` (alcances, nombres, visibilidad, aislamiento por sede, triggers, simultáneos y profesionales) y un test de dominio del permiso.
+
+## Imagen por sede: cómo quedó
+
+Pedido del 2026-12-14: que la admin de una sede pueda subir imágenes de los servicios. Se descartó de nuevo darle `catalogo:administrar` o un permiso que cambie la imagen global, por lo dicho en «El problema», y se adelantó la parte de imagen de las etapas 3 y 4.
+
+- **Esquema.** Migración `202612160010_imagen_servicio_sede`, aditiva: `ServicioSede.imagenId` con FK compuesta a `Imagen`. Null = la del servicio.
+- **Repositorio.** `guardarImagenServicioSede` (catalogo.ts) exige `catalogo:sede` con `cubreSede`, solo para globales: un propio cambia su imagen con `guardarImagenServicio`. Si la sede no tenía fila, la crea no habilitada. Audita `catalogo.sede.imagen` y `.quitar`. `borrarImagenHuerfana` e `imagenPublica` cuentan también las imágenes de sede.
+- **Lecturas.** Portal, estado de la reserva, «Mis turnos» y el catálogo de la sede muestran la de la sede o, si no hay, la general. `catalogoSede` devuelve `imagenId` (la efectiva), `imagenSedeId`, `imagenServicioId` y `puedeEditarImagen`.
+- **Backoffice.** En Servicios y precios, con una sede elegida, «Editar» en la fila suma el bloque «Imagen en {sede}».
+- **Sigue pendiente de la etapa 3:** nombre y descripción por sede y el resolvedor `servicioEfectivo` para ellos. Los emails, ventas y reportes no muestran imágenes, así que no cambian.
+- **Tests.** `packages/database/tests/imagenes.test.ts`, «imagen propia de la sede».
 
 ## Preguntas abiertas
 

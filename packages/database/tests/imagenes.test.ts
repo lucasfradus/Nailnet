@@ -5,9 +5,10 @@ import sharp from "sharp";
 import { AccesoDenegado } from "@nailnet/domain";
 import { createDatabase } from "../src/client.ts";
 import { DatosInvalidos } from "../src/access.ts";
-import { crearCategoria, guardarImagenServicio, guardarServicio, guardarServicioSede } from "../src/catalogo.ts";
+import { catalogoSede, crearCategoria, guardarImagenServicio, guardarImagenServicioSede, guardarServicio, guardarServicioSede } from "../src/catalogo.ts";
 import { rutaImagen } from "@nailnet/contracts/publico";
 import { anchoImagen, imagenPublica, procesarImagen, reducirImagen } from "../src/imagenes.ts";
+import { imagenEnSede, imagenesPropias } from "../src/imagen-sede.ts";
 import { crearProfesional, guardarFotoProfesional, guardarHabilidades } from "../src/profesionales.ts";
 import { profesionalesPublicos, serviciosPublicos } from "../src/publico.ts";
 import { crearFixture } from "../prisma/fixture.ts";
@@ -96,6 +97,59 @@ test("imágenes de servicios y profesionales", async (t) => {
       await db.organizacion.update({ where: { id: O }, data: { activo: false } });
       await assert.rejects(imagenPublica(db, imagenId), AccesoDenegado);
       await db.organizacion.update({ where: { id: O }, data: { activo: true } });
+    });
+
+    await t.test("imagen propia de la sede (D23): solo cambia lo que ve esa sede", async () => {
+      const jpg = await jpegConExif(800, 600);
+      const general = (await db.servicio.findUniqueOrThrow({ where: { id: semi } })).imagenId!;
+      const enSede = async (sedeId: string, servicioId = semi) => (await db.servicioSede.findUnique({ where: { servicioId_sedeId: { servicioId, sedeId } } }));
+      const publica = async (sedeId: string) => (await serviciosPublicos(db, sedeId)).find(x => x.id === semi)!.imagenUrl;
+      await guardarServicioSede(db, M, O, a.sur.id, semi, { habilitado: true, precio: "20000", duracionMinutos: null, sena: null, reservableOnline: true });
+
+      await assert.rejects(guardarImagenServicioSede(db, a.recepcion.id, O, a.centro.id, semi, jpg), AccesoDenegado, "recepción no");
+      await assert.rejects(guardarImagenServicioSede(db, a.admin.id, O, a.sur.id, semi, jpg), AccesoDenegado, "el admin de Centro no toca Sur");
+      const otra = await crearFixture(db);
+      await assert.rejects(guardarImagenServicioSede(db, otra.master.id, otra.org.id, otra.centro.id, semi, jpg), AccesoDenegado, "servicio de otra organización");
+
+      await guardarImagenServicioSede(db, a.admin.id, O, a.centro.id, semi, jpg);
+      const propia = (await enSede(a.centro.id))!.imagenId!;
+      assert.notEqual(propia, general);
+      assert.equal((await db.servicio.findUniqueOrThrow({ where: { id: semi } })).imagenId, general, "la general no cambia");
+      assert.deepEqual([await publica(a.centro.id), await publica(a.sur.id)], [rutaImagen(propia), rutaImagen(general)]);
+      assert.equal((await imagenPublica(db, propia)).mime, "image/webp", "se sirve aunque solo la use una sede");
+      const propias = await imagenesPropias(db, [{ sedeId: a.centro.id, servicioId: semi }, { sedeId: a.sur.id, servicioId: semi }]);
+      assert.deepEqual([imagenEnSede(propias, a.centro.id, { id: semi, imagenId: general }), imagenEnSede(propias, a.sur.id, { id: semi, imagenId: general })], [propia, general]);
+      const cat = await catalogoSede(db, a.admin.id, O, a.centro.id);
+      const fila = cat.servicios.find(x => x.id === semi)!;
+      assert.deepEqual([cat.puedeEditarImagen, fila.imagenId, fila.imagenSedeId, fila.imagenServicioId], [true, propia, propia, general]);
+      assert.equal((await catalogoSede(db, a.recepcion.id, O, a.centro.id)).puedeEditarImagen, false);
+
+      // Reemplazar borra la anterior; quitar vuelve a la general y no toca las condiciones de la sede.
+      await guardarImagenServicioSede(db, a.admin.id, O, a.centro.id, semi, await jpegConExif(900, 600));
+      assert.equal(await db.imagen.count({ where: { id: propia } }), 0, "la anterior se borró");
+      const segunda = (await enSede(a.centro.id))!.imagenId!;
+      await guardarImagenServicioSede(db, a.admin.id, O, a.centro.id, semi, null);
+      const ss = (await enSede(a.centro.id))!;
+      assert.deepEqual([ss.imagenId, ss.habilitado, ss.precio?.toFixed(0)], [null, true, "18000"]);
+      assert.equal(await db.imagen.count({ where: { id: segunda } }), 0);
+      assert.equal(await publica(a.centro.id), rutaImagen(general));
+      await guardarImagenServicioSede(db, a.admin.id, O, a.centro.id, semi, null); // quitar sin imagen: no hace nada
+
+      // Una imagen que usa una sede no se borra al cambiar la general.
+      await guardarImagenServicioSede(db, a.admin.id, O, a.centro.id, semi, jpg);
+      const deCentro = (await enSede(a.centro.id))!.imagenId!;
+      await guardarImagenServicio(db, M, O, semi, await jpegConExif(700, 600));
+      assert.equal(await db.imagen.count({ where: { id: deCentro } }), 1);
+      await guardarImagenServicioSede(db, a.admin.id, O, a.centro.id, semi, null);
+
+      // Sin condiciones previas en la sede, la fila nace no habilitada (no se ofrece por tener imagen).
+      const nuevo = (await guardarServicio(db, M, O, { ...base, nombre: "Esculpidas", sena: { tipo: "PORCENTAJE", valor: "30" } }))!.id;
+      await guardarImagenServicioSede(db, a.admin.id, O, a.centro.id, nuevo, jpg);
+      assert.equal((await enSede(a.centro.id, nuevo))!.habilitado, false);
+
+      // Un servicio propio de la sede no usa imagen de sede: la suya ya es solo de esa sede.
+      const propio = (await guardarServicio(db, a.admin.id, O, { ...base, nombre: "Kapping Centro", sena: { tipo: "PORCENTAJE", valor: "30" }, sedeId: a.centro.id }))!.id;
+      await assert.rejects(guardarImagenServicioSede(db, a.admin.id, O, a.centro.id, propio, jpg), DatosInvalidos);
     });
   } finally {
     await db.$disconnect();

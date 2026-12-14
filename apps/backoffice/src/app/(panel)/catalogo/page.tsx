@@ -41,7 +41,7 @@ export default async function Catalogo({ searchParams }: { searchParams: Promise
     return <section className="panel">
       <p className="eyebrow">CATÁLOGO · {sede.nombre.toUpperCase()}</p><h1>Servicios y precios</h1>
       <p className="ayuda pie-tabla">{enSede.servicios.length} servicios en {sede.nombre}. {ayudaMedios}</p>
-      <TablaPrecios grupos={[...grupos].map(([categoria, filas]) => ({ categoria, filas }))} sede={sedeTabla} medios={medios} puedeEditar={enSede.puedeEditar} editar={editar} />
+      <TablaPrecios grupos={[...grupos].map(([categoria, filas]) => ({ categoria, filas }))} sede={sedeTabla} medios={medios} puedeEditar={enSede.puedeEditar} puedeEditarImagen={enSede.puedeEditarImagen} editar={editar} />
       {!enSede.servicios.length && <p>La organización todavía no cargó servicios.</p>}
     </section>;
   }
@@ -69,6 +69,6 @@ export default async function Catalogo({ searchParams }: { searchParams: Promise
       ? <> (acá, los de <strong>{sedeTabla.nombre}</strong>). {ayudaMedios}</>
       : ". Elegí una sede en la barra de arriba para ver y editar sus precios."}</p>
     {!cat.categorias.length && <p className="intro">Para cargar servicios primero creá al menos una categoría (por ejemplo «Manos» o «Pestañas»).</p>}
-    <TablaPrecios grupos={grupos} sede={sedeTabla} medios={medios} puedeEditar={!!enSede?.puedeEditar} editar={editar} />
+    <TablaPrecios grupos={grupos} sede={sedeTabla} medios={medios} puedeEditar={!!enSede?.puedeEditar} puedeEditarImagen={!!enSede?.puedeEditarImagen} editar={editar} />
   </section>;
 }

@@ -17,7 +17,7 @@ import { PARAMETROS, type Parametro } from "@nailnet/domain/configuracion";
 import type { DatosCliente, TipoConsentimiento } from "@nailnet/domain/clientes";
 import { actualizarAlergias, actualizarCliente, actualizarObservaciones, crearCliente, publicarConsentimiento, registrarConsentimiento, vincularCliente } from "@nailnet/database/clientes";
 import type { Sena, TipoSena, Universo } from "@nailnet/domain/catalogo";
-import { guardarCategoria, guardarSkill, guardarTipoRecurso, guardarImagenServicio, guardarServicio, guardarServicioSede, guardarSimultaneos } from "@nailnet/database/catalogo";
+import { guardarCategoria, guardarSkill, guardarTipoRecurso, guardarImagenServicio, guardarImagenServicioSede, guardarServicio, guardarServicioSede, guardarSimultaneos } from "@nailnet/database/catalogo";
 import { aMinutos, aUtc, validarFecha } from "@nailnet/domain/agenda";
 import { actualizarProfesional, guardarFotoProfesional, cambiarEstadoRecurso, crearBloqueo, crearExcepcion, crearProfesional, crearRecurso, eliminarBloqueo, eliminarExcepcion, guardarHabilidades, guardarHorarioProfesional, guardarHorarioSede, semanaDesdeTextos, vincularSede } from "@nailnet/database/profesionales";
 import { ConfiguracionIncompleta } from "@nailnet/database/disponibilidad";
@@ -318,6 +318,11 @@ export async function accionSimultaneos(_: Estado, form: FormData) {
 export async function accionImagenServicio(_: Estado, form: FormData) {
   const quitar = texto(form, "quitar") === "1";
   return ejecutar("/catalogo", async (actor, org) => guardarImagenServicio(db(), actor, org, texto(form, "servicioId"), await archivoImagen(form)), quitar ? "Imagen quitada" : "Imagen guardada");
+}
+/** Imagen propia de la sede para un servicio global (D23, doc 37): solo cambia lo que se ve en esa sede. */
+export async function accionImagenServicioSede(_: Estado, form: FormData) {
+  const quitar = texto(form, "quitar") === "1";
+  return ejecutar("/catalogo", async (actor, org) => guardarImagenServicioSede(db(), actor, org, texto(form, "sedeId"), texto(form, "servicioId"), await archivoImagen(form)), quitar ? "Imagen de la sede quitada" : "Imagen de la sede guardada");
 }
 /** Campos «precioMedio:<id>,<id>»: un precio fijo para cada medio del grupo (vacío = sin fijo). */
 const preciosMedioForm = (f: FormData) => [...f.keys()].filter(k => k.startsWith("precioMedio:"))

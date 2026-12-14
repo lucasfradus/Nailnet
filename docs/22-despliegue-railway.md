@@ -134,8 +134,8 @@ Cada merge a `main` despliega. El checklist está en `.github/pull_request_templ
 
 Proyecto `Nailnet`, ambiente `staging`, desplegado desde `main` el 2026-10-06.
 
-- Backoffice: https://backoffice-staging-d26b.up.railway.app
-- Portal: https://booking-staging-d764.up.railway.app
+- Backoffice: https://app-sicurella.up.railway.app (conector de Claude: `/api/mcp`)
+- Portal: https://booking-sicurella.up.railway.app
 
 Verificado el 2026-10-12:
 - `/api/health` responde `ok`, y `/login` y el portal dan 200;

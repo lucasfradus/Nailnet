@@ -213,6 +213,9 @@ export async function crearBloqueo(db: Database, actorId: string, organizacionId
   return db.$transaction(async tx => {
     await bloquearProfesional(tx, profesionalId);
     await contextoProfesional(tx, actorId, organizacionId, profesionalId, "profesional:administrar");
+    // Idempotente por contenido (doc 38): el mismo bloqueo otra vez (p. ej. un reintento) devuelve el que ya existe.
+    const igual = await tx.bloqueoAgenda.findFirst({ where: { organizacionId, profesionalId, inicio: datos.inicio, fin: datos.fin }, select: { id: true } });
+    if (igual) return igual;
     await exigirSinTurnosAfectados(tx, { profesionalId, ocupaDesde: { lt: datos.fin }, ocupaHasta: { gt: datos.inicio } }, () => true);
     const b = await tx.bloqueoAgenda.create({ data: { organizacionId, profesionalId, inicio: datos.inicio, fin: datos.fin, motivo: datos.motivo?.trim().slice(0, 200) || null, creadoPor: actorId }, select: { id: true } });
     await auditar(tx, organizacionId, actorId, "profesional.bloqueo.crear", "Profesional", profesionalId, { bloqueoId: b.id });
@@ -277,6 +280,12 @@ export async function crearExcepcion(db: Database, actorId: string, organizacion
     else if (!(await asignacionesActor(tx, actorId, organizacionId)).some(a => tienePermiso(a, "organizacion:configurar"))) throw new AccesoDenegado();
     const sedes = datos.sedeId ? [datos.sedeId] : (await tx.sede.findMany({ where: { organizacionId }, select: { id: true } })).map(x => x.id);
     await bloquearProfesionales(tx, await profesionalesDeSedes(tx, sedes));
+    // Idempotente por contenido (doc 38): la misma fecha especial otra vez devuelve la que ya existe.
+    const igual = await tx.excepcionHorario.findFirst({ where: {
+      organizacionId, sedeId: datos.sedeId, fecha: fechaDb(datos.fecha)!, cerrado: datos.rango === null,
+      inicioMinutos: datos.rango?.inicio ?? null, finMinutos: datos.rango?.fin ?? null,
+    }, select: { id: true } });
+    if (igual) return igual;
     const rango = datos.rango;
     await exigirSinTurnosAfectados(tx, { reserva: { sedeId: { in: sedes } } }, i => aLocal(i.inicio, i.tz).fecha === datos.fecha
       && (rango === null || !dentroDeSemana({ [diaSemana(datos.fecha)]: [rango] } as Semana, i.inicio, i.fin, i.tz)));

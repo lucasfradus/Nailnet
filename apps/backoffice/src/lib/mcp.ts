@@ -5,6 +5,9 @@ import { DatosInvalidos } from "@nailnet/database/access";
 import {
   mcpAgendaDia, mcpBuscarClientas, mcpCalendarioSede, mcpCatalogoSede, mcpListarProfesionales, mcpMisSedes, mcpVerClienta,
   mcpVerProfesional, misPermisos, toolsLecturaVisibles,
+  mcpActualizarContactoClienta, mcpActualizarObservacionesClienta, mcpActualizarServicioEnSede, mcpBloquearAgenda, mcpCambiarJornada,
+  mcpCargarFeriado, mcpConfirmarCambioPrecios, mcpCrearServicio, mcpEditarServicio, mcpPrepararCambioPrecios, mcpQuitarBloqueo,
+  mcpQuitarFeriado, toolsEscrituraVisibles,
 } from "@nailnet/database/mcp";
 import type { AccesoMcp } from "@nailnet/database/oauth";
 import { conOrigen } from "@nailnet/database/origen";
@@ -111,6 +114,7 @@ export async function servidorMcp(acceso: AccesoMcp) {
   }));
 
   await registrarLectura(server, acceso);
+  await registrarEscritura(server, acceso);
   return server;
 }
 
@@ -170,4 +174,131 @@ async function registrarLectura(server: McpServer, acceso: AccesoMcp) {
     title: "Ver una clienta", description: "Ficha de una clienta: contacto, alergias, observaciones de cada sede y consentimientos.",
     inputSchema: { clienteId: id("la clienta (de buscar_clientas o agenda_dia)") }, annotations: SOLO_LECTURA,
   }, ({ clienteId }) => ejecutar(async () => json(`Ficha. ${LIBRE}`, await mcpVerClienta(db(), u, o, clienteId))));
+}
+
+const ESCRITURA = { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false } as const;
+const BORRA = { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: false } as const;
+const sena = z.object({
+  tipo: z.enum(["NINGUNA", "FIJA", "PORCENTAJE"]).describe("NINGUNA, FIJA (monto en pesos) o PORCENTAJE del precio"),
+  valor: z.string().max(12).optional().describe("Monto o porcentaje; vacío con NINGUNA"),
+});
+const importeTexto = z.string().regex(/^\d{1,10}([.,]\d{1,2})?$/).describe("Pesos, sin signo ni separador de miles (por ejemplo 15500)");
+
+/** Tools de escritura (etapa 4): solo las que el usuario puede usar. Claude pide confirmación antes de cada una. */
+async function registrarEscritura(server: McpServer, acceso: AccesoMcp) {
+  const visibles = new Set(await toolsEscrituraVisibles(db(), acceso.usuarioId, acceso.organizacionId));
+  const { usuarioId: u, organizacionId: o } = acceso;
+  const hecho = (titulo: string, datos: unknown) => json(`${titulo} ${LIBRE}`, datos);
+
+  if (visibles.has("actualizar_servicio_en_sede")) server.registerTool("actualizar_servicio_en_sede", {
+    title: "Cambiar un servicio en la sede",
+    description: "Cambia en una sede el precio de lista, la duración, la seña, si está habilitado o si se reserva online de un servicio. Solo cambia lo que se indica; lo demás queda igual. Los precios fijos por medio de pago no se tocan.",
+    inputSchema: {
+      servicioId: z.guid().describe("Id del servicio (de catalogo_sede)"), sedeId: sedeOpcional,
+      precio: importeTexto.optional(), duracionMinutos: z.number().int().min(5).max(600).nullable().optional().describe("Minutos; null = la del servicio"),
+      sena: sena.nullable().optional().describe("null = la del servicio"), habilitado: z.boolean().optional(), reservableOnline: z.boolean().optional(),
+    },
+    annotations: ESCRITURA,
+  }, a => ejecutar(async () => hecho("Listo.", await mcpActualizarServicioEnSede(db(), u, o, { ...a, precio: a.precio?.replace(",", ".") }))));
+
+  if (visibles.has("preparar_cambio_precios")) server.registerTool("preparar_cambio_precios", {
+    title: "Preparar un cambio de precios",
+    description: "Primer paso de un aumento o rebaja de varios precios de lista en una sede. No cambia nada: devuelve cada servicio con su precio actual y el nuevo, y un token. Mostrale la lista a la persona y, si está de acuerdo, confirmá con confirmar_cambio_precios dentro de los 10 minutos. Un porcentaje usa el redondeo de la sede; un monto se suma o resta tal cual.",
+    inputSchema: {
+      sedeId: sedeOpcional,
+      categoria: z.string().max(80).optional().describe("Nombre de la categoría (por ejemplo Manos)"),
+      universo: z.enum(["MANOS_PIES", "TRATAMIENTOS"]).optional(),
+      servicioIds: z.array(z.guid()).max(200).optional().describe("Servicios puntuales (de catalogo_sede)"),
+      porcentaje: z.string().max(8).optional().describe("Por ejemplo «10» para +10 % o «-5» para −5 %"),
+      monto: z.string().max(14).optional().describe("Por ejemplo «500» o «-500» pesos"),
+    },
+    annotations: { ...SOLO_LECTURA, idempotentHint: false },
+  }, ({ sedeId, categoria, universo, servicioIds, porcentaje, monto }) => ejecutar(async () =>
+    json("Vista previa (todavía no se cambió nada):", await mcpPrepararCambioPrecios(db(), u, o, { sedeId, filtro: { categoria, universo, servicioIds }, ajuste: { porcentaje, monto } }))));
+
+  if (visibles.has("confirmar_cambio_precios")) server.registerTool("confirmar_cambio_precios", {
+    title: "Confirmar un cambio de precios",
+    description: "Aplica exactamente la vista previa de preparar_cambio_precios, todo junto. Si algún precio cambió desde la vista previa, o pasaron más de 10 minutos, no aplica nada.",
+    inputSchema: { token: z.guid().describe("El token que devolvió preparar_cambio_precios") },
+    annotations: { ...BORRA, idempotentHint: false },
+  }, ({ token }) => ejecutar(async () => json("Precios actualizados:", await mcpConfirmarCambioPrecios(db(), u, o, token))));
+
+  if (visibles.has("crear_servicio")) server.registerTool("crear_servicio", {
+    title: "Crear un servicio",
+    description: "Da de alta un servicio. GLOBAL es para todas las sedes (solo la franquicia central); SEDE es propio de una sede. Nace sin precio: después hay que ponerle precio y habilitarlo con actualizar_servicio_en_sede.",
+    inputSchema: {
+      alcance: z.enum(["GLOBAL", "SEDE"]), sedeId: sedeOpcional, nombre: z.string().min(2).max(120),
+      categoria: z.string().min(1).max(80).describe("Nombre de la categoría existente"), duracionMinutos: z.number().int().min(5).max(600),
+      descripcion: z.string().max(1000).optional(), sena: sena.optional(),
+    },
+    annotations: { ...ESCRITURA, idempotentHint: true },
+  }, a => ejecutar(async () => hecho("Servicio creado.", await mcpCrearServicio(db(), u, o, a))));
+
+  if (visibles.has("editar_servicio")) server.registerTool("editar_servicio", {
+    title: "Editar un servicio",
+    description: "Cambia datos generales de un servicio (nombre, categoría, descripción, duración base, tiempos de preparación, seña base, activo). Solo cambia lo que se indica: habilidades, cabinas y consentimientos quedan como estaban.",
+    inputSchema: {
+      servicioId: z.guid(), nombre: z.string().min(2).max(120).optional(), categoria: z.string().max(80).optional(), descripcion: z.string().max(1000).nullable().optional(),
+      duracionMinutos: z.number().int().min(5).max(600).optional(), bufferAntesMinutos: z.number().int().min(0).max(120).optional(),
+      bufferDespuesMinutos: z.number().int().min(0).max(120).optional(), sena: sena.nullable().optional(), activo: z.boolean().optional(),
+    },
+    annotations: ESCRITURA,
+  }, ({ servicioId, ...cambios }) => ejecutar(async () => hecho("Servicio actualizado.", await mcpEditarServicio(db(), u, o, servicioId, cambios))));
+
+  if (visibles.has("bloquear_agenda")) server.registerTool("bloquear_agenda", {
+    title: "Bloquear la agenda de una profesional",
+    description: "Carga un franco, licencia o vacaciones. Fechas en la zona horaria de la sede: «AAAA-MM-DD» es el día entero; «AAAA-MM-DD HH:MM» una hora. Si hay turnos tomados en ese lapso, no se carga y se informa cuáles.",
+    inputSchema: {
+      profesionalId: z.guid().describe("Id de la profesional (de listar_profesionales)"),
+      desde: z.string().max(16), hasta: z.string().max(16).describe("Inclusive si es solo fecha"), motivo: z.string().max(200).optional(),
+    },
+    annotations: ESCRITURA,
+  }, a => ejecutar(async () => hecho("Agenda bloqueada.", await mcpBloquearAgenda(db(), u, o, a))));
+
+  if (visibles.has("quitar_bloqueo")) server.registerTool("quitar_bloqueo", {
+    title: "Quitar un bloqueo de agenda",
+    description: "Borra un franco, licencia o vacaciones cargado (el bloqueoId sale de ver_profesional).",
+    inputSchema: { bloqueoId: z.guid() }, annotations: BORRA,
+  }, ({ bloqueoId }) => ejecutar(async () => hecho("Bloqueo quitado.", await mcpQuitarBloqueo(db(), u, o, bloqueoId))));
+
+  if (visibles.has("cambiar_jornada")) server.registerTool("cambiar_jornada", {
+    title: "Cambiar la jornada semanal",
+    description: "Cambia los horarios de una profesional en una sede, solo para los días indicados. Cada día: «10:00-19:00», varios tramos separados por coma, o «no trabaja». Si un cambio deja afuera turnos tomados, no se aplica.",
+    inputSchema: {
+      profesionalId: z.guid(), sedeId: z.guid().optional().describe("Obligatoria si trabaja en varias de tus sedes"),
+      dias: z.record(z.string(), z.string().max(60)).describe("Por ejemplo { \"lunes\": \"10:00-19:00\", \"sábado\": \"no trabaja\" }"),
+    },
+    annotations: ESCRITURA,
+  }, a => ejecutar(async () => hecho("Jornada actualizada.", await mcpCambiarJornada(db(), u, o, a))));
+
+  if (visibles.has("cargar_feriado")) server.registerTool("cargar_feriado", {
+    title: "Cargar un feriado o fecha especial",
+    description: "Marca una fecha de la sede como cerrada o con un horario distinto (por ejemplo «10:00-14:00»). Si hay turnos tomados que quedan afuera, no se carga.",
+    inputSchema: { sedeId: sedeOpcional, fecha: z.string().regex(/^\d{4}-\d{2}-\d{2}$/), horario: z.string().max(20).optional().describe("Vacío = cerrado"), motivo: z.string().max(120).optional() },
+    annotations: ESCRITURA,
+  }, a => ejecutar(async () => hecho("Fecha cargada.", await mcpCargarFeriado(db(), u, o, a))));
+
+  if (visibles.has("quitar_feriado")) server.registerTool("quitar_feriado", {
+    title: "Quitar un feriado o fecha especial",
+    description: "Borra una fecha especial de la sede (el excepcionId sale de calendario_sede). Las de toda la organización se quitan desde el panel.",
+    inputSchema: { excepcionId: z.guid() }, annotations: BORRA,
+  }, ({ excepcionId }) => ejecutar(async () => hecho("Fecha quitada.", await mcpQuitarFeriado(db(), u, o, excepcionId))));
+
+  if (visibles.has("actualizar_contacto_clienta")) server.registerTool("actualizar_contacto_clienta", {
+    title: "Corregir datos de una clienta",
+    description: "Corrige nombre, apellido, email, teléfono o documento de una clienta. Solo cambia lo que se indica. Alergias y consentimientos no se editan desde acá.",
+    inputSchema: {
+      clienteId: z.guid(), nombre: z.string().min(1).max(80).optional(), apellido: z.string().max(80).nullable().optional(),
+      email: z.string().max(200).nullable().optional(), telefono: z.string().max(30).nullable().optional(),
+      tipoDocumento: z.enum(["DNI", "CUIT", "CUIL", "PASAPORTE"]).nullable().optional(), documento: z.string().max(20).nullable().optional(),
+    },
+    annotations: ESCRITURA,
+  }, ({ clienteId, ...cambios }) => ejecutar(async () => hecho("Datos actualizados.", await mcpActualizarContactoClienta(db(), u, o, clienteId, cambios))));
+
+  if (visibles.has("actualizar_observaciones_clienta")) server.registerTool("actualizar_observaciones_clienta", {
+    title: "Anotar en la ficha de una clienta",
+    description: "Agrega (o reemplaza) las observaciones de la clienta en una sede: preferencias y datos útiles para atenderla.",
+    inputSchema: { clienteId: z.guid(), sedeId: sedeOpcional, texto: z.string().min(1).max(2000), modo: z.enum(["AGREGAR", "REEMPLAZAR"]).default("AGREGAR") },
+    annotations: { ...ESCRITURA, idempotentHint: false },
+  }, a => ejecutar(async () => hecho("Observaciones guardadas.", await mcpActualizarObservacionesClienta(db(), u, o, a))));
 }

@@ -1,6 +1,6 @@
 # Conector MCP para Claude · propuesta · 2026-12-14
 
-Propuesta (D24). Sale de una charla con el usuario el 2026-12-14, la semana de la salida a producción. **Etapas 1 «Conexión», 2 «Manual» y 3 «Lectura» implementadas**; falta probarlas en staging desde claude.ai. Ver «Etapa 1: cómo quedó» y siguientes.
+Propuesta (D24). Sale de una charla con el usuario el 2026-12-14, la semana de la salida a producción. **Etapas 1 a 4 implementadas** (conexión, manual, lectura y escritura); falta probarlas en staging desde claude.ai. Ver «Etapa 1: cómo quedó» y siguientes.
 
 ## Qué se busca
 
@@ -206,6 +206,17 @@ La matriz no agrega permisos: es lo que ya da `access.ts`, recortado a las tools
 - **Errores.** `AccesoDenegado` y un id inexistente responden lo mismo («No encontré eso o no tenés acceso…»): no se revela qué existe. `DatosInvalidos` pasa su mensaje.
 - **`buscar_clientas`** devuelve hasta 20 (la función trae 50).
 - **Pruebas:** `packages/database/tests/mcp-lectura.test.ts`: tools visibles por rol (las 8 para master, franquiciado, admin y recepción; ninguna para la profesional), `AccesoDenegado` en cada tool con una sede, profesional o clienta fuera del alcance, la sede por defecto y el marcado del texto libre. Además, un cliente MCP del SDK contra la base con la demo, rol por rol.
+
+### Etapa 4: cómo quedó
+
+- **Código.** `packages/database/src/mcp.ts`: `TOOLS_ESCRITURA` (tool → permisos, alcanza con uno), `toolsEscrituraVisibles` y una función `mcp*` por tool. `guardarPreciosSede` nueva en `catalogo.ts`. Tabla `CambioPreciosMcp` (migración `202612150010_cambio_precios_mcp`).
+- **Solo lo pedido.** `actualizar_servicio_en_sede`, `editar_servicio`, `actualizar_contacto_clienta` y `cambiar_jornada` leen lo actual, cambian lo indicado y guardan con la función del panel (que valida y audita). Es la misma semántica de «el último que guarda gana» que tiene el formulario del panel. `cambiar_jornada` solo toca los días que vienen; «no trabaja» vacía el día.
+- **Cambio masivo.** `preparar_cambio_precios` filtra por categoría, universo o lista de servicios con precio en la sede; un porcentaje usa el redondeo de la sede (como los medios de pago) y un monto se suma o resta tal cual. Guarda la vista previa en `CambioPreciosMcp` (su id es el token, 10 minutos, solo para quien la pidió). `confirmar_cambio_precios` llama a `guardarPreciosSede`: una transacción, con lock de la organización, que exige que cada precio siga siendo el de la vista previa y que la seña siga cabiendo; si algo falla no aplica nada. La vista previa se marca usada en la misma transacción. Los precios fijos por medio de pago no se tocan (la vista previa avisa cuáles los tienen).
+- **Idempotencia.** `crearBloqueo` con la misma profesional, inicio y fin devuelve el existente; `crearExcepcion` con la misma sede, fecha y horario también. Vale para el panel igual que para Claude.
+- **Fechas.** `bloquear_agenda` acepta «AAAA-MM-DD» (día entero, `hasta` inclusive) o «AAAA-MM-DD HH:MM», en la zona de la sede de la profesional.
+- **Límites.** `quitar_feriado` solo quita fechas de una sede; las de toda la organización, desde el panel. `crear_servicio` crea sin habilidades, cabinas ni consentimientos y sin precio: la respuesta lo dice. Alergias y consentimientos no se editan.
+- **Anotaciones.** Escrituras con `readOnlyHint: false`; `quitar_bloqueo`, `quitar_feriado` y `confirmar_cambio_precios` con `destructiveHint: true`. `preparar_cambio_precios` es de solo lectura para Claude (guarda la vista previa, no cambia nada).
+- **Pruebas:** `packages/database/tests/mcp-escritura.test.ts`: tools visibles por rol; editar la duración conserva habilidades, recursos y consentimientos; corregir el teléfono conserva el documento; el masivo es todo o nada (precio cambiado en el medio, seña que no cabe), se aplica una sola vez, solo para quien lo pidió y vence a los 10 minutos; bloqueos y feriados idempotentes; jornada parcial; auditoría con origen `MCP`. Además, un cliente MCP del SDK contra la base con la demo.
 
 Salida:
 

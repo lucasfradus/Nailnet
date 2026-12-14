@@ -1,12 +1,15 @@
 import { AccesoDenegado, tienePermiso, type Permiso, type PermisoComision, type PermisoGasto, type PermisoReporte, type PermisoVenta, type Rol } from "@nailnet/domain";
 import type { Database } from "./client.ts";
-import { aHora, aLocal, formatearRangos, type Rango } from "@nailnet/domain/agenda";
-import type { Universo } from "@nailnet/domain/catalogo";
+import { aHora, aLocal, aMinutos, aUtc, formatearRangos, parsearRangos, validarFecha, type Rango } from "@nailnet/domain/agenda";
+import { aCentavos, importe, type Sena, type TipoSena, type Universo } from "@nailnet/domain/catalogo";
+import type { DatosCliente } from "@nailnet/domain/clientes";
+import { AJUSTE_MAX, AJUSTE_MIN, aAjuste, precioConAjuste, textoAjuste } from "@nailnet/domain/medios-pago";
 import { DatosInvalidos, asignacionesActor, exigirIds, listarSedes, sedesConPermiso } from "./access.ts";
 import { agendaDia } from "./agenda-dia.ts";
-import { catalogoSede } from "./catalogo.ts";
-import { listarClientes, obtenerCliente } from "./clientes.ts";
-import { calendarioSede, listarProfesionales, obtenerProfesional } from "./profesionales.ts";
+import { catalogoSede, guardarPreciosSede, guardarServicio, guardarServicioSede } from "./catalogo.ts";
+import { actualizarCliente, actualizarObservaciones, listarClientes, obtenerCliente } from "./clientes.ts";
+import { redondeoSede } from "./medios-pago.ts";
+import { calendarioSede, crearBloqueo, crearExcepcion, eliminarBloqueo, eliminarExcepcion, guardarHorarioProfesional, listarProfesionales, obtenerProfesional } from "./profesionales.ts";
 
 // Datos de las tools del conector MCP (D24, doc 38). Ninguna decide permisos: leen lo que ya da access.ts.
 
@@ -202,4 +205,268 @@ export async function mcpVerClienta(db: Database, usuarioId: string, organizacio
     consentimientos: c.consentimientos.map(x => ({ titulo: x.titulo, estado: x.estado })),
     clientaDesde: c.createdAt.toISOString().slice(0, 10),
   };
+}
+
+// ── Tools de escritura (etapa 4) ─────────────────────────────────────────────
+// Las funciones del panel reemplazan el registro completo (servicio, ficha de la clienta, jornada): acá se
+// lee lo actual, se cambia solo lo pedido y se guarda con la misma función, que valida permiso y audita.
+
+/** La tool se lista si el usuario tiene alguno de estos permisos en algún alcance. */
+export const TOOLS_ESCRITURA = {
+  actualizar_servicio_en_sede: ["catalogo:precios"],
+  preparar_cambio_precios: ["catalogo:precios"],
+  confirmar_cambio_precios: ["catalogo:precios"],
+  crear_servicio: ["catalogo:administrar", "catalogo:sede"],
+  editar_servicio: ["catalogo:administrar", "catalogo:sede"],
+  bloquear_agenda: ["profesional:administrar"],
+  quitar_bloqueo: ["profesional:administrar"],
+  cambiar_jornada: ["profesional:administrar"],
+  cargar_feriado: ["sede:administrar"],
+  quitar_feriado: ["sede:administrar"],
+  actualizar_contacto_clienta: ["cliente:editar"],
+  actualizar_observaciones_clienta: ["cliente:editar"],
+} as const satisfies Record<string, readonly Permiso[]>;
+export type ToolEscritura = keyof typeof TOOLS_ESCRITURA;
+
+export async function toolsEscrituraVisibles(db: Database, usuarioId: string, organizacionId: string): Promise<ToolEscritura[]> {
+  const actor = await asignacionesActor(db, usuarioId, organizacionId);
+  return (Object.keys(TOOLS_ESCRITURA) as ToolEscritura[]).filter(t => TOOLS_ESCRITURA[t].some(p => actor.some(a => tienePermiso(a, p))));
+}
+
+const VIGENCIA_PREVIA_MS = 10 * 60_000;
+const decimal = (d: { toFixed(n: number): string } | null) => (d === null ? null : d.toFixed(2));
+const senaGuardada = (tipo: TipoSena | null, valor: { toFixed(n: number): string } | null): Sena =>
+  tipo ? { tipo, valor: valor === null ? null : tipo === "PORCENTAJE" ? valor.toFixed(0) : valor.toFixed(2) } : null;
+const textoSena = (s: Sena) => !s ? "la del servicio" : s.tipo === "NINGUNA" ? "sin seña" : s.tipo === "PORCENTAJE" ? `${s.valor} %` : `$ ${s.valor}`;
+
+/** Seña que manda Claude: null = usar la del servicio (solo en la sede). */
+export type SenaMcp = { tipo: TipoSena; valor?: string | null } | null;
+const aSena = (s: SenaMcp | undefined): Sena | undefined => s === undefined ? undefined : s === null ? null : { tipo: s.tipo, valor: s.tipo === "NINGUNA" ? null : (s.valor ?? null) };
+
+export async function mcpActualizarServicioEnSede(db: Database, usuarioId: string, organizacionId: string, entrada: {
+  sedeId?: string | null; servicioId: string; precio?: string; duracionMinutos?: number | null; sena?: SenaMcp; habilitado?: boolean; reservableOnline?: boolean;
+}) {
+  exigirIds(entrada.servicioId);
+  const sede = await sedeDeLaTool(db, usuarioId, organizacionId, "catalogo:precios", entrada.sedeId);
+  const actual = await db.servicioSede.findUnique({ where: { servicioId_sedeId: { servicioId: entrada.servicioId, sedeId: sede.id } } });
+  const antes = { habilitado: actual?.habilitado ?? false, precio: decimal(actual?.precio ?? null), duracionMinutos: actual?.duracionMinutos ?? null, sena: senaGuardada(actual?.senaTipo ?? null, actual?.senaValor ?? null), reservableOnline: actual?.reservableOnline ?? false };
+  const despues = {
+    habilitado: entrada.habilitado ?? antes.habilitado,
+    precio: entrada.precio ?? antes.precio,
+    duracionMinutos: entrada.duracionMinutos !== undefined ? entrada.duracionMinutos : antes.duracionMinutos,
+    sena: aSena(entrada.sena) !== undefined ? aSena(entrada.sena)! : antes.sena,
+    reservableOnline: entrada.reservableOnline ?? antes.reservableOnline,
+  };
+  // Sin preciosMedio: los precios fijos por medio de pago quedan como estaban.
+  await guardarServicioSede(db, usuarioId, organizacionId, sede.id, entrada.servicioId, despues);
+  const servicio = await db.servicio.findUniqueOrThrow({ where: { id: entrada.servicioId }, select: { nombre: true } });
+  const ver = (x: typeof antes) => ({ habilitado: x.habilitado, precio: x.precio, duracionMinutos: x.duracionMinutos ?? "la del servicio", sena: textoSena(x.sena), reservableOnline: x.reservableOnline });
+  return { sede: sede.nombre, servicio: servicio.nombre, antes: ver(antes), ahora: ver(despues) };
+}
+
+async function categoriaDe(db: Database, organizacionId: string, categoria: string) {
+  const porId = /^[0-9a-f-]{36}$/i.test(categoria) ? await db.categoriaServicio.findFirst({ where: { organizacionId, id: categoria }, select: { id: true, nombre: true } }) : null;
+  const c = porId ?? await db.categoriaServicio.findFirst({ where: { organizacionId, nombre: { equals: categoria.trim(), mode: "insensitive" } }, select: { id: true, nombre: true } });
+  if (!c) {
+    const todas = await db.categoriaServicio.findMany({ where: { organizacionId }, select: { nombre: true }, orderBy: { orden: "asc" } });
+    throw new DatosInvalidos(`No existe la categoría «${categoria}». Categorías: ${todas.map(x => x.nombre).join(", ")}`);
+  }
+  return c;
+}
+
+export async function mcpCrearServicio(db: Database, usuarioId: string, organizacionId: string, entrada: {
+  alcance: "GLOBAL" | "SEDE"; sedeId?: string | null; nombre: string; categoria: string; duracionMinutos: number; descripcion?: string | null; sena?: SenaMcp;
+}) {
+  const sedeId = entrada.alcance === "SEDE" ? (await sedeDeLaTool(db, usuarioId, organizacionId, "catalogo:sede", entrada.sedeId)).id : null;
+  const categoria = await categoriaDe(db, organizacionId, entrada.categoria);
+  const sena = aSena(entrada.sena);
+  const s = await guardarServicio(db, usuarioId, organizacionId, {
+    categoriaId: categoria.id, nombre: entrada.nombre, descripcion: entrada.descripcion ?? null, duracionMinutos: entrada.duracionMinutos,
+    bufferAntesMinutos: 0, bufferDespuesMinutos: 0, sena: sena ?? null, activo: true, skillIds: [], recursos: [], consentimientos: [], sedeId,
+  });
+  return { servicioId: s!.id, nombre: entrada.nombre.trim(), categoria: categoria.nombre, alcance: sedeId ? "propio de la sede" : "global",
+    siguientePaso: "Todavía no se ofrece en ninguna sede: falta ponerle precio y habilitarlo con actualizar_servicio_en_sede. Habilidades, cabinas y consentimientos se cargan desde el panel." };
+}
+
+export async function mcpEditarServicio(db: Database, usuarioId: string, organizacionId: string, servicioId: string, cambios: {
+  nombre?: string; categoria?: string; descripcion?: string | null; duracionMinutos?: number; bufferAntesMinutos?: number; bufferDespuesMinutos?: number; sena?: SenaMcp; activo?: boolean;
+}) {
+  exigirIds(servicioId);
+  const s = await db.servicio.findFirst({
+    where: { id: servicioId, organizacionId },
+    include: { skills: { select: { skillId: true } }, recursos: { select: { tipoRecursoId: true, cantidad: true } }, consentimientos: { select: { clave: true } } },
+  });
+  if (!s) throw new AccesoDenegado();
+  const categoriaId = cambios.categoria ? (await categoriaDe(db, organizacionId, cambios.categoria)).id : s.categoriaId;
+  const sena = aSena(cambios.sena);
+  // Skills, recursos y consentimientos van tal cual: guardarServicio los reescribe.
+  await guardarServicio(db, usuarioId, organizacionId, {
+    categoriaId, nombre: cambios.nombre ?? s.nombre, descripcion: cambios.descripcion !== undefined ? cambios.descripcion : s.descripcion,
+    duracionMinutos: cambios.duracionMinutos ?? s.duracionMinutos, bufferAntesMinutos: cambios.bufferAntesMinutos ?? s.bufferAntesMinutos,
+    bufferDespuesMinutos: cambios.bufferDespuesMinutos ?? s.bufferDespuesMinutos, sena: sena !== undefined ? sena : senaGuardada(s.senaTipo, s.senaValor),
+    activo: cambios.activo ?? s.activo, skillIds: s.skills.map(x => x.skillId), recursos: s.recursos, consentimientos: s.consentimientos.map(x => x.clave),
+  }, servicioId);
+  return { servicioId, cambios: Object.keys(cambios).filter(k => cambios[k as keyof typeof cambios] !== undefined) };
+}
+
+// ── Cambio masivo de precios: preparar y confirmar ──
+
+type FiltroPrecios = { categoria?: string; universo?: Universo; servicioIds?: string[] };
+type AjustePrecios = { porcentaje?: string; monto?: string };
+
+export async function mcpPrepararCambioPrecios(db: Database, usuarioId: string, organizacionId: string, entrada: { sedeId?: string | null; filtro: FiltroPrecios; ajuste: AjustePrecios }, ahora = new Date()) {
+  const sede = await sedeDeLaTool(db, usuarioId, organizacionId, "catalogo:precios", entrada.sedeId);
+  const { filtro, ajuste } = entrada;
+  if (!filtro.categoria && !filtro.universo && !filtro.servicioIds?.length) throw new DatosInvalidos("Indicá a qué servicios aplicar el cambio: una categoría, un universo o una lista de servicios");
+  if ((ajuste.porcentaje === undefined) === (ajuste.monto === undefined)) throw new DatosInvalidos("Indicá el ajuste como porcentaje o como monto, uno de los dos");
+  exigirIds(...(filtro.servicioIds ?? []));
+  const porcentaje = ajuste.porcentaje !== undefined ? aAjuste(ajuste.porcentaje) : null;
+  if (ajuste.porcentaje !== undefined && (porcentaje === null || porcentaje === 0n || porcentaje < AJUSTE_MIN || porcentaje > AJUSTE_MAX)) throw new DatosInvalidos("Porcentaje inválido: entre −90 y +100");
+  const montoTexto = ajuste.monto?.trim().replace(/^\+/, "");
+  const negativo = !!montoTexto && /^[-−]/.test(montoTexto);
+  const monto = montoTexto !== undefined ? aCentavos(montoTexto.replace(/^[-−]/, "")) : null;
+  if (montoTexto !== undefined && (monto === null || monto === 0n)) throw new DatosInvalidos("Monto inválido");
+  const categoria = filtro.categoria ? await categoriaDe(db, organizacionId, filtro.categoria) : null;
+  const filas = await db.servicioSede.findMany({
+    where: {
+      organizacionId, sedeId: sede.id, precio: { not: null }, servicio: {
+        activo: true, OR: [{ sedeId: null }, { sedeId: sede.id }],
+        ...(categoria ? { categoriaId: categoria.id } : {}), ...(filtro.universo ? { categoria: { universo: filtro.universo } } : {}),
+        ...(filtro.servicioIds?.length ? { id: { in: filtro.servicioIds } } : {}),
+      },
+    },
+    select: { servicioId: true, precio: true, servicio: { select: { nombre: true } }, _count: { select: { preciosMedio: true } } },
+    orderBy: { servicio: { nombre: "asc" } },
+  });
+  const redondeo = await redondeoSede(db, organizacionId, sede.id);
+  const cambios = filas.map(f => {
+    const lista = aCentavos(f.precio!.toFixed(2))!;
+    const nuevo = porcentaje !== null ? precioConAjuste(lista, porcentaje, redondeo) : negativo ? lista - monto! : lista + monto!;
+    return { servicioId: f.servicioId, nombre: f.servicio.nombre, anterior: importe(lista), nuevo: importe(nuevo), centavos: nuevo, fijos: f._count.preciosMedio };
+  }).filter(c => c.anterior !== c.nuevo);
+  if (!cambios.length) throw new DatosInvalidos("Ningún servicio con precio en la sede coincide con ese filtro, o el ajuste no cambia ningún precio");
+  const invalidos = cambios.filter(c => c.centavos <= 0n);
+  if (invalidos.length) throw new DatosInvalidos(`El ajuste deja en cero o negativo: ${invalidos.map(c => c.nombre).join(", ")}`);
+  const descripcion = `${porcentaje !== null ? textoAjuste(porcentaje) : `${negativo ? "−" : "+"}$ ${importe(monto!)}`} en ${categoria ? `«${categoria.nombre}»` : filtro.universo ?? `${filtro.servicioIds!.length} servicios elegidos`}`;
+  const previa = await db.cambioPreciosMcp.create({ data: {
+    organizacionId, usuarioId, sedeId: sede.id, descripcion, createdAt: ahora, expiraEn: new Date(ahora.getTime() + VIGENCIA_PREVIA_MS),
+    cambios: cambios.map(c => ({ servicioId: c.servicioId, nombre: c.nombre, anterior: c.anterior, nuevo: c.nuevo })),
+  }, select: { id: true, expiraEn: true } });
+  const conFijos = cambios.filter(c => c.fijos > 0).map(c => c.nombre);
+  return {
+    token: previa.id, sede: sede.nombre, cambio: descripcion, venceEn: "10 minutos",
+    redondeo: porcentaje !== null ? `a $${redondeo.paso} ${redondeo.sentido === "ABAJO" ? "hacia abajo" : redondeo.sentido === "ARRIBA" ? "hacia arriba" : "al más cercano"}` : "sin redondeo",
+    servicios: cambios.map(c => ({ servicio: c.nombre, actual: c.anterior, nuevo: c.nuevo })),
+    ...(conFijos.length ? { aviso: `Estos servicios tienen precios fijos por medio de pago que no cambian: ${conFijos.join(", ")}` } : {}),
+  };
+}
+
+export async function mcpConfirmarCambioPrecios(db: Database, usuarioId: string, organizacionId: string, token: string, ahora = new Date()) {
+  exigirIds(token);
+  const previa = await db.cambioPreciosMcp.findFirst({ where: { id: token, usuarioId, organizacionId } });
+  if (!previa) throw new AccesoDenegado();
+  if (previa.aplicadoEn) throw new DatosInvalidos("Ese cambio ya se aplicó");
+  if (previa.expiraEn <= ahora) throw new DatosInvalidos("La vista previa venció (dura 10 minutos). Prepará el cambio de nuevo");
+  const cambios = previa.cambios as { servicioId: string; nombre: string; anterior: string | null; nuevo: string }[];
+  await guardarPreciosSede(db, usuarioId, organizacionId, previa.sedeId, cambios.map(c => ({ servicioId: c.servicioId, anterior: c.anterior, nuevo: c.nuevo })), async tx => {
+    // Una sola vez, y sin pasarse de los 10 minutos aunque la transacción haya esperado un lock.
+    const { count } = await tx.cambioPreciosMcp.updateMany({ where: { id: previa.id, aplicadoEn: null, expiraEn: { gt: ahora } }, data: { aplicadoEn: ahora } });
+    if (count !== 1) throw new DatosInvalidos("Ese cambio ya se aplicó o venció");
+  });
+  return { aplicado: previa.descripcion, servicios: cambios.length };
+}
+
+// ── Agenda de profesionales y feriados ──
+
+async function zonaDeProfesional(db: Database, organizacionId: string, profesionalId: string) {
+  const s = await db.profesionalSede.findFirst({ where: { profesionalId, sede: { organizacionId } }, select: { sede: { select: { timezone: true } } } });
+  return s?.sede.timezone ?? "America/Argentina/Buenos_Aires";
+}
+const FECHA_HORA = /^(\d{4}-\d{2}-\d{2})(?:[ T](\d{2}:\d{2}))?$/;
+/** «AAAA-MM-DD» o «AAAA-MM-DD HH:MM» en la zona de la sede. Una fecha sola es el día entero (desde 00:00, hasta el día siguiente 00:00). */
+function instante(texto: string, tz: string, fin: boolean): Date {
+  const m = texto.trim().match(FECHA_HORA);
+  if (!m || !validarFecha(m[1]!)) throw new DatosInvalidos(`Fecha inválida: «${texto}». Usá AAAA-MM-DD o AAAA-MM-DD HH:MM`);
+  if (m[2]) { const min = aMinutos(m[2]); if (min === null) throw new DatosInvalidos(`Hora inválida: «${texto}»`); return aUtc(m[1]!, min, tz); }
+  return aUtc(m[1]!, fin ? 1440 : 0, tz);
+}
+
+export async function mcpBloquearAgenda(db: Database, usuarioId: string, organizacionId: string, entrada: { profesionalId: string; desde: string; hasta: string; motivo?: string | null }) {
+  exigirIds(entrada.profesionalId);
+  const tz = await zonaDeProfesional(db, organizacionId, entrada.profesionalId);
+  const inicio = instante(entrada.desde, tz, false), fin = instante(entrada.hasta, tz, true);
+  const b = await crearBloqueo(db, usuarioId, organizacionId, entrada.profesionalId, { inicio, fin, motivo: entrada.motivo });
+  return { bloqueoId: b.id, desde: `${aLocal(inicio, tz).fecha} ${aHora(aLocal(inicio, tz).minutos)}`, hasta: `${aLocal(fin, tz).fecha} ${aHora(aLocal(fin, tz).minutos)}` };
+}
+
+export async function mcpCambiarJornada(db: Database, usuarioId: string, organizacionId: string, entrada: { profesionalId: string; sedeId?: string | null; dias: Partial<Record<string, string>> }) {
+  exigirIds(entrada.profesionalId);
+  const { ids } = await sedesConPermiso(db, usuarioId, organizacionId, "profesional:administrar");
+  const suyas = (await db.profesionalSede.findMany({ where: { profesionalId: entrada.profesionalId }, select: { sedeId: true } })).map(s => s.sedeId).filter(id => ids.has(id));
+  const sedeId = entrada.sedeId ?? (suyas.length === 1 ? suyas[0]! : null);
+  if (!sedeId) throw new DatosInvalidos(suyas.length ? "La profesional trabaja en varias de tus sedes; indicá en cuál (sedeId)" : "No tenés acceso a esa profesional");
+  const actuales = await db.horarioProfesional.findMany({ where: { profesionalId: entrada.profesionalId, sedeId, vigenteDesde: null, vigenteHasta: null } });
+  const semana: Partial<Record<number, Rango[]>> = {};
+  for (const h of actuales) (semana[h.diaSemana] ??= []).push({ inicio: h.inicioMinutos, fin: h.finMinutos });
+  for (const [dia, texto] of Object.entries(entrada.dias)) {
+    const d = DIAS_TEXTO.indexOf(normalizarDia(dia));
+    if (d < 0) throw new DatosInvalidos(`Día inválido: «${dia}»`);
+    if (!texto?.trim() || /^(no trabaja|franco|libre|-)$/i.test(texto.trim())) { delete semana[d]; continue; }
+    const r = parsearRangos(texto);
+    if ("error" in r) throw new DatosInvalidos(`${dia}: ${r.error}`);
+    semana[d] = r.rangos;
+  }
+  await guardarHorarioProfesional(db, usuarioId, organizacionId, entrada.profesionalId, sedeId, semana as never);
+  return { jornada: semanaTexto(semana) };
+}
+const normalizarDia = (d: string) => d.trim().toLowerCase().replace("miercoles", "miércoles").replace("sabado", "sábado");
+
+export async function mcpCargarFeriado(db: Database, usuarioId: string, organizacionId: string, entrada: { sedeId?: string | null; fecha: string; horario?: string | null; motivo?: string | null }) {
+  const sede = await sedeDeLaTool(db, usuarioId, organizacionId, "sede:administrar", entrada.sedeId);
+  let rango: Rango | null = null;
+  if (entrada.horario?.trim() && !/^cerrad[oa]$/i.test(entrada.horario.trim())) {
+    const r = parsearRangos(entrada.horario);
+    if ("error" in r) throw new DatosInvalidos(r.error);
+    if (r.rangos.length !== 1) throw new DatosInvalidos("Un solo horario de apertura para la fecha especial (por ejemplo 10:00-14:00)");
+    rango = r.rangos[0]!;
+  }
+  const e = await crearExcepcion(db, usuarioId, organizacionId, { sedeId: sede.id, fecha: entrada.fecha, rango, motivo: entrada.motivo });
+  return { excepcionId: e.id, sede: sede.nombre, fecha: entrada.fecha, horario: rango ? formatearRangos([rango]) : "cerrado" };
+}
+
+export async function mcpQuitarFeriado(db: Database, usuarioId: string, organizacionId: string, excepcionId: string) {
+  exigirIds(excepcionId);
+  const e = await db.excepcionHorario.findFirst({ where: { id: excepcionId, organizacionId }, select: { sedeId: true } });
+  // Desde Claude solo las de una sede: las de toda la organización se manejan en el panel.
+  if (!e) throw new AccesoDenegado();
+  if (!e.sedeId) throw new DatosInvalidos("Esa fecha especial es de toda la organización: se quita desde el panel");
+  await eliminarExcepcion(db, usuarioId, organizacionId, excepcionId);
+  return { quitado: true };
+}
+
+export async function mcpQuitarBloqueo(db: Database, usuarioId: string, organizacionId: string, bloqueoId: string) {
+  await eliminarBloqueo(db, usuarioId, organizacionId, bloqueoId);
+  return { quitado: true };
+}
+
+// ── Clientas ──
+
+export async function mcpActualizarContactoClienta(db: Database, usuarioId: string, organizacionId: string, clienteId: string, cambios: Partial<DatosCliente>) {
+  exigirIds(clienteId);
+  const c = await db.cliente.findFirst({ where: { id: clienteId, organizacionId }, select: { nombre: true, apellido: true, email: true, telefono: true, sexo: true, tipoDocumento: true, documento: true } });
+  if (!c) throw new AccesoDenegado();
+  const datos: DatosCliente = { ...c, ...Object.fromEntries(Object.entries(cambios).filter(([, v]) => v !== undefined)) } as DatosCliente;
+  await actualizarCliente(db, usuarioId, organizacionId, clienteId, datos);
+  return { clienteId, cambios: Object.keys(cambios).filter(k => cambios[k as keyof DatosCliente] !== undefined) };
+}
+
+export async function mcpActualizarObservacionesClienta(db: Database, usuarioId: string, organizacionId: string, entrada: { clienteId: string; sedeId?: string | null; texto: string; modo: "AGREGAR" | "REEMPLAZAR" }) {
+  exigirIds(entrada.clienteId);
+  const sede = await sedeDeLaTool(db, usuarioId, organizacionId, "cliente:editar", entrada.sedeId);
+  const actual = await db.clienteSede.findFirst({ where: { clienteId: entrada.clienteId, sedeId: sede.id, organizacionId }, select: { observaciones: true } });
+  if (!actual) throw new AccesoDenegado();
+  const texto = entrada.modo === "AGREGAR" && actual.observaciones?.trim() ? `${actual.observaciones.trim()}\n${entrada.texto.trim()}` : entrada.texto;
+  if (texto.trim().length > 2000) throw new DatosInvalidos("Las observaciones no pueden superar 2000 caracteres");
+  await actualizarObservaciones(db, usuarioId, organizacionId, entrada.clienteId, sede.id, texto);
+  return { sede: sede.nombre, observaciones: libre(texto, 2000) };
 }

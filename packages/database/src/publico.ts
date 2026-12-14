@@ -3,7 +3,7 @@ import { AccesoDenegado } from "@nailnet/domain";
 import { aCentavos, importe, servicioEfectivo, type Sena } from "@nailnet/domain/catalogo";
 import { normalizarTelefono, validarCliente } from "@nailnet/domain/clientes";
 import { generarToken, hashToken, normalizarEmail } from "@nailnet/domain/credenciales";
-import { rutaImagen, type ReservaPublicaEstado, type ReservaPublicaRespuesta, type ReservaPublicaSolicitud, type ServicioPublico, type TerminoPublico, type TurnoPublico } from "@nailnet/contracts/publico";
+import { rutaImagen, type ReservaPublicaEstado, type ReservaPublicaRespuesta, type ReservaPublicaSolicitud, type SedePublica, type ServicioPublico, type TerminoPublico, type TurnoPublico } from "@nailnet/contracts/publico";
 import type { Database } from "./client.ts";
 import { Prisma } from "../generated/client/client.ts";
 import { DatosInvalidos, exigirIds } from "./access.ts";
@@ -48,9 +48,10 @@ export async function organizacionPublica(db: Database, slug: string) {
   return org;
 }
 
-export async function sedesPublicas(db: Database, slug: string) {
+export async function sedesPublicas(db: Database, slug: string): Promise<SedePublica[]> {
   const org = await organizacionPublica(db, slug);
-  return db.sede.findMany({ where: { organizacionId: org.id, activo: true, franquiciado: { activo: true } }, select: { id: true, slug: true, nombre: true, timezone: true }, orderBy: { nombre: "asc" } });
+  const sedes = await db.sede.findMany({ where: { organizacionId: org.id, activo: true, franquiciado: { activo: true } }, select: { id: true, slug: true, nombre: true, timezone: true, whatsapp: true }, orderBy: { nombre: "asc" } });
+  return sedes.map(s => ({ ...s, whatsapp: s.whatsapp ? { texto: whatsappLegible(s.whatsapp), url: enlaceWhatsapp(s.whatsapp) } : null }));
 }
 
 /** Versión vigente de cada término publicado: lo que el invitado acepta al reservar (misma consulta que crearReservaPublica). */

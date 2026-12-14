@@ -29,6 +29,10 @@ try {
   try {
     if (await agregarTratamientosDemo(db, id)) console.info("Tratamientos demo creados: masajes y cejas en Centro.");
   } catch (e) { console.warn(`No se agregaron los tratamientos demo: ${e instanceof Error ? e.message : e}`); }
-  const imagenes = await cargarImagenesDemo(db, id);
-  if (imagenes) console.info(`Imágenes demo cargadas: ${imagenes}.`);
+  // Igual que los tratamientos: una demo tocada a mano (fotos quitadas desde el panel, master sin membresía
+  // activa) no frena el despliegue. Pasó en staging el 2026-12-14 y dejó trabados dos deploys.
+  try {
+    const imagenes = await cargarImagenesDemo(db, id);
+    if (imagenes) console.info(`Imágenes demo cargadas: ${imagenes}.`);
+  } catch (e) { console.warn(`No se cargaron las imágenes demo: ${e instanceof Error ? e.message : e}`); }
 } finally { await db.$disconnect(); }

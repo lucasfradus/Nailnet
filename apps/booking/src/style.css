@@ -210,3 +210,10 @@ a.secundario{display:inline-flex;align-items:center;text-decoration:none}
 .gift-card-portal{padding:16px;display:grid;gap:6px;text-align:center}
 .gift-card-portal p{margin:0}
 .gift-card-codigo{font-size:24px;letter-spacing:.08em;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;color:var(--color-secondary-foreground);padding:8px 0}
+/* Botón flotante de WhatsApp: consulta a la sede elegida (o a la de la marca, si comparten número). */
+.whatsapp-flotante{position:fixed;right:max(16px,env(safe-area-inset-right));bottom:max(16px,env(safe-area-inset-bottom));z-index:3;display:grid;place-items:center;width:56px;height:56px;border-radius:50%;background:#25D366;color:#fff;box-shadow:0 4px 12px rgb(0 0 0 / .2);transition:transform .15s,box-shadow .15s}
+.whatsapp-flotante:hover{transform:scale(1.06);box-shadow:0 6px 16px rgb(0 0 0 / .25)}
+.whatsapp-flotante:focus-visible{outline:3px solid var(--acento);outline-offset:3px}
+@media(prefers-reduced-motion:reduce){.whatsapp-flotante{transition:none}.whatsapp-flotante:hover{transform:none}}
+/* Que el botón no tape el final de la página. */
+main.con-whatsapp{padding-bottom:88px}

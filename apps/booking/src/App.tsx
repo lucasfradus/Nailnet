@@ -7,6 +7,7 @@ import { entradaHistorial, leerEntrada, NOMBRES, ORDEN, pasoVisible, rutaDeSede,
 import { PasoDatos, PasoHorario, PasoProfesional, PasoSede, PasoServicio, Resumen, type Contacto } from "./pasos";
 import { EstadoCompraGiftCard, Regalar } from "./regalar";
 import { EstadoReserva, guardarReserva, leerReservaGuardada, type ReservaGuardada } from "./reserva";
+import { BotonWhatsapp, mensajeWhatsapp, whatsappDe } from "./whatsapp";
 
 const CONTACTO_VACIO: Contacto = { nombre: "", apellido: "", email: "", telefono: "", alergias: [], alergiasDetalle: "" };
 const TITULO = "Sicurella · Reservas";
@@ -193,7 +194,8 @@ export function App() {
   const numero = posicion(visible) + 1, total = ORDEN.length - ORDEN.indexOf(primerPaso);
   // El resumen muestra solo lo elegido en pasos anteriores al visible.
   const antes = (p: NombrePaso) => ORDEN.indexOf(p) < ORDEN.indexOf(visible);
-  return <main>
+  const whatsapp = whatsappDe(sede, sedes.datos);
+  return <main className={whatsapp ? "con-whatsapp" : undefined}>
     <header>
       <a className="marca" href={rutaDeSede(sel.sedeFija ? sede : undefined)} onClick={alInicio} aria-label="Sicurella, ir al inicio">
         <img src="/sicurella-logo-teal.svg" alt="" width={153} height={28} />
@@ -219,5 +221,6 @@ export function App() {
       cambiarSede={!sel.sedeFija} onCambiar={p => irA(p)} />}
     {contenido}
     <footer>Reservá online en pocos pasos. Los horarios se muestran en la hora de la sede.</footer>
+    {whatsapp && <BotonWhatsapp whatsapp={whatsapp} mensaje={mensajeWhatsapp(sede, servicio)} />}
   </main>;
 }

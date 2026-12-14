@@ -71,6 +71,8 @@ test("permisos de stock por rol", () => {
   const recepcion = a("RECEPCIONISTA", "SEDE", { sedeId: "s" });
   const profesional = a("PROFESIONAL", "PROPIO");
   assert.deepEqual([master, fran, admin, recepcion, profesional].map(x => tienePermiso(x, "producto:administrar")), [true, false, false, false, false]);
+  // Productos propios de sede (doc 39): master, franquiciado y admin de sede, siempre con cubreSede.
+  assert.deepEqual([master, fran, admin, recepcion, profesional].map(x => tienePermiso(x, "producto:sede")), [true, true, true, false, false]);
   assert.deepEqual([master, fran, admin, recepcion, profesional].map(x => tienePermiso(x, "stock:gestionar")), [true, true, true, false, false]);
   assert.deepEqual([master, fran, admin, recepcion, profesional].map(x => tienePermiso(x, "stock:consumir")), [true, true, true, true, false]);
   assert.deepEqual([master, fran, admin, recepcion, profesional].map(x => tienePermiso(x, "stock:leer")), [true, true, true, true, false]);

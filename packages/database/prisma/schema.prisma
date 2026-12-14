@@ -221,6 +221,7 @@ model Sede {
   reservas                Reserva[]
   categoriasGasto         CategoriaGasto[]
   serviciosPropios        Servicio[]
+  productosPropios        Producto[]
   gastos                  Gasto[]
   liquidaciones           LiquidacionComision[]
   productos               ProductoSede[]
@@ -1547,6 +1548,10 @@ enum TipoMovimientoStock {
 model Producto {
   id             String            @id @default(uuid()) @db.Uuid
   organizacionId String            @db.Uuid
+  // Productos propios de sede (doc 39): null = global (master); con valor = propio de esa sede, que solo
+  // existe ahí. No cambia después del alta (trigger). Nombre y código únicos entre lo que ve cada sede
+  // (índices parciales y trigger en la migración 202612170010).
+  sedeId         String?           @db.Uuid
   nombre         String
   sku            String?
   unidad         UnidadMedida
@@ -1555,6 +1560,7 @@ model Producto {
   createdAt      DateTime          @default(now())
   updatedAt      DateTime          @updatedAt
   organizacion   Organizacion      @relation(fields: [organizacionId], references: [id], onDelete: Restrict)
+  sede           Sede?             @relation(fields: [organizacionId, sedeId], references: [organizacionId, id], onDelete: Restrict)
   sedes          ProductoSede[]
   saldos         StockSede[]
   movimientos    MovimientoStock[]
@@ -1562,8 +1568,7 @@ model Producto {
   itemsVenta     VentaItem[]
 
   @@unique([organizacionId, id])
-  @@unique([organizacionId, nombre])
-  @@unique([organizacionId, sku])
+  @@index([organizacionId, sedeId])
 }
 
 // Condiciones locales del producto (D12): por ahora solo el precio de venta en la sede.

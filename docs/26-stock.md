@@ -4,7 +4,7 @@ Implementa O03. Migración `202610140015_stock`. Pantallas: Stock (listado por s
 
 ## Pantalla Productos (ABM)
 
-«Configuración → Productos» (`/productos`) concentra el alta, la edición, la baja (inactivar: nada se borra) y el precio de venta en la sede elegida, con pestañas «Para la venta», «Consumo interno» y «Todos». Avisa cuántos vendibles no tienen precio en la sede (no se pueden cobrar). Crear y editar es de `producto:administrar` (master); el precio, de `catalogo:precios`. El saldo, las compras y los movimientos siguen en Stock.
+«Configuración → Productos» (`/productos`) concentra el alta, la edición, la baja (inactivar: nada se borra) y el precio de venta en la sede elegida, con pestañas «Para la venta», «Consumo interno» y «Todos». Avisa cuántos vendibles no tienen precio en la sede (no se pueden cobrar). Crear y editar los productos globales es de `producto:administrar` (master); los propios de una sede, también del franquiciado y del admin de sede (`producto:sede`, doc 39). El precio es de `catalogo:precios`. El saldo, las compras y los movimientos siguen en Stock.
 
 ## Global y local
 
@@ -43,7 +43,7 @@ Sigue el mismo criterio que el catálogo (D12, todavía sin confirmar; ver 13-ca
 - **Corrección por reverso:** un movimiento se revierte una sola vez (índice único sobre `revierteId`, también en paralelo). Un reverso no se revierte. Ventas y transferencias no se revierten desde stock: la venta se anulará desde O01 y una transferencia se corrige con otra en sentido contrario.
 - **Compras:** también son de solo inserción. Una compra mal cargada se corrige revirtiendo sus ingresos desde la ficha del producto y cargándola de nuevo. Si el stock ya se consumió, el reverso se rechaza porque dejaría el saldo negativo: en ese caso corresponde un ajuste.
 - **Defensa en la base:** `CHECK` de saldo no negativo en `StockSede` y en el saldo resultante, de signo por tipo y de origen coherente. Por ejemplo, una compra lleva su ítem, un reverso lleva el original, ajuste y reverso llevan motivo, y solo una venta lleva `ventaId`.
-- **Auditoría:** el alta y edición de productos, precios, compras y reversos quedan en `AuditLog`. Los movimientos ya son su propio registro, con actor y fecha.
+- **Auditoría:** el alta y edición de productos, precios, compras, consumos, ajustes, transferencias y reversos quedan en `AuditLog` (doc 39). Los egresos por venta quedan en la auditoría de la venta.
 
 ## Venta concurrente sin negativo
 
@@ -62,7 +62,8 @@ El ajuste calcula la diferencia contra el saldo **bajo el mismo lock**. Un consu
 
 | Permiso | Master | Franquiciado | Admin de sede | Recepción | Profesional |
 |---|---|---|---|---|---|
-| `producto:administrar` (definición global) | ✓ | | | | |
+| `producto:administrar` (productos globales) | ✓ | | | | |
+| `producto:sede` (productos propios de la sede, doc 39) | ✓ | sus sedes | su sede | | |
 | `stock:leer` | ✓ | sus sedes | su sede | sus sedes | |
 | `stock:consumir` (consumo interno, venta) | ✓ | sus sedes | su sede | sus sedes | |
 | `stock:gestionar` (compras, ajustes, transferencias, reversos) | ✓ | sus sedes | su sede | | |
@@ -92,7 +93,7 @@ La ficha muestra el saldo de otras sedes solo si el actor tiene `stock:leer` en 
 
 - `npm run test:domain`: cantidades exactas, signos por tipo, todo o nada sin negativos, ajuste por conteo, subtotal al centavo y permisos por rol.
 - `npm run test:database`: 11 escenarios de stock en PostgreSQL:
-  - productos solo del master, nombres y códigos únicos, unidad bloqueada con movimientos;
+  - productos globales solo del master (los propios de sede, en doc 39), nombres y códigos únicos, unidad bloqueada con movimientos;
   - precio por sede solo para vendibles;
   - compra con cantidades fraccionarias y total al centavo;
   - consumo todo o nada sin negativos;

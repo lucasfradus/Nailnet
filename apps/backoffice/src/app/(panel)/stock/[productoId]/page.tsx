@@ -26,7 +26,7 @@ export default async function Producto({ params }: { params: Promise<{ productoI
   return <section className="panel">
     <p className="eyebrow"><Link href="/stock">STOCK</Link> · {sede.nombre.toUpperCase()}</p>
     <div className="fila-cabecera"><h1>{p.nombre}</h1><span className="tag estado-confirmada">{cantidad(ficha.cantidad, p.unidad)}</span></div>
-    <p className="intro">{[p.sku, UNIDADES_ETIQUETA[p.unidad], p.vendible ? `Vendible · ${pesos(p.precio)} en esta sede` : "Solo consumo interno", p.activo ? null : "Inactivo"].filter(Boolean).join(" · ")}</p>
+    <p className="intro">{[p.sku, UNIDADES_ETIQUETA[p.unidad], p.propio ? `Propio de ${sede.nombre}` : null, p.vendible ? `Vendible · ${pesos(p.precio)} en esta sede` : "Solo consumo interno", p.activo ? null : "Inactivo"].filter(Boolean).join(" · ")}</p>
 
     {ficha.otrasSedes.length > 0 && <p className="ayuda">En otras sedes: {ficha.otrasSedes.map(s => `${s.sede} ${cantidad(s.cantidad, p.unidad)}`).join(" · ")}</p>}
 
@@ -47,7 +47,7 @@ export default async function Producto({ params }: { params: Promise<{ productoI
       <p className="ayuda">Cargá lo que hay en la sede: se registra la diferencia con el stock actual ({cantidad(ficha.cantidad, p.unidad)}).</p>
     </details>}
 
-    {ficha.puede.gestionar && otras.length > 0 && <details className="desplegable"><summary>Transferir a otra sede</summary>
+    {ficha.puede.gestionar && !p.propio && otras.length > 0 && <details className="desplegable"><summary>Transferir a otra sede</summary>
       <Formulario accion={accionTransferencia} boton="Transferir" className="en-linea">
         {ocultos}
         <select name="destinoId" aria-label="Sede de destino">{otras.map(s => <option key={s.id} value={s.id}>{s.nombre}</option>)}</select>
@@ -64,7 +64,7 @@ export default async function Producto({ params }: { params: Promise<{ productoI
       </Formulario>
     </details>}
 
-    {ficha.puede.administrar && <details className="desplegable"><summary>Editar producto (todas las sedes)</summary>
+    {ficha.puede.administrar && <details className="desplegable"><summary>{p.propio ? `Editar producto (solo ${sede.nombre})` : "Editar producto (todas las sedes)"}</summary>
       <Formulario accion={accionGuardarProducto} boton="Guardar producto">
         <input type="hidden" name="productoId" value={p.id} />
         <div className="grilla">

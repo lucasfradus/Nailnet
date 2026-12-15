@@ -253,6 +253,35 @@ export async function guardarServicio(db: Database, actorId: string, organizacio
 }
 
 /**
+ * Cambia solo el nombre (pedido de Sicurella, 2026-12-15). Un global lo renombra quien tiene
+ * `catalogo:renombrar` (master, franquiciado y administración de sede) o `catalogo:administrar`: el nombre es
+ * uno solo para todas las sedes. Un propio sigue la regla de su alcance (`catalogo:sede` sobre su sede).
+ * Agenda, reservas y ventas leen el nombre actual; las gift cards ya emitidas conservan el suyo (servicioNombre).
+ */
+export async function renombrarServicio(db: Database, actorId: string, organizacionId: string, servicioId: string, nombre: string) {
+  exigirIds(servicioId);
+  const nuevo = nombreValido(nombre);
+  try {
+    await db.$transaction(async tx => {
+      await bloquearOrganizacion(tx, organizacionId);
+      const s = await tx.servicio.findFirst({ where: { id: servicioId, organizacionId }, select: { sedeId: true, nombre: true } });
+      if (!s) throw new AccesoDenegado();
+      if (s.sedeId) await exigirSede(tx, actorId, organizacionId, s.sedeId, "catalogo:sede");
+      else {
+        const actor = await asignacionesActor(tx, actorId, organizacionId);
+        if (!actor.some(a => tienePermiso(a, "catalogo:renombrar") || tienePermiso(a, "catalogo:administrar"))) throw new AccesoDenegado();
+      }
+      if (s.nombre === nuevo) return;
+      await exigirNombreLibre(tx, organizacionId, s.sedeId, nuevo, servicioId);
+      await tx.servicio.update({ where: { id: servicioId }, data: { nombre: nuevo } });
+      await auditar(tx, organizacionId, actorId, "catalogo.servicio.renombrar", "Servicio", servicioId, { antes: s.nombre, nombre: nuevo });
+    });
+  } catch (e) {
+    unico(e, "Ya existe un servicio con ese nombre");
+  }
+}
+
+/**
  * Servicios en simultáneo (reunión con Sicurella, 2026-12-02): con qué otros servicios se puede hacer este
  * a la vez (dos profesionales sobre la misma clienta). Reemplaza todos los pares del servicio. El par no
  * tiene orden: se guarda con el menor id primero.
@@ -335,6 +364,8 @@ export async function catalogoSede(db: Database, actorId: string, organizacionId
     puedeEditar: actor.some(a => tienePermiso(a, "catalogo:precios") && cubreSede(a, sedeId, franquiciadoDe)),
     // Imagen en la sede: la propia de un global (guardarImagenServicioSede) o la del servicio propio.
     puedeEditarImagen: actor.some(a => tienePermiso(a, "catalogo:sede") && cubreSede(a, sedeId, franquiciadoDe)),
+    // Nombre de un global (renombrarServicio); el de un propio va con puedeEditarImagen (`catalogo:sede`).
+    puedeRenombrar: actor.some(a => tienePermiso(a, "catalogo:renombrar") || tienePermiso(a, "catalogo:administrar")),
     servicios: servicios.map(s => {
       const ss = s.sedes[0];
       const enSede = ss ? { habilitado: ss.habilitado, precio: ss.precio?.toFixed(2) ?? null, duracionMinutos: ss.duracionMinutos, sena: senaDe(ss.senaTipo, ss.senaValor), reservableOnline: ss.reservableOnline } : null;

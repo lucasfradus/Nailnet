@@ -68,4 +68,5 @@ test("catálogo por sede (D23): el global es del master; el propio de la sede, t
   const recepcion = a("RECEPCIONISTA", "SEDE", { sedeId: "s" }), profesional = a("PROFESIONAL", "PROPIO");
   assert.deepEqual([master, fran, admin, recepcion, profesional].map(x => tienePermiso(x, "catalogo:sede")), [true, true, true, false, false]);
   assert.deepEqual([master, fran, admin].map(x => tienePermiso(x, "catalogo:administrar")), [true, false, false]);
+  assert.deepEqual([master, fran, admin, recepcion, profesional].map(x => tienePermiso(x, "catalogo:renombrar")), [true, true, true, false, false]);
 });

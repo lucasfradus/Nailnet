@@ -13,7 +13,8 @@ Completa F04 (staging). La infraestructura está descrita en `.railway/railway.t
 
 - **Fuente:** las tres apps se construyen desde `lucasfradus/Nailnet` con Railpack. Node sale de `.nvmrc`.
   - `staging` despliega desde `main`: cada PR mergeado llega solo.
-  - `production` despliega desde la rama `production`. Para publicar, adelantarla a `main`: `git push origin origin/main:production` (fast-forward; si la rechaza, alguien commiteó directo en `production` y hay que revisarlo).
+  - `production` despliega desde la rama `production`. Desde 2026-12-15 se adelanta sola: cuando el CI de un push a `main` pasa, el workflow `.github/workflows/publicar.yml` la lleva a ese commit (fast-forward). Si el CI falla, no se publica.
+  - Si el workflow falla al empujar, alguien commiteó directo en `production` y hay que revisarlo. Para publicar a mano (o si se desactiva el workflow): `git push origin origin/main:production`.
 - **Watch paths:**
   - Cada app se redespliega solo si cambian sus archivos, los paquetes que usa o las dependencias.
   - Un cambio en el portal no redespliega el worker.

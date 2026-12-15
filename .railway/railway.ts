@@ -14,7 +14,7 @@ const COMUNES = ["/package.json", "/package-lock.json", "/.nvmrc", "/.npmrc"];
 
 export default defineRailway((ctx) => {
   const staging = ctx.isEnvironment("staging");
-  // Staging sigue a `main`; producción despliega desde `production`, que se adelanta a mano (merge de main)
+  // Staging sigue a `main`; producción despliega desde `production`, que el workflow `publicar.yml` adelanta a main cuando pasa el CI
   // cuando se quiere publicar. Así mergear un PR no llega directo a Sicurella.
   const fuente = github(REPO, { branch: staging ? "main" : "production" });
   const db = postgres("Postgres");

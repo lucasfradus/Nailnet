@@ -1,0 +1,36 @@
+# Publica en producción lo que entra a main (pedido de Lucas, 2026-12-15): cuando el CI de un push a main
+# pasa, adelanta la rama `production` a ese commit y Railway despliega desde ahí (ver docs/22).
+# Solo fast-forward: si alguien commiteó directo en `production`, el push falla y hay que revisarlo a mano.
+# Si el CI falla, no se publica. Para frenar la publicación automática, desactivar este workflow en GitHub.
+name: Publicar en producción
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [main]
+permissions:
+  contents: write
+# Uno a la vez y en orden: dos merges seguidos no se pisan.
+concurrency:
+  group: publicar-produccion
+  cancel-in-progress: false
+jobs:
+  publicar:
+    if: github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Adelantar production al commit probado
+        env:
+          SHA: ${{ github.event.workflow_run.head_sha }}
+        run: |
+          git fetch origin production
+          # Un CI viejo que termina después de uno nuevo: production ya lo incluye, no hay nada que hacer.
+          if git merge-base --is-ancestor "$SHA" origin/production; then
+            echo "production ya incluye $SHA"; exit 0
+          fi
+          echo "Sale a producción:"
+          git log --oneline --first-parent origin/production.."$SHA"
+          git push origin "$SHA:refs/heads/production"

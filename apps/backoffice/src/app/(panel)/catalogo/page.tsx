@@ -41,7 +41,7 @@ export default async function Catalogo({ searchParams }: { searchParams: Promise
     return <section className="panel">
       <p className="eyebrow">CATÁLOGO · {sede.nombre.toUpperCase()}</p><h1>Servicios y precios</h1>
       <p className="ayuda pie-tabla">{enSede.servicios.length} servicios en {sede.nombre}. {ayudaMedios}</p>
-      <TablaPrecios grupos={[...grupos].map(([categoria, filas]) => ({ categoria, filas }))} sede={sedeTabla} medios={medios} puedeEditar={enSede.puedeEditar} puedeEditarImagen={enSede.puedeEditarImagen} editar={editar} />
+      <TablaPrecios grupos={[...grupos].map(([categoria, filas]) => ({ categoria, filas }))} sede={sedeTabla} medios={medios} puedeEditar={enSede.puedeEditar} puedeEditarImagen={enSede.puedeEditarImagen} puedeRenombrar={enSede.puedeRenombrar} editar={editar} />
       {!enSede.servicios.length && <p>La organización todavía no cargó servicios.</p>}
     </section>;
   }

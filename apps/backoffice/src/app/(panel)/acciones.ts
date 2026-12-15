@@ -17,7 +17,7 @@ import { PARAMETROS, type Parametro } from "@nailnet/domain/configuracion";
 import type { DatosCliente, TipoConsentimiento } from "@nailnet/domain/clientes";
 import { actualizarAlergias, actualizarCliente, actualizarObservaciones, crearCliente, publicarConsentimiento, registrarConsentimiento, vincularCliente } from "@nailnet/database/clientes";
 import type { Sena, TipoSena, Universo } from "@nailnet/domain/catalogo";
-import { guardarCategoria, guardarSkill, guardarTipoRecurso, guardarImagenServicio, guardarImagenServicioSede, guardarServicio, guardarServicioSede, guardarSimultaneos } from "@nailnet/database/catalogo";
+import { guardarCategoria, guardarSkill, guardarTipoRecurso, guardarImagenServicio, guardarImagenServicioSede, guardarServicio, guardarServicioSede, guardarSimultaneos, renombrarServicio } from "@nailnet/database/catalogo";
 import { aMinutos, aUtc, validarFecha } from "@nailnet/domain/agenda";
 import { actualizarProfesional, guardarFotoProfesional, cambiarEstadoRecurso, crearBloqueo, crearExcepcion, crearProfesional, crearRecurso, eliminarBloqueo, eliminarExcepcion, guardarHabilidades, guardarHorarioProfesional, guardarHorarioSede, semanaDesdeTextos, vincularSede } from "@nailnet/database/profesionales";
 import { ConfiguracionIncompleta } from "@nailnet/database/disponibilidad";
@@ -315,6 +315,10 @@ export async function accionSimultaneos(_: Estado, form: FormData) {
   const servicioId = texto(form, "servicioId");
   const otros = form.getAll("simultaneos").filter((v): v is string => typeof v === "string");
   return ejecutar(`/catalogo/servicios/${servicioId}`, (actor, org) => guardarSimultaneos(db(), actor, org, servicioId, otros), "Guardado");
+}
+/** Solo el nombre (`catalogo:renombrar`): la administración de sede lo corrige desde la tabla de precios. */
+export async function accionRenombrarServicio(_: Estado, form: FormData) {
+  return ejecutar("/catalogo", (actor, org) => renombrarServicio(db(), actor, org, texto(form, "servicioId"), texto(form, "nombre")), "Nombre guardado");
 }
 export async function accionImagenServicio(_: Estado, form: FormData) {
   const quitar = texto(form, "quitar") === "1";

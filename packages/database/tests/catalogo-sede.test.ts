@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { AccesoDenegado } from "@nailnet/domain";
 import { createDatabase } from "../src/client.ts";
 import { DatosInvalidos } from "../src/access.ts";
-import { catalogoSede, crearCategoria, guardarImagenServicio, guardarServicio, guardarServicioSede, guardarSimultaneos, listarCatalogo, type DatosServicio } from "../src/catalogo.ts";
+import { catalogoSede, crearCategoria, guardarImagenServicio, guardarServicio, guardarServicioSede, guardarSimultaneos, listarCatalogo, renombrarServicio, type DatosServicio } from "../src/catalogo.ts";
 import { crearProfesional, guardarHabilidades, vincularSede } from "../src/profesionales.ts";
 import { crearFixture } from "../prisma/fixture.ts";
 
@@ -52,6 +52,18 @@ test("servicios propios de cada sede", async (t) => {
       await assert.rejects(guardarServicio(db, a.master.id, a.org.id, datos("Kapping Norte")), /en la sede/);
       assert.ok(await guardarServicio(db, a.franquiciado.id, a.org.id, datos("Kapping gel Centro", { sedeId: a.norte.id })), "otra sede puede repetirlo");
       await assert.rejects(guardarServicio(db, a.admin.id, a.org.id, datos("Kapping gel Centro", { sedeId: a.centro.id })), DatosInvalidos);
+    });
+
+    await t.test("la administración renombra un global sin poder editarlo entero", async () => {
+      await renombrarServicio(db, a.admin.id, a.org.id, global, "  Esmaltado   semipermanente ");
+      assert.equal((await db.servicio.findUniqueOrThrow({ where: { id: global } })).nombre, "Esmaltado semipermanente");
+      await renombrarServicio(db, a.franquiciado.id, a.org.id, global, "Esmaltado");
+      await assert.rejects(renombrarServicio(db, a.recepcion.id, a.org.id, global, "X"), AccesoDenegado);
+      await assert.rejects(renombrarServicio(db, a.admin.id, a.org.id, deNorte, "X"), AccesoDenegado, "un propio de otra sede, no");
+      await assert.rejects(renombrarServicio(db, a.admin.id, a.org.id, global, "Kapping Norte"), /en la sede/, "un global no choca con propios de ninguna sede");
+      await assert.rejects(renombrarServicio(db, a.admin.id, a.org.id, global, "   "), DatosInvalidos);
+      const ultima = await db.auditLog.findFirstOrThrow({ where: { accion: "catalogo.servicio.renombrar", entidadId: global }, orderBy: { createdAt: "desc" } });
+      assert.deepEqual(ultima.datos, { antes: "Esmaltado semipermanente", nombre: "Esmaltado" });
     });
 
     await t.test("cada uno ve los globales y los propios de sus sedes", async () => {

@@ -8,7 +8,7 @@ import { CamposSena } from "./campos-sena";
 import { Pestanas } from "./pestanas";
 import { EditorImagen } from "./imagen";
 import { UNIVERSO } from "@/lib/etiquetas";
-import { accionGuardarCategoria, accionGuardarServicio, accionGuardarSkill, accionGuardarTipoRecurso, accionImagenServicio, accionImagenServicioSede, accionServicioSede } from "@/app/(panel)/acciones";
+import { accionGuardarCategoria, accionGuardarServicio, accionGuardarSkill, accionGuardarTipoRecurso, accionImagenServicio, accionImagenServicioSede, accionRenombrarServicio, accionServicioSede } from "@/app/(panel)/acciones";
 
 export const pesos = (v: string | null) => v === null ? "—" : `$ ${Number(v).toLocaleString("es-AR", { minimumFractionDigits: 0, maximumFractionDigits: 2 })}`;
 export const textoSena = (s: Sena) => !s ? "sin definir" : s.tipo === "NINGUNA" ? "sin seña" : s.tipo === "FIJA" ? pesos(s.valor) : `${s.valor}%`;
@@ -160,11 +160,12 @@ const ESTADO = (f: FilaPrecio) => !f.activo ? "Inactivo" : !f.enSede?.efectivo.h
  * pago activos de la sede: los medios con el mismo porcentaje comparten columna. `editar` abre, debajo de la
  * fila, el formulario de sus condiciones en la sede y, con `puedeEditarImagen`, la imagen que se ve en ella.
  */
-export function TablaPrecios({ grupos, sede, medios, puedeEditar, puedeEditarImagen = false, editar }: {
+export function TablaPrecios({ grupos, sede, medios, puedeEditar, puedeEditarImagen = false, puedeRenombrar = false, editar }: {
   grupos: { categoria: string; filas: FilaPrecio[] }[];
   sede: { id: string; nombre: string } | null;
   medios: { medios: MedioPrecio[]; redondeo: Redondeo } | null;
-  puedeEditar: boolean; puedeEditarImagen?: boolean; editar?: string;
+  /** `puedeRenombrar`: el nombre de los globales (`catalogo:renombrar`); el de los propios va con `puedeEditarImagen`. */
+  puedeEditar: boolean; puedeEditarImagen?: boolean; puedeRenombrar?: boolean; editar?: string;
 }) {
   const columnas: { ajuste: bigint; ids: string[]; nombres: string[] }[] = [];
   for (const m of medios?.medios ?? []) {
@@ -244,12 +245,26 @@ export function TablaPrecios({ grupos, sede, medios, puedeEditar, puedeEditarIma
               <span className="corte" aria-hidden />
               <Link href="/catalogo" scroll={false} className="boton secundario cancelar">Cancelar</Link>
             </Formulario>
+            {/* Con `enlace` (quien edita el catálogo) el nombre se cambia en la ficha del servicio. */}
+            {!f.enlace && (f.enSede.propio ? puedeEditarImagen : puedeRenombrar) && <NombreServicio fila={f.enSede} />}
             {puedeEditarImagen && <ImagenEnSede fila={f.enSede} sede={sede} />}
           </td></tr>,
         ];
       })}</tbody>
     </table></div> : <p className="ayuda">Sin servicios en esta categoría.</p>}
   </div>)}</>;
+}
+
+/** Nombre del servicio (pedido de Sicurella, 2026-12-15). En un global cambia en todas las sedes. */
+function NombreServicio({ fila }: { fila: EnSede }) {
+  return <section className="bloque bloque-imagen" aria-labelledby={`nombre-${fila.id}`}>
+    <h3 id={`nombre-${fila.id}`}>Nombre</h3>
+    <Formulario accion={accionRenombrarServicio} boton="Guardar nombre" secundario>
+      <input type="hidden" name="servicioId" value={fila.id} />
+      <label className="campo">Nombre del servicio<input name="nombre" defaultValue={fila.nombre} required maxLength={120} /></label>
+    </Formulario>
+    {!fila.propio && <p className="ayuda">El nombre es el mismo en todas las sedes: el cambio se ve en todas, en la agenda y en el portal.</p>}
+  </section>;
 }
 
 /**

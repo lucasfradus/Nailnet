@@ -971,10 +971,14 @@ Cuando alguien deja de trabajar, pedí que lo **desactiven** ese mismo día: pie
 Esto sí lo hace la encargada, desde la ficha de la profesional (**Configuración → Profesionales → nombre**, sección **Acceso a «Mis comisiones»**):
 
 1. Escribí el email de la profesional y tocá **Dar acceso**. Se le crea un usuario que solo ve sus comisiones.
-2. Tocá **Mandar invitación**: le llega el email para elegir la contraseña.
-3. Para sacárselo, **Quitar acceso**.
+2. Tocá **Mandar invitación**: le llega un email con un enlace para elegir la contraseña, que vence a las 72 horas. Si venció, tocá **Mandar invitación** otra vez: el anterior deja de valer.
+3. Ella abre el enlace, elige la contraseña y desde ahí entra como cualquier usuario, en la misma pantalla de ingreso (ver capítulo 1). La ficha pasa a decir "Ya entra con su usuario y ve solo sus comisiones".
+4. Si se olvidó la contraseña, puede pedirla sola con **Olvidé mi contraseña** (capítulo 1). Si no puede, tocá **Restablecer contraseña** en su ficha: le llega un enlace que dura 30 minutos, y su contraseña actual sigue valiendo hasta que elija otra. Vos nunca ves el enlace.
+5. Para sacárselo, **Quitar acceso**: deja de ver sus comisiones en el momento.
 
 Si la profesional también trabaja en una sede que no es tuya, el acceso lo da la central o quien administra todas sus sedes.
+
+**Consejo:** Si la profesional también tiene otro rol (por ejemplo, recepción), la invitación y el cambio de contraseña no se hacen desde su ficha sino desde **Configuración → Usuarios**, y los hace el franquiciado o la central.
 
 ## 16. Reportes y comisiones
 

@@ -13,6 +13,7 @@ import { db } from "@/lib/db";
 import { requerirOrganizacion } from "@/lib/contexto";
 import { accionAtendida, accionAusente, accionCancelarReserva } from "../acciones";
 import { LineaDeTiempo } from "./linea-tiempo";
+import { FotoReferencia } from "@/components/foto-referencia";
 
 export const metadata: Metadata = { title: "Agenda · Sicurella" };
 type Params = { fecha?: string; vista?: string; profesional?: string; cerrados?: string; ok?: string };
@@ -82,6 +83,7 @@ export default async function Agenda({ searchParams }: { searchParams: Promise<P
           {" · "}{i.profesional.nombre} {i.profesional.apellido}{i.recursos.length ? ` · ${i.recursos.join(", ")}` : ""}{i.canal === "ONLINE" ? " · online" : ""}{i.sinTurnoPrevio ? " · sin turno previo" : ""}
           {i.estado === "PENDIENTE_PAGO" && i.expiraEn ? ` · vence ${hora(i.expiraEn)}` : ""}</p>
         {i.avisos.map(a => <p key={a} className="aviso-turno">{a}</p>)}
+        {i.fotoReferenciaId && <FotoReferencia imagenId={i.fotoReferenciaId} />}
         {i.notas && i.posicion === 0 && <p className="ayuda">{i.notas}</p>}
         {i.posicion === 0 && i.estado === "ATENDIDA" && puede.verVentas && <div className="acciones">
           {ventas.get(i.reservaId)

@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { UNIVERSOS, aCentavos, importe, type Sena } from "@nailnet/domain/catalogo";
+import { PREGUNTAS_SERVICIO, type PreguntaServicio } from "@nailnet/contracts/publico";
 import { precioConAjuste, textoAjuste, type Redondeo } from "@nailnet/domain/medios-pago";
 import type { catalogoSede, listarCatalogo } from "@nailnet/database/catalogo";
 import { Formulario } from "./formulario";
@@ -80,6 +81,13 @@ export function FormServicio({ cat, servicio }: { cat: Catalogo; servicio?: Serv
       <fieldset><legend>Consentimientos que exige</legend>
         {cat.consentimientos.map(c => <label key={c.clave} className="check"><input type="checkbox" name="consentimiento" value={c.clave} defaultChecked={servicio?.consentimientos.some(x => x.clave === c.clave)} />{c.titulo}</label>)}
         {!cat.consentimientos.length && <span className="ayuda">No hay consentimientos de práctica publicados. <Link href="/consentimientos">Ver consentimientos</Link>.</span>}
+      </fieldset>
+    </section>
+
+    <section className="form-seccion"><h2>Al reservar online</h2>
+      <p className="ayuda">Lo que el portal le pregunta a la clienta al elegir este servicio. Es opcional para ella; lo que conteste aparece como aviso en el turno.</p>
+      <fieldset><legend>Preguntarle</legend>
+        {(Object.keys(PREGUNTAS_SERVICIO) as PreguntaServicio[]).map(p => <label key={p} className="check"><input type="checkbox" name="pregunta" value={p} defaultChecked={servicio?.preguntas.includes(p)} />{PREGUNTAS_SERVICIO[p]}</label>)}
       </fieldset>
     </section>
 

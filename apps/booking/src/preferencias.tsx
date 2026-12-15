@@ -20,9 +20,9 @@ export function CamposAlergias({ alergias, detalle, onCambio }: {
 }
 
 const OPCIONES: { valor: Conversacion | null; texto: string }[] = [
-  { valor: "CONVERSAR", texto: "Me encanta charlar" },
-  { valor: "TRANQUILA", texto: "Prefiero un momento tranquilo" },
-  { valor: null, texto: "Me da igual" },
+  { valor: "TRANQUILA", texto: "Prefiero disfrutarlo en silencio" },
+  { valor: "CONVERSAR", texto: "Me gusta conversar" },
+  { valor: null, texto: "No tengo preferencia" },
 ];
 
 export function CampoConversacion({ valor, onCambio }: { valor: Conversacion | null; onCambio: (v: Conversacion | null) => void }) {

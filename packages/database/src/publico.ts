@@ -14,6 +14,7 @@ import { enlaceWhatsapp, whatsappLegible } from "@nailnet/domain/sedes";
 import { paresSimultaneos } from "./simultaneos.ts";
 import { imagenEnSede, imagenesPropias } from "./imagen-sede.ts";
 import { TurnoNoDisponible, tomarTurno, type Tx } from "./reservas.ts";
+import { borrarFotosReferenciaViejas, guardarRespuestas } from "./respuestas.ts";
 
 /** Valores técnicos anti-abuso (propuesta; ajustables cuando haya tráfico real). */
 export const POLITICA_PUBLICA = {
@@ -71,7 +72,7 @@ export async function serviciosPublicos(db: Database, sedeId: string): Promise<S
     const e = servicioEfectivo({ duracionMinutos: s.duracionMinutos, bufferAntesMinutos: s.bufferAntesMinutos, bufferDespuesMinutos: s.bufferDespuesMinutos, sena: senaDe(s.senaTipo, s.senaValor), activo: s.activo },
       { habilitado: ss.habilitado, precio: ss.precio?.toFixed(2) ?? null, duracionMinutos: ss.duracionMinutos, sena: senaDe(ss.senaTipo, ss.senaValor), reservableOnline: ss.reservableOnline });
     return e.reservableOnline ? [{ id: s.id, nombre: s.nombre, categoria: s.categoria.nombre, descripcion: s.descripcion, imagenUrl: rutaImagen(ss.imagenId ?? s.imagenId), duracionMinutos: e.duracionMinutos, precio: e.precio!, sena: e.sena!,
-      preciosMedio: preciosPortal(aCentavos(e.precio!)!, medios.map(m => ({ ...m, fijo: aCentavos(ss.preciosMedio.find(f => f.medioPagoId === m.id)?.precio.toFixed(2) ?? "") })), redondeo).map(p => ({ precio: importe(p.precio), medios: p.medios })), simultaneos: [] as string[] }] : [];
+      preciosMedio: preciosPortal(aCentavos(e.precio!)!, medios.map(m => ({ ...m, fijo: aCentavos(ss.preciosMedio.find(f => f.medioPagoId === m.id)?.precio.toFixed(2) ?? "") })), redondeo).map(p => ({ precio: importe(p.precio), medios: p.medios })), simultaneos: [] as string[], preguntas: s.preguntas }] : [];
   });
   // Servicios a la vez (pares del catálogo), solo entre los que esta sede ofrece online.
   const online = new Set(lista.map(s => s.id));
@@ -170,6 +171,8 @@ export async function crearReservaPublica(db: Database, entrada: { solicitud: Re
         for (const v of terminos) await tx.clienteConsentimiento.create({ data: { organizacionId: org, clienteId: cliente.id, versionId: v.id, sedeId: s.sedeId, accion: "ACEPTA", canal: "PORTAL", evidencia: { ip: entrada.ip ? sha(`ip:${entrada.ip}`) : null, idempotencia: entrada.claveIdempotencia } } });
         return { clienteId: cliente.id };
       },
+      // Respuestas a las preguntas de cada servicio (doc 40), en la misma transacción que el turno.
+      despues: (tx, t) => guardarRespuestas(tx, org, t.reservaId, s.items),
     });
 
     const sena = turno.items.reduce((t, i) => t + (aCentavos(i.sena ?? "0") ?? 0n), 0n);
@@ -237,5 +240,7 @@ export async function limpiarDatosPublicos(db: Database, ahora = new Date()) {
     db.codigoAccesoCliente.deleteMany({ where: { expiraEn: { lt: new Date(ahora.getTime() - dia) } } }),
     db.sesionCliente.deleteMany({ where: { OR: [{ expiraEn: { lt: mes } }, { revocadaEn: { lt: mes } }] } }),
   ]);
-  return { claves: claves.count, eventos: eventos.count, tokens: tokens.count, codigos: codigos.count, sesiones: sesiones.count };
+  // Fotos de referencia (doc 40): se borran un tiempo después del turno.
+  const fotos = await borrarFotosReferenciaViejas(db, ahora);
+  return { claves: claves.count, eventos: eventos.count, tokens: tokens.count, codigos: codigos.count, sesiones: sesiones.count, fotos };
 }

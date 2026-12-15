@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { CamposAlergias, CampoConversacion } from "./preferencias";
+import { PreguntasServicio, RESPUESTA_VACIA, conRespuestas, reducirFoto, type RespuestaItem } from "./preguntas";
 import { validarReservaPublica, type Alergia, type Conversacion, type ProfesionalPublico, type ReservaPublicaRespuesta, type SedePublica, type ServicioPublico, type TurnoPublico } from "@nailnet/contracts/publico";
 import { api, ErrorApi, urlImagen, useCarga, type Carga } from "./api";
 import { conjuncion, dinero, duracion, fechaEn, fechaLarga, hora, partesDia, sumarDias } from "./formato";
@@ -227,6 +228,12 @@ export function PasoDatos({ sede, servicio, profesional, aLaVez, turno, contacto
 }) {
   const terminos = useCarga(s => api.terminos(s), []);
   const [conversacion, setConversacion] = useState<Conversacion | null>(null);
+  // Respuestas a las preguntas de cada servicio, por posición en el pedido (doc 40).
+  const servicios = [servicio, ...(aLaVez ? [aLaVez.servicio] : [])];
+  const [respuestas, setRespuestas] = useState<RespuestaItem[]>(servicios.map(() => RESPUESTA_VACIA));
+  const responder = (n: number, v: RespuestaItem) => setRespuestas(rs => rs.map((r, i) => (i === n ? v : r)));
+  // Reservado, pero alguna foto no subió: se avisa antes de seguir (el turno no depende de la foto).
+  const [sinFoto, setSinFoto] = useState<{ reserva: ReservaPublicaRespuesta; mensaje: string } | null>(null);
   const [acepta, setAcepta] = useState(false);
   const [enviando, setEnviando] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -239,7 +246,10 @@ export function PasoDatos({ sede, servicio, profesional, aLaVez, turno, contacto
     // Con «cualquiera» no se fija el profesional: el backend vuelve a asignar uno libre al tomar el turno.
     const validacion = validarReservaPublica({
       sedeId: sede.id, fecha: fechaEn(sede.timezone, turno.inicio), inicio: turno.inicio,
-      items: itemsDe(servicio, profesional, aLaVez),
+      items: itemsDe(servicio, profesional, aLaVez).map((i, n) => {
+        const r = respuestas[n];
+        return conRespuestas(r) ? { ...i, respuestas: { presion: r.presion, ocasion: r.ocasion, ocasionDetalle: r.ocasionDetalle } } : i;
+      }),
       cliente: { nombre: contacto.nombre, apellido: contacto.apellido || null, email: sesion?.email ?? contacto.email, telefono: contacto.telefono },
       preferencias: { conversacion, alergias: contacto.alergias, alergiasDetalle: contacto.alergiasDetalle || null },
       aceptaTerminos: acepta,
@@ -249,7 +259,17 @@ export function PasoDatos({ sede, servicio, profesional, aLaVez, turno, contacto
     if (intento.current?.cuerpo !== cuerpo) intento.current = { cuerpo, clave: crypto.randomUUID() };
     setEnviando(true); setError(null);
     try {
-      onReservada(await api.reservar(validacion.valor, intento.current.clave, sesion?.token));
+      const reserva = await api.reservar(validacion.valor, intento.current.clave, sesion?.token);
+      // Fotos de referencia, con el token de la reserva recién creada. Si alguna falla, el turno ya está tomado.
+      const fallas: string[] = [];
+      for (const [n, s] of servicios.entries()) {
+        const foto = respuestas[n]?.foto;
+        if (!foto || !s.preguntas?.includes("FOTO_REFERENCIA")) continue;
+        try { await api.subirFoto(reserva.token, n, await reducirFoto(foto)); }
+        catch (err) { fallas.push(err instanceof ErrorApi ? err.message : "Error inesperado"); }
+      }
+      if (fallas.length) { setSinFoto({ reserva, mensaje: fallas[0]! }); return; }
+      onReservada(reserva);
     } catch (err) {
       const e = err instanceof ErrorApi ? err : new ErrorApi(0, "INTERNO", "Error inesperado. Probá de nuevo.");
       if (e.codigo === "NO_DISPONIBLE") { onNoDisponible("Ese horario se acaba de ocupar. Elegí otro, por favor."); return; }
@@ -261,6 +281,11 @@ export function PasoDatos({ sede, servicio, profesional, aLaVez, turno, contacto
     } finally { setEnviando(false); }
   }
 
+  if (sinFoto) return <Paso titulo="Tu turno quedó reservado">
+    <p className="aviso" role="status">No pudimos subir la foto de referencia: {sinFoto.mensaje} Podés mostrarla el día del turno.</p>
+    <button type="button" className="principal" onClick={() => onReservada(sinFoto.reserva)}>Continuar</button>
+  </Paso>;
+
   return <Paso titulo="Tus datos" ayuda="Los usamos solo para gestionar el turno y avisarte cambios.">
     <form className="datos" onSubmit={enviar} noValidate>
       <label>Nombre<input required maxLength={80} autoComplete="given-name" {...campo("nombre")} /></label>
@@ -269,6 +294,7 @@ export function PasoDatos({ sede, servicio, profesional, aLaVez, turno, contacto
         ? <label>Email<input type="email" value={sesion.email} readOnly /><small>Es el email de tu cuenta.</small></label>
         : <label>Email<input required type="email" maxLength={254} autoComplete="email" inputMode="email" {...campo("email")} /></label>}
       <label>Teléfono<input required type="tel" maxLength={30} autoComplete="tel" inputMode="tel" {...campo("telefono")} /></label>
+      {servicios.map((s, n) => <PreguntasServicio key={`${n}-${s.id}`} servicio={s} valor={respuestas[n] ?? RESPUESTA_VACIA} onCambio={v => responder(n, v)} />)}
       <CampoConversacion valor={conversacion} onCambio={setConversacion} />
       <CamposAlergias alergias={contacto.alergias} detalle={contacto.alergiasDetalle} onCambio={(alergias, alergiasDetalle) => onContacto({ ...contacto, alergias, alergiasDetalle })} />
       {terminos.error && <p className="error" role="alert">No pudimos cargar los términos. <button type="button" className="enlace" onClick={terminos.recargar}>Reintentar</button></p>}

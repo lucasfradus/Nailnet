@@ -12,11 +12,12 @@ export const LIMITES_IMAGEN = { bytesEntrada: 8 * 1024 * 1024, pixelesEntrada: 5
 const FORMATOS_ENTRADA = new Set(["jpeg", "png", "webp", "avif"]);
 
 /**
- * Uso de la imagen. Servicio: hasta 1200 px de lado, sin recorte (el portal encuadra).
+ * Uso de la imagen. Servicio: hasta 1200 px de lado, sin recorte (el portal encuadra). Referencia: igual que
+ * servicio; es la foto que sube la clienta al reservar (doc 40), privada: solo la ve el personal.
  * Retrato: cuadrado de 600 px tomado desde arriba, donde suele estar la cara. (La estrategia «attention»
  * de sharp elige la zona más contrastada y puede quedarse con la ropa y cortar la cabeza.)
  */
-export type UsoImagen = "SERVICIO" | "RETRATO";
+export type UsoImagen = "SERVICIO" | "RETRATO" | "REFERENCIA";
 export type ImagenProcesada = { datos: Uint8Array<ArrayBuffer>; ancho: number; alto: number; sha256: string };
 
 /**
@@ -49,11 +50,8 @@ export async function insertarImagen(tx: Tx, organizacionId: string, actorId: st
   return id;
 }
 
-/** Borra una imagen que dejó de estar referenciada (después de actualizar la referencia). */
-export async function borrarImagenHuerfana(tx: Tx, imagenId: string | null) {
-  if (!imagenId) return;
-  await tx.imagen.deleteMany({ where: { id: imagenId, servicios: { none: {} }, serviciosSede: { none: {} }, profesionales: { none: {} } } });
-}
+// En el módulo sin sharp: también lo usa la limpieza del worker (fotos de referencia viejas).
+export { borrarImagenHuerfana } from "./imagen-sede.ts";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 

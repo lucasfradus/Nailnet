@@ -63,6 +63,7 @@ export async function agendaDia(db: Database, actorId: string, organizacionId: s
     where: { organizacionId, inicio: { gte: inicioDia, lt: finDia }, reserva: { AND: [{ sedeId }, reservaActiva(ahora)] } },
     select: {
       id: true, reservaId: true, posicion: true, profesionalId: true, inicio: true, fin: true, ocupaDesde: true, ocupaHasta: true, terminadoEn: true, servicioId: true,
+      presion: true, ocasion: true, ocasionDetalle: true, fotoReferenciaId: true,
       servicio: { select: { nombre: true, categoria: { select: { universo: true } } } },
       recursos: { select: { recursoId: true }, orderBy: { recursoId: "asc" } },
       reserva: { select: {
@@ -85,8 +86,8 @@ export async function agendaDia(db: Database, actorId: string, organizacionId: s
       recursoIds: f.recursos.map(x => x.recursoId), inicio: f.inicio, fin: f.fin, ocupaDesde: f.ocupaDesde, ocupaHasta: f.ocupaHasta,
       servicioId: f.servicioId, servicio: f.servicio.nombre, notas: r.notas, canal: r.canal, expiraEn: r.expiraEn, estado,
       cliente: r.cliente && { id: r.cliente.id, nombre: r.cliente.nombre, apellido: r.cliente.apellido, telefono: r.cliente.telefono },
-      // Alergias de la ficha y preferencia de conversación, para quien atiende.
-      avisos: avisosTurno(r.cliente, r.conversacion),
+      // Alergias de la ficha, preferencia de conversación y respuestas de este servicio (doc 40), para quien atiende.
+      avisos: avisosTurno(r.cliente, r.conversacion, [f]), fotoReferenciaId: f.fotoReferenciaId,
       // Además del contrato: para distinguir un servicio ya terminado de un turno que todavía no empezó.
       iniciadaEn: r.iniciadaEn, terminadoEn: f.terminadoEn,
     };

@@ -82,7 +82,8 @@ Definido por el usuario el 2026-12-05. Dar, quitar y mandar la invitación del a
 - el franquiciado y la administración de sede, solo si cubren **todas** las sedes activas de la profesional (`administraAccesoProfesional`). Así nadie le quita el acceso a una profesional que también trabaja en una sede ajena. Una sede que dejó (vínculo inactivo) no cuenta.
 
 Además:
-- **Cuentas con otros roles:** la invitación desde la ficha es solo para usuarios cuyo único rol es Profesional. Una cuenta con otros roles (por ejemplo, recepción) se invita desde Usuarios.
+- **Restablecer la contraseña** (2026-12-15): quien da el acceso también puede, desde la ficha, mandarle a una profesional que ya activó su cuenta un enlace para elegir otra contraseña (`restablecerProfesional`). Mismas reglas que en Usuarios: el enlace va solo a su email, su contraseña actual sigue valiendo hasta que la cambie y comparte el límite de pedidos con «Recuperar acceso». Sin envío de emails el botón no aparece.
+- **Cuentas con otros roles:** la invitación y el restablecimiento desde la ficha son solo para usuarios cuyo único rol es Profesional. Una cuenta con otros roles (por ejemplo, recepción) se gestiona desde Usuarios.
 - **Usuarios no cambia:** el rol Profesional sigue sin sede, así que allí lo sigue concediendo solo el master (`puedeOtorgar`). La ficha de la profesional usa las versiones sin autorizar (`crearUsuarioEn`, `otorgarRolEn`, `emitirInvitacionEn`), con su propia autorización en la misma transacción.
 - **Auditoría:** queda como siempre: `usuario.crear` / `rol.otorgar`, `profesional.vincular_usuario`, `usuario.invitar`, `rol.revocar` y `profesional.desvincular_usuario`.
 

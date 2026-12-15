@@ -14,7 +14,7 @@ import { Prisma } from "../generated/client/client.ts";
 import { DatosInvalidos, asignacionesActor, auditar, bloquearOrganizacion, exigirIds, mapaSedes, sedesConPermiso } from "./access.ts";
 import { centavos } from "./caja.ts";
 import { redondeoSede } from "./medios-pago.ts";
-import { crearUsuarioEn, emitirInvitacionEn, otorgarRolEn, validarEmail } from "./usuarios.ts";
+import { crearUsuarioEn, emitirInvitacionEn, otorgarRolEn, solicitarRestablecimientoEn, validarEmail } from "./usuarios.ts";
 
 type Cliente = Database | Prisma.TransactionClient;
 type Tx = Prisma.TransactionClient;
@@ -376,6 +376,24 @@ export async function invitarProfesional(db: Database, actorId: string, organiza
     const roles = await tx.asignacionRol.findMany({ where: { organizacionId, usuarioId: a.profesional.usuarioId }, select: { rol: true } });
     if (roles.some(r => r.rol !== "PROFESIONAL")) throw new DatosInvalidos("Ese usuario tiene otros roles: la invitación se genera desde Usuarios");
     return emitirInvitacionEn(tx, actorId, organizacionId, a.profesional.usuarioId, envio);
+  });
+}
+
+/**
+ * Restablece la contraseña de una profesional que ya activó su cuenta (decisión del usuario del 2026-12-15): quien
+ * le da el acceso también puede mandarle el enlace, sin depender del master. Mismas reglas que en Usuarios: el
+ * enlace va solo a su email (quien lo pide nunca lo ve), su contraseña actual sigue valiendo hasta que elija otra y
+ * comparte el límite de pedidos con «Recuperar acceso». Como la invitación, solo si su único rol es Profesional.
+ * Sin `envio` (desarrollo sin llavero) devuelve el token para la consola del servidor.
+ */
+export async function restablecerProfesional(db: Database, actorId: string, organizacionId: string, profesionalId: string, envio?: { enlace: (token: string) => string; llavero: Llavero }) {
+  exigirIds(profesionalId);
+  return db.$transaction(async tx => {
+    const a = await exigirAccesoProfesional(tx, actorId, organizacionId, profesionalId);
+    if (!a.profesional.usuarioId) throw new DatosInvalidos("La profesional todavía no tiene acceso: dáselo con su email");
+    const roles = await tx.asignacionRol.findMany({ where: { organizacionId, usuarioId: a.profesional.usuarioId }, select: { rol: true } });
+    if (roles.some(r => r.rol !== "PROFESIONAL")) throw new DatosInvalidos("Ese usuario tiene otros roles: la contraseña se restablece desde Usuarios");
+    return solicitarRestablecimientoEn(tx, actorId, organizacionId, a.profesional.usuarioId, envio);
   });
 }
 

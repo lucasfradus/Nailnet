@@ -2,7 +2,8 @@ import Link from "next/link";
 import { PORCENTAJE_POR_DEFECTO, porcentajeEditable, textoPorcentaje } from "@nailnet/domain/comisiones";
 import type { obtenerReglasComision } from "@nailnet/database/comisiones";
 import { Formulario } from "@/components/formulario";
-import { accionDesvincularUsuario, accionEliminarRegla, accionGuardarRegla, accionInvitarProfesional, accionVincularUsuario } from "../../comisiones/acciones";
+import { recuperacionPorEmail } from "@/lib/emails";
+import { accionDesvincularUsuario, accionEliminarRegla, accionGuardarRegla, accionInvitarProfesional, accionRestablecerProfesional, accionVincularUsuario } from "../../comisiones/acciones";
 
 type Reglas = Awaited<ReturnType<typeof obtenerReglasComision>>;
 
@@ -68,7 +69,10 @@ function AccesoComisiones({ r }: { r: Reglas }) {
         </div>
         {r.acceso && <div className="en-linea">
           {r.usuario.activado
-            ? <Link className="boton secundario" href={`/usuarios/${r.usuario.id}`}>Ver usuario</Link>
+            ? recuperacionPorEmail() && <Formulario accion={accionRestablecerProfesional} boton="Restablecer contraseña" className="en-linea sin-margen" secundario
+              confirmar={`¿Mandarle a ${r.usuario.email} un enlace para elegir una nueva contraseña? Su contraseña actual sigue valiendo hasta que la cambie.`}>
+              <input type="hidden" name="profesionalId" value={p} />
+            </Formulario>
             : <Formulario accion={accionInvitarProfesional} boton="Mandar invitación" className="en-linea sin-margen" secundario>
               <input type="hidden" name="profesionalId" value={p} />
             </Formulario>}

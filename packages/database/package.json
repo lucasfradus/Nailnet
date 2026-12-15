@@ -36,6 +36,7 @@
     "./reportes": "./src/reportes.ts",
     "./tablero": "./src/tablero.ts",
     "./agenda-dia": "./src/agenda-dia.ts",
+    "./avisos-web": "./src/avisos-web.ts",
     "./origen": "./src/origen.ts",
     "./oauth": "./src/oauth.ts",
     "./mcp": "./src/mcp.ts"

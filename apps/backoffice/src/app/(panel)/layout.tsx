@@ -1,5 +1,8 @@
 import Link from "next/link";
+import { resumenAvisosWeb } from "@nailnet/database/avisos-web";
+import { AvisosWebVivo, RUTA_AVISOS_WEB } from "@/components/avisos-web";
 import { Lateral, type GrupoMenu } from "@/components/lateral";
+import { db } from "@/lib/db";
 import { SelectorContexto } from "@/components/selector-contexto";
 import { contextoPanel } from "@/lib/contexto";
 import { incidenciasAbiertas } from "@/lib/incidencias";
@@ -12,11 +15,14 @@ const iniciales = (nombre: string) => nombre.split(/\s+/).filter(Boolean).slice(
 export default async function Panel({ children }: { children: React.ReactNode }) {
   const { sesion, organizaciones, organizacion, sedes, sede, puede, asignaciones } = await contextoPanel();
   const incidencias = await incidenciasAbiertas();
+  // Reservas web (doc 41): null si no gestiona turnos en la sede elegida (no ve el ítem ni el aviso).
+  const avisosWeb = organizacion && sede ? await resumenAvisosWeb(db(), sesion.usuario.id, organizacion.id, sede.id) : null;
   const rol = asignaciones?.[0] ? ROLES[asignaciones[0].rol] ?? asignaciones[0].rol : sesion.usuario.email;
   const grupos: GrupoMenu[] = [
     { items: [
       { href: "/", etiqueta: "Inicio", icono: "inicio" },
       ...puede.verSedes ? [{ href: "/recepcion", etiqueta: "Recepción", icono: "recepcion" } as const, { href: "/agenda", etiqueta: "Agenda", icono: "agenda" } as const] : [],
+      ...avisosWeb ? [{ href: RUTA_AVISOS_WEB, etiqueta: "Reservas web", icono: "campana", aviso: avisosWeb.pendientes } as const] : [],
       ...puede.verClientes ? [{ href: "/clientes", etiqueta: "Clientes", icono: "clientes" } as const] : [],
       ...puede.verVentas ? [{ href: "/ventas", etiqueta: "Ventas", icono: "ventas" } as const] : [],
       ...puede.verCaja ? [{ href: "/caja", etiqueta: "Caja", icono: "caja" } as const] : [],
@@ -40,7 +46,8 @@ export default async function Panel({ children }: { children: React.ReactNode })
     // Incidencias (M04): null si el rol no accede; el número es lo que nadie revisó todavía.
     { items: incidencias === null ? [] : [{ href: "/incidencias", etiqueta: "Incidencias", icono: "incidencias", aviso: incidencias }] },
   ];
-  return <div className="app">
+  return <AvisosWebVivo sedeId={sede?.id ?? null} timezone={sede?.timezone ?? "America/Argentina/Buenos_Aires"}
+    inicial={avisosWeb && { pendientes: avisosWeb.pendientes, ids: avisosWeb.recientes.map(a => a.id) }}><div className="app">
     <Lateral grupos={grupos}>
       <form action={salir} className="usuario">
         <span className="avatar" aria-hidden="true">{iniciales(sesion.usuario.nombre)}</span>
@@ -55,5 +62,5 @@ export default async function Panel({ children }: { children: React.ReactNode })
       </header>
       <main className="contenido">{children}</main>
     </div>
-  </div>;
+  </div></AvisosWebVivo>;
 }

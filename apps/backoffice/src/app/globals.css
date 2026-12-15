@@ -626,3 +626,14 @@ button.quitar:hover{background:var(--fondo-error);color:var(--texto-error)}
 .recibo-pie{margin-top:18px!important;padding-top:10px;border-top:1px solid var(--gris-200);font-size:12px;color:var(--color-muted-foreground)}
 .servicio-celda{display:flex;gap:10px;align-items:center}.servicio-celda>div{display:grid}.miniatura-fila{width:36px;height:36px;flex:none;border-radius:var(--radius-md);object-fit:cover;background:var(--gris-100);border:1px solid var(--gris-200)}.miniatura-fila.vacia{border-style:dashed;background:transparent}
 .precio-en-linea{justify-content:flex-end;margin:0;flex-wrap:wrap}.precio-en-linea .alerta{flex-basis:100%;margin:2px 0 0;padding:2px 8px;font-size:11px;text-align:right;white-space:normal}
+
+/* Reservas web (doc 40): cartel en vivo abajo a la derecha y bandeja */
+.avisos-web{position:fixed;right:20px;bottom:20px;z-index:60;display:grid;gap:8px;width:min(360px,calc(100vw - 40px))}
+.aviso-web{display:flex;gap:10px;align-items:flex-start;padding:12px 14px;background:var(--color-background);border:1px solid var(--color-border);border-left:4px solid var(--color-success);border-radius:var(--radius);box-shadow:0 8px 24px rgb(16 24 40 / .14);animation:aviso-web-entra .25s ease-out}
+.aviso-web.cancelada{border-left-color:var(--texto-error)}.aviso-web>div{flex:1;min-width:0}.aviso-web strong{display:block;font-size:14px}
+.aviso-web p{margin:4px 0 6px;font-size:13px;color:var(--color-muted-foreground)}.aviso-web p b{color:var(--color-foreground);font-weight:600}.aviso-web a{font-size:13px;font-weight:500}
+button.aviso-web-cerrar{flex:none;padding:0 6px;border:0;background:none;box-shadow:none;color:var(--color-muted-foreground);font-size:20px;line-height:1}button.aviso-web-cerrar:hover{color:var(--color-foreground);background:var(--gris-100)}
+@keyframes aviso-web-entra{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+@media (prefers-reduced-motion:reduce){.aviso-web{animation:none}}
+.aviso-fila{display:flex;justify-content:space-between;gap:16px;align-items:center;flex-wrap:wrap}.aviso-fila h2{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.aviso-fila .en-linea{margin:0}
+.preferencias-avisos{margin:0 0 16px}

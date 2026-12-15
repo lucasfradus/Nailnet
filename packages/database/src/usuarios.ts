@@ -240,19 +240,30 @@ export async function solicitarRestablecimiento(db: Database, actorId: string, o
     const { actor, franquiciadoDe } = await contexto(tx, actorId, organizacionId);
     const membresia = await tx.membresiaOrganizacion.findUnique({ where: { organizacionId_usuarioId: { organizacionId, usuarioId } }, include: { asignaciones: true, usuario: { select: { email: true, activo: true, passwordHash: true } } } });
     if (!membresia || usuarioId === actorId || !administraUsuario(actor, membresia.asignaciones, franquiciadoDe)) throw new AccesoDenegado();
-    if (!membresia.activo || !membresia.usuario.activo) throw new DatosInvalidos("El usuario está inactivo");
-    if (!membresia.usuario.passwordHash) throw new DatosInvalidos("El usuario todavía no activó su cuenta; generale un enlace de activación");
-    const { email } = membresia.usuario;
-    const ahora = new Date();
-    const desde = new Date(ahora.getTime() - POLITICA_ACCESO.ventanaRecuperacionMs);
-    const pedidos = await tx.intentoAcceso.count({ where: { tipo: "RECUPERACION", email, createdAt: { gte: desde } } });
-    if (pedidos >= POLITICA_ACCESO.maxRecuperacionesPorEmail) throw new DatosInvalidos("Ya se enviaron varios enlaces a este usuario en la última hora. Esperá un rato antes de reenviar.");
-    await tx.intentoAcceso.create({ data: { tipo: "RECUPERACION", email, ip: null, exitoso: true } });
-    const { id, token, expiraEn } = await emitirTokenAcceso(tx, usuarioId, POLITICA_ACCESO.recuperacionMs, ahora);
-    if (envio) await encolarEmailRecuperacion(tx, { usuarioId, tokenId: id, enlace: envio.enlace(token), llavero: envio.llavero });
-    await auditar(tx, organizacionId, actorId, "usuario.restablecer", "Usuario", usuarioId);
-    return { email, expiraEn, token: envio ? null : token };
+    return solicitarRestablecimientoEn(tx, actorId, organizacionId, usuarioId, envio);
   });
+}
+
+/**
+ * Lo que hace `solicitarRestablecimiento` después de autorizar, en la transacción de quien ya autorizó (el
+ * restablecimiento de una profesional desde su ficha, doc 33). Mismas reglas: activo, con contraseña y con el
+ * límite de pedidos por email.
+ */
+export async function solicitarRestablecimientoEn(tx: Tx, actorId: string, organizacionId: string, usuarioId: string, envio?: { enlace: (token: string) => string; llavero: Llavero }) {
+  const membresia = await tx.membresiaOrganizacion.findUnique({ where: { organizacionId_usuarioId: { organizacionId, usuarioId } }, include: { usuario: { select: { email: true, activo: true, passwordHash: true } } } });
+  if (!membresia || usuarioId === actorId) throw new AccesoDenegado();
+  if (!membresia.activo || !membresia.usuario.activo) throw new DatosInvalidos("El usuario está inactivo");
+  if (!membresia.usuario.passwordHash) throw new DatosInvalidos("El usuario todavía no activó su cuenta; generale un enlace de activación");
+  const { email } = membresia.usuario;
+  const ahora = new Date();
+  const desde = new Date(ahora.getTime() - POLITICA_ACCESO.ventanaRecuperacionMs);
+  const pedidos = await tx.intentoAcceso.count({ where: { tipo: "RECUPERACION", email, createdAt: { gte: desde } } });
+  if (pedidos >= POLITICA_ACCESO.maxRecuperacionesPorEmail) throw new DatosInvalidos("Ya se enviaron varios enlaces a este usuario en la última hora. Esperá un rato antes de reenviar.");
+  await tx.intentoAcceso.create({ data: { tipo: "RECUPERACION", email, ip: null, exitoso: true } });
+  const { id, token, expiraEn } = await emitirTokenAcceso(tx, usuarioId, POLITICA_ACCESO.recuperacionMs, ahora);
+  if (envio) await encolarEmailRecuperacion(tx, { usuarioId, tokenId: id, enlace: envio.enlace(token), llavero: envio.llavero });
+  await auditar(tx, organizacionId, actorId, "usuario.restablecer", "Usuario", usuarioId);
+  return { email, expiraEn, token: envio ? null : token };
 }
 
 /** Ficha de un usuario visible para el actor, con el mismo recorte de roles que el listado. Null si no lo ve. */

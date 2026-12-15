@@ -2,7 +2,7 @@
 import { revalidatePath } from "next/cache";
 import { AccesoDenegado } from "@nailnet/domain";
 import { DatosInvalidos } from "@nailnet/database/access";
-import { desvincularUsuarioProfesional, eliminarReglaComision, guardarReglaComision, invitarProfesional, vincularUsuarioProfesional } from "@nailnet/database/comisiones";
+import { desvincularUsuarioProfesional, eliminarReglaComision, guardarReglaComision, invitarProfesional, restablecerProfesional, vincularUsuarioProfesional } from "@nailnet/database/comisiones";
 import { llaveroEntorno } from "@nailnet/database/configuracion";
 import { CifradoNoConfigurado, type Llavero } from "@nailnet/domain/secretos";
 import { recuperacionPorEmail } from "@/lib/emails";
@@ -43,7 +43,7 @@ export async function accionEliminarRegla(_: Estado, form: FormData): Promise<Es
 
 export async function accionVincularUsuario(_: Estado, form: FormData): Promise<Estado> {
   const profesionalId = texto(form, "profesionalId");
-  return ejecutar((actor, org) => vincularUsuarioProfesional(db(), actor, org, profesionalId, texto(form, "email")), "Acceso creado. Generá la invitación desde su usuario para que elija la contraseña.", profesionalId);
+  return ejecutar((actor, org) => vincularUsuarioProfesional(db(), actor, org, profesionalId, texto(form, "email")), "Acceso creado. Mandale la invitación para que elija la contraseña.", profesionalId);
 }
 
 // ─── Liquidaciones (etapa 2) ───────────────────────────────────────────────────
@@ -81,6 +81,26 @@ export async function accionInvitarProfesional(_: Estado, form: FormData): Promi
     const inv = await invitarProfesional(db(), actor, org, profesionalId, llavero ? { enlace, llavero } : undefined);
     const vence = inv.expiraEn.toLocaleString("es-AR", { timeZone: "America/Argentina/Buenos_Aires", dateStyle: "short", timeStyle: "short", hourCycle: "h23" });
     mensaje = inv.token ? `Enlace de activación (vence ${vence}): ${enlace(inv.token)}` : `Le enviamos a ${inv.email} el enlace para elegir su contraseña (vence ${vence}). Si generás otro, el anterior deja de valer.`;
+  }, "", profesionalId);
+  return r?.error ? r : { ok: mensaje };
+}
+
+/**
+ * Restablecimiento de la contraseña de una profesional ya activada. Como en Usuarios, el enlace va solo a su email:
+ * sin envío de emails no se ofrece (mostrárselo a quien lo pide le permitiría tomar la cuenta). Sin llavero en
+ * desarrollo, va a la consola del servidor.
+ */
+export async function accionRestablecerProfesional(_: Estado, form: FormData): Promise<Estado> {
+  if (!recuperacionPorEmail()) return { error: "El envío de emails no está habilitado; la profesional no recibiría el enlace" };
+  const profesionalId = texto(form, "profesionalId");
+  let mensaje = "";
+  const r = await ejecutar(async (actor, org) => {
+    const enlace = (token: string) => `${urlBackoffice()}/restablecer#${token}`;
+    let llavero: Llavero | null = null;
+    try { llavero = llaveroEntorno(); } catch (e) { if (!(e instanceof CifradoNoConfigurado) || process.env.NODE_ENV === "production") throw e; }
+    const res = await restablecerProfesional(db(), actor, org, profesionalId, llavero ? { enlace, llavero } : undefined);
+    if (res.token) console.info(`[desarrollo, sin NAILNET_CLAVES_CIFRADO] Enlace de restablecimiento para ${res.email}: ${enlace(res.token)}`);
+    mensaje = `Le enviamos a ${res.email} un enlace para elegir una nueva contraseña (vence en 30 minutos). Su contraseña actual sigue valiendo hasta que la cambie.`;
   }, "", profesionalId);
   return r?.error ? r : { ok: mensaje };
 }

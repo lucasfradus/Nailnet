@@ -4,11 +4,12 @@ import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { AccesoDenegado } from "@nailnet/domain";
 import { aLocal, aUtc } from "@nailnet/domain/agenda";
+import { hashPassword } from "@nailnet/domain/credenciales";
 import { createDatabase } from "../src/client.ts";
 import { DatosInvalidos } from "../src/access.ts";
 import { crearCategoria, guardarServicio, guardarServicioSede } from "../src/catalogo.ts";
 import { actualizarConfiguracionOrganizacion } from "../src/configuracion.ts";
-import { comisionesProfesional, desvincularUsuarioProfesional, eliminarReglaComision, guardarReglaComision, invitarProfesional, obtenerReglasComision, reemplazarReglasComision, resumenComisionesSede, vincularUsuarioProfesional } from "../src/comisiones.ts";
+import { comisionesProfesional, desvincularUsuarioProfesional, eliminarReglaComision, guardarReglaComision, invitarProfesional, obtenerReglasComision, reemplazarReglasComision, restablecerProfesional, resumenComisionesSede, vincularUsuarioProfesional } from "../src/comisiones.ts";
 import { guardarMediosPago, listarMediosPago } from "../src/medios-pago.ts";
 import { crearProfesional, guardarHabilidades, guardarHorarioProfesional, guardarHorarioSede, semanaDesdeTextos, vincularSede } from "../src/profesionales.ts";
 import { marcarAtendida, tomarTurno } from "../src/reservas.ts";
@@ -166,6 +167,18 @@ test("comisiones de las profesionales (L01, doc 33)", async (t) => {
       assert.ok(propia.servicios.every(s => s.ventaId === null), "la profesional no abre la venta");
       assert.equal((await comisionesProfesional(db, P, O, { profesionalId: ana, ...periodo })).propia, true);
       await assert.rejects(comisionesProfesional(db, P, O, { profesionalId: bea, ...periodo }), AccesoDenegado, "la de otra");
+      // Restablecer la contraseña desde la ficha (2026-12-15): solo con la cuenta ya activada, y lo pide quien da el acceso.
+      await assert.rejects(restablecerProfesional(db, ADM, O, ana), /todavía no activó/);
+      await db.usuario.update({ where: { id: P }, data: { passwordHash: await hashPassword("una contraseña de prueba larga") } });
+      await assert.rejects(restablecerProfesional(db, R, O, ana), AccesoDenegado, "recepción no");
+      const res = await restablecerProfesional(db, ADM, O, ana);
+      assert.equal(res.email, a.profesional.email);
+      assert.ok(res.token, "sin envío de emails vuelve el token (para la consola del servidor)");
+      assert.ok(await db.auditLog.findFirst({ where: { organizacionId: O, actorId: ADM, accion: "usuario.restablecer", entidadId: P } }));
+      await vincularSede(db, M, O, ana, a.norte.id, true);
+      await assert.rejects(restablecerProfesional(db, ADM, O, ana), /todas las sedes/, "si también trabaja en Norte, no la administra Centro");
+      await restablecerProfesional(db, a.franquiciado.id, O, ana);
+      await vincularSede(db, M, O, ana, a.norte.id, false);
       await assert.rejects(vincularUsuarioProfesional(db, M, O, bea, a.profesional.email), /ya está vinculado a Ana Pérez/);
       // Un email nuevo crea el usuario con el rol Profesional.
       const { usuarioId } = await vincularUsuarioProfesional(db, M, O, bea, `bea-${O}@example.invalid`);
@@ -179,6 +192,7 @@ test("comisiones de las profesionales (L01, doc 33)", async (t) => {
       // quitarle el acceso, conserva sus otros roles.
       await vincularUsuarioProfesional(db, ADM, O, ana, a.recepcion.email);
       await assert.rejects(invitarProfesional(db, ADM, O, ana), /otros roles/);
+      await assert.rejects(restablecerProfesional(db, ADM, O, ana), /otros roles/);
       await desvincularUsuarioProfesional(db, ADM, O, ana);
       const rolesRecepcion = await db.asignacionRol.findMany({ where: { organizacionId: O, usuarioId: a.recepcion.id }, select: { rol: true } });
       assert.ok(rolesRecepcion.length > 0 && rolesRecepcion.every(x => x.rol === "RECEPCIONISTA"));

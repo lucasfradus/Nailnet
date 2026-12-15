@@ -2,6 +2,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useId, useState } from "react";
+import { useAvisoVivo } from "./avisos-web";
 import { Svg, type Icono } from "./iconos";
 import { Marca } from "./marca";
 
@@ -13,8 +14,10 @@ export type GrupoMenu = { titulo?: string; icono?: Icono; items: Item[] };
 const activo = (ruta: string, href: string) => href === "/" ? ruta === "/" : ruta === href || ruta.startsWith(href + "/");
 
 function Enlace({ item, ruta }: { item: Item; ruta: string }) {
+  // Reservas web (doc 41): el contador se actualiza en vivo sin recargar la página.
+  const aviso = useAvisoVivo(item.href) ?? item.aviso;
   return <Link href={item.href} aria-current={activo(ruta, item.href) ? "page" : undefined}><Svg icono={item.icono} />{item.etiqueta}
-    {!!item.aviso && <span className="aviso" aria-label={`${item.aviso} sin revisar`}>{item.aviso > 99 ? "99+" : item.aviso}</span>}</Link>;
+    {!!aviso && <span className="aviso" aria-label={`${aviso} sin revisar`}>{aviso > 99 ? "99+" : aviso}</span>}</Link>;
 }
 
 /** Submenú plegable. Arranca abierto si la pantalla actual es una de sus secciones y se abre al entrar a una. */

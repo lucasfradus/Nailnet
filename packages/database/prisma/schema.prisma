@@ -1203,8 +1203,21 @@ model ReservaEvento {
   orden          Int               @default(autoincrement())
   createdAt      DateTime          @default(now())
   reserva        Reserva           @relation(fields: [organizacionId, reservaId], references: [organizacionId, id], onDelete: Restrict)
+  visto          AvisoReservaVisto?
 
   @@index([reservaId, orden])
+}
+
+// Avisos de reservas web (doc 41): un evento de la clienta en el portal (turno nuevo, seña acreditada,
+// cancelación) que recepción ya vio. Compartido por sede: lo marca una y deja de figurar para todas.
+// Sin fila = pendiente. Nada se borra; queda quién lo vio y cuándo. El índice parcial de ReservaEvento
+// para estos avisos vive solo en la migración (202612190010).
+model AvisoReservaVisto {
+  reservaEventoId String        @id @db.Uuid
+  organizacionId  String        @db.Uuid
+  vistoPor        String        @db.Uuid
+  vistoEn         DateTime      @default(now())
+  evento          ReservaEvento @relation(fields: [reservaEventoId], references: [id], onDelete: Restrict)
 }
 
 // Token opaco del invitado para consultar (y más adelante gestionar) su reserva. Solo se guarda el hash.

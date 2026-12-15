@@ -93,10 +93,31 @@ enum CanalReserva {
   RECEPCION
 }
 
-/// Preferencia de la clienta para ese turno: charlar o un momento tranquilo. Sin valor = no indicó.
+/// Preferencia de la clienta para ese turno: conversar o disfrutarlo en silencio. Sin valor = no indicó.
 enum Conversacion {
   CONVERSAR
   TRANQUILA
+}
+
+/// Preguntas que un servicio le hace a la clienta al reservar online (lista cerrada; doc 40).
+enum PreguntaServicio {
+  PRESION
+  OCASION
+  FOTO_REFERENCIA
+}
+
+/// Presión elegida para un masaje.
+enum Presion {
+  SUAVE
+  MEDIA
+  FUERTE
+}
+
+/// Ocasión de un peinado o maquillaje. OTRO va con el detalle en texto libre.
+enum Ocasion {
+  CASAMIENTO
+  EVENTO
+  OTRO
 }
 
 enum EstadoEspera {
@@ -630,6 +651,8 @@ model Servicio {
   // Seña por defecto del servicio. null = sin definir (D3 pendiente): no se ofrece online.
   senaTipo             TipoSena?
   senaValor            Decimal?                   @db.Decimal(12, 2)
+  // Qué le pregunta el portal a la clienta al reservarlo (doc 40). Vacío = nada.
+  preguntas            PreguntaServicio[]         @default([])
   activo               Boolean                    @default(true)
   createdAt            DateTime                   @default(now())
   updatedAt            DateTime                   @updatedAt
@@ -1136,6 +1159,13 @@ model ReservaItem {
   sena                 Decimal?             @db.Decimal(12, 2)
   // Tablero de recepción (doc 29): su profesional terminó («Terminó» por profesional, servicios a la vez).
   terminadoEn          DateTime?
+  // Respuestas de la clienta a las preguntas del servicio (doc 40). Solo las que el servicio pregunta.
+  presion              Presion?
+  ocasion              Ocasion?
+  ocasionDetalle       String?
+  // Foto de referencia (peinado, maquillaje). Privada: solo la ve el personal; nunca se sirve en el portal.
+  fotoReferenciaId     String?              @db.Uuid
+  fotoReferencia       Imagen?              @relation(fields: [organizacionId, fotoReferenciaId], references: [organizacionId, id], onDelete: Restrict)
   reserva              Reserva              @relation(fields: [organizacionId, reservaId], references: [organizacionId, id], onDelete: Restrict)
   servicio             Servicio             @relation(fields: [organizacionId, servicioId], references: [organizacionId, id], onDelete: Restrict)
   profesional          Profesional          @relation(fields: [organizacionId, profesionalId], references: [organizacionId, id], onDelete: Restrict)
@@ -1267,6 +1297,7 @@ model Imagen {
   servicios      Servicio[]
   serviciosSede  ServicioSede[]
   profesionales  Profesional[]
+  reservaItems   ReservaItem[]
 
   @@unique([organizacionId, id])
 }

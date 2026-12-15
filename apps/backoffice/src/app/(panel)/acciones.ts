@@ -296,6 +296,7 @@ export async function accionGuardarServicio(_: Estado, form: FormData) {
       duracionMinutos: entero(form, "duracionMinutos"), bufferAntesMinutos: entero(form, "bufferAntesMinutos") || 0, bufferDespuesMinutos: entero(form, "bufferDespuesMinutos") || 0,
       sena: senaForm(form), activo: servicioId ? marcado(form, "activo") : true,
       skillIds: form.getAll("skillId").map(String), recursos, consentimientos: form.getAll("consentimiento").map(String),
+      preguntas: form.getAll("pregunta").map(String),
     }, servicioId))!.id;
   }, servicioId ? "Servicio actualizado" : "Servicio creado");
   // El alta sigue en la ficha del servicio, donde ya se puede subir la imagen.

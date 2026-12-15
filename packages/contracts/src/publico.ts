@@ -16,6 +16,8 @@ export type ServicioPublico = {
   id: string; nombre: string; categoria: string; descripcion: string | null; imagenUrl: string | null; duracionMinutos: number; precio: string; sena: string; preciosMedio: { precio: string; medios: string[] }[];
   /** Servicios de la misma sede que se pueden reservar a la vez con este (dos profesionales). Vacío si ninguno. */
   simultaneos: string[];
+  /** Qué preguntarle a la clienta al reservarlo (doc 40). Vacío si nada. Un portal viejo lo ignora. */
+  preguntas: PreguntaServicio[];
 };
 /** Términos vigentes que el invitado acepta al reservar (uno por clave, última versión). */
 export type TerminoPublico = { clave: string; version: number; titulo: string; texto: string };
@@ -43,23 +45,60 @@ export function textoAlergias(alergias: readonly string[], detalle: string | nul
   return [lista, detalle?.trim()].filter(Boolean).join("; ");
 }
 
-/** Charlar o un momento tranquilo. Se elige en cada turno; null = no indicó. */
+/** Conversar o disfrutarlo en silencio. Se elige en cada turno; null = no indicó. */
 export type Conversacion = "CONVERSAR" | "TRANQUILA";
-export const CONVERSACION: Record<Conversacion, string> = { CONVERSAR: "Le gusta conversar", TRANQUILA: "Prefiere un momento tranquilo" };
+export const CONVERSACION: Record<Conversacion, string> = { CONVERSAR: "Le gusta conversar", TRANQUILA: "Prefiere disfrutarlo en silencio" };
 
 /**
  * Avisos de un turno para quien atiende: alergias de la ficha y la preferencia de conversación del turno.
- * «Alergias: látex; esmalte rojo», «Prefiere un momento tranquilo». Vacío si no hay nada que avisar.
+ * «Alergias: látex; esmalte rojo», «Prefiere disfrutarlo en silencio». Vacío si no hay nada que avisar.
  */
-export function avisosTurno(cliente: { alergias: readonly string[]; alergiasDetalle: string | null } | null, conversacion: Conversacion | null): string[] {
+export function avisosTurno(cliente: { alergias: readonly string[]; alergiasDetalle: string | null } | null, conversacion: Conversacion | null, items: readonly Partial<RespuestasServicio>[] = []): string[] {
   const alergias = cliente ? textoAlergias(cliente.alergias, cliente.alergiasDetalle) : "";
-  return [alergias && `Alergias: ${alergias}`, conversacion && CONVERSACION[conversacion]].filter((a): a is string => !!a);
+  return [...new Set([alergias && `Alergias: ${alergias}`, conversacion && CONVERSACION[conversacion], ...items.flatMap(textoRespuestas)].filter((a): a is string => !!a))];
+}
+
+// ─── Preguntas del servicio al reservar (doc 40) ─────────────────────────────
+// El catálogo marca qué pregunta cada servicio; las respuestas van en cada ítem del turno. Todas opcionales.
+
+export type PreguntaServicio = "PRESION" | "OCASION" | "FOTO_REFERENCIA";
+export const PREGUNTAS_SERVICIO: Record<PreguntaServicio, string> = { PRESION: "Presión (suave, media o fuerte)", OCASION: "Ocasión (casamiento, evento u otro)", FOTO_REFERENCIA: "Foto de referencia" };
+export type Presion = "SUAVE" | "MEDIA" | "FUERTE";
+export const PRESIONES: Record<Presion, string> = { SUAVE: "Suave", MEDIA: "Media", FUERTE: "Fuerte" };
+export type Ocasion = "CASAMIENTO" | "EVENTO" | "OTRO";
+export const OCASIONES: Record<Ocasion, string> = { CASAMIENTO: "Casamiento", EVENTO: "Evento", OTRO: "Otro" };
+export const LARGO_MAXIMO_OCASION_DETALLE = 120;
+/** `ocasionDetalle` solo acompaña a OTRO. */
+export type RespuestasServicio = { presion: Presion | null; ocasion: Ocasion | null; ocasionDetalle: string | null };
+
+/** «Presión fuerte», «Ocasión: casamiento», «Ocasión: bautismo» (otro con detalle). Para quien atiende. */
+export function textoRespuestas(r: Partial<RespuestasServicio>): string[] {
+  const ocasion = r.ocasion === "OTRO" ? r.ocasionDetalle?.trim() || "otra" : r.ocasion ? OCASIONES[r.ocasion].toLowerCase() : null;
+  return [r.presion && `Presión ${PRESIONES[r.presion].toLowerCase()}`, ocasion && `Ocasión: ${ocasion}`].filter((a): a is string => !!a);
+}
+
+/** Respuestas de un ítem pedido. null = no vino ninguna (o todas vacías). */
+export function validarRespuestas(v: unknown): { ok: true; valor: RespuestasServicio | null } | { ok: false; mensaje: string } {
+  if (v == null) return { ok: true, valor: null };
+  if (typeof v !== "object") return { ok: false, mensaje: "respuestas inválidas" };
+  const r = v as Record<string, unknown>;
+  if (r.presion != null && !(typeof r.presion === "string" && r.presion in PRESIONES)) return { ok: false, mensaje: "presion inválida" };
+  if (r.ocasion != null && !(typeof r.ocasion === "string" && r.ocasion in OCASIONES)) return { ok: false, mensaje: "ocasion inválida" };
+  if (r.ocasionDetalle != null && (typeof r.ocasionDetalle !== "string" || r.ocasionDetalle.length > LARGO_MAXIMO_OCASION_DETALLE)) return { ok: false, mensaje: `La ocasión admite hasta ${LARGO_MAXIMO_OCASION_DETALLE} caracteres` };
+  const ocasion = (r.ocasion as Ocasion | null | undefined) ?? null;
+  const detalle = ocasion === "OTRO" && typeof r.ocasionDetalle === "string" ? r.ocasionDetalle.trim().replace(/\s+/g, " ") || null : null;
+  const valor: RespuestasServicio = { presion: (r.presion as Presion | null | undefined) ?? null, ocasion, ocasionDetalle: detalle };
+  return { ok: true, valor: valor.presion || valor.ocasion ? valor : null };
 }
 
 export type PreferenciasReserva ={ conversacion: Conversacion | null; alergias: Alergia[]; alergiasDetalle: string | null };
 
-/** `conAnterior`: empieza junto con el servicio anterior, con otra profesional (solo pares de `simultaneos`). */
-export type ItemSolicitado = { servicioId: string; profesionalId?: string | null; conAnterior?: boolean };
+/**
+ * `conAnterior`: empieza junto con el servicio anterior, con otra profesional (solo pares de `simultaneos`).
+ * `respuestas`: a las preguntas del servicio (doc 40); el backend guarda solo las que el servicio pregunta.
+ * La foto de referencia no va acá: se sube después con el token de la reserva.
+ */
+export type ItemSolicitado = { servicioId: string; profesionalId?: string | null; conAnterior?: boolean; respuestas?: RespuestasServicio };
 export type ReservaPublicaSolicitud = {
   sedeId: string; fecha: string; inicio: string; items: ItemSolicitado[];
   cliente: { nombre: string; apellido?: string | null; email: string; telefono: string };
@@ -103,6 +142,8 @@ export function validarReservaPublica(cuerpo: unknown): { ok: true; valor: Reser
     if (!i || typeof i.servicioId !== "string" || !UUID.test(i.servicioId)) return { ok: false, mensaje: "servicioId inválido" };
     if (i.profesionalId != null && (typeof i.profesionalId !== "string" || !UUID.test(i.profesionalId))) return { ok: false, mensaje: "profesionalId inválido" };
     if (i.conAnterior != null && typeof i.conAnterior !== "boolean") return { ok: false, mensaje: "conAnterior inválido" };
+    const respuestas = validarRespuestas(i.respuestas);
+    if (!respuestas.ok) return respuestas;
   }
   if ((c.items as Record<string, unknown>[])[0]!.conAnterior === true) return { ok: false, mensaje: "El primer servicio no puede ir a la vez con uno anterior" };
   const cl = c.cliente as Record<string, unknown> | undefined;
@@ -122,7 +163,10 @@ export function validarReservaPublica(cuerpo: unknown): { ok: true; valor: Reser
   }
   return { ok: true, valor: {
     sedeId: c.sedeId, fecha: c.fecha, inicio: new Date(c.inicio).toISOString(),
-    items: (c.items as ItemSolicitado[]).map(i => ({ servicioId: i.servicioId, profesionalId: i.profesionalId ?? null, ...(i.conAnterior ? { conAnterior: true } : {}) })),
+    items: (c.items as ItemSolicitado[]).map(i => {
+      const respuestas = validarRespuestas(i.respuestas);
+      return { servicioId: i.servicioId, profesionalId: i.profesionalId ?? null, ...(i.conAnterior ? { conAnterior: true } : {}), ...(respuestas.ok && respuestas.valor ? { respuestas: respuestas.valor } : {}) };
+    }),
     cliente: { nombre: cl.nombre.trim(), apellido: typeof cl.apellido === "string" ? cl.apellido.trim() || null : null, email: cl.email.trim(), telefono: (cl.telefono as string).trim() },
     ...(preferencias ? { preferencias } : {}),
     aceptaTerminos: true,

@@ -7,6 +7,7 @@ import { DatosInvalidos, asignacionesActor, auditar, bloquearOrganizacion, exigi
 import { borrarImagenHuerfana, insertarImagen, procesarImagen } from "./imagenes.ts";
 import { redondeoSede } from "./medios-pago.ts";
 import { paresSimultaneos } from "./simultaneos.ts";
+import { PREGUNTAS_SERVICIO, type PreguntaServicio } from "@nailnet/contracts/publico";
 
 type Tx = Prisma.TransactionClient;
 const TIPOS_SENA: readonly TipoSena[] = ["NINGUNA", "FIJA", "PORCENTAJE"];
@@ -196,6 +197,8 @@ export type DatosServicio = {
   skillIds: string[]; recursos: { tipoRecursoId: string; cantidad: number }[]; consentimientos: string[];
   /** Solo en el alta: null o ausente = global; con valor = propio de esa sede (D23). En la edición se ignora. */
   sedeId?: string | null;
+  /** Qué pregunta el portal al reservarlo (doc 40). Ausente = conserva las que tenía (alta: ninguna). */
+  preguntas?: string[];
 };
 
 /**
@@ -212,6 +215,8 @@ export async function guardarServicio(db: Database, actorId: string, organizacio
     categoriaId: datos.categoriaId, nombre, descripcion: datos.descripcion?.trim().slice(0, 1000) || null,
     duracionMinutos: datos.duracionMinutos, bufferAntesMinutos: datos.bufferAntesMinutos, bufferDespuesMinutos: datos.bufferDespuesMinutos,
     ...senaAColumnas(datos.sena), activo: datos.activo,
+    // Lista cerrada, en el orden de PREGUNTAS_SERVICIO; lo desconocido se descarta.
+    ...(datos.preguntas ? { preguntas: (Object.keys(PREGUNTAS_SERVICIO) as PreguntaServicio[]).filter(p => datos.preguntas!.includes(p)) } : {}),
   };
   try {
     return await db.$transaction(async tx => {

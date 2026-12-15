@@ -282,7 +282,9 @@ Las clientas también reservan solas desde la web de Sicurella: eligen sede, ser
 
 ![Agenda: turnos web confirmados y uno pendiente de seña](img/70-agenda-turnos-web.png)
 
-Si la clienta cargó alergias o pidió "un momento tranquilo" al reservar, aparece como aviso en el turno (ver capítulo 6).
+Si la clienta cargó alergias o pidió "disfrutarlo en silencio" al reservar, aparece como aviso en el turno (ver capítulo 6).
+
+Algunos servicios le hacen preguntas al reservar. Se configuran en la ficha del servicio, en **Al reservar online**: la presión (suave, media o fuerte) para los masajes, y la ocasión y una foto de referencia para peinados y maquillaje. Lo que la clienta contesta aparece como aviso en el turno (por ejemplo, "Presión fuerte" u "Ocasión: casamiento"). La foto se ve como miniatura en la agenda y en el panel del turno, y al tocarla se abre en grande. Solo la ve el equipo de la sede y se borra sola 30 días después del turno.
 
 ### La seña
 
@@ -400,7 +402,7 @@ En el mismo panel están **Mover** (a otro horario o a otra profesional que haga
 
 Las alergias y sensibilidades se cargan en la ficha de la clienta (**Clientes** → la clienta → **Alergias y sensibilidades** → **Editar alergias**). Se marca de una lista (acetona, acrílico o gel, látex, cera, fragancias, piel sensible, etc.) y hay un campo **Otra** para lo que no esté.
 
-Lo que tenga cargado aparece como aviso en sus turnos, en la agenda, en el tablero y en la grilla. Ahí también se ve si pidió "un momento tranquilo" al reservar por la web. Revisalo antes de sentarla y avisale a la profesional.
+Lo que tenga cargado aparece como aviso en sus turnos, en la agenda, en el tablero y en la grilla. Ahí también se ve si pidió "disfrutarlo en silencio" al reservar por la web. Revisalo antes de sentarla y avisale a la profesional.
 
 ⚠️ **Atención:** En la ficha no se cargan datos de salud ni diagnósticos: solo lo necesario para atenderla bien.
 

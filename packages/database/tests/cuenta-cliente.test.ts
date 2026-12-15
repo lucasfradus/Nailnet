@@ -235,7 +235,7 @@ test("cuenta de cliente en el portal (doc 33)", async (t) => {
 
       // Quien atiende ve los avisos en la agenda.
       const agenda = await agendaSede(db, M, O, { sedeId: a.centro.id, desde: dia, dias: 1 }, ahora);
-      assert.deepEqual(agenda.items.find(i => i.reservaId === reservaId)?.avisos, ["Alergias: Látex; esmalte rojo", "Prefiere un momento tranquilo"]);
+      assert.deepEqual(agenda.items.find(i => i.reservaId === reservaId)?.avisos, ["Alergias: Látex; esmalte rojo", "Prefiere disfrutarlo en silencio"]);
 
       // Recepción edita las alergias de la ficha; claves desconocidas se rechazan.
       await actualizarAlergias(db, M, O, ficha.id, { alergias: ["FRAGANCIAS", "LATEX"], detalle: "" });

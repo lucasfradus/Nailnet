@@ -7,6 +7,7 @@ import { BuscadorServicio } from "@/components/buscador-servicio";
 import type { Estado } from "@/components/formulario";
 import { accionAusenteTurno, accionBuscarClientas, accionCancelarTurno, accionCrearClienta, accionEmpezo, accionMoverTurno, accionReservarTurno, accionTerminoSesion } from "./acciones-tratamientos";
 import { crearCuentas, duracion, hora, type DatosGrilla, type TurnoGrilla } from "./tratamientos-modelo";
+import { FotoReferencia } from "@/components/foto-referencia";
 
 /** Píxeles por minuto: una sesión de 60 minutos mide 72 px. */
 const PX = 1.2;
@@ -291,6 +292,7 @@ export function GrillaTratamientos({ datos: d }: { datos: DatosGrilla }) {
       <ul className="trat-items">{elegidos.map(x => <li key={x.itemId}>
         <strong>{x.servicio}</strong>
         <span>{hora(x.inicio)}–{hora(x.fin)} · con {nombreProfesional(x.profesionalId)}{x.recursoIds.length ? ` · ${nombreCabinas(x.recursoIds)}` : ""}</span>
+        {x.fotoReferenciaId && <FotoReferencia imagenId={x.fotoReferenciaId} />}
       </li>)}</ul>
       {(cliente?.telefono || t.online || (t.estado === "PENDIENTE_PAGO" && t.expira !== null)) && <p className="ayuda">
         {[cliente?.telefono && `Tel. ${cliente.telefono}`, t.online && "Reservó online", t.estado === "PENDIENTE_PAGO" && t.expira !== null && `Si no se acredita la seña, se libera a las ${hora(t.expira)}`].filter(Boolean).join(" · ")}

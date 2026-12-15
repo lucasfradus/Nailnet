@@ -45,6 +45,9 @@ export const api = {
     items.forEach((i, n) => { q.append("servicio", i.servicioId); q.append("profesional", i.profesionalId ?? ""); if (i.conAnterior) q.append("aLaVez", String(n)); });
     return pedir<{ turnos: TurnoPublico[] }>(`/sedes/${segmento(sedeId)}/disponibilidad?${q}`, {}, signal).then(r => r.turnos);
   },
+  /** Foto de referencia de un servicio del turno (doc 40), con el token que devolvió la reserva. */
+  subirFoto: (token: string, posicion: number, foto: Blob) =>
+    pedir<{ ok: true }>(`/reservas/actual/items/${posicion}/foto`, { method: "POST", headers: { ...autorizacion(token), "Content-Type": foto.type || "image/jpeg" }, body: foto }),
   /** Con `sesion` (cuenta de cliente, doc 33) el backend actualiza los datos de su ficha. */
   reservar: (solicitud: ReservaPublicaSolicitud, claveIdempotencia: string, sesion?: string | null) =>
     pedir<ReservaPublicaRespuesta>("/reservas", { method: "POST", headers: { "Content-Type": "application/json", "Idempotency-Key": claveIdempotencia, ...(sesion ? autorizacion(sesion) : {}) }, body: JSON.stringify(solicitud) }),

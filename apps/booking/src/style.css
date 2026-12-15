@@ -154,6 +154,15 @@ a.secundario{display:inline-flex;align-items:center;text-decoration:none}
 .preferencia legend{padding:0 4px;font-size:14px;font-weight:500;color:var(--texto)}
 .preferencia .ayuda{margin:0;font-size:13px}
 .casillas,.opciones-conversacion{display:grid;gap:8px}
+.preguntas-servicio{display:grid;gap:14px}
+.pregunta{display:grid;gap:8px}
+.pregunta small,.preguntas-servicio .opcional{color:var(--suave);font-weight:400}
+.subir-foto{position:relative;display:inline-flex;align-items:center;gap:8px;cursor:pointer;justify-self:start}
+.datos .subir-foto input{position:absolute;inset:0;width:100%;height:100%;padding:0;border:0;opacity:0;cursor:pointer}
+.subir-foto span{padding:8px 14px;border:1px dashed currentColor;border-radius:999px}
+.subir-foto:focus-within span{outline:2px solid currentColor;outline-offset:2px}
+.foto-previa{display:flex;align-items:center;gap:12px}
+.foto-previa img{width:96px;height:96px;object-fit:cover;border-radius:12px}
 @media(min-width:640px){.casillas{grid-template-columns:1fr 1fr}}
 .preferencia label.check{color:var(--texto)}
 /* Servicios a la vez: opción para sumar uno y profesional por servicio */

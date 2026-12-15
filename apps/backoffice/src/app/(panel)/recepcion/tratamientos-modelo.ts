@@ -14,8 +14,10 @@ export type TurnoGrilla = {
   inicio: number; fin: number; ocupaDesde: number; ocupaHasta: number;
   cliente: { id: string; nombre: string; telefono: string | null } | null;
   notas: string | null;
-  /** Alergias de la ficha y preferencia de conversación del turno («Prefiere un momento tranquilo»). */
+  /** Alergias de la ficha y preferencia de conversación del turno («Prefiere disfrutarlo en silencio»). */
   avisos: string[];
+  /** Foto de referencia que subió la clienta para este servicio (doc 40). */
+  fotoReferenciaId: string | null;
   online: boolean; estado: EstadoGrilla; expira: number | null; terminado: boolean;
 };
 

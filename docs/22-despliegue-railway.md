@@ -56,6 +56,7 @@ Las que no figuran las pone Railway (`PORT`, `RAILWAY_PUBLIC_DOMAIN`, etc.).
 | `TRUST_PROXY` | `true` | Detrás del edge de Railway |
 | `CLIENTE_IP_HEADER` | `x-real-ip` | Ver «IP del cliente» |
 | `ALLOW_DEMO_SEED` | `true` | Solo en `staging` |
+| `DEMO_PASSWORD_MASTER` | secreto, 12+ caracteres | Solo en `staging`, opcional. El seed se la pone al master demo (`master-00000000-0000-4000-8000-000000000001@example.invalid`) para entrar sin email, por ejemplo para conectar Claude (doc 38). Cambiar la variable y redesplegar cambia la contraseña |
 | `BACKOFFICE_URL` | (opcional) | Para enlaces de invitación y la redirect URI de Mercado Pago. Si falta, se usa el dominio público del propio servicio |
 | `MP_APP_ID`, `MP_CLIENT_SECRET` | Aplicación de Mercado Pago | **Secretos: cargar a mano.** Vinculación de cuentas por OAuth y renovación de tokens (doc 23) |
 | `MP_WEBHOOK_SECRET` | Clave de notificaciones de la aplicación | **Secreto: cargar a mano.** Firma del webhook |

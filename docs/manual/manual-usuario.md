@@ -284,8 +284,6 @@ Las clientas también reservan solas desde la web de Sicurella: eligen sede, ser
 
 Si la clienta cargó alergias o pidió "disfrutarlo en silencio" al reservar, aparece como aviso en el turno (ver capítulo 6).
 
-Algunos servicios le hacen preguntas al reservar. Se configuran en la ficha del servicio, en **Al reservar online**: la presión (suave, media o fuerte) para los masajes, y la ocasión y una foto de referencia para peinados y maquillaje. Lo que la clienta contesta aparece como aviso en el turno (por ejemplo, "Presión fuerte" u "Ocasión: casamiento"). La foto se ve como miniatura en la agenda y en el panel del turno, y al tocarla se abre en grande. Solo la ve el equipo de la sede y se borra sola 30 días después del turno.
-
 ### La seña
 
 Los servicios que se ofrecen en la web piden una seña, que la clienta paga con Mercado Pago al reservar. Mientras tanto el turno pasa por dos estados:
@@ -866,6 +864,10 @@ En **Configuración → Catálogo** están los servicios de la sede con su durac
 Un cambio de precio, duración o seña **no cambia los turnos ya dados**: cada turno guarda el precio y la seña del momento en que se reservó.
 
 **Consejo:** Para que un servicio se pueda reservar online tiene que estar habilitado, tener precio, tener la seña definida (aunque sea "Sin seña"), con una seña menor al precio, y tener marcado **Reservable online**. Si no aparece en la web, abrí **Editar**: abajo dice "Sin reserva online:" y el motivo.
+
+### Preguntas al reservar online
+
+En la ficha del servicio, la sección **Al reservar online** elige qué le pregunta el portal a la clienta: la presión (suave, media o fuerte) para los masajes, y la ocasión y una foto de referencia para peinados y maquillaje. Contestar es opcional. Lo que conteste aparece como aviso en el turno (por ejemplo, "Presión fuerte" u "Ocasión: casamiento"). La foto se ve como miniatura en la agenda y en el panel del turno, y al tocarla se abre en grande. Solo la ve el equipo de la sede y se borra sola 30 días después del turno.
 
 ### Medios de pago: descuentos y recargos
 

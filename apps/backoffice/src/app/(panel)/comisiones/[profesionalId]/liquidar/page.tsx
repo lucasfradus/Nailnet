@@ -10,7 +10,7 @@ import { propuestaLiquidacion } from "@nailnet/database/liquidaciones";
 import { Formulario } from "@/components/formulario";
 import { db } from "@/lib/db";
 import { requerirOrganizacion } from "@/lib/contexto";
-import { accionCerrarLiquidacion } from "../../acciones";
+import { accionCargarLiquidacion } from "../../acciones";
 import { fechaCorta } from "../../vista";
 
 export const metadata: Metadata = { title: "Liquidar comisiones · Sicurella" };
@@ -18,7 +18,7 @@ const plural = (n: number, uno: string, varios: string) => `${n} ${n === 1 ? uno
 
 /**
  * L01 etapa 2 (doc 33). Vista previa de la liquidación de la profesional en la sede elegida arriba: qué entra,
- * cuánto da y qué queda para la próxima. Cerrarla congela todo; se paga desde su detalle.
+ * cuánto da y qué queda para la próxima. Cargarla congela todo; el dueño la aprueba y la paga desde su detalle (doc 42).
  */
 export default async function Liquidar({ params, searchParams }: { params: Promise<{ profesionalId: string }>; searchParams: Promise<{ desde?: string; hasta?: string }> }) {
   const [{ profesionalId }, q] = await Promise.all([params, searchParams]);
@@ -36,7 +36,7 @@ export default async function Liquidar({ params, searchParams }: { params: Promi
   // Sin fechas elegidas: el período que sigue a la última liquidación (o el mes en curso si es la primera).
   if (!q.desde && !q.hasta && p.sugerido) p = await pedir(p.sugerido.desde, p.sugerido.hasta);
   const comisiones = p.lineas.filter(l => l.tipo === "COMISION"), ajustes = p.lineas.filter(l => l.tipo === "AJUSTE");
-  const puedeCerrar = !p.superpuesta && p.lineas.length > 0 && p.total >= 0n;
+  const puedeCargar = !p.superpuesta && p.lineas.length > 0 && p.total >= 0n;
 
   return <section className="panel comisiones">
     <p className="eyebrow"><Link href="/comisiones">COMISIONES</Link> · <Link href={`/comisiones/${p.profesional.id}`}>{p.profesional.nombre.toUpperCase()}</Link> · LIQUIDAR</p>
@@ -74,13 +74,13 @@ export default async function Liquidar({ params, searchParams }: { params: Promi
       </article>)}</div>
     </>}
 
-    {puedeCerrar && <Formulario accion={accionCerrarLiquidacion} boton={`Cerrar liquidación por ${formatoPesos(p.total)}`}
-      confirmar={`¿Cerrar la liquidación de ${p.profesional.nombre} del ${fechaCorta(p.desde)} al ${fechaCorta(p.hasta)} por ${formatoPesos(p.total)}? Lo que entra queda congelado.`}>
+    {puedeCargar && <Formulario accion={accionCargarLiquidacion} boton={`Cargar liquidación por ${formatoPesos(p.total)}`}
+      confirmar={`¿Cargar la liquidación de ${p.profesional.nombre} del ${fechaCorta(p.desde)} al ${fechaCorta(p.hasta)} por ${formatoPesos(p.total)}? Lo que entra queda congelado y pasa al dueño para aprobar.`}>
       <input type="hidden" name="sedeId" value={sede.id} />
       <input type="hidden" name="profesionalId" value={p.profesional.id} />
       <input type="hidden" name="desde" value={p.desde} />
       <input type="hidden" name="hasta" value={p.hasta} />
-      <p className="ayuda">Al cerrarla queda congelada. Después se marca pagada (con el medio y el gasto en la sede) o, si hubo un error y todavía no se pagó, se anula.</p>
+      <p className="ayuda">Al cargarla queda congelada y pendiente de aprobación. El dueño de la sede la aprueba y la paga (con el medio y el gasto en la sede) o, si hay un error, la rechaza con el motivo y se vuelve a cargar.</p>
     </Formulario>}
   </section>;
 }

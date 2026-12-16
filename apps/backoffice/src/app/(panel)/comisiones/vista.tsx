@@ -2,7 +2,7 @@ import Link from "next/link";
 import { periodosRapidos, textoPorcentaje, type EstadoComision } from "@nailnet/domain/comisiones";
 import { formatoPesos } from "@nailnet/domain/ventas";
 import type { comisionesProfesional } from "@nailnet/database/comisiones";
-import type { listarLiquidaciones } from "@nailnet/database/liquidaciones";
+import type { EstadoLiquidacion, listarLiquidaciones } from "@nailnet/database/liquidaciones";
 
 type Comisiones = Awaited<ReturnType<typeof comisionesProfesional>>;
 
@@ -21,21 +21,23 @@ const ESTADO: Record<EstadoComision, { etiqueta: string; clase: string }> = {
   SIN_COMISION: { etiqueta: "Sin comisión", clase: "sin-comision" },
 };
 
-export const ESTADO_LIQUIDACION: Record<"CERRADA" | "PAGADA" | "ANULADA", { etiqueta: string; clase: string }> = {
-  CERRADA: { etiqueta: "A pagar", clase: "estado-pendiente" },
+/** Estados de la liquidación (doc 42): la carga la administración; el dueño la aprueba o la rechaza, y la paga. */
+export const ESTADO_LIQUIDACION: Record<EstadoLiquidacion, { etiqueta: string; clase: string }> = {
+  PENDIENTE: { etiqueta: "Para aprobar", clase: "estado-pendiente" },
+  APROBADA: { etiqueta: "A pagar", clase: "estado-pendiente" },
   PAGADA: { etiqueta: "Pagada", clase: "estado-completada" },
-  ANULADA: { etiqueta: "Anulada", clase: "sin-comision" },
+  RECHAZADA: { etiqueta: "Rechazada", clase: "sin-comision" },
 };
 
 type Liquidacion = Awaited<ReturnType<typeof listarLiquidaciones>>[number];
 
 /** Liquidaciones (etapa 2): período, profesional o sede, estado y total, con el vínculo al detalle. */
-export function ListaLiquidaciones({ liquidaciones, mostrar }: { liquidaciones: Liquidacion[]; mostrar: "profesional" | "sede" | "nada" }) {
+export function ListaLiquidaciones({ liquidaciones, mostrar }: { liquidaciones: Liquidacion[]; mostrar: "profesional" | "sede" | "ambos" | "nada" }) {
   if (!liquidaciones.length) return <p className="intro">Todavía no hay liquidaciones.</p>;
-  return <div className="tabla">{liquidaciones.map(l => <article key={l.id} className={`fila comision-servicio${l.estado === "ANULADA" ? " apagada" : ""}`}>
+  return <div className="tabla">{liquidaciones.map(l => <article key={l.id} className={`fila comision-servicio${l.estado === "RECHAZADA" ? " apagada" : ""}`}>
     <div>
       <h2><Link href={`/comisiones/liquidaciones/${l.id}`}>Del {fechaCorta(l.desde)} al {fechaCorta(l.hasta)}</Link></h2>
-      {mostrar !== "nada" && <p>{mostrar === "profesional" ? l.profesional.nombre : l.sede}</p>}
+      {mostrar !== "nada" && <p>{mostrar === "profesional" ? l.profesional.nombre : mostrar === "sede" ? l.sede : `${l.profesional.nombre} · ${l.sede}`}</p>}
     </div>
     <div className="comision-importe">
       <strong>{formatoPesos(l.total)}</strong>

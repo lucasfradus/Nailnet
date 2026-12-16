@@ -11,12 +11,12 @@ import { db } from "@/lib/db";
 import { requerirOrganizacion } from "@/lib/contexto";
 import { MEDIOS } from "../../../gastos/comun";
 import { Imprimir } from "../../../ventas/gift-cards/[giftCardId]/imprimir";
-import { accionAnularLiquidacion, accionPagarLiquidacion } from "../../acciones";
+import { accionAprobarLiquidacion, accionPagarLiquidacion, accionRechazarLiquidacion } from "../../acciones";
 import { ESTADO_LIQUIDACION, fechaCorta } from "../../vista";
 
 export const metadata: Metadata = { title: "Liquidación de comisiones · Sicurella" };
 
-/** L01 etapa 2 (doc 33). Detalle de una liquidación: lo que se paga, cada servicio, y pagarla o anularla. */
+/** L01 etapa 2 (doc 33). Detalle de una liquidación: lo que se paga, cada servicio, y aprobarla, rechazarla o pagarla (doc 42). */
 export default async function Liquidacion({ params }: { params: Promise<{ liquidacionId: string }> }) {
   const { liquidacionId } = await params;
   const { sesion, organizacion, puede } = await requerirOrganizacion();
@@ -25,6 +25,8 @@ export default async function Liquidacion({ params }: { params: Promise<{ liquid
   const e = ESTADO_LIQUIDACION[l.estado];
   const comisiones = l.lineas.filter(x => x.tipo === "COMISION"), ajustes = l.lineas.filter(x => x.tipo === "AJUSTE");
   const medio = l.medioPago ? MEDIOS[l.medioPago as keyof typeof MEDIOS] ?? l.medioPago : null;
+  const dia = (d: Date) => d.toLocaleDateString("es-AR", { timeZone: "America/Argentina/Buenos_Aires" });
+  const por = (nombre: string | null) => nombre ? ` por ${nombre}` : "";
 
   return <section className="panel comisiones">
     <p className="eyebrow no-imprimir"><Link href="/comisiones">COMISIONES</Link>{l.puede.verVentas && <> · <Link href={`/comisiones/${l.profesional.id}`}>{l.profesional.nombre.toUpperCase()}</Link></>} · LIQUIDACIÓN</p>
@@ -32,9 +34,11 @@ export default async function Liquidacion({ params }: { params: Promise<{ liquid
       <h1>Liquidación de {l.profesional.nombre}</h1>
       <span className={`tag ${e.clase}`}>{e.etiqueta}</span>
     </div>
-    <p className="intro">{l.sede} · del {fechaCorta(l.desde)} al {fechaCorta(l.hasta)} · cerrada el {l.cerradaEn.toLocaleDateString("es-AR")}
-      {l.pagadaEn ? ` · pagada el ${l.pagadaEn.toLocaleDateString("es-AR")}${medio ? ` (${medio})` : ""}` : ""}</p>
-    {l.estado === "ANULADA" && <p className="alerta aviso">Anulada{l.anuladaEn ? ` el ${l.anuladaEn.toLocaleDateString("es-AR")}` : ""}: {l.motivoAnulacion}. Sus servicios quedaron libres para otra liquidación.</p>}
+    <p className="intro">{l.sede} · del {fechaCorta(l.desde)} al {fechaCorta(l.hasta)} · cargada el {dia(l.cargadaEn)}{por(l.cargadaPor)}
+      {l.aprobadaEn ? ` · aprobada el ${dia(l.aprobadaEn)}${por(l.aprobadaPor)}` : ""}
+      {l.pagadaEn ? ` · pagada el ${dia(l.pagadaEn)}${medio ? ` (${medio})` : ""}` : ""}</p>
+    {l.estado === "PENDIENTE" && !l.puede.aprobar && <p className="alerta aviso no-imprimir">Pendiente de aprobación: la aprueba y la paga el dueño de la sede.</p>}
+    {l.estado === "RECHAZADA" && <p className="alerta aviso">Rechazada{l.rechazadaEn ? ` el ${dia(l.rechazadaEn)}` : ""}{por(l.rechazadaPor)}: {l.motivoRechazo}. Sus servicios quedaron libres para cargarla de nuevo.</p>}
 
     <div className="comision-total">
       <p>{l.estado === "PAGADA" ? "Pagado" : "A pagar"}</p>
@@ -56,6 +60,12 @@ export default async function Liquidacion({ params }: { params: Promise<{ liquid
     </>}
     {l.gastoId && <p className="ayuda pie-tabla">El pago quedó registrado como gasto «Comisiones» de la sede (Gastos).</p>}
 
+    {l.puede.aprobar && <div className="acciones no-imprimir">
+      <Formulario accion={accionAprobarLiquidacion} boton={`Aprobar ${formatoPesos(l.total)}`} confirmar={`¿Aprobar la liquidación de ${l.profesional.nombre} por ${formatoPesos(l.total)}? Después se paga desde acá.`}>
+        <input type="hidden" name="liquidacionId" value={l.id} />
+        <input type="hidden" name="profesionalId" value={l.profesional.id} />
+      </Formulario>
+    </div>}
     {l.puede.pagar && <details className="desplegable no-imprimir" open>
       <summary>Marcar pagada</summary>
       <Formulario accion={accionPagarLiquidacion} boton={`Registrar pago de ${formatoPesos(l.total)}`}>
@@ -66,13 +76,13 @@ export default async function Liquidacion({ params }: { params: Promise<{ liquid
         <p className="ayuda">Se registra un gasto «Comisiones» en la sede con el medio elegido. En efectivo con la casilla marcada sale de la caja abierta (tiene que estar abierta).</p>
       </Formulario>
     </details>}
-    {l.puede.anular && <details className="desplegable no-imprimir">
-      <summary>Anular</summary>
-      <Formulario accion={accionAnularLiquidacion} boton="Anular liquidación" secundario confirmar="¿Anular la liquidación? Sus servicios quedan libres para liquidarse de nuevo.">
+    {l.puede.rechazar && <details className="desplegable no-imprimir">
+      <summary>Rechazar</summary>
+      <Formulario accion={accionRechazarLiquidacion} boton="Rechazar liquidación" secundario confirmar="¿Rechazar la liquidación? Sus servicios quedan libres y la administración la vuelve a cargar.">
         <input type="hidden" name="liquidacionId" value={l.id} />
         <input type="hidden" name="profesionalId" value={l.profesional.id} />
-        <label>Motivo<input name="motivo" required minLength={3} maxLength={200} placeholder="Ej.: faltaba un servicio" /></label>
-        <p className="ayuda">Solo mientras no esté pagada. Una pagada no se anula: si hubo un error, anulá su gasto y corregilo en la próxima.</p>
+        <label>Motivo<input name="motivo" required minLength={3} maxLength={200} placeholder="Ej.: falta un servicio del sábado" /></label>
+        <p className="ayuda">La administración ve el motivo y la carga de nuevo corregida. Solo mientras no esté pagada: si una pagada tenía un error, anulá su gasto y corregilo en la próxima.</p>
       </Formulario>
     </details>}
     <div className="acciones no-imprimir"><Imprimir /><a className="boton secundario" href={`/comisiones/liquidaciones/${l.id}/csv`} download>Descargar CSV</a></div>

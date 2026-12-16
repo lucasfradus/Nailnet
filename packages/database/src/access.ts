@@ -1,4 +1,4 @@
-import { AccesoDenegado, cubreSede, puedeCrearSede, tienePermiso, type Asignacion, type FranquiciadoDeSede, type Permiso, type PermisoComision } from "@nailnet/domain";
+import { AccesoDenegado, cubreSede, puedeCrearSede, tienePermiso, type Asignacion, type FranquiciadoDeSede, type Permiso, type PermisoComision, type PermisoLiquidacion } from "@nailnet/domain";
 import { redactar } from "@nailnet/domain/secretos";
 import type { Database } from "./client.ts";
 import { origenActual } from "./origen.ts";
@@ -29,7 +29,7 @@ export async function asignacionesActor(db: Cliente, usuarioId: string, organiza
 }
 
 /** Sedes de la organización (activas) sobre las que el actor tiene el permiso. */
-export async function sedesConPermiso(db: Cliente, actorId: string, organizacionId: string, permiso: Permiso | PermisoComision) {
+export async function sedesConPermiso(db: Cliente, actorId: string, organizacionId: string, permiso: Permiso | PermisoComision | PermisoLiquidacion) {
   const actor = await asignacionesActor(db, actorId, organizacionId);
   const sedes = await db.sede.findMany({ where: { organizacionId, activo: true }, select: { id: true, franquiciadoId: true, nombre: true } });
   const mapa = new Map(sedes.map(s => [s.id, s.franquiciadoId]));

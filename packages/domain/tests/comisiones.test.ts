@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { aPorcentajeComision, armarLiquidacion, diaSiguiente, periodosSeSuperponen, validarMotivoAnulacionLiquidacion, validarPeriodoLiquidacion, comisionDe, comisionServicio, desdePorcentajeDecimal, estadoComision, periodosRapidos, porcentajeAplicable, porcentajeDecimal, porcentajeEditable, resumirComisiones, textoPorcentaje, validarMotivoBonificacion, validarPeriodo, type ServicioRealizado } from "../src/comisiones.ts";
+import { aPorcentajeComision, armarLiquidacion, diaSiguiente, periodosSeSuperponen, validarMotivoRechazoLiquidacion, validarPeriodoLiquidacion, comisionDe, comisionServicio, desdePorcentajeDecimal, estadoComision, periodosRapidos, porcentajeAplicable, porcentajeDecimal, porcentajeEditable, resumirComisiones, textoPorcentaje, validarMotivoBonificacion, validarPeriodo, type ServicioRealizado } from "../src/comisiones.ts";
 import { tienePermiso, type Asignacion } from "../src/access.ts";
 
 const $ = (pesos: number) => BigInt(pesos) * 100n;
@@ -89,6 +89,14 @@ test("permisos de comisiones por rol", () => {
   assert.ok(!tienePermiso(master, "comision:propia"));
 });
 
+test("permisos de liquidación: carga la administración; aprueba y paga el dueño (doc 42)", () => {
+  const a = (rol: Asignacion["rol"], alcance: Asignacion["alcance"], extra: Partial<Asignacion> = {}): Asignacion => ({ rol, alcance, franquiciadoId: null, sedeId: null, ...extra });
+  const master = a("MASTER_FRANQUICIADOR", "ORGANIZACION"), franquiciado = a("FRANQUICIADO", "FRANQUICIADO", { franquiciadoId: "f" }), admin = a("ADMIN_SEDE", "SEDE", { sedeId: "s" });
+  for (const duenio of [master, franquiciado]) assert.ok(tienePermiso(duenio, "liquidacion:cargar") && tienePermiso(duenio, "liquidacion:aprobar") && tienePermiso(duenio, "liquidacion:pagar"));
+  assert.deepEqual(["liquidacion:cargar", "liquidacion:aprobar", "liquidacion:pagar"].map(p => tienePermiso(admin, p as "liquidacion:cargar")), [true, false, false]);
+  for (const otro of [a("RECEPCIONISTA", "SEDE", { sedeId: "s" }), a("PROFESIONAL", "PROPIO")]) assert.ok(!tienePermiso(otro, "liquidacion:cargar") && !tienePermiso(otro, "liquidacion:aprobar"));
+});
+
 test("liquidación: comisiones cobradas, pendientes aparte, ajustes por anuladas y total", () => {
   const s = (id: string, extra: Partial<ServicioRealizado> = {}) => ({ ventaItemId: id, estadoVenta: "COMPLETADA" as const, bonificado: false, base: 10_000_00n, porcentaje: 3000n, ...extra });
   const p = armarLiquidacion(
@@ -107,6 +115,6 @@ test("liquidación: período, superposición, día siguiente y motivo", () => {
   assert.ok(periodosSeSuperponen({ desde: "2026-12-01", hasta: "2026-12-15" }, { desde: "2026-12-15", hasta: "2026-12-31" }));
   assert.ok(!periodosSeSuperponen({ desde: "2026-12-01", hasta: "2026-12-15" }, { desde: "2026-12-16", hasta: "2026-12-31" }));
   assert.equal(diaSiguiente("2026-12-31"), "2027-01-01");
-  assert.ok("error" in validarMotivoAnulacionLiquidacion(" x "));
-  assert.deepEqual(validarMotivoAnulacionLiquidacion("  Faltó un   servicio "), { motivo: "Faltó un servicio" });
+  assert.ok("error" in validarMotivoRechazoLiquidacion(" x "));
+  assert.deepEqual(validarMotivoRechazoLiquidacion("  Faltó un   servicio "), { motivo: "Faltó un servicio" });
 });

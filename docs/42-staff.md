@@ -22,8 +22,8 @@ Este doc junta el planteo, lo que definió el usuario y el orden de las etapas. 
 ## Etapas
 
 1. **Rótulo «Staff»** (hecho, PR #99): ver más abajo.
-2. **Próximos turnos** (hecho): ver más abajo.
-3. **Aprobación de liquidaciones**, sobre las de comisión que ya existen.
+2. **Próximos turnos** (hecho, PR #100): ver más abajo.
+3. **Aprobación de liquidaciones** (hecho), sobre las de comisión que ya existen: ver más abajo.
 4. **Adelantos**.
 5. **Sueldo mensual y por hora**.
 
@@ -73,25 +73,28 @@ Entrada **Mis turnos** en el menú, para quien tiene el rol Staff y una ficha vi
 
 Se agrega `agenda:propia`, que tiene solo el rol Staff (`PROFESIONAL`, alcance PROPIO). Lo resuelve la ficha vinculada al usuario. Sin ficha vinculada, la pantalla avisa que hay que pedírselo a la administración, como en «Mis comisiones».
 
-## 3 · Aprobación de liquidaciones (planteo, pendiente)
+## 3 · Aprobación de liquidaciones (hecho)
 
 ```
 Administración carga → PENDIENTE ─ dueño aprueba → APROBADA ─ dueño paga → PAGADA
-                          └─ dueño rechaza (con motivo) → RECHAZADA
+                          └─ dueño rechaza (con motivo) → RECHAZADA   (también una aprobada sin pagar)
 ```
+
+El detalle de estados, permisos y pantallas está en el doc 33 («Liquidación», «Estados»).
 
 - **Quién:**
   - carga la administración de la sede;
-  - aprueba, rechaza y paga el **dueño**: el franquiciado de la sede, o el master en las sedes propias;
+  - aprueba, rechaza y paga el **dueño**: el franquiciado en sus sedes y el master en todas (cada sede tiene franquiciado; el master, como dueño de la organización, también puede);
   - el franquiciado puede aprobar una liquidación que cargó él mismo.
-- **Corregir:** no se edita una liquidación cargada. El dueño la rechaza con motivo y la administración la vuelve a cargar. Los servicios (y los adelantos) quedan libres, como hoy con «Anular».
-- **Pagar:** igual que hoy:
+- **Corregir:** no se edita una liquidación cargada. El dueño la rechaza con motivo y la administración la vuelve a cargar. Los servicios (y, con la etapa 4, los adelantos) quedan libres. «Rechazar» reemplazó a «Anular». También se rechaza una aprobada sin pagar, si el dueño ve el error después de aprobarla.
+- **Pagar:** solo una aprobada, igual que antes:
   - se elige el medio y se registra el gasto «Comisiones» de la sede;
   - en efectivo, con «sale de la caja», sale de la caja abierta; si no, queda solo el gasto (el dueño pudo pagar por fuera de la caja).
-- **Bandeja del dueño:** «Para aprobar» y «Aprobadas sin pagar» en el inicio, y opcionalmente un mail.
-- **Lo ya cargado:** las liquidaciones `CERRADA` actuales pasan a `APROBADA` en la migración.
-- **Permisos nuevos:** `liquidacion:cargar`, `liquidacion:aprobar` y `liquidacion:pagar`. Los triggers de transición se actualizan.
-- **Auditoría:** se suman `.aprobar` y `.rechazar`.
+- **Bandeja del dueño:** «Liquidaciones para aprobar» y «Liquidaciones aprobadas sin pagar» en el inicio. El mail quedó afuera de esta etapa.
+- **Lo ya cargado:** en la migración, `CERRADA` pasa a `APROBADA` (aprobada en la fecha y por la persona que la cerró) y `ANULADA` a `RECHAZADA`. Se probó sobre una copia local con los tres casos.
+- **El staff** ve en «Mis liquidaciones» solo las aprobadas y las pagadas: no ve las que esperan aprobación ni las rechazadas.
+- **Permisos nuevos:** `liquidacion:cargar` (master, franquiciado y administración de sede), `liquidacion:aprobar` y `liquidacion:pagar` (master y franquiciado), siempre con la sede en su alcance. Los triggers de transición se actualizaron.
+- **Auditoría:** `comision.liquidacion.cargar`, `.aprobar`, `.rechazar` y `.pagar`.
 
 ## 4 · Adelantos (planteo, pendiente)
 

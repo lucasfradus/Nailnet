@@ -107,36 +107,48 @@ Migración `202612050020_liquidacion_comisiones`. Código:
 | Período | Fechas libres. Dos liquidaciones de la misma profesional y sede no se pisan |
 | Sedes | Una liquidación por profesional **y sede**: cada sede paga lo que se hizo en ella (las franquicias son negocios separados) |
 | Pago | Se elige el medio y se registra un **gasto «Comisiones»** de la sede. En efectivo sale de la caja abierta |
-| Quién | Los mismos que configuran comisiones (master, franquiciado, administración de sede), cada uno en sus sedes |
+| Quién | Los mismos que configuran comisiones (master, franquiciado, administración de sede), cada uno en sus sedes. **Cambió el 2026-12-16** (doc 42, D28): la administración carga y el dueño aprueba, rechaza y paga |
 
 ### Qué entra
 
 | Línea | Cuándo | Importe |
 |---|---|---|
 | Comisión | Servicio de la profesional en la sede, que va a comisión, con la venta cobrada por completo y todavía sin liquidar. Puede ser del período o de un período ya liquidado en el que estaba pendiente de cobro y se cobró después | La comisión congelada en la venta (base × %) |
-| Ajuste | Servicio ya liquidado (en una liquidación cerrada o pagada) cuya venta se anuló después. Se descuenta en la liquidación siguiente; lo cerrado no se reescribe (doc 02) | − la comisión que se había liquidado |
+| Ajuste | Servicio ya liquidado (en una liquidación que no fue rechazada) cuya venta se anuló después. Se descuenta en la liquidación siguiente; lo cerrado no se reescribe (doc 02) | − la comisión que se había liquidado |
 
 - **Pendiente de cobro:** no entra y se avisa. Entra en la próxima liquidación, cuando la clienta termine de pagar.
 - **Lo anterior a la primera liquidación no se arrastra solo:** para incluirlo hay que liquidar un período que lo contenga. Un período anterior se puede liquidar después, si no se pisa con otro.
 - **El período** dura hasta 93 días, como las consultas, y termina hoy como mucho.
 - **Al liquidar**, la pantalla propone desde el día siguiente a la última liquidación hasta hoy (o el mes en curso, si es la primera).
-- **No se cierra** una liquidación sin servicios, ni una con total negativo (si los ajustes superan lo generado, hay que tomar un período más largo).
+- **No se carga** una liquidación sin servicios, ni una con total negativo (si los ajustes superan lo generado, hay que tomar un período más largo).
 
 ### Estados
 
-`CERRADA` → `PAGADA`, o `CERRADA` → `ANULADA`. No hay otras transiciones (lo controla un trigger).
+Desde la etapa 3 del doc 42 (aprobación, 2026-12-16):
 
-- **Cerrar** congela las líneas y el total:
-  - un lock por profesional y sede serializa dos cierres simultáneos (el segundo ve la superposición);
+```
+La administración carga → PENDIENTE ─ el dueño aprueba → APROBADA ─ el dueño paga → PAGADA
+                              └─ el dueño rechaza (con motivo) → RECHAZADA ←─ (también una aprobada sin pagar)
+```
+
+No hay otras transiciones: lo controla un trigger, y un `CHECK` exige los datos de cada estado (quién y cuándo aprobó, pagó o rechazó). Las que estaban `CERRADA` pasaron a `APROBADA` en la migración, aprobadas en la fecha y por la persona que las cerró; las `ANULADA` pasaron a `RECHAZADA`.
+
+- **Quién:**
+  - carga la administración de la sede (`liquidacion:cargar`: master, franquiciado y administración de sede);
+  - aprueba, rechaza y paga el **dueño** (`liquidacion:aprobar` y `liquidacion:pagar`): el franquiciado en sus sedes y el master en todas. El franquiciado puede aprobar una que cargó él mismo;
+  - ver las liquidaciones de la sede sigue siendo de quien configura comisiones.
+- **Cargar** congela las líneas y el total:
+  - un lock por profesional y sede serializa dos cargas simultáneas (la segunda ve la superposición);
   - un índice único parcial impide que un servicio tenga dos comisiones (o dos ajustes) vigentes.
-- **Pagar:**
+- **Aprobar:** solo una pendiente. Queda registrado quién y cuándo.
+- **Pagar** (solo una aprobada):
   - se elige el medio y se registra un gasto «Comisiones» de la sede con la descripción «Comisiones de … · período», en la misma transacción;
   - la categoría se crea la primera vez, a nivel de organización; si alguien la desactivó, se avisa;
   - en efectivo, con «sale de la caja» marcado, exige la caja abierta y genera el egreso. Si la caja está cerrada, no se paga nada;
   - con total 0 no hay gasto.
-- **Anular** solo una sin pagar, con motivo (3 a 200 caracteres). Sus líneas dejan de estar vigentes y los servicios quedan libres para otra liquidación. Una pagada no se anula: se anula su gasto y la corrección va en la próxima.
+- **Rechazar** una pendiente o una aprobada sin pagar, con motivo (3 a 200 caracteres). Sus líneas dejan de estar vigentes y los servicios quedan libres: la administración la vuelve a cargar corregida. Lo cargado no se edita. Una pagada no se rechaza: se anula su gasto y la corrección va en la próxima.
 - **Nada se borra:** de una liquidación solo cambian el estado y sus datos; de una línea, solo `vigente` (de verdadero a falso). Lo controlan triggers.
-- **Auditoría:** `comision.liquidacion.cerrar`, `.pagar` y `.anular`.
+- **Auditoría:** `comision.liquidacion.cargar`, `.aprobar`, `.rechazar` y `.pagar`. Las anteriores a la etapa 3 quedan como `.cerrar` y `.anular`.
 
 ### Pantallas
 
@@ -145,11 +157,12 @@ Migración `202612050020_liquidacion_comisiones`. Código:
 - **Liquidar:**
   - período, con el sugerido y la última liquidación;
   - servicios que entran (con el vínculo a cada venta), ajustes, pendientes y el total;
-  - «Cerrar liquidación», con confirmación.
+  - «Cargar liquidación», con confirmación.
 - **Liquidación:**
-  - estado, período, servicios y ajustes, y lo que se pagó y con qué medio;
-  - «Marcar pagada» (medio y si sale de la caja), «Anular» (motivo) e «Imprimir».
-- **Mis comisiones** (la profesional): «Mis liquidaciones», sin las anuladas. Ve el detalle de las suyas sin abrir las ventas.
+  - estado («Para aprobar», «A pagar», «Pagada» o «Rechazada»), período, quién la cargó y la aprobó, servicios y ajustes, y lo que se pagó y con qué medio;
+  - para el dueño: «Aprobar», «Marcar pagada» (medio y si sale de la caja) y «Rechazar» (motivo); para todos, «Imprimir» y el CSV.
+- **Inicio** (el dueño): «Liquidaciones para aprobar» y «Liquidaciones aprobadas sin pagar» de sus sedes.
+- **Mis comisiones** (la profesional): «Mis liquidaciones», solo las aprobadas y las pagadas. Ve el detalle de las suyas sin abrir las ventas.
 
 ### Pruebas
 
@@ -158,14 +171,17 @@ Migración `202612050020_liquidacion_comisiones`. Código:
   - período, superposición, día siguiente y motivo.
 - Integración (`tests/liquidaciones.test.ts`, Postgres real):
   - propuesta y permisos;
-  - cierre, superposición y lo anterior a la primera;
-  - dos cierres simultáneos;
+  - carga, superposición y lo anterior a la primera;
+  - dos cargas simultáneas;
+  - aprobación solo del dueño y la bandeja;
   - arrastre de lo pendiente y ajuste por una venta anulada (una sola vez);
   - pago con gasto (transferencia, y efectivo con y sin caja abierta);
-  - no pagar dos veces ni anular una pagada;
-  - anular y volver a liquidar;
+  - no pagar sin aprobar, ni dos veces, ni rechazar una pagada;
+  - rechazar (pendiente y aprobada) y volver a liquidar;
   - lectura de la administración y de la profesional;
-  - triggers, índice único y `CHECK` de la base.
+  - triggers (transiciones), índice único y `CHECK` de la base.
+- **Migración de la etapa 3:** probada sobre una copia de la base local con una liquidación cerrada, una pagada y una anulada.
+- **Navegador (etapa 3):** la administración carga, el franquiciado la ve en el inicio, la aprueba y la paga.
 - **No se probó en un navegador:** la carpeta tenía cinco servidores de desarrollo de otras sesiones y no se pudo levantar el de esta rama. Solo tiene el chequeo de tipos y el lint.
 
 ## CSV · 2026-12-09

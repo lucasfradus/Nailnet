@@ -3,10 +3,15 @@ import { Svg, type Icono } from "@/components/iconos";
 import { contextoPanel } from "@/lib/contexto";
 import { ROLES } from "@/lib/etiquetas";
 import { incidenciasAbiertas } from "@/lib/incidencias";
+import { bandejaLiquidaciones } from "@nailnet/database/liquidaciones";
+import { db } from "@/lib/db";
+import { ListaLiquidaciones } from "./comisiones/vista";
 
 export default async function Home() {
   const { sesion, asignaciones, organizacion, sede, puede } = await contextoPanel();
   const incidencias = await incidenciasAbiertas();
+  // La bandeja del dueño (doc 42): liquidaciones para aprobar y aprobadas sin pagar de sus sedes.
+  const liquidaciones = organizacion ? await bandejaLiquidaciones(db(), sesion.usuario.id, organizacion.id) : null;
   const atajos: [href: string, icono: Icono, titulo: string, detalle: string, visible: boolean][] = [
     ["/recepcion", "recepcion", "Recepción", "Quién está libre, quién atiende y qué falta cobrar.", puede.verSedes],
     ["/agenda", "agenda", "Agenda", "Turnos del día y de la semana por sede.", puede.verSedes],
@@ -31,6 +36,15 @@ export default async function Home() {
     {!!incidencias && <p className="alerta error" role="status">
       {incidencias === 1 ? "Hay 1 incidencia sin revisar" : `Hay ${incidencias} incidencias sin revisar`} (pagos, emails o trabajos de la cola). <Link href="/incidencias">Ver incidencias</Link>
     </p>}
+
+    {!!liquidaciones?.paraAprobar.length && <>
+      <h2 className="subtitulo">Liquidaciones para aprobar</h2>
+      <ListaLiquidaciones liquidaciones={liquidaciones.paraAprobar} mostrar="ambos" />
+    </>}
+    {!!liquidaciones?.sinPagar.length && <>
+      <h2 className="subtitulo">Liquidaciones aprobadas sin pagar</h2>
+      <ListaLiquidaciones liquidaciones={liquidaciones.sinPagar} mostrar="ambos" />
+    </>}
 
     <h2 className="subtitulo">Tu acceso</h2>
     <div className="tabla">

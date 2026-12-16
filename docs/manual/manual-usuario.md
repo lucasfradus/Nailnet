@@ -941,9 +941,9 @@ Cada persona que entra al sistema tiene su usuario, con un **rol** que define qu
 ### Los roles
 
 - **Recepción**: atiende el día a día. Recepción, Agenda, Clientes, Ventas y cobros, Caja, gastos en efectivo de la caja, Stock (ver y consumo interno). Consulta Sedes, Catálogo y Staff, pero no los cambia.
-- **Administración de sede (la encargada)**: todo lo de recepción, y además cambia precios, señas y medios de pago de la sede, administra el staff y sus horarios, registra compras y ajustes de stock, anula gastos, ve Reportes, Comisiones e Incidencias y paga las liquidaciones.
+- **Administración de sede (la encargada)**: todo lo de recepción, y además cambia precios, señas y medios de pago de la sede, administra el staff y sus horarios, registra compras y ajustes de stock, anula gastos, ve Reportes, Comisiones e Incidencias y carga las liquidaciones del staff (las aprueba y las paga el dueño).
 - **Staff**: solo ve **Mis turnos** (sus turnos de la próxima semana) y **Mis comisiones** (lo que va a cobrar).
-- **Franquiciado**: lo mismo que la encargada en todas sus sedes, y además da de alta a la encargada y a recepción.
+- **Franquiciado**: lo mismo que la encargada en todas sus sedes, y además da de alta a la encargada y a recepción. Es el **dueño** de sus sedes: aprueba, rechaza y paga las liquidaciones del staff.
 - **Master (la central)**: todo, en todas las sedes. Es quien crea servicios, productos y textos de consentimiento.
 
 ### Ver al equipo
@@ -1035,15 +1035,25 @@ En la pantalla:
 
 ### Liquidar y pagar las comisiones
 
-Liquidar es cerrar lo que se le debe a una persona del staff por un período. Las fechas son libres (una semana, una quincena, un mes), siempre que no se pisen con una liquidación anterior. Cada sede liquida lo suyo.
+Liquidar es cargar lo que se le debe a una persona del staff por un período. Las fechas son libres (una semana, una quincena, un mes), siempre que no se pisen con una liquidación anterior. Cada sede liquida lo suyo.
+
+El circuito tiene tres pasos:
+
+1. La **administración de la sede** la carga. Queda **Para aprobar**.
+2. El **dueño** (el franquiciado de la sede, o el master) la revisa y la **aprueba**. Queda **A pagar**. Si algo está mal, la **rechaza** con el motivo.
+3. El dueño la **paga**. Queda **Pagada**.
+
+Para cargarla:
 
 1. En **Comisiones**, tocá **Liquidar** en la fila de esa persona. El sistema propone el período que sigue a la última liquidación (o el mes en curso, si es la primera).
 2. Revisá el total y la lista de servicios. Si querés otras fechas, cambiá **Desde** y **Hasta** y tocá **Ver**.
-3. Tocá **Cerrar liquidación por $…** y confirmá. Lo que entra queda congelado.
+3. Tocá **Cargar liquidación por $…** y confirmá. Lo que entra queda congelado y pasa al dueño para aprobar.
 
 ![La vista previa de una liquidación: total y cada servicio con su porcentaje](img/100-liquidar.png)
 
-Para pagarla, en el detalle de la liquidación:
+Para aprobarla (el dueño): en el **Inicio** aparecen las **Liquidaciones para aprobar** de tus sedes. Abrí una, revisá el total y los servicios, y tocá **Aprobar $…**.
+
+Para pagarla (el dueño), en el detalle de la liquidación aprobada (en el **Inicio** están las **Liquidaciones aprobadas sin pagar**):
 
 1. En **Marcar pagada**, elegí el **Medio**.
 2. Si pagás en efectivo de la caja, dejá marcada **En efectivo, sale de la caja abierta de la sede** (la caja tiene que estar abierta).
@@ -1057,11 +1067,11 @@ Qué pasa en los casos especiales:
 
 - Los servicios **pendientes de cobro** no entran: quedan para la próxima liquidación, cuando se terminen de cobrar.
 - Si una venta ya liquidada se **anula** después, se descuenta sola en la próxima liquidación ("Ajustes por ventas anuladas").
-- Si cerraste una liquidación con un error y **todavía no la pagaste**, abrí **Anular**, escribí el motivo y tocá **Anular liquidación**: sus servicios quedan libres para liquidarlos de nuevo.
+- Si una liquidación tiene un error y **todavía no se pagó**, el dueño abre **Rechazar**, escribe el motivo y toca **Rechazar liquidación**. Sus servicios quedan libres y la administración la vuelve a cargar corregida (la ve como **Rechazada**, con el motivo). Una liquidación cargada no se edita.
 
-⚠️ **Atención:** Una liquidación **pagada no se anula**. Si hubo un error, anulá su gasto en **Gastos** y corregí la diferencia en la próxima liquidación.
+⚠️ **Atención:** Una liquidación **pagada no se rechaza**. Si hubo un error, anulá su gasto en **Gastos** y corregí la diferencia en la próxima liquidación.
 
-Cada persona del staff ve lo mismo desde su usuario, en **Mis comisiones**: lo que va a cobrar, el detalle por día y sus liquidaciones.
+Cada persona del staff ve lo mismo desde su usuario, en **Mis comisiones**: lo que va a cobrar, el detalle por día y sus liquidaciones ya aprobadas o pagadas.
 
 ---
 
@@ -1077,6 +1087,7 @@ Una ficha corta por pantalla, en el orden del menú: para qué sirve, quién la 
 - **Tu acceso**: con qué rol y en qué sede entrás.
 - **Accesos directos** a cada sección que podés usar.
 - Solo la encargada: el aviso "Hay N incidencias sin revisar".
+- Solo el dueño (franquiciado o master): **Liquidaciones para aprobar** y **Liquidaciones aprobadas sin pagar** de sus sedes.
 
 Ver capítulo 2.
 
@@ -1218,12 +1229,12 @@ Ver capítulo 16.
 ## Comisiones
 
 **Para qué:** lo que se le debe a cada persona del staff, y su liquidación.
-**Quién:** la encargada. Cada persona del staff ve las suyas en **Mis comisiones**.
+**Quién:** la encargada carga las liquidaciones; el dueño (franquiciado o master) las aprueba y las paga. Cada persona del staff ve las suyas en **Mis comisiones**.
 
 - Período: **Esta semana**, **Esta quincena**, **Este mes**, **Mes anterior** y **Otras fechas**.
 - **A pagar**, **Pendiente de cobro** y **Bonificados**.
 - **Por persona del staff**: una fila por persona, con **Liquidar**.
-- **Liquidaciones de la sede**: cada liquidación con su estado (**A pagar**, **Pagada** o **Anulada**). En el detalle están **Marcar pagada**, **Anular** e **Imprimir**.
+- **Liquidaciones de la sede**: cada liquidación con su estado (**Para aprobar**, **A pagar**, **Pagada** o **Rechazada**). En el detalle, el dueño tiene **Aprobar**, **Marcar pagada** y **Rechazar**; todos, **Imprimir** y **Descargar CSV**.
 
 Ver capítulo 16.
 
@@ -1346,7 +1357,7 @@ Ver capítulo 1.
 - **Gift card:** un regalo por servicios, con un código que se canjea en la sede (ver capítulo 8).
 - **Incidencia:** algo que falló por detrás (un pago online, un email, una factura) y necesita revisión. Las ve la encargada.
 - **Jornada:** el horario semanal fijo de una persona del staff en una sede.
-- **Liquidación:** el cierre de lo que se le debe a una persona del staff por un período. Se cierra, se paga y queda como gasto de la sede.
+- **Liquidación:** lo que se le debe a una persona del staff por un período. La carga la administración, la aprueba y la paga el dueño, y queda como gasto de la sede.
 - **Lista (precio de):** el precio base de un servicio en la sede, antes del ajuste por medio de pago.
 - **Pendiente de seña:** turno web reservado que espera el pago de la seña. Retiene el horario un rato (15 minutos, salvo que la sede lo cambie) y, si no se paga, vence solo.
 - **Recurso:** cabina, box o equipo que algunos servicios necesitan, como la cabina de masajes.

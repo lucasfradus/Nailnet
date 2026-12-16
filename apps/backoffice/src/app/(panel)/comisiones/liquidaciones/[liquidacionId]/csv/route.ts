@@ -7,7 +7,7 @@ import { db } from "@/lib/db";
 import { requerirOrganizacion } from "@/lib/contexto";
 import { nombreArchivo } from "../../../csv/archivo";
 
-const ESTADO: Record<string, string> = { CERRADA: "A pagar", PAGADA: "Pagada", ANULADA: "Anulada" };
+const ESTADO: Record<string, string> = { PENDIENTE: "Para aprobar", APROBADA: "A pagar", PAGADA: "Pagada", RECHAZADA: "Rechazada" };
 
 /**
  * Detalle de una liquidación en CSV (doc 33): una fila por servicio y por ajuste, y el total. La ve quien ve la

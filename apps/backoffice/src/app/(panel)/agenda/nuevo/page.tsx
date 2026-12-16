@@ -113,8 +113,8 @@ export default async function NuevoTurno({ searchParams }: { searchParams: Promi
             {ocultos(parametros({ inicio: undefined }, false))}
             {elegidos.map((s, i) => <div key={i} className="servicio-fila">
               <input type="hidden" name="s" value={s} /><span className="servicio-fijo">{original.items[i]!.servicio}</span>
-              <select name="p" defaultValue={prefer[i] ?? ""} aria-label={`Profesional para el servicio ${i + 1}`}>
-                <option value="">Cualquier profesional</option>
+              <select name="p" defaultValue={prefer[i] ?? ""} aria-label={`Staff para el servicio ${i + 1}`}>
+                <option value="">Cualquiera del staff</option>
                 {activos.map(p => <option key={p.id} value={p.id}>{p.nombre} {p.apellido}</option>)}
               </select>
             </div>)}
@@ -149,7 +149,7 @@ export default async function NuevoTurno({ searchParams }: { searchParams: Promi
             {q.inicio && !turno && !aviso && <p className="alerta error">El horario elegido ya no está libre. Elegí otro.</p>}
             {!aviso && !turnos.length && <p className="sin-turnos">Sin horarios libres el {diaLargo(fecha)}.{" "}
               {proximo ? <Link href={url({ fecha: proximo, inicio: undefined })}>Próximo día con lugar: {diaLargo(proximo)} →</Link> : `Tampoco en los ${DIAS_BUSQUEDA} días siguientes.`}
-              {prefer.some(Boolean) && <> Probá con «Cualquier profesional».</>}</p>}
+              {prefer.some(Boolean) && <> Probá con «Cualquiera del staff».</>}</p>}
             {FRANJAS.map((f, n) => {
               const deFranja = turnos.filter(t => franja(t.inicio) === n);
               return deFranja.length > 0 && <div key={f.nombre} className="franja">
@@ -171,7 +171,7 @@ export default async function NuevoTurno({ searchParams }: { searchParams: Promi
             <div><dt>{elegidos.length > 1 ? "Servicios" : "Servicio"}</dt><dd>{!elegidos.length ? <span className="falta">Elegí un servicio</span> : <ul>
               {elegidos.map((id, i) => { const asignado = turno?.items[i]; return <li key={i}>
                 {servicio.get(id)?.nombre ?? original?.items[i]?.servicio}
-                <small>{asignado ? `${hora(asignado.inicio)} · con ${asignado.profesional}` : prefer[i] ? `con ${nombreProfesional.get(prefer[i]!) ?? "—"}` : "cualquier profesional"}</small>
+                <small>{asignado ? `${hora(asignado.inicio)} · con ${asignado.profesional}` : prefer[i] ? `con ${nombreProfesional.get(prefer[i]!) ?? "—"}` : "cualquiera del staff"}</small>
               </li>; })}
             </ul>}</dd></div>
             {!original && precio > 0n && <div><dt>Total</dt><dd>{pesos(precio)}</dd></div>}

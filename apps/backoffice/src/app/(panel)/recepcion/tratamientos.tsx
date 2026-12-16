@@ -135,7 +135,7 @@ function EnElLocal({ profesionales, timezone }: { profesionales: Presente[]; tim
   const aca = profesionales.filter(p => (p.presencia && !p.presencia.otraSede) || (p.atencion && !p.atencion.enOtraSede));
   return <>
     <h2 className="subtitulo">En el local</h2>
-    {!aca.length ? <p className="intro">Todavía no marcaste la entrada de ninguna profesional (abajo, en «No llegaron»).</p> : <div className="tabla">{aca.map(p =>
+    {!aca.length ? <p className="intro">Todavía no marcaste la entrada de nadie del staff (abajo, en «No llegaron»).</p> : <div className="tabla">{aca.map(p =>
       <article key={p.id} className="fila"><div className="fila-cabecera">
         <h2>{p.nombre} <span className={`tag ${p.atencion ? "estado-pendiente_pago" : "estado-confirmada"}`}>{p.atencion ? `En sesión hasta ${hora(p.atencion.finEstimado)}` : "Libre"}</span></h2>
         {p.presencia && !p.atencion && <Formulario accion={accionSalida} boton="Salida" className="en-linea" secundario confirmar={`¿Marcar la salida de ${p.nombre}?`}><input type="hidden" name="presenciaId" value={p.presencia.id} /></Formulario>}

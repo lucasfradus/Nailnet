@@ -131,11 +131,11 @@ test("sentar desde la espera (doc 31, etapa 2)", async (t) => {
     await t.test("dos servicios a la vez, con profesionales distintas", async () => {
       const espera = await agregarEspera(db, R, O, { sedeId: centro, nombre: "Olga", servicioIds: [manos, pies] }, en("11:05"));
       const sentar = (items: { servicioId: string; profesionalId: string }[]) => sentarEspera(db, R, O, { esperaId: espera.id, items }, en("11:10"));
-      await assert.rejects(sentar([{ servicioId: manos, profesionalId: ana }, { servicioId: pies, profesionalId: ana }]), /profesionales distintas/);
+      await assert.rejects(sentar([{ servicioId: manos, profesionalId: ana }, { servicioId: pies, profesionalId: ana }]), /distintas personas del staff/);
       await assert.rejects(sentar([{ servicioId: manos, profesionalId: ana }, { servicioId: manos, profesionalId: caro }]), /dos veces el mismo servicio/);
       await assert.rejects(sentar([{ servicioId: semi, profesionalId: ana }]), /de los que pidió/);
       await assert.rejects(sentar([]), /al menos un servicio/);
-      await assert.rejects(sentar([{ servicioId: manos, profesionalId: "" }]), /profesional de cada servicio/);
+      await assert.rejects(sentar([{ servicioId: manos, profesionalId: "" }]), /quién hace cada servicio/);
       const turno = await sentar([{ servicioId: manos, profesionalId: ana }, { servicioId: pies, profesionalId: caro }]);
       assert.deepEqual(turno.items.map(i => [i.servicioId, i.profesionalId, iso(i.inicio)]), [[manos, ana, en("11:10").toISOString()], [pies, caro, en("11:10").toISOString()]]);
       assert.equal((await db.reserva.findUniqueOrThrow({ where: { id: turno.reservaId } })).clienteProvisional, "Olga");

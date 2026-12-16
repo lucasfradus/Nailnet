@@ -135,7 +135,7 @@ export function CobroRapido(p: Props) {
     {p.reservaId && <section className="cobro-bloque" aria-labelledby="c-comanda">
       <h2 id="c-comanda" className="cobro-titulo">Servicios realizados</h2>
       {servicios.length > 0 ? <div className="comanda">
-        <div className="comanda-cabecera" aria-hidden="true"><span>Servicio</span><span>Profesional</span><span className="num">Precio</span><span /></div>
+        <div className="comanda-cabecera" aria-hidden="true"><span>Servicio</span><span>Staff</span><span className="num">Precio</span><span /></div>
         {servicios.map((f, i) => {
           const n = filasServicio.indexOf(f);
           const lista = n >= 0 ? lineas[n]!.lista : null;
@@ -148,8 +148,8 @@ export function CobroRapido(p: Props) {
             <BuscadorServicio id={`servicio_${i}`} servicios={p.servicios} valor={f.servicioId} placeholder="Buscá el servicio"
               pista={id => { const l = servicioPorId.get(id)?.precioLista; return l ? `lista ${$(centavos(l))}` : "sin lista"; }}
               onElegir={id => cambiarServicio(f.clave, { servicioId: id, precio: "", editando: false })} />
-            <select name={`profesional_${i}`} aria-label={`Profesional del servicio ${i + 1}`} value={f.profesionalId} onChange={e => cambiarServicio(f.clave, { profesionalId: e.target.value })} required>
-              <option value="">Elegí la profesional</option>
+            <select name={`profesional_${i}`} aria-label={`Staff del servicio ${i + 1}`} value={f.profesionalId} onChange={e => cambiarServicio(f.clave, { profesionalId: e.target.value })} required>
+              <option value="">Elegí quién lo hizo</option>
               {p.profesionales.map(x => <option key={x.id} value={x.id}>{x.nombre}</option>)}
             </select>
             <div className="comanda-precio">
@@ -181,7 +181,7 @@ export function CobroRapido(p: Props) {
             {f.bonificado && <div className="bonif-detalle" role="group" aria-label={`Bonificación del servicio ${i + 1}`}>
               <input type="hidden" name={`bonificado_${i}`} value="on" />
               <input name={`motivoBonif_${i}`} list="motivos-bonificacion" maxLength={200} value={f.motivo} onChange={e => cambiarServicio(f.clave, { motivo: e.target.value })} placeholder="Motivo (obligatorio)" aria-label={`Motivo de la bonificación del servicio ${i + 1}`} required minLength={3} />
-              <select name={`trabajoDe_${i}`} value={f.trabajoDe} onChange={e => cambiarServicio(f.clave, { trabajoDe: e.target.value })} aria-label={`Profesional del trabajo original del servicio ${i + 1}`}>
+              <select name={`trabajoDe_${i}`} value={f.trabajoDe} onChange={e => cambiarServicio(f.clave, { trabajoDe: e.target.value })} aria-label={`Staff del trabajo original del servicio ${i + 1}`}>
                 <option value="">Trabajo original de… (opcional)</option>
                 {p.profesionales.map(x => <option key={x.id} value={x.id}>{x.nombre}</option>)}
               </select>
@@ -202,7 +202,7 @@ export function CobroRapido(p: Props) {
           <strong>{gc.tarjeta.codigo}</strong>{gc.tarjeta.para ? ` · para ${gc.tarjeta.para}` : ""}: {gc.tarjeta.problema ?? `disponible ${usables.map(i => i.servicio).join(", ") || "nada"}. Tocá «Con gift card» en la línea del servicio.`}
         </p>}
       </div>}
-      <p className="ayuda">El precio sale de cómo paga. «Cambiar precio» es para una excepción: ese precio no se ajusta. «Bonificar»: no se le cobra a la clienta y la profesional no cobra comisión. Agregar un servicio no ocupa agenda.</p>
+      <p className="ayuda">El precio sale de cómo paga. «Cambiar precio» es para una excepción: ese precio no se ajusta. «Bonificar»: no se le cobra a la clienta y no se paga comisión. Agregar un servicio no ocupa agenda.</p>
     </section>}
 
     <section className="cobro-bloque" aria-labelledby="c-productos">

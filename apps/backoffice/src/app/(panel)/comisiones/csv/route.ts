@@ -18,7 +18,7 @@ export async function GET(request: Request) {
   try {
     const r = await resumenComisionesSede(db(), sesion.usuario.id, organizacion.id, { sedeId: sede.id, desde: q.get("desde") ?? "", hasta: q.get("hasta") ?? "" });
     const csv = aCsv(
-      ["Profesional", "Servicios realizados", "Servicios cobrados", "Base (precio en efectivo)", "A pagar", "Servicios pendientes", "Pendiente de cobro", "Bonificados", "Sin comisión"],
+      ["Staff", "Servicios realizados", "Servicios cobrados", "Base (precio en efectivo)", "A pagar", "Servicios pendientes", "Pendiente de cobro", "Bonificados", "Sin comisión"],
       r.profesionales.map(p => [p.nombre, p.resumen.realizados, p.resumen.aCobrar.servicios, p.resumen.aCobrar.base, p.resumen.aCobrar.comision, p.resumen.pendientes.servicios, p.resumen.pendientes.comision, p.resumen.bonificados, p.resumen.sinComision]),
     );
     return new NextResponse(csv, { headers: {

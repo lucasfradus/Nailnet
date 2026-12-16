@@ -77,12 +77,12 @@ export function AltaSinTurno({ tablero, sedeId, categorias, pedida, setPedida, n
     <BuscadorServicio id="s_1" servicios={servicios.filter(s => s.id !== s0)} valor={s1} placeholder="+ Otro servicio (opcional)" pista={pista} onElegir={setS1} />
     <label><span>Pidió a <span className="opcional">(opcional)</span></span>
       <select name="profesionalId" value={pedida} onChange={e => setPedida(e.target.value)}>
-        <option value="">Cualquier profesional</option>
+        <option value="">Cualquiera del staff</option>
         {tablero.profesionales.map(p => <option key={p.id} value={p.id}>{p.nombre}</option>)}
       </select>
     </label>
-    <p className="ayuda">Hasta 2 servicios. Con dos, se hacen a la vez con dos profesionales.</p>
-    <button disabled={pendiente}>{pendiente ? "Anotando…" : "Anotar y elegir profesional"}</button>
+    <p className="ayuda">Hasta 2 servicios. Con dos, se hacen a la vez con dos personas del staff.</p>
+    <button disabled={pendiente}>{pendiente ? "Anotando…" : "Anotar y elegir quién la atiende"}</button>
     {error && <p className="alerta error" role="alert">{error}</p>}
   </form>;
 }

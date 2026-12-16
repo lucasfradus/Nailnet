@@ -15,11 +15,11 @@ import { calendarioSede, crearBloqueo, crearExcepcion, eliminarBloqueo, eliminar
 
 // Datos de las tools del conector MCP (D24, doc 38). Ninguna decide permisos: leen lo que ya da access.ts.
 
-const ROLES: Record<Rol, string> = { MASTER_FRANQUICIADOR: "Master franquiciador", FRANQUICIADO: "Franquiciado", ADMIN_SEDE: "Administración de sede", RECEPCIONISTA: "Recepción", PROFESIONAL: "Profesional" };
+const ROLES: Record<Rol, string> = { MASTER_FRANQUICIADOR: "Master franquiciador", FRANQUICIADO: "Franquiciado", ADMIN_SEDE: "Administración de sede", RECEPCIONISTA: "Recepción", PROFESIONAL: "Staff" };
 
 // Qué se puede hacer en el sistema, en el lenguaje del manual. El orden es el de la operación del día.
 const CAPACIDADES: readonly [Permiso | PermisoGasto | PermisoVenta | PermisoReporte | PermisoComision, string][] = [
-  ["sede:leer", "Ver las sedes, el catálogo, las profesionales y la agenda"],
+  ["sede:leer", "Ver las sedes, el catálogo, el staff y la agenda"],
   ["reserva:gestionar", "Dar, mover y cancelar turnos"],
   ["caja:operar", "Abrir y cerrar la caja"],
   ["venta:registrar", "Cobrar y registrar ventas"],
@@ -32,10 +32,10 @@ const CAPACIDADES: readonly [Permiso | PermisoGasto | PermisoVenta | PermisoRepo
   ["catalogo:precios", "Cambiar precio, duración y seña de los servicios en la sede"],
   ["catalogo:sede", "Crear servicios propios de la sede"],
   ["catalogo:administrar", "Administrar el catálogo general de servicios"],
-  ["profesional:administrar", "Cargar francos, licencias, vacaciones y jornadas de las profesionales"],
+  ["profesional:administrar", "Cargar francos, licencias, vacaciones y jornadas del staff"],
   ["sede:administrar", "Cambiar datos, horarios y feriados de la sede"],
   ["reporte:leer", "Ver los reportes"],
-  ["comision:leer", "Ver las comisiones de las profesionales"],
+  ["comision:leer", "Ver las comisiones del staff"],
   ["comision:propia", "Ver tus propias comisiones"],
   ["incidencia:gestionar", "Revisar incidencias de pagos, emails y trabajos"],
   ["usuario:administrar", "Dar de alta personas del equipo y asignarles roles"],
@@ -237,7 +237,7 @@ export async function mcpReporteSede(db: Database, usuarioId: string, organizaci
 export async function mcpMisComisiones(db: Database, usuarioId: string, organizacionId: string, filtro: { desde: string; hasta: string }) {
   const actor = await asignacionesActor(db, usuarioId, organizacionId);
   if (actor.some(a => tienePermiso(a, "comision:propia")) && !(await db.profesional.count({ where: { organizacionId, usuarioId } }))) {
-    throw new DatosInvalidos("Tu usuario todavía no está vinculado a tu ficha de profesional. Pedile a la administración de tu sede que lo vincule (manual, capítulo 15, «El acceso de las profesionales a Mis comisiones»).");
+    throw new DatosInvalidos("Tu usuario todavía no está vinculado a tu ficha del staff. Pedile a la administración de tu sede que lo vincule (manual, capítulo 15, «El acceso del staff a Mis comisiones»).");
   }
   const c = await comisionesProfesional(db, usuarioId, organizacionId, { profesionalId: null, desde: filtro.desde, hasta: filtro.hasta });
   if (!c.propia) throw new AccesoDenegado();
@@ -446,7 +446,7 @@ export async function mcpCambiarJornada(db: Database, usuarioId: string, organiz
   const { ids } = await sedesConPermiso(db, usuarioId, organizacionId, "profesional:administrar");
   const suyas = (await db.profesionalSede.findMany({ where: { profesionalId: entrada.profesionalId }, select: { sedeId: true } })).map(s => s.sedeId).filter(id => ids.has(id));
   const sedeId = entrada.sedeId ?? (suyas.length === 1 ? suyas[0]! : null);
-  if (!sedeId) throw new DatosInvalidos(suyas.length ? "La profesional trabaja en varias de tus sedes; indicá en cuál (sedeId)" : "No tenés acceso a esa profesional");
+  if (!sedeId) throw new DatosInvalidos(suyas.length ? "Esa persona del staff trabaja en varias de tus sedes; indicá en cuál (sedeId)" : "No tenés acceso a esa persona del staff");
   const actuales = await db.horarioProfesional.findMany({ where: { profesionalId: entrada.profesionalId, sedeId, vigenteDesde: null, vigenteHasta: null } });
   const semana: Partial<Record<number, Rango[]>> = {};
   for (const h of actuales) (semana[h.diaSemana] ??= []).push({ inicio: h.inicioMinutos, fin: h.finMinutos });

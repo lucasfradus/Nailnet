@@ -91,7 +91,7 @@ export async function accionInvitarProfesional(_: Estado, form: FormData): Promi
  * desarrollo, va a la consola del servidor.
  */
 export async function accionRestablecerProfesional(_: Estado, form: FormData): Promise<Estado> {
-  if (!recuperacionPorEmail()) return { error: "El envío de emails no está habilitado; la profesional no recibiría el enlace" };
+  if (!recuperacionPorEmail()) return { error: "El envío de emails no está habilitado; esa persona no recibiría el enlace" };
   const profesionalId = texto(form, "profesionalId");
   let mensaje = "";
   const r = await ejecutar(async (actor, org) => {

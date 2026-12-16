@@ -97,7 +97,7 @@ async function correr<T>(fn: (actorId: string, organizacionId: string, sede: { i
   } catch (e) {
     if (e instanceof AccesoDenegado) return { error: "No tenés permiso para esa operación" };
     if (e instanceof DatosInvalidos) return { error: e.message };
-    if (e instanceof TurnoNoDisponible) return { error: "Esa profesional ya no está libre a esa hora. Elegí otra." };
+    if (e instanceof TurnoNoDisponible) return { error: "Esa persona ya no está libre a esa hora. Elegí a otra." };
     throw e;
   }
   if (revalidar) {
@@ -138,5 +138,5 @@ export async function accionCambiarProfesional(reservaId: string, inicio: string
     const hora = new Date(inicio);
     if (Number.isNaN(hora.getTime())) throw new DatosInvalidos("Horario inválido");
     await reprogramarReserva(db(), actor, org, reservaId, { fecha: aLocal(hora, sede.timezone).fecha, inicio: hora, profesionales: [profesionalId] });
-  }, "Turno cambiado de profesional");
+  }, "Turno pasado a otra persona del staff");
 }

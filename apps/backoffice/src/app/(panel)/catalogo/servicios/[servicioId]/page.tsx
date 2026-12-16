@@ -23,7 +23,7 @@ export default async function EditarServicio({ params, searchParams }: { params:
     <FormServicio cat={cat} servicio={servicio} />
     {/* Reunión con Sicurella (2026-12-02): pares que el portal ofrece «a la vez», con dos profesionales. */}
     <section className="form-seccion ficha-form"><h2>A la vez con</h2>
-      <p className="ayuda">Servicios que la clienta puede reservar online al mismo tiempo que {servicio.nombre}, con otra profesional (por ejemplo, manos y pies). Arrancan juntos y el turno dura lo que el más largo. Recepción puede combinar cualquier servicio.</p>
+      <p className="ayuda">Servicios que la clienta puede reservar online al mismo tiempo que {servicio.nombre}, con otra persona del staff (por ejemplo, manos y pies). Arrancan juntos y el turno dura lo que el más largo. Recepción puede combinar cualquier servicio.</p>
       <Formulario accion={accionSimultaneos} boton="Guardar">
         <input type="hidden" name="servicioId" value={servicio.id} />
         {cat.categorias.map(c => c.servicios.some(s => s.id !== servicio.id) && <fieldset key={c.id} className="grupo-checks">

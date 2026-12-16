@@ -44,7 +44,7 @@ export function LineaDeTiempo({ dia, ahora, profesionalId }: { dia: Dia; ahora: 
   if (!profesionales.length) return null;
 
   return <div className="lt">
-    <div className="lt-scroll" role="region" aria-label="Agenda del día por profesional" tabIndex={0}>
+    <div className="lt-scroll" role="region" aria-label="Agenda del día del staff" tabIndex={0}>
       <div className="lt-lienzo">
         <div className="lt-fila lt-cabecera" aria-hidden>
           <div className="lt-nombre" />

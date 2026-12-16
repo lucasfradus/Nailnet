@@ -76,16 +76,16 @@ function AccesoComisiones({ r }: { r: Reglas }) {
             : <Formulario accion={accionInvitarProfesional} boton="Mandar invitación" className="en-linea sin-margen" secundario>
               <input type="hidden" name="profesionalId" value={p} />
             </Formulario>}
-          <Formulario accion={accionDesvincularUsuario} boton="Quitar acceso" className="en-linea" secundario confirmar="¿Quitar el acceso? Deja de ver sus comisiones. El usuario queda (sin el rol Profesional).">
+          <Formulario accion={accionDesvincularUsuario} boton="Quitar acceso" className="en-linea" secundario confirmar="¿Quitar el acceso? Deja de ver sus comisiones. El usuario queda (sin el rol Staff).">
             <input type="hidden" name="profesionalId" value={p} />
           </Formulario>
         </div>}
       </article></div> : r.acceso && <Formulario accion={accionVincularUsuario} boton="Dar acceso" className="en-linea">
         <input type="hidden" name="profesionalId" value={p} />
-        <input name="email" type="email" required placeholder="Email de la profesional" aria-label="Email de la profesional" autoComplete="off" />
+        <input name="email" type="email" required placeholder="Su email" aria-label="Email de la persona del staff" autoComplete="off" />
       </Formulario>}
-      {!r.usuario && r.acceso && <p className="ayuda">Con su email se le crea un usuario con el rol Profesional, que solo ve sus comisiones. Después le mandás la invitación para que elija la contraseña.</p>}
-      {!r.acceso && <p className="ayuda">El acceso lo da el master o quien administra todas las sedes en las que trabaja la profesional.</p>}
+      {!r.usuario && r.acceso && <p className="ayuda">Con su email se le crea un usuario con el rol Staff, que solo ve sus comisiones. Después le mandás la invitación para que elija la contraseña.</p>}
+      {!r.acceso && <p className="ayuda">El acceso lo da el master o quien administra todas las sedes en las que trabaja esta persona.</p>}
     </>}
   </>;
 }

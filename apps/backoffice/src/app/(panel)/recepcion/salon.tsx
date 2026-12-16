@@ -50,7 +50,7 @@ export function TableroSalon({ tablero, disponibles, ahora, sedeId, categorias, 
   const { presentes, libres, atendiendo } = repartir(tablero);
   const r = reglas({ tablero, disponibles, ahora, hora });
   const { nombreServicio } = r;
-  const nombrePro = (id: string) => tablero.profesionales.find(p => p.id === id)?.nombre ?? "otra profesional";
+  const nombrePro = (id: string) => tablero.profesionales.find(p => p.id === id)?.nombre ?? "otra persona";
   const desde = (p: Profesional) => p.libreDesde?.getTime() ?? ahora;
   const ordenLibres = [...libres].sort((a, b) => desde(a) - desde(b));
   const ordenAtendiendo = [...atendiendo].sort((a, b) => a.atencion!.finEstimado.getTime() - b.atencion!.finEstimado.getTime());
@@ -236,7 +236,7 @@ export function TableroSalon({ tablero, disponibles, ahora, sedeId, categorias, 
     if (origen?.id === p.id) return { clase: "origen", nodo: <p className="puesto-nota">{modo?.tipo === "pasar" ? "Pasando desde acá" : "Sumando a esta comanda"}</p> };
     const notas: string[] = [];
     if (espera?.profesionalId === p.id) notas.push("Es la que pidió");
-    if (activo?.suya === p.id) notas.push("Su profesional");
+    if (activo?.suya === p.id) notas.push("De su turno");
     const nota = notas.length ? <p className="puesto-nota">{notas.join(" · ")}</p> : null;
     const para = piezas.find(pz => elegidas[pz.clave] === p.id);
     if (para) return { clase: "elegida", nodo: <>
@@ -296,7 +296,7 @@ export function TableroSalon({ tablero, disponibles, ahora, sedeId, categorias, 
 
       <section aria-labelledby="t-espera">
         <h2 className="salon-titulo" id="t-espera">En espera <span>{enEspera}</span></h2>
-        {enEspera > 0 && <p className="ayuda">Tocá una clienta y después una profesional resaltada, o arrastrala a su tarjeta.</p>}
+        {enEspera > 0 && <p className="ayuda">Tocá una clienta y después a alguien del staff resaltado, o arrastrala a su tarjeta.</p>}
         {!enEspera && <p className="salon-vacio">Nadie esperando.</p>}
         {tablero.llegaron.map(l => {
           const elegida = llegada?.reservaId === l.reservaId;
@@ -347,7 +347,7 @@ export function TableroSalon({ tablero, disponibles, ahora, sedeId, categorias, 
             {riesgo.length > 0 && <p className="turno-riesgo"><strong>En riesgo:</strong> {riesgo.join(" · ")}</p>}
             {t.avisos.map(a => <p key={a} className="aviso-turno">{a}</p>)}
             <div className="acciones">{t.items.length === 1
-              ? <button type="button" className="secundario" aria-pressed={cambiando} disabled={pendiente && !cambiando} onClick={() => cambiarTurno(t)}>Cambiar de profesional</button>
+              ? <button type="button" className="secundario" aria-pressed={cambiando} disabled={pendiente && !cambiando} onClick={() => cambiarTurno(t)}>Pasar a otra persona</button>
               : <Link className="boton secundario" href={`/agenda/nuevo?fecha=${fechaLocal(t.inicio)}&reprogramar=${t.reservaId}`}>Cambiar en la agenda</Link>}</div>
           </article>;
         })}</div>}
@@ -360,32 +360,32 @@ export function TableroSalon({ tablero, disponibles, ahora, sedeId, categorias, 
           {(espera || llegada) && <>
             <strong>Sentando a {espera ? espera.nombre : nombreDeLlegada(llegada!)}{llegada ? ` · con turno ${hora(llegada.inicio)}` : ""}{piezas.length === 1 ? ` · ${nombreServicio(piezas[0]!.servicioId)}` : ""}</strong>
             <span>{piezas.length === 1
-              ? "Tocá una profesional resaltada, o arrastrá la tarjeta de la clienta a la suya."
-              : llegada ? "Elegí una profesional para cada servicio. Los que no elijas siguen con su profesional."
-                : "Elegí una profesional para cada servicio: se sientan juntas al completar. También podés sentar solo uno y dejar el otro esperando."}</span>
+              ? "Tocá a alguien del staff resaltado, o arrastrá la tarjeta de la clienta a la suya."
+              : llegada ? "Elegí quién hace cada servicio. Los que no elijas siguen con quien tenían."
+                : "Elegí quién hace cada servicio: se sientan juntas al completar. También podés sentar solo uno y dejar el otro esperando."}</span>
             {llegada && <span>{suyaOcupada(llegada, tablero, ahora, hora)}</span>}
             <span>Borde punteado: tiene un turno cerca y lo pisaría; se puede sentar igual.</span>
             {piezas.length > 1 && <div className="en-linea">
               {piezas.map(pz => { const pro = elegidas[pz.clave]; return <button key={pz.clave} type="button" className="secundario" aria-pressed={activo?.clave === pz.clave}
-                onClick={() => setModo({ ...sel!, elegidas, activo: pz.clave })} disabled={!!pro || pendiente}>{nombreServicio(pz.servicioId)}: {pro ? nombrePro(pro) : "elegí profesional"}</button>; })}
+                onClick={() => setModo({ ...sel!, elegidas, activo: pz.clave })} disabled={!!pro || pendiente}>{nombreServicio(pz.servicioId)}: {pro ? nombrePro(pro) : "elegí quién"}</button>; })}
               {Object.keys(elegidas).length > 0 && <button type="button" disabled={pendiente} onClick={() => sentar(elegidas)}>
                 {!faltan.length ? "Sentar" : llegada ? "Sentar" : `Sentar solo ${piezas.filter(pz => elegidas[pz.clave]).map(pz => nombreServicio(pz.servicioId)).join(" y ")}`}</button>}
             </div>}
           </>}
           {turno && modo?.tipo === "turno" && <>
-            <strong>Cambiando de profesional el turno de {nombreDeTurno(turno)} · {hora(turno.inicio)} · {nombreServicio(turno.items[0]!.servicioId)}</strong>
+            <strong>Pasando a otra persona el turno de {nombreDeTurno(turno)} · {hora(turno.inicio)} · {nombreServicio(turno.items[0]!.servicioId)}</strong>
             <span>{modo.candidatas === null ? "Buscando quién tiene libre esa hora…" : modo.candidatas.some(id => !turno.items.some(i => i.profesionalId === id))
               ? "Se resaltan las que hacen el servicio y tienen libre esa hora. Tocá una para pasarle el turno."
               : "Nadie más tiene libre esa hora para este servicio."}</span>
             <OtrasCandidatas turno={turno} candidatas={modo.candidatas} visibles={[...libres, ...atendiendo]} profesionales={tablero.profesionales} pendiente={pendiente} elegir={elegirProfesional} />
           </>}
           {origen && modo?.tipo === "pasar" && <>
-            <strong>Pasando a {nombreDe(origen.atencion!)} ({origen.atencion!.servicios.join(", ")}) de {origen.nombre} a otra profesional</strong>
-            <span>Tocá una profesional libre resaltada. Borde punteado: tiene un turno cerca y lo pisaría; se puede pasar igual.</span>
+            <strong>Pasando a {nombreDe(origen.atencion!)} ({origen.atencion!.servicios.join(", ")}) de {origen.nombre} a otra persona del staff</strong>
+            <span>Tocá a alguien del staff libre resaltado. Borde punteado: tiene un turno cerca y lo pisaría; se puede pasar igual.</span>
           </>}
           {origen && modo?.tipo === "sumar" && <>
             <strong>Sumando un servicio a la comanda de {nombreDe(origen.atencion!)}</strong>
-            <span>{modo.servicioId ? "Ahora tocá la profesional que lo hace: empieza ya, con otra profesional." : "Elegí el servicio y después la profesional que lo hace."}</span>
+            <span>{modo.servicioId ? "Ahora tocá a quien lo hace: empieza ya, con otra persona del staff." : "Elegí el servicio y después a quien lo hace."}</span>
             <div className="salon-sumar">
               <BuscadorServicio id="sumar-servicio" servicios={tablero.servicios.map(s => ({ ...s, categoria: categorias[s.id] ?? "Servicios" }))} valor={modo.servicioId} placeholder="Servicio…"
                 pista={id => { const n = libres.filter(p => r.ahoraPara(p, id).nivel === "puede").length; return n ? `${n} libre${n > 1 ? "s" : ""}` : "nadie libre"; }}
@@ -411,7 +411,7 @@ export function TableroSalon({ tablero, disponibles, ahora, sedeId, categorias, 
 
       <section aria-labelledby="t-libres">
         <h2 className="salon-titulo" id="t-libres">Libres <small>La que espera hace más, primero</small></h2>
-        {!ordenLibres.length && <p className="salon-vacio">{presentes.length ? "No hay nadie libre ahora." : "Todavía no marcaste la entrada de ninguna profesional (abajo, en «No llegaron»)."}</p>}
+        {!ordenLibres.length && <p className="salon-vacio">{presentes.length ? "No hay nadie libre ahora." : "Todavía no marcaste la entrada de nadie del staff (abajo, en «No llegaron»)."}</p>}
         <div className="tablero">{ordenLibres.map(p => {
           const o = opcion(p);
           const minutos = p.libreDesde ? Math.max(0, Math.round((ahora - p.libreDesde.getTime()) / MIN)) : null;
@@ -475,7 +475,7 @@ function suyaOcupada(l: Llegada, tablero: Tablero, ahora: number, hora: (d: Date
     if (!p) return `${nombre} no está en este universo.`;
     if (p.atencion) return p.atencion.finEstimado.getTime() < ahora ? `${nombre} está atendiendo y viene demorada: esperala o sentala con otra.` : `${nombre} está atendiendo (termina ≈ ${hora(p.atencion.finEstimado)}): esperala o sentala con otra.`;
     if (!p.presencia || p.presencia.otraSede) return `${nombre} no está en el local: sentala con otra.`;
-    return `${nombre} está libre: está marcada «Su profesional».`;
+    return `${nombre} está libre: es «De su turno».`;
   }).join(" ");
 }
 

@@ -80,7 +80,7 @@ export default async function Reportes({ searchParams }: { searchParams: Promise
       <Link href={enlace(mesAnterior.desde, mesAnterior.hasta)}>Mes anterior</Link>
     </form>
     {consulta.error && <p className="alerta error" role="alert">{consulta.error}. Se muestra el mes en curso.</p>}
-    {universo && <p className="ayuda">Solo {UNIVERSO[universo]}: servicios de sus categorías y las profesionales que los hacen. Los productos no tienen universo y no figuran. Turnos, clientes y atenciones: los que tuvieron algún servicio suyo. Ocupación: toda la jornada de sus profesionales contra los turnos de sus servicios.</p>}
+    {universo && <p className="ayuda">Solo {UNIVERSO[universo]}: servicios de sus categorías y el staff que los hace. Los productos no tienen universo y no figuran. Turnos, clientes y atenciones: los que tuvieron algún servicio suyo. Ocupación: toda la jornada de su staff contra los turnos de sus servicios.</p>}
 
     <h2 className="subtitulo">Ventas</h2>
     <p className="ayuda">Por fecha de venta, {periodo}. Importes netos de descuento; las anuladas no suman.</p>
@@ -121,7 +121,7 @@ export default async function Reportes({ searchParams }: { searchParams: Promise
     <div className="resumen indicadores">
       <Dato titulo="Ocupación" valor={pct(r.ocupacion.porcentaje)} detalle={`${numero(r.ocupacion.ocupadoMinutos / 60)} h de ${numero(r.ocupacion.disponibleMinutos / 60)} h disponibles`} />
     </div>
-    <Tabla seccion="ocupacion" vacio="Ningún profesional tiene jornada en el período." />
+    <Tabla seccion="ocupacion" vacio="Nadie del staff tiene jornada en el período." />
 
     <h2 className="subtitulo">Recepción</h2>
     <p className="ayuda">Lo que registra el tablero de recepción, {periodo}. En el local: entre la entrada y la salida que marca recepción. Atendiendo: desde que empieza cada servicio hasta «Terminó». Las atenciones cuentan por el día en que terminaron; la espera, por el día en que se anotó la clienta.</p>
@@ -164,7 +164,7 @@ export default async function Reportes({ searchParams }: { searchParams: Promise
     </>}
 
     <h2 className="subtitulo">Comisiones</h2>
-    <p className="ayuda">Base comisionable: servicios de ventas que quedaron cobradas completas en el período, después de descuentos, sin productos. Lo que cobra cada profesional (con su porcentaje y sobre el precio en efectivo) y las liquidaciones están en <Link href="/comisiones">Comisiones</Link>.</p>
+    <p className="ayuda">Base comisionable: servicios de ventas que quedaron cobradas completas en el período, después de descuentos, sin productos. Lo que cobra cada persona del staff (con su porcentaje y sobre el precio en efectivo) y las liquidaciones están en <Link href="/comisiones">Comisiones</Link>.</p>
     <div className="resumen indicadores">
       <Dato titulo="Base comisionable" valor={formatoPesos(r.comisiones.base)} detalle={`${r.comisiones.servicios} servicios`} />
     </div>

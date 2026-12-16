@@ -74,7 +74,7 @@ function servicios(form: FormData) {
 
 export async function accionRegistrarVenta(_: Estado, form: FormData): Promise<Estado> {
   const reservaId = texto(form, "reservaId") || null;
-  if (reservaId && servicios(form).some(s => !s.profesionalId)) return { error: "Elegí la profesional de cada servicio" };
+  if (reservaId && servicios(form).some(s => !s.profesionalId)) return { error: "Elegí quién hizo cada servicio" };
   const r = await ejecutar((actor, org) => registrarVenta(db(), actor, org, {
     sedeId: texto(form, "sedeId"), reservaId, servicios: reservaId ? servicios(form) : undefined, productos: productos(form),
     descuento: texto(form, "descuento"), claveIdempotencia: texto(form, "clave"),

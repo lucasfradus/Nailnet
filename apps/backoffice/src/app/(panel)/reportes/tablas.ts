@@ -17,8 +17,8 @@ const cantidad = (milesimas: bigint) => Number(milesimas) / 1000;
 
 export const TABLAS = {
   profesionales: (r: ReporteSede): Tabla => ({
-    titulo: "Ventas por profesional",
-    encabezados: ["Profesional", "Servicios", "Vendido neto"],
+    titulo: "Ventas por persona del staff",
+    encabezados: ["Staff", "Servicios", "Vendido neto"],
     filas: r.ventas.porProfesional.map(p => [p.nombre, p.servicios, p.neto]),
   }),
   servicios: (r: ReporteSede): Tabla => ({
@@ -42,18 +42,18 @@ export const TABLAS = {
     ],
   }),
   ocupacion: (r: ReporteSede): Tabla => ({
-    titulo: "Ocupación por profesional",
-    encabezados: ["Profesional", "Disponible (h)", "Con turnos (h)", "Pendiente de pago (h)", "Ocupación (%)"],
+    titulo: "Ocupación por persona del staff",
+    encabezados: ["Staff", "Disponible (h)", "Con turnos (h)", "Pendiente de pago (h)", "Ocupación (%)"],
     filas: r.ocupacion.profesionales.map(o => [o.nombre, horas(o.disponibleMinutos), horas(o.ocupadoMinutos), horas(o.pendienteMinutos), o.porcentaje]),
   }),
   comisiones: (r: ReporteSede): Tabla => ({
-    titulo: "Base comisionable por profesional",
-    encabezados: ["Profesional", "Servicios", "Bruto", "Descuento", "Base comisionable"],
+    titulo: "Base comisionable por persona del staff",
+    encabezados: ["Staff", "Servicios", "Bruto", "Descuento", "Base comisionable"],
     filas: r.comisiones.profesionales.map(p => [p.nombre, p.servicios, p.bruto, -p.descuento, p.base]),
   }),
   recepcion: (r: ReporteSede): Tabla => ({
-    titulo: "Presencia y atención por profesional",
-    encabezados: ["Profesional", "En el local (h)", "Atendiendo (h)", "Tiempo atendiendo (%)", "Atenciones"],
+    titulo: "Presencia y atención por persona del staff",
+    encabezados: ["Staff", "En el local (h)", "Atendiendo (h)", "Tiempo atendiendo (%)", "Atenciones"],
     filas: r.recepcion.profesionales.map(p => [p.nombre, horas(p.presenteMinutos), horas(p.atendiendoMinutos), p.porcentaje, p.atenciones]),
   }),
   espera: (r: ReporteSede): Tabla => ({

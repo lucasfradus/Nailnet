@@ -40,8 +40,8 @@ export function ServiciosTurno({ servicios, profesionales, pares: inicial, maxim
         <BuscadorServicio id={`s_${i}`} servicios={servicios} valor={par.s}
           placeholder={i === 0 ? "Buscá un servicio…" : "+ Agregar otro servicio a continuación"}
           onElegir={s => cambiar(i, { s, p: s ? par.p : "" })} />
-        <select value={par.p} onChange={e => cambiar(i, { p: e.target.value })} disabled={!par.s} aria-label={`Profesional para el servicio ${i + 1}`}>
-          <option value="">Cualquier profesional</option>
+        <select value={par.p} onChange={e => cambiar(i, { p: e.target.value })} disabled={!par.s} aria-label={`Staff para el servicio ${i + 1}`}>
+          <option value="">Cualquiera del staff</option>
           {profesionales.map(p => <option key={p.id} value={p.id}>{p.nombre}</option>)}
         </select>
       </div>;

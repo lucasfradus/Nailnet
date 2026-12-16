@@ -187,7 +187,7 @@ test("comisiones de las profesionales (L01, doc 33)", async (t) => {
       await desvincularUsuarioProfesional(db, ADM, O, ana);
       await assert.rejects(comisionesProfesional(db, P, O, periodo), AccesoDenegado);
       assert.equal(await db.asignacionRol.count({ where: { organizacionId: O, usuarioId: P, rol: "PROFESIONAL" } }), 0, "quitar el acceso revoca el rol");
-      await assert.rejects(invitarProfesional(db, ADM, O, ana), /todavía no tiene acceso/);
+      await assert.rejects(invitarProfesional(db, ADM, O, ana), /Todavía no tiene acceso/);
       // Un usuario con otros roles (recepción) recibe el rol Profesional, pero se invita desde Usuarios y, al
       // quitarle el acceso, conserva sus otros roles.
       await vincularUsuarioProfesional(db, ADM, O, ana, a.recepcion.email);

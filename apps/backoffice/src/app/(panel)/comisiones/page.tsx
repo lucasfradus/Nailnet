@@ -46,7 +46,7 @@ export default async function Comisiones({ searchParams }: { searchParams: Promi
     return <section className="panel comisiones">
       <p className="eyebrow">MIS COMISIONES</p>
       <h1>{consulta ? `Hola, ${consulta.r.profesional.nombre.split(" ")[0]}` : "Mis comisiones"}</h1>
-      {!consulta ? <p className="alerta aviso">Tu usuario todavía no está vinculado a tu ficha de profesional. Pedíselo a la administración del local.</p> : <>
+      {!consulta ? <p className="alerta aviso">Tu usuario todavía no está vinculado a tu ficha del staff. Pedíselo a la administración del local.</p> : <>
         <SelectorPeriodo ruta="/comisiones" hoy={hoy} desde={consulta.r.desde} hasta={consulta.r.hasta} />
         {consulta.error && <p className="alerta error" role="alert">{consulta.error}. Se muestra el mes en curso.</p>}
         <VistaComisiones c={consulta.r} />
@@ -77,11 +77,11 @@ export default async function Comisiones({ searchParams }: { searchParams: Promi
       <article className="fila"><p>Bonificados</p><strong>{r.total.bonificados}</strong><small>Servicios rehechos sin cargo: no pagan comisión</small></article>
     </div>
 
-    <div className="fila-cabecera"><h2 className="subtitulo">Por profesional</h2>
+    <div className="fila-cabecera"><h2 className="subtitulo">Por persona del staff</h2>
       {r.profesionales.length > 0 && <a className="boton secundario" href={`/comisiones/csv?${periodo}`} download>Descargar CSV</a>}</div>
     {r.profesionales.length ? <div className="reporte-tabla"><table>
       <thead><tr>
-        <th scope="col">Profesional</th><th scope="col" className="num">Servicios</th><th scope="col" className="num">A pagar</th>
+        <th scope="col">Staff</th><th scope="col" className="num">Servicios</th><th scope="col" className="num">A pagar</th>
         <th scope="col" className="num">Pendiente</th><th scope="col" className="num">Bonificados</th><th scope="col" aria-label="Liquidar"></th>
       </tr></thead>
       <tbody>{r.profesionales.map(p => <tr key={p.id}>
@@ -96,11 +96,11 @@ export default async function Comisiones({ searchParams }: { searchParams: Promi
         <td className="num">{p.resumen.bonificados}</td>
         <td>{p.reglas > 0 && <Link className="boton secundario" href={`/comisiones/${p.id}/liquidar`}>Liquidar</Link>}</td>
       </tr>)}</tbody>
-    </table></div> : <p className="intro">Nadie hizo servicios en el período y ninguna profesional de la sede tiene reglas de comisión. Configuralas desde la ficha de cada profesional.</p>}
+    </table></div> : <p className="intro">Nadie hizo servicios en el período y nadie del staff de la sede tiene reglas de comisión. Configuralas desde la ficha de cada persona del staff.</p>}
 
     <h2 className="subtitulo">Liquidaciones de la sede</h2>
     <ListaLiquidaciones liquidaciones={(await listarLiquidaciones(db(), actorId, organizacion.id, { sedeId: sede.id }).catch(e => { if (e instanceof AccesoDenegado) return []; throw e; })).slice(0, 20)} mostrar="profesional" />
-    <p className="ayuda pie-tabla">«Liquidar» cierra lo que se le debe a la profesional por un período (fechas libres, sin pisarse con otra liquidación). Al marcarla pagada se registra un gasto «Comisiones» en la sede.</p>
-    <p className="ayuda pie-tabla">Qué servicios van a comisión y con qué porcentaje se configura en la ficha de cada profesional (Profesionales › nombre › Comisiones). La base es el precio en efectivo del servicio al momento de la venta; los bonificados no pagan comisión.</p>
+    <p className="ayuda pie-tabla">«Liquidar» cierra lo que se le debe a alguien del staff por un período (fechas libres, sin pisarse con otra liquidación). Al marcarla pagada se registra un gasto «Comisiones» en la sede.</p>
+    <p className="ayuda pie-tabla">Qué servicios van a comisión y con qué porcentaje se configura en la ficha de cada persona del staff (Staff › nombre › Comisiones). La base es el precio en efectivo del servicio al momento de la venta; los bonificados no pagan comisión.</p>
   </section>;
 }

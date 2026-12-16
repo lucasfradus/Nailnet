@@ -69,7 +69,7 @@ export function GrillaTratamientos({ datos: d }: { datos: DatosGrilla }) {
     return `/recepcion?${u}`;
   };
   const irA = (cambios: Record<string, string | null>) => router.replace(href(cambios), { scroll: false });
-  const nombreProfesional = (id: string) => c.profesional.get(id)?.nombre ?? "otra profesional";
+  const nombreProfesional = (id: string) => c.profesional.get(id)?.nombre ?? "otra persona";
   const nombreCabinas = (ids: string[]) => ids.map(id => c.recurso.get(id)?.nombre ?? "cabina").join(", ");
   const cerrar = () => { setSel(null); setNuevo(null); setDestino(null); setCancelando(null); setError(null); };
 
@@ -157,7 +157,7 @@ export function GrillaTratamientos({ datos: d }: { datos: DatosGrilla }) {
       </nav>
       <h2 className="trat-dia">{d.esHoy ? "Hoy, " : ""}{diaLargo(d.fecha)}</h2>
       <nav className="trat-vistas" aria-label="Columnas">
-        <Link href={href({ vista: null })} scroll={false} aria-current={d.vista === "profesional" ? "page" : undefined}>Por profesional</Link>
+        <Link href={href({ vista: null })} scroll={false} aria-current={d.vista === "profesional" ? "page" : undefined}>Por staff</Link>
         <Link href={href({ vista: "cabina" })} scroll={false} aria-current={d.vista === "cabina" ? "page" : undefined}>Por cabina</Link>
       </nav>
     </div>
@@ -345,11 +345,11 @@ export function GrillaTratamientos({ datos: d }: { datos: DatosGrilla }) {
       return q.libres.length === 1 ? q.libres[0]! : "";
     };
     const cabinas = requisitos.map(cabinaDe);
-    const faltan = [!s && "tratamiento", s && !profesionalId && "profesional", requisitos.some((q, i) => !cabinas[i] || q.cantidad > 1) && "cabina", !n.clienta && "clienta"].filter(Boolean);
+    const faltan = [!s && "tratamiento", s && !profesionalId && "staff", requisitos.some((q, i) => !cabinas[i] || q.cantidad > 1) && "cabina", !n.clienta && "clienta"].filter(Boolean);
     return <section aria-label="Nuevo turno">
       <Cabecera cerrar={cerrar} titulo={`Nuevo turno · ${hora(n.inicio)}${n.profesionalId ? ` con ${nombreProfesional(n.profesionalId)}` : desdeCabina ? ` en ${desdeCabina.nombre}` : ""}`}
         sub={`${diaLargo(d.fecha)}${s ? ` · ${hora(n.inicio)} a ${hora(n.inicio + s.duracion)}` : ""}`} />
-      {!servicios.length ? <p className="ayuda">{n.profesionalId ? "Esta profesional no tiene tratamientos habilitados en la sede." : "Ningún tratamiento usa esta cabina."}</p>
+      {!servicios.length ? <p className="ayuda">{n.profesionalId ? "Esta persona no tiene tratamientos habilitados en la sede." : "Ningún tratamiento usa esta cabina."}</p>
         : <div className="trat-campo">
           <span className="trat-etiqueta">Tratamiento</span>
           {/* Agrupado por categoría (en el orden del catálogo) y con búsqueda: la sede tiene muchos tratamientos. */}
@@ -359,8 +359,8 @@ export function GrillaTratamientos({ datos: d }: { datos: DatosGrilla }) {
             pista={id => (puedenHacer(id).length ? "" : "no entra a esta hora")} onElegir={id => actualizar({ servicioId: id })} />
         </div>}
       {s && n.profesionalId && !pros.length && <p className="alerta aviso">{s.nombre} no entra a las {hora(n.inicio)} con {nombreProfesional(n.profesionalId)}.</p>}
-      {s && !n.profesionalId && (pros.length ? <Opciones etiqueta="Profesional" valor={profesionalId} elegir={id => actualizar({ elegida: id })} opciones={pros.map(id => ({ id, texto: nombreProfesional(id) }))} />
-        : <p className="ayuda">No hay profesionales libres para {s.nombre} a esa hora.</p>)}
+      {s && !n.profesionalId && (pros.length ? <Opciones etiqueta="Staff" valor={profesionalId} elegir={id => actualizar({ elegida: id })} opciones={pros.map(id => ({ id, texto: nombreProfesional(id) }))} />
+        : <p className="ayuda">No hay nadie del staff libre para {s.nombre} a esa hora.</p>)}
       {requisitos.map((q, i) => <div key={q.tipoRecursoId}>
         {q.libres.length ? <Opciones etiqueta={`${d.recursos.find(r => r.tipoRecursoId === q.tipoRecursoId)?.tipo ?? "Cabina"}${q.libres.length === 1 ? " (la única libre)" : ""}`} valor={cabinas[i]!}
           elegir={id => actualizar({ cabinas: { ...n.cabinas, [q.tipoRecursoId]: id } })} opciones={q.libres.map(id => ({ id, texto: c.recurso.get(id)?.nombre ?? "Cabina" }))} />
@@ -406,7 +406,7 @@ export function GrillaTratamientos({ datos: d }: { datos: DatosGrilla }) {
     const mismo = actuales.length > 0 && actuales[0]!.inicio === dst.inicio && actuales.every((t, i) => t.profesionalId === op.profesionalIds[i]);
     return <section aria-label="Mover turno">
       <Cabecera cerrar={cerrar} titulo={mismo ? "Cambiar la cabina" : `Mover a las ${hora(op.inicio)}`} sub={`${m.cliente} · ${m.servicios} · ${diaLargo(d.fecha)}, ${hora(op.inicio)} a ${hora(op.fin)}`} />
-      {opciones.length > 1 ? <Opciones etiqueta="Profesional" valor={String(opciones.indexOf(op))} elegir={id => actualizar({ elegida: Number(id) })}
+      {opciones.length > 1 ? <Opciones etiqueta="Staff" valor={String(opciones.indexOf(op))} elegir={id => actualizar({ elegida: Number(id) })}
         opciones={opciones.map((o, i) => ({ id: String(i), texto: [...new Set(o.profesionalIds)].map(nombreProfesional).join(" y ") }))} />
         : <p className="trat-dato">Con <strong>{[...new Set(op.profesionalIds)].map(nombreProfesional).join(" y ")}</strong></p>}
       {op.items.map((it, i) => it.recursos.map((q, k) => <div key={`${i}${q.tipoRecursoId}`}>

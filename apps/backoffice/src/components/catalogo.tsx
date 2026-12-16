@@ -53,7 +53,7 @@ export function FormServicio({ cat, servicio }: { cat: Catalogo; servicio?: Serv
     </section>
 
     <section className="form-seccion"><h2>Tiempos</h2>
-      <p className="ayuda">La preparación antes y después reserva al profesional y los recursos alrededor del turno. Cada sede puede ajustar la duración.</p>
+      <p className="ayuda">La preparación antes y después reserva a quien atiende y los recursos alrededor del turno. Cada sede puede ajustar la duración.</p>
       <div className="grilla">
         <label>Duración (min)<input name="duracionMinutos" type="number" min={5} max={480} step={5} required defaultValue={servicio?.duracionMinutos ?? 50} /></label>
         <label>Preparación antes (min)<input name="bufferAntesMinutos" type="number" min={0} max={120} step={5} defaultValue={servicio?.bufferAntesMinutos ?? 0} /></label>
@@ -67,7 +67,7 @@ export function FormServicio({ cat, servicio }: { cat: Catalogo; servicio?: Serv
     </section>
 
     <section className="form-seccion"><h2>Requisitos</h2>
-      <fieldset><legend>Habilidades requeridas (el profesional debe tenerlas todas)</legend>
+      <fieldset><legend>Habilidades requeridas (quien atiende debe tenerlas todas)</legend>
         {cat.skills.map(s => <label key={s.id} className="check"><input type="checkbox" name="skillId" value={s.id} defaultChecked={servicio?.skills.some(x => x.skillId === s.id)} />{s.nombre}</label>)}
         {!cat.skills.length && <span className="ayuda">Todavía no hay habilidades. <Link href="/catalogo/habilidades/nueva">Crear una</Link>.</span>}
       </fieldset>
@@ -108,7 +108,7 @@ export function FormCategoria({ categoria }: { categoria?: Categoria }) {
       </select></label>
     </div>
     <p className="ayuda">Las categorías agrupan los servicios en el backoffice y en la reserva online; se listan de menor a mayor orden.</p>
-    <p className="ayuda">El universo define en qué tablero de Recepción aparecen sus servicios y las profesionales que los hacen: Manos y pies es el salón, con y sin turno; Tratamientos trabaja con turno previo.</p>
+    <p className="ayuda">El universo define en qué tablero de Recepción aparecen sus servicios y el staff que los hace: Manos y pies es el salón, con y sin turno; Tratamientos trabaja con turno previo.</p>
   </Formulario>;
 }
 
@@ -121,7 +121,7 @@ export function FormSkill({ cat, skill }: { cat: Catalogo; skill?: Skill }) {
       {lista.map(s => <label key={s.id} className="check"><input type="checkbox" name="servicioId" value={s.id} defaultChecked={skill?.servicios.some(x => x.servicioId === s.id)} />{s.nombre}<span className="ayuda">· {s.categoria}</span></label>)}
       {!lista.length && <span className="ayuda">Todavía no hay servicios.</span>}
     </fieldset>
-    <p className="ayuda">Solo pueden atender un servicio los profesionales con todas sus habilidades. Las habilidades de cada profesional se asignan en su ficha.</p>
+    <p className="ayuda">Solo atiende un servicio quien tiene todas sus habilidades. Las de cada persona del staff se asignan en su ficha.</p>
   </Formulario>;
 }
 

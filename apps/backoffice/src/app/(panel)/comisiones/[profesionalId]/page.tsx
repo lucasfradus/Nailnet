@@ -11,7 +11,7 @@ import { requerirOrganizacion } from "@/lib/contexto";
 import { listarLiquidaciones } from "@nailnet/database/liquidaciones";
 import { ListaLiquidaciones, SelectorPeriodo, VistaComisiones } from "../vista";
 
-export const metadata: Metadata = { title: "Comisiones de la profesional · Sicurella" };
+export const metadata: Metadata = { title: "Comisiones del staff · Sicurella" };
 
 /** L01 (doc 33). La administración ve lo mismo que la profesional, con el vínculo a cada venta. */
 export default async function ComisionesProfesional({ params, searchParams }: { params: Promise<{ profesionalId: string }>; searchParams: Promise<{ desde?: string; hasta?: string }> }) {

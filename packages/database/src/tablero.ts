@@ -198,12 +198,14 @@ export async function tableroSede(db: Database, actorId: string, organizacionId:
   // Ventana de la franja de cada profesional (doc 31, etapa 2) y de los turnos por llegar.
   const cerca = new Date(ahora.getTime() + POR_LLEGAR_MS);
 
-  const profesionales = await db.profesional.findMany({
+  const delStaff = await db.profesional.findMany({
     where: { organizacionId, activo: true, sedes: { some: { sedeId, activo: true } } },
-    select: { id: true, nombre: true, apellido: true, servicios: { select: { servicioId: true } }, skills: { select: { skillId: true } } },
+    select: { id: true, nombre: true, apellido: true, atiendeTurnos: true, servicios: { select: { servicioId: true } }, skills: { select: { skillId: true } } },
     orderBy: [{ nombre: "asc" }, { apellido: "asc" }],
   });
-  const ids = profesionales.map(p => p.id);
+  // Quien no atiende turnos (doc 42) no es una fila del tablero: solo se le marca la entrada y la salida.
+  const profesionales = delStaff.filter(p => p.atiendeTurnos);
+  const ids = delStaff.map(p => p.id);
   const servicios = await db.servicioSede.findMany({
     where: { organizacionId, sedeId, habilitado: true, servicio: { activo: true } },
     select: { duracionMinutos: true, servicio: { select: { id: true, nombre: true, duracionMinutos: true, skills: { select: { skillId: true } }, categoria: { select: { universo: true } } } } },
@@ -352,5 +354,10 @@ export async function tableroSede(db: Database, actorId: string, organizacionId:
     llegaron: universo ? llegaron.filter((_, n) => llegoEn(llegados[n]!, universo)) : llegaron,
     porCobrar: porCobrar.map(r => ({ ...resumen(r), terminadaEn: r.terminadaEn ?? r.items.at(-1)!.fin }))
       .sort((a, b) => a.terminadaEn.getTime() - b.terminadaEn.getTime()),
+    // El staff que no atiende turnos (doc 42), en los dos universos: su presencia cuenta para las horas.
+    sinTurnos: delStaff.filter(p => !p.atiendeTurnos).map(p => {
+      const presencia = presencias.find(x => x.profesionalId === p.id);
+      return { id: p.id, nombre: [p.nombre, p.apellido].filter(Boolean).join(" "), presencia: presencia ? { id: presencia.id, entrada: presencia.entrada, otraSede: presencia.sedeId === sedeId ? null : presencia.sede.nombre } : null };
+    }),
   };
 }

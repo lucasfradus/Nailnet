@@ -80,6 +80,6 @@ export default async function Recepcion({ searchParams }: { searchParams: Promis
       ? <TableroTratamientos tablero={tablero} ahora={ahora} sedeId={sede.id} q={q} verVentas={puede.verVentas} />
       : <TableroSalon tablero={tablero} disponibles={disponibles} ahora={ahora.getTime()} sedeId={sede.id} categorias={categorias}
         porCobrar={<PorCobrar tablero={tablero} hora={hora} verVentas={puede.verVentas} />}
-        noLlegaron={<NoLlegaron ausentes={ausentes} enOtraSede={enOtraSede} sedeId={sede.id} />} />}
+        noLlegaron={<NoLlegaron ausentes={ausentes} enOtraSede={enOtraSede} sinTurnos={tablero.sinTurnos} sedeId={sede.id} />} />}
   </section>;
 }

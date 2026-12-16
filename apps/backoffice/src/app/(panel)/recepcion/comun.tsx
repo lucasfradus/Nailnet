@@ -1,7 +1,7 @@
 import Link from "next/link";
 import type { tableroSede } from "@nailnet/database/tablero";
 import { Formulario } from "@/components/formulario";
-import { accionEntrada } from "./acciones";
+import { accionEntrada, accionSalida } from "./acciones";
 
 // Piezas que comparten los dos universos del tablero de recepción (doc 31): la clienta con o sin ficha,
 // lo que falta cobrar (la caja es una sola) y las profesionales que todavía no llegaron.
@@ -33,7 +33,7 @@ export function PorCobrar({ tablero, hora, verVentas }: { tablero: Tablero; hora
 }
 
 /** Profesionales sin la entrada marcada (con su botón «Entrada») y las que están marcadas en otra sede. */
-export function NoLlegaron({ ausentes, enOtraSede, sedeId }: { ausentes: Tablero["profesionales"]; enOtraSede: Tablero["profesionales"]; sedeId: string }) {
+export function NoLlegaron({ ausentes, enOtraSede, sinTurnos, sedeId }: { ausentes: Tablero["profesionales"]; enOtraSede: Tablero["profesionales"]; sinTurnos: Tablero["sinTurnos"]; sedeId: string }) {
   return <>
     <h2 className="subtitulo">No llegaron</h2>
     {!ausentes.length && !enOtraSede.length ? <p className="intro">Están todas.</p> : <div className="tabla">
@@ -43,6 +43,24 @@ export function NoLlegaron({ ausentes, enOtraSede, sedeId }: { ausentes: Tablero
         </Formulario></div></article>)}
       {enOtraSede.map(p => <article key={p.id} className="fila inactiva"><div className="fila-cabecera"><h2>{p.nombre}</h2><span className="ayuda">en {p.presencia!.otraSede}</span></div></article>)}
     </div>}
+    <SinTurnos sinTurnos={sinTurnos} sedeId={sedeId} />
+  </>;
+}
+
+/**
+ * El staff que no atiende turnos (doc 42): no ocupa lugar en el salón ni en la grilla, pero recepción le
+ * marca la entrada y la salida como a todas, porque cuentan para las horas.
+ */
+function SinTurnos({ sinTurnos, sedeId }: { sinTurnos: Tablero["sinTurnos"]; sedeId: string }) {
+  if (!sinTurnos.length) return null;
+  return <>
+    <h2 className="subtitulo">Staff sin turnos</h2>
+    <div className="tabla">{sinTurnos.map(p => <article key={p.id} className={p.presencia?.otraSede ? "fila inactiva" : "fila"}><div className="fila-cabecera">
+      <h2>{p.nombre} {p.presencia && !p.presencia.otraSede && <span className="tag estado-confirmada">En el local</span>}</h2>
+      {p.presencia?.otraSede ? <span className="ayuda">en {p.presencia.otraSede}</span>
+        : p.presencia ? <Formulario accion={accionSalida} boton="Salida" className="en-linea" secundario confirmar={`¿Marcar la salida de ${p.nombre}?`}><input type="hidden" name="presenciaId" value={p.presencia.id} /></Formulario>
+        : <Formulario accion={accionEntrada} boton="Entrada" className="en-linea" secundario><input type="hidden" name="sedeId" value={sedeId} /><input type="hidden" name="profesionalId" value={p.id} /></Formulario>}
+    </div></article>)}</div>
   </>;
 }
 

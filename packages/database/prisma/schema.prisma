@@ -801,6 +801,8 @@ model Profesional {
   // Foto pública (portal). Reemplazarla crea otra Imagen y borra la anterior.
   fotoId          String?                @db.Uuid
   activo          Boolean                @default(true)
+  // false: staff que no atiende clientas (administración). No se le ofrecen ni asignan turnos (doc 42).
+  atiendeTurnos   Boolean                @default(true)
   createdAt       DateTime               @default(now())
   updatedAt       DateTime               @updatedAt
   organizacion    Organizacion           @relation(fields: [organizacionId], references: [id], onDelete: Restrict)

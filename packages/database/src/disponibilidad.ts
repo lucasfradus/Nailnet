@@ -102,7 +102,7 @@ export async function cargarConsulta(db: Db, organizacionId: string, pedido: Ped
 
   // Candidatos: activos, vinculados a la sede, habilitados para el servicio y con TODAS sus skills.
   const profesionales = await db.profesional.findMany({
-    where: { organizacionId, activo: true, ...(bloqueados ? { id: { in: [...bloqueados.profesionales] } } : {}), sedes: { some: { sedeId, activo: true } }, servicios: { some: { servicioId: { in: ids } } } },
+    where: { organizacionId, activo: true, atiendeTurnos: true, ...(bloqueados ? { id: { in: [...bloqueados.profesionales] } } : {}), sedes: { some: { sedeId, activo: true } }, servicios: { some: { servicioId: { in: ids } } } },
     include: { skills: { select: { skillId: true } }, servicios: { select: { servicioId: true } } },
   });
   const aptos = (servicioId: string) => {
@@ -224,7 +224,7 @@ export async function ocupacionSede(db: Database, actorId: string, organizacionI
   const { timezone: tz } = await db.sede.findUniqueOrThrow({ where: { id: sedeId }, select: { timezone: true } });
   const inicioDia = aUtc(dia, 0, tz).getTime(), finDia = aUtc(dia, 1440, tz).getTime();
   const ventana = { gte: new Date(inicioDia - MARGEN), lt: new Date(finDia + MARGEN) };
-  const profesionales = await db.profesional.findMany({ where: { organizacionId, activo: true, sedes: { some: { sedeId, activo: true } } }, select: { id: true, nombre: true, apellido: true }, orderBy: { nombre: "asc" } });
+  const profesionales = await db.profesional.findMany({ where: { organizacionId, activo: true, atiendeTurnos: true, sedes: { some: { sedeId, activo: true } } }, select: { id: true, nombre: true, apellido: true }, orderBy: { nombre: "asc" } });
   const profIds = profesionales.map(p => p.id);
   const [horarios, turnos, bloqueos, horarioSede, excepciones] = await Promise.all([
     db.horarioProfesional.findMany({ where: { profesionalId: { in: profIds }, sedeId } }),
@@ -273,7 +273,7 @@ export async function disponiblesAhora(db: Database, actorId: string, organizaci
     bufferAntesMinutos: s.bufferAntesMinutos, bufferDespuesMinutos: s.bufferDespuesMinutos,
   }));
   const profesionales = await db.profesional.findMany({
-    where: { organizacionId, activo: true, sedes: { some: { sedeId, activo: true } } },
+    where: { organizacionId, activo: true, atiendeTurnos: true, sedes: { some: { sedeId, activo: true } } },
     select: { id: true, nombre: true, apellido: true, servicios: { select: { servicioId: true } }, skills: { select: { skillId: true } } },
     orderBy: [{ nombre: "asc" }, { apellido: "asc" }],
   });

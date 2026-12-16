@@ -178,7 +178,7 @@ export default async function ConfiguracionSede({ params, searchParams }: { para
         {cal.editable && <details><summary>Editar horario semanal</summary>
           <Formulario accion={accionHorarioSede} boton="Guardar horario">
             <input type="hidden" name="sedeId" value={sede.id} /><CamposSemana semana={cal.semana} />
-            <p className="ayuda">Los turnos online se ofrecen dentro de este horario y de la jornada de cada profesional.</p>
+            <p className="ayuda">Los turnos online se ofrecen dentro de este horario y de la jornada de cada persona del staff.</p>
           </Formulario>
         </details>}
       </article>

@@ -74,7 +74,7 @@ export default async function Recepcion({ searchParams }: { searchParams: Promis
         <span>{x.universo === "TRATAMIENTOS" ? `${x.atendiendo} en sesión · ${x.porLlegar} por llegar` : `${x.libres} ${x.libres === 1 ? "libre" : "libres"} · ${x.esperas} en espera`}</span>
       </Link>)}</nav>}
     {universo && <RecordarUniverso valor={UNIVERSO_SLUG[universo]} />}
-    {q.ok === "ahora" && <p className="alerta ok">Clienta en atención. Cuando la profesional termine, tocá «Terminó» en su tarjeta.</p>}
+    {q.ok === "ahora" && <p className="alerta ok">Clienta en atención. Cuando termine, tocá «Terminó» en la tarjeta de quien la atiende.</p>}
 
     {tratamientos
       ? <TableroTratamientos tablero={tablero} ahora={ahora} sedeId={sede.id} q={q} verVentas={puede.verVentas} />

@@ -144,7 +144,7 @@ test("flexibilidad en Manos y pies (doc 31, etapa 3)", async (t) => {
       await assert.rejects(pasar(dani, "12:05"), (e: unknown) => e instanceof DatosInvalidos && e.message === "Dani no hace ese servicio");
       await assert.rejects(pasar(ana, "12:05"), /Ana está atendiendo a otra clienta/);
       await assert.rejects(pasar(caro, "12:05"), (e: unknown) => e instanceof DatosInvalidos && e.message === "Caro tiene un turno a las 12:30");
-      await assert.rejects(pasar(bea, "12:05"), /otra profesional/);
+      await assert.rejects(pasar(bea, "12:05"), /otra persona del staff/);
       await assert.rejects(pasar(caro, "12:05", true, eli), /no tiene servicios en curso/);
       await assert.rejects(pasarAtencion(db, a.profesional.id, O, { reservaId: deRosa, deProfesionalId: bea, aProfesionalId: caro, pisar: true }, en("12:05")), AccesoDenegado);
       await assert.rejects(pasarAtencion(db, b.recepcion.id, b.org.id, { reservaId: deRosa, deProfesionalId: bea, aProfesionalId: caro, pisar: true }, en("12:05")), AccesoDenegado, "turno de otra organización");

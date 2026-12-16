@@ -24,7 +24,7 @@ export async function registrarEntrada(db: Database, actorId: string, organizaci
   exigirIds(datos.profesionalId);
   await exigirSede(db, actorId, organizacionId, datos.sedeId);
   const vinculo = await db.profesionalSede.count({ where: { organizacionId, sedeId: datos.sedeId, profesionalId: datos.profesionalId, activo: true, profesional: { activo: true } } });
-  if (!vinculo) throw new DatosInvalidos("La profesional no trabaja en esta sede");
+  if (!vinculo) throw new DatosInvalidos("Esa persona del staff no trabaja en esta sede");
   const abierta = await db.presenciaProfesional.findFirst({ where: { organizacionId, profesionalId: datos.profesionalId, salida: null }, select: { sedeId: true, sede: { select: { nombre: true } } } });
   if (abierta) throw new DatosInvalidos(abierta.sedeId === datos.sedeId ? YA_PRESENTE : `Está marcada como presente en ${abierta.sede.nombre}: marcá primero la salida allá`);
   try {
@@ -68,7 +68,7 @@ export async function agregarEspera(db: Database, actorId: string, organizacionI
   if (!servicioIds.length || servicioIds.length > 3) throw new DatosInvalidos("Elegí entre 1 y 3 servicios");
   const habilitados = await db.servicioSede.count({ where: { organizacionId, sedeId: datos.sedeId, servicioId: { in: servicioIds }, habilitado: true, servicio: { activo: true } } });
   if (habilitados !== servicioIds.length) throw new DatosInvalidos("Hay un servicio que no está disponible en esta sede");
-  if (datos.profesionalId && !await db.profesionalSede.count({ where: { organizacionId, sedeId: datos.sedeId, profesionalId: datos.profesionalId, activo: true } })) throw new DatosInvalidos("La profesional no trabaja en esta sede");
+  if (datos.profesionalId && !await db.profesionalSede.count({ where: { organizacionId, sedeId: datos.sedeId, profesionalId: datos.profesionalId, activo: true } })) throw new DatosInvalidos("Esa persona del staff no trabaja en esta sede");
   return db.esperaRecepcion.create({ data: {
     organizacionId, sedeId: datos.sedeId, nombre, telefono: datos.telefono?.trim().slice(0, 40) || null, clienteId: datos.clienteId || null, servicioIds, profesionalId: datos.profesionalId || null,
     notas: datos.notas?.trim().slice(0, 300) || null, llegada: ahora, estado: "ESPERANDO", registradaPorId: actorId,
@@ -115,7 +115,7 @@ const YA_NO_ESPERA = "Esa clienta ya no está en la lista de espera (la atendió
  */
 export async function sentarEspera(db: Database, actorId: string, organizacionId: string, datos: { esperaId: string; items: { servicioId: string; profesionalId: string }[]; pisar?: boolean }, ahora = new Date()): Promise<TurnoTomado> {
   if (!datos.items.length) throw new DatosInvalidos("Elegí al menos un servicio");
-  if (datos.items.some(i => !i.servicioId || !i.profesionalId)) throw new DatosInvalidos("Elegí la profesional de cada servicio");
+  if (datos.items.some(i => !i.servicioId || !i.profesionalId)) throw new DatosInvalidos("Elegí quién hace cada servicio");
   exigirIds(datos.esperaId, ...datos.items.flatMap(i => [i.servicioId, i.profesionalId]));
   const e = await db.esperaRecepcion.findFirst({ where: { id: datos.esperaId, organizacionId }, select: { sedeId: true, nombre: true, clienteId: true, servicioIds: true, estado: true, llegada: true, sede: { select: { timezone: true } } } });
   if (!e) throw new AccesoDenegado();
@@ -124,7 +124,7 @@ export async function sentarEspera(db: Database, actorId: string, organizacionId
   const servicioIds = datos.items.map(i => i.servicioId);
   if (new Set(servicioIds).size !== servicioIds.length) throw new DatosInvalidos("Elegiste dos veces el mismo servicio");
   if (servicioIds.some(id => !e.servicioIds.includes(id))) throw new DatosInvalidos("Elegí servicios de los que pidió la clienta");
-  if (new Set(datos.items.map(i => i.profesionalId)).size !== datos.items.length) throw new DatosInvalidos("Los servicios a la vez van con profesionales distintas");
+  if (new Set(datos.items.map(i => i.profesionalId)).size !== datos.items.length) throw new DatosInvalidos("Los servicios a la vez van con distintas personas del staff");
   const restantes = e.servicioIds.filter(id => !servicioIds.includes(id));
   const mismos = (a: string[]) => a.length === e.servicioIds.length && a.every((id, n) => id === e.servicioIds[n]);
 

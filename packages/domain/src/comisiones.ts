@@ -120,7 +120,7 @@ export function resumirComisiones(servicios: readonly ServicioRealizado[]): Resu
   return r;
 }
 
-export const MOTIVOS_BONIFICACION = ["Trabajo mal realizado por otra profesional", "Retoque en garantía", "Cortesía del local"] as const;
+export const MOTIVOS_BONIFICACION = ["Trabajo mal realizado por otra persona del staff", "Retoque en garantía", "Cortesía del local"] as const;
 
 /** Motivo de un servicio bonificado: de 3 a 200 caracteres. */
 export function validarMotivoBonificacion(texto: string | null | undefined): { error: string } | { motivo: string } {

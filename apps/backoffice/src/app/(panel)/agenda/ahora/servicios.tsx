@@ -32,14 +32,14 @@ export function ServiciosAhora({ servicios, profesionales, filas: cantidad, clie
         <BuscadorServicio id={`s_${i}`} servicios={servicios} valor={f.servicio} placeholder={i === 0 ? "Buscá un servicio…" : "+ Otro servicio (opcional)"}
           pista={i === 0 ? id => { const n = libres.get(id) ?? 0; return n ? `${n} libre${n > 1 ? "s" : ""}` : "nadie libre"; } : undefined}
           onElegir={servicio => { cambiar(i, { servicio }); if (servicio) requestAnimationFrame(() => document.getElementById(`p_${i}`)?.focus()); }} />
-        <select id={`p_${i}`} name={`p_${i}`} value={elegida} onChange={e => cambiar(i, { profesional: e.target.value })} aria-label={`Profesional del servicio ${i + 1}`} required={i === 0 || !!f.servicio}>
-          <option value="">{f.servicio && ahora && !opciones.some(o => o.puede) ? "Nadie puede empezarlo ahora" : "Profesional"}</option>
+        <select id={`p_${i}`} name={`p_${i}`} value={elegida} onChange={e => cambiar(i, { profesional: e.target.value })} aria-label={`Staff del servicio ${i + 1}`} required={i === 0 || !!f.servicio}>
+          <option value="">{f.servicio && ahora && !opciones.some(o => o.puede) ? "Nadie puede empezarlo ahora" : "Staff"}</option>
           {opciones.filter(o => o.puede).map(o => <option key={o.id} value={o.id}>{o.nombre}{o.detalle ? ` · ${o.detalle}` : ""}</option>)}
           {opciones.some(o => !o.puede) && <optgroup label="No disponibles ahora">
             {opciones.filter(o => !o.puede).map(o => <option key={o.id} value={o.id} disabled>{o.nombre} · {o.detalle}</option>)}
           </optgroup>}
         </select>
-        {i > 0 && <label className="check"><input type="checkbox" name={`j_${i}`} value="1" checked={f.juntos} onChange={e => cambiar(i, { juntos: e.target.checked })} />A la vez con el anterior (otra profesional)</label>}
+        {i > 0 && <label className="check"><input type="checkbox" name={`j_${i}`} value="1" checked={f.juntos} onChange={e => cambiar(i, { juntos: e.target.checked })} />A la vez con el anterior (otra persona del staff)</label>}
       </div>;
     })}
     {primero && !libres.get(primero.id) && <p className="alerta aviso">Nadie puede empezar {primero.nombre} ahora (ocupadas, fuera de horario o no les entra antes del próximo turno). <Link href={`/agenda/nuevo?${new URLSearchParams({ cliente: clienteId, s: primero.id })}`}>Reservar un turno para más tarde</Link></p>}

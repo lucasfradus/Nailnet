@@ -141,7 +141,7 @@ async function reservasPisadas(tx: Tx, items: { profesionalId: string; ocupaDesd
 }
 
 /** La profesional elegida no está libre ahora: otro turno, un bloqueo o fuera de su horario. */
-export const PROFESIONAL_OCUPADA = "La profesional no está libre ahora (tiene otro turno o un bloqueo, o está fuera de su horario). Elegí otra profesional o reservá un turno para más tarde.";
+export const PROFESIONAL_OCUPADA = "Esa persona del staff no está libre ahora (tiene otro turno o un bloqueo, o está fuera de su horario). Elegí a otra o reservá un turno para más tarde.";
 
 /**
  * O01 · «Atender ahora» (confirmado por Sicurella el 2026-10-14): un cliente llega sin turno, recepción
@@ -152,7 +152,7 @@ export const PROFESIONAL_OCUPADA = "La profesional no está libre ahora (tiene o
  */
 export async function atenderAhora(db: Database, actorId: string, organizacionId: string, datos: { sedeId: string; clienteId: string; items: { servicioId: string; profesionalId: string; conAnterior?: boolean }[]; notas?: string | null; esperaId?: string | null }, ahora = new Date()) {
   if (!datos.items.length) throw new DatosInvalidos("Elegí al menos un servicio");
-  if (datos.items.some(i => !i.profesionalId)) throw new DatosInvalidos("Elegí la profesional de cada servicio");
+  if (datos.items.some(i => !i.profesionalId)) throw new DatosInvalidos("Elegí quién hace cada servicio");
   if (!datos.clienteId) throw new DatosInvalidos("Elegí o creá el cliente");
   exigirIds(datos.sedeId, datos.clienteId, datos.esperaId, ...datos.items.flatMap(i => [i.servicioId, i.profesionalId]));
   // Etapa 3 (doc 29): si la clienta venía de la lista de espera, sale de la lista en la misma transacción
@@ -548,7 +548,7 @@ export async function sentarTurno(db: Database, actorId: string, organizacionId:
   try {
     // El motor valida con el minuto como «ahora», como «Atender ahora»: el turno empieza en este minuto.
     const previa = await cargarConsulta(db, organizacionId, pedido, inicio, undefined, opciones);
-    if (previa.consulta.items.some(i => !i.candidatos.length)) throw new DatosInvalidos("La profesional elegida no hace ese servicio en esta sede");
+    if (previa.consulta.items.some(i => !i.candidatos.length)) throw new DatosInvalidos("Quien elegiste no hace ese servicio en esta sede");
     const profesionales = ordenar([...previa.consulta.items.flatMap(i => i.candidatos), ...original.items.map(i => i.profesionalId)]);
     const recursos = ordenar([...previa.consulta.recursos.map(r => r.id), ...original.items.flatMap(i => i.recursos.map(r => r.recursoId))]);
 
@@ -589,7 +589,7 @@ export async function sentarTurno(db: Database, actorId: string, organizacionId:
  * del turno.
  */
 export async function sumarServicio(db: Database, actorId: string, organizacionId: string, datos: { reservaId: string; servicioId: string; profesionalId: string; pisar?: boolean }, ahora = new Date()): Promise<void> {
-  if (!datos.servicioId || !datos.profesionalId) throw new DatosInvalidos("Elegí el servicio y la profesional");
+  if (!datos.servicioId || !datos.profesionalId) throw new DatosInvalidos("Elegí el servicio y quién lo hace");
   await sumarEnAtencion(db, actorId, organizacionId, datos.reservaId, [{ servicioId: datos.servicioId, profesionalId: datos.profesionalId }], ahora, { pisar: datos.pisar });
 }
 
@@ -601,7 +601,7 @@ export async function sumarServicio(db: Database, actorId: string, organizacionI
 export async function sumarEnAtencion(db: Database, actorId: string, organizacionId: string, reservaId: string, nuevos: { servicioId: string; profesionalId: string }[], ahora: Date, opciones: { pisar?: boolean; antes?: (tx: Tx) => Promise<void>; despues?: DespuesDeTomar; evento?: Record<string, Prisma.InputJsonValue> } = {}): Promise<TurnoTomado> {
   exigirIds(reservaId, ...nuevos.flatMap(i => [i.servicioId, i.profesionalId]));
   if (!nuevos.length) throw new DatosInvalidos("Elegí al menos un servicio");
-  if (new Set(nuevos.map(i => i.profesionalId)).size !== nuevos.length) throw new DatosInvalidos("Los servicios a la vez van con profesionales distintas");
+  if (new Set(nuevos.map(i => i.profesionalId)).size !== nuevos.length) throw new DatosInvalidos("Los servicios a la vez van con distintas personas del staff");
   const previa = await db.reserva.findFirst({ where: { id: reservaId, organizacionId }, select: { sedeId: true, sede: { select: { timezone: true } }, items: { select: { profesionalId: true } } } });
   if (!previa) throw new AccesoDenegado();
   const { ids } = await sedesConPermiso(db, actorId, organizacionId, "reserva:gestionar");
@@ -624,7 +624,7 @@ export async function sumarEnAtencion(db: Database, actorId: string, organizacio
       const r = await tx.reserva.findUniqueOrThrow({ where: { id: reservaId }, select: { estado: true, iniciadaEn: true, clienteId: true, items: { orderBy: { posicion: "asc" }, select: { posicion: true, profesionalId: true, inicio: true, terminadoEn: true } } } });
       if (r.estado !== "CONFIRMADA" || !r.iniciadaEn) throw new DatosInvalidos(`${ATENCION_NO_EN_CURSO}: solo se suma un servicio a una clienta que se está atendiendo`);
       if (aLocal(r.items[0]!.inicio, tz).fecha !== pedido.fecha) throw new DatosInvalidos("Solo se suma a una atención de hoy");
-      if (nuevos.some(n => r.items.some(i => i.profesionalId === n.profesionalId && !i.terminadoEn))) throw new DatosInvalidos("Esa profesional ya tiene un servicio sin terminar en este turno: elegí otra");
+      if (nuevos.some(n => r.items.some(i => i.profesionalId === n.profesionalId && !i.terminadoEn))) throw new DatosInvalidos("Esa persona ya tiene un servicio sin terminar en este turno: elegí a otra");
       if (!r.clienteId && await tx.servicioConsentimiento.count({ where: { organizacionId, servicioId: { in: nuevos.map(i => i.servicioId) } } }))
         throw new DatosInvalidos("Ese servicio exige un consentimiento firmado: elegí o cargá la ficha de la clienta antes de sumarlo");
       const { consulta, efectivos } = await cargarConsulta(tx, organizacionId, pedido, inicio, { profesionales: new Set(profesionales), recursos: new Set(recursos) }, consultaOpciones);
@@ -672,7 +672,7 @@ export async function terminarAtencion(db: Database, actorId: string, organizaci
     // a atendido cuando no queda ninguno pendiente. Sin profesional, termina todo.
     const pendientes = r.items.filter(i => !i.terminadoEn);
     const propios = opciones.profesionalId ? pendientes.filter(i => i.profesionalId === opciones.profesionalId) : pendientes;
-    if (!propios.length) throw new DatosInvalidos("Esa profesional no tiene servicios pendientes en este turno");
+    if (!propios.length) throw new DatosInvalidos("Esa persona no tiene servicios pendientes en este turno");
     await exigirConsentimientos(tx, organizacionId, r);
     const quitados: { servicioId: string; profesionalId: string; inicio: string }[] = [];
     // La agenda va al minuto: el recorte libera desde el comienzo de este minuto, porque sentar a la próxima
@@ -722,7 +722,7 @@ const EN_CURSO: Prisma.ReservaItemWhereInput = { terminadoEn: null, reserva: { e
 export async function pasarAtencion(db: Database, actorId: string, organizacionId: string, datos: { reservaId: string; deProfesionalId: string; aProfesionalId: string; pisar?: boolean }, ahora = new Date()): Promise<void> {
   exigirIds(datos.reservaId, datos.deProfesionalId, datos.aProfesionalId);
   if (!datos.aProfesionalId) throw new DatosInvalidos("Elegí a quién pasar la atención");
-  if (datos.deProfesionalId === datos.aProfesionalId) throw new DatosInvalidos("Elegí otra profesional");
+  if (datos.deProfesionalId === datos.aProfesionalId) throw new DatosInvalidos("Elegí a otra persona del staff");
   const previa = await db.reserva.findFirst({ where: { id: datos.reservaId, organizacionId }, select: { sedeId: true, sede: { select: { timezone: true } } } });
   if (!previa) throw new AccesoDenegado();
   const { ids } = await sedesConPermiso(db, actorId, organizacionId, "reserva:gestionar");
@@ -735,7 +735,7 @@ export async function pasarAtencion(db: Database, actorId: string, organizacionI
     // Releído bajo lock: otra recepcionista pudo pasarla, o marcar «Terminó», mientras tanto.
     const r = await tx.reserva.findUniqueOrThrow({ where: { id: datos.reservaId }, select: { estado: true, iniciadaEn: true, items: { where: { profesionalId: datos.deProfesionalId, terminadoEn: null }, orderBy: { posicion: "asc" } } } });
     if (r.estado !== "CONFIRMADA" || !r.iniciadaEn) throw new DatosInvalidos("La atención no está en curso");
-    if (!r.items.length) throw new DatosInvalidos("Esa profesional no tiene servicios en curso en este turno");
+    if (!r.items.length) throw new DatosInvalidos("Esa persona no tiene servicios en curso en este turno");
     const nueva = await tx.profesional.findFirst({ where: { id: datos.aProfesionalId, organizacionId }, select: { nombre: true, apellido: true } });
     if (!nueva) throw new AccesoDenegado();
     const nombre = nombreDe(nueva);

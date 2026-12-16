@@ -63,7 +63,7 @@ export default async function Agenda({ searchParams }: { searchParams: Promise<P
     </nav>
     <form className="en-linea">
       <input type="hidden" name="fecha" value={fecha} /><input type="hidden" name="vista" value={semana ? "semana" : "dia"} />
-      <select name="profesional" defaultValue={q.profesional ?? ""} aria-label="Profesional"><option value="">Todos los profesionales</option>{profesionales.map(p => <option key={p.id} value={p.id}>{p.nombre} {p.apellido}</option>)}</select>
+      <select name="profesional" defaultValue={q.profesional ?? ""} aria-label="Staff"><option value="">Todo el staff</option>{profesionales.map(p => <option key={p.id} value={p.id}>{p.nombre} {p.apellido}</option>)}</select>
       <label className="check"><input type="checkbox" name="cerrados" value="1" defaultChecked={q.cerrados === "1"} />Incluir cancelados y vencidos</label>
       <button className="secundario">Filtrar</button>
     </form>

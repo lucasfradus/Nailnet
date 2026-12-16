@@ -52,7 +52,7 @@ function indiceManual(m: Manual): string {
 }
 
 const INSTRUCCIONES = [
-  "NailNet es el sistema de gestión de los locales de Sicurella (manos, pies y tratamientos). Quien te habla trabaja en un local: recepción, administración o una profesional.",
+  "NailNet es el sistema de gestión de los locales de Sicurella (manos, pies y tratamientos). Quien te habla trabaja en un local: recepción, administración o alguien del staff.",
   "- Respondé en lenguaje simple, sin tecnicismos, como le explicarías a alguien del local.",
   "- Para preguntas de cómo se usa el sistema, buscá primero con buscar_en_manual y basate en lo que dice. Nombrá la sección (por ejemplo «capítulo 8, Cobrar › Gift cards») para que la persona la pueda encontrar.",
   "- Si algo no está en el manual, decilo. No inventes pantallas, botones ni pasos.",
@@ -65,7 +65,7 @@ export async function servidorMcp(acceso: AccesoMcp) {
 
   server.registerTool("buscar_en_manual", {
     title: "Buscar en el manual",
-    description: "Busca en el manual de uso de NailNet las secciones que responden una pregunta sobre cómo usar el sistema (turnos, recepción, cobros, caja, catálogo, profesionales, reportes…). Devuelve las 3 más relevantes con su título y texto.",
+    description: "Busca en el manual de uso de NailNet las secciones que responden una pregunta sobre cómo usar el sistema (turnos, recepción, cobros, caja, catálogo, staff, reportes…). Devuelve las 3 más relevantes con su título y texto.",
     inputSchema: { consulta: z.string().min(2).max(300).describe("La pregunta o las palabras clave, en castellano") },
     annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
   }, ({ consulta }) => ejecutar(async () => {
@@ -140,14 +140,14 @@ async function registrarLectura(server: McpServer, acceso: AccesoMcp) {
   }, ({ sedeId }) => ejecutar(async () => json("Catálogo (precios en pesos):", await mcpCatalogoSede(db(), u, o, sedeId))));
 
   if (visibles.has("listar_profesionales")) server.registerTool("listar_profesionales", {
-    title: "Staff de la sede", description: "Las profesionales de la sede, activas o no, con sus habilidades.",
+    title: "Staff de la sede", description: "El staff de la sede, activo o no, con sus habilidades.",
     inputSchema: { sedeId: sedeOpcional }, annotations: SOLO_LECTURA,
-  }, ({ sedeId }) => ejecutar(async () => json("Profesionales:", await mcpListarProfesionales(db(), u, o, sedeId))));
+  }, ({ sedeId }) => ejecutar(async () => json("Staff:", await mcpListarProfesionales(db(), u, o, sedeId))));
 
   if (visibles.has("ver_profesional")) server.registerTool("ver_profesional", {
-    title: "Ver una profesional", description: "Jornada semanal por sede y francos, licencias o vacaciones próximos de una profesional.",
-    inputSchema: { profesionalId: id("la profesional (de listar_profesionales)") }, annotations: SOLO_LECTURA,
-  }, ({ profesionalId }) => ejecutar(async () => json(`Profesional. ${LIBRE}`, await mcpVerProfesional(db(), u, o, profesionalId))));
+    title: "Ver a alguien del staff", description: "Jornada semanal por sede y francos, licencias o vacaciones próximos de una persona del staff.",
+    inputSchema: { profesionalId: id("la persona del staff (de listar_profesionales)") }, annotations: SOLO_LECTURA,
+  }, ({ profesionalId }) => ejecutar(async () => json(`Persona del staff. ${LIBRE}`, await mcpVerProfesional(db(), u, o, profesionalId))));
 
   if (visibles.has("calendario_sede")) server.registerTool("calendario_sede", {
     title: "Calendario de la sede", description: "Horario semanal de la sede, feriados y fechas especiales próximos, y cabinas o recursos.",
@@ -155,7 +155,7 @@ async function registrarLectura(server: McpServer, acceso: AccesoMcp) {
   }, ({ sedeId }) => ejecutar(async () => json(`Calendario. ${LIBRE}`, await mcpCalendarioSede(db(), u, o, sedeId))));
 
   if (visibles.has("agenda_dia")) server.registerTool("agenda_dia", {
-    title: "Agenda del día", description: "Turnos de un día en la sede (hora de la sede), con profesional, clienta y estado, y la jornada y ausencias de cada profesional.",
+    title: "Agenda del día", description: "Turnos de un día en la sede (hora de la sede), con quién atiende, clienta y estado, y la jornada y ausencias de cada persona del staff.",
     inputSchema: {
       sedeId: sedeOpcional,
       fecha: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).describe("Día, AAAA-MM-DD, en la zona horaria de la sede"),
@@ -189,7 +189,7 @@ async function registrarLectura(server: McpServer, acceso: AccesoMcp) {
 
   if (visibles.has("mis_comisiones")) server.registerTool("mis_comisiones", {
     title: "Mis comisiones",
-    description: "Las comisiones de la profesional conectada en un período: resumen (a cobrar, pendientes, bonificados) y cada servicio. Solo las propias.",
+    description: "Las comisiones de la persona del staff conectada en un período: resumen (a cobrar, pendientes, bonificados) y cada servicio. Solo las propias.",
     inputSchema: periodo, annotations: SOLO_LECTURA,
   }, a => ejecutar(async () => json(`Comisiones. ${LIBRE}`, await mcpMisComisiones(db(), u, o, a))));
 }
@@ -264,10 +264,10 @@ async function registrarEscritura(server: McpServer, acceso: AccesoMcp) {
   }, ({ servicioId, ...cambios }) => ejecutar(async () => hecho("Servicio actualizado.", await mcpEditarServicio(db(), u, o, servicioId, cambios))));
 
   if (visibles.has("bloquear_agenda")) server.registerTool("bloquear_agenda", {
-    title: "Bloquear la agenda de una profesional",
+    title: "Bloquear la agenda de alguien del staff",
     description: "Carga un franco, licencia o vacaciones. Fechas en la zona horaria de la sede: «AAAA-MM-DD» es el día entero; «AAAA-MM-DD HH:MM» una hora. Si hay turnos tomados en ese lapso, no se carga y se informa cuáles.",
     inputSchema: {
-      profesionalId: z.guid().describe("Id de la profesional (de listar_profesionales)"),
+      profesionalId: z.guid().describe("Id de la persona del staff (de listar_profesionales)"),
       desde: z.string().max(16), hasta: z.string().max(16).describe("Inclusive si es solo fecha"), motivo: z.string().max(200).optional(),
     },
     annotations: ESCRITURA,
@@ -281,7 +281,7 @@ async function registrarEscritura(server: McpServer, acceso: AccesoMcp) {
 
   if (visibles.has("cambiar_jornada")) server.registerTool("cambiar_jornada", {
     title: "Cambiar la jornada semanal",
-    description: "Cambia los horarios de una profesional en una sede, solo para los días indicados. Cada día: «10:00-19:00», varios tramos separados por coma, o «no trabaja». Si un cambio deja afuera turnos tomados, no se aplica.",
+    description: "Cambia los horarios de una persona del staff en una sede, solo para los días indicados. Cada día: «10:00-19:00», varios tramos separados por coma, o «no trabaja». Si un cambio deja afuera turnos tomados, no se aplica.",
     inputSchema: {
       profesionalId: z.guid(), sedeId: z.guid().optional().describe("Obligatoria si trabaja en varias de tus sedes"),
       dias: z.record(z.string(), z.string().max(60)).describe("Por ejemplo { \"lunes\": \"10:00-19:00\", \"sábado\": \"no trabaja\" }"),

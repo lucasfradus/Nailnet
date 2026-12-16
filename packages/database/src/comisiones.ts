@@ -118,7 +118,7 @@ export async function guardarReglaComision(db: Database, actorId: string, organi
       if (objetivo.servicioId && !await tx.servicio.count({ where: { id: objetivo.servicioId, organizacionId } })) throw new AccesoDenegado();
       if (objetivo.categoriaId && !await tx.categoriaServicio.count({ where: { id: objetivo.categoriaId, organizacionId } })) throw new AccesoDenegado();
       const previa = await tx.reglaComision.findFirst({ where: { organizacionId, profesionalId, ...objetivo }, select: { id: true } });
-      if (!previa && await tx.reglaComision.count({ where: { organizacionId, profesionalId } }) >= MAX_REGLAS_PROFESIONAL) throw new DatosInvalidos(`Hasta ${MAX_REGLAS_PROFESIONAL} reglas por profesional`);
+      if (!previa && await tx.reglaComision.count({ where: { organizacionId, profesionalId } }) >= MAX_REGLAS_PROFESIONAL) throw new DatosInvalidos(`Hasta ${MAX_REGLAS_PROFESIONAL} reglas por persona del staff`);
       const valor = porcentajeDecimal(porcentaje);
       const regla = previa
         ? await tx.reglaComision.update({ where: { id: previa.id }, data: { porcentaje: valor }, select: { id: true } })
@@ -150,7 +150,7 @@ export async function eliminarReglaComision(db: Database, actorId: string, organ
  * rechazan todo; lo ya vendido no cambia porque el porcentaje se congela en cada venta.
  */
 export async function reemplazarReglasComision(db: Database, actorId: string, organizacionId: string, profesionalId: string, reglas: { objetivo: string; porcentaje: string }[]) {
-  if (reglas.length > MAX_REGLAS_PROFESIONAL) throw new DatosInvalidos(`Hasta ${MAX_REGLAS_PROFESIONAL} reglas por profesional`);
+  if (reglas.length > MAX_REGLAS_PROFESIONAL) throw new DatosInvalidos(`Hasta ${MAX_REGLAS_PROFESIONAL} reglas por persona del staff`);
   const nuevas = reglas.map(r => {
     const porcentaje = aPorcentajeComision(r.porcentaje);
     if (porcentaje === null) throw new DatosInvalidos("Porcentaje inválido: mayor a 0 y hasta 100, con hasta 2 decimales");
@@ -305,7 +305,7 @@ export async function resumenComisionesSede(db: Database, actorId: string, organ
  * que elija su contraseña se genera después desde su ficha de usuario.
  */
 const ROL_PROFESIONAL = { rol: "PROFESIONAL" as const, alcance: "PROPIO" as const, franquiciadoId: null, sedeId: null };
-const SIN_ACCESO_PROFESIONAL = "Solo quien administra todas las sedes de la profesional (o el master) puede dar o quitar su acceso";
+const SIN_ACCESO_PROFESIONAL = "Solo quien administra todas las sedes de esta persona del staff (o el master) puede dar o quitar su acceso";
 
 /**
  * Quien da o quita el acceso de una profesional (decisión del usuario del 2026-12-05): el master, o el franquiciado
@@ -358,7 +358,7 @@ export async function vincularUsuarioProfesional(db: Database, actorId: string, 
       return { usuarioId };
     });
   } catch (e) {
-    if (esUnico(e)) throw new DatosInvalidos("Ese usuario ya está vinculado a otra profesional");
+    if (esUnico(e)) throw new DatosInvalidos("Ese usuario ya está vinculado a otra persona del staff");
     throw e;
   }
 }
@@ -372,7 +372,7 @@ export async function invitarProfesional(db: Database, actorId: string, organiza
   exigirIds(profesionalId);
   return db.$transaction(async tx => {
     const a = await exigirAccesoProfesional(tx, actorId, organizacionId, profesionalId);
-    if (!a.profesional.usuarioId) throw new DatosInvalidos("La profesional todavía no tiene acceso: dáselo con su email");
+    if (!a.profesional.usuarioId) throw new DatosInvalidos("Todavía no tiene acceso: dáselo con su email");
     const roles = await tx.asignacionRol.findMany({ where: { organizacionId, usuarioId: a.profesional.usuarioId }, select: { rol: true } });
     if (roles.some(r => r.rol !== "PROFESIONAL")) throw new DatosInvalidos("Ese usuario tiene otros roles: la invitación se genera desde Usuarios");
     return emitirInvitacionEn(tx, actorId, organizacionId, a.profesional.usuarioId, envio);
@@ -390,7 +390,7 @@ export async function restablecerProfesional(db: Database, actorId: string, orga
   exigirIds(profesionalId);
   return db.$transaction(async tx => {
     const a = await exigirAccesoProfesional(tx, actorId, organizacionId, profesionalId);
-    if (!a.profesional.usuarioId) throw new DatosInvalidos("La profesional todavía no tiene acceso: dáselo con su email");
+    if (!a.profesional.usuarioId) throw new DatosInvalidos("Todavía no tiene acceso: dáselo con su email");
     const roles = await tx.asignacionRol.findMany({ where: { organizacionId, usuarioId: a.profesional.usuarioId }, select: { rol: true } });
     if (roles.some(r => r.rol !== "PROFESIONAL")) throw new DatosInvalidos("Ese usuario tiene otros roles: la contraseña se restablece desde Usuarios");
     return solicitarRestablecimientoEn(tx, actorId, organizacionId, a.profesional.usuarioId, envio);

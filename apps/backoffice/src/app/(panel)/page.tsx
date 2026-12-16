@@ -15,7 +15,7 @@ export default async function Home() {
     ["/ventas", "ventas", "Ventas", "Cobros del día, turnos atendidos y productos.", puede.verVentas],
     ["/caja", "caja", "Caja", "Apertura, movimientos de efectivo y cierres.", puede.verCaja],
     ["/stock", "stock", "Stock", "Productos, compras y consumo interno por sede.", puede.verStock],
-    ["/comisiones", "comisiones", "Comisiones", "Lo que cobra cada profesional por sus servicios.", puede.verComisiones],
+    ["/comisiones", "comisiones", "Comisiones", "Lo que cobra cada persona del staff por sus servicios.", puede.verComisiones],
     ["/comisiones", "comisiones", "Mis comisiones", "Tus servicios del período y lo que vas a cobrar.", puede.misComisiones && !puede.verComisiones],
     ["/sedes", "sedes", "Sedes", "Datos, horarios e integraciones.", puede.verSedes],
     ["/catalogo", "catalogo", "Catálogo", "Servicios, precios y señas.", puede.verSedes],

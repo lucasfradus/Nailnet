@@ -82,10 +82,10 @@ function AccesoComisiones({ r }: { r: Reglas }) {
         </div>}
       </article></div> : r.acceso && <Formulario accion={accionVincularUsuario} boton="Dar acceso" className="en-linea">
         <input type="hidden" name="profesionalId" value={p} />
-        <input name="email" type="email" required placeholder="Email de la profesional" aria-label="Email de la profesional" autoComplete="off" />
+        <input name="email" type="email" required placeholder="Su email" aria-label="Email de la persona del staff" autoComplete="off" />
       </Formulario>}
       {!r.usuario && r.acceso && <p className="ayuda">Con su email se le crea un usuario con el rol Staff, que solo ve sus comisiones. Después le mandás la invitación para que elija la contraseña.</p>}
-      {!r.acceso && <p className="ayuda">El acceso lo da el master o quien administra todas las sedes en las que trabaja la profesional.</p>}
+      {!r.acceso && <p className="ayuda">El acceso lo da el master o quien administra todas las sedes en las que trabaja esta persona.</p>}
     </>}
   </>;
 }

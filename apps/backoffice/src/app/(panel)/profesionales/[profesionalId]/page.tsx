@@ -75,7 +75,7 @@ export default async function Profesional({ params }: { params: Promise<{ profes
 
     {catalogo && <>
       <h2 className="subtitulo">Habilidades y servicios</h2>
-      <p className="ayuda">Tildá una categoría para habilitarla entera. {comisiones ? "La comisión de la categoría vale para todos sus servicios; un % en un servicio la pisa. Sin %, ese servicio no va a comisión (profesional a sueldo). Rige para las ventas que se registren desde ahora." : ""}</p>
+      <p className="ayuda">Tildá una categoría para habilitarla entera. {comisiones ? "La comisión de la categoría vale para todos sus servicios; un % en un servicio la pisa. Sin %, ese servicio no va a comisión (a sueldo). Rige para las ventas que se registren desde ahora." : ""}</p>
       <Formulario accion={accionHabilidades} boton="Guardar">
         <input type="hidden" name="profesionalId" value={p.id} />
         <fieldset><legend>Habilidades</legend>{catalogo.skills.map(s => <label key={s.id} className="check"><input type="checkbox" name="skillId" value={s.id} defaultChecked={tiene.has(s.id)} />{s.nombre}</label>)}

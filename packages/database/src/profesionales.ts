@@ -191,7 +191,7 @@ export async function guardarHorarioProfesional(db: Database, actorId: string, o
     await bloquearProfesional(tx, profesionalId);
     const { ids, prof } = await contextoProfesional(tx, actorId, organizacionId, profesionalId, "profesional:administrar");
     if (!ids.has(sedeId)) throw new AccesoDenegado();
-    if (!prof.sedes.some(s => s.sedeId === sedeId)) throw new DatosInvalidos("Primero vinculá al profesional con esta sede");
+    if (!prof.sedes.some(s => s.sedeId === sedeId)) throw new DatosInvalidos("Primero vinculá a esta persona con la sede");
     const otras = await tx.horarioProfesional.findMany({ where: { profesionalId, sedeId: { not: sedeId } }, include: { sede: { select: { nombre: true } } } });
     for (const fila of filasSemana(semana)) {
       const choque = otras.find(o => o.diaSemana === fila.diaSemana && solapan({ inicio: o.inicioMinutos, fin: o.finMinutos }, { inicio: fila.inicioMinutos, fin: fila.finMinutos })

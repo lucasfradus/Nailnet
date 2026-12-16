@@ -46,7 +46,7 @@ export default async function AtenderAhora({ searchParams }: { searchParams: Pro
     <p className="eyebrow">{desdeTablero ? <Link href="/recepcion">RECEPCIÓN</Link> : <Link href="/agenda">AGENDA</Link>} · {sede.nombre.toUpperCase()}</p>
     <h1>Atender ahora</h1>
     {q.espera && <p className="alerta ok">Clienta de la lista de espera: al empezar sale de la lista.</p>}
-    <p className="intro">Para un cliente que llegó sin turno. El turno empieza ahora y ocupa la agenda de la profesional: el portal deja de ofrecer ese horario. Solo se pueden elegir las profesionales que pueden empezar ahora; las demás aparecen con el motivo.</p>
+    <p className="intro">Para un cliente que llegó sin turno. El turno empieza ahora y ocupa la agenda de quien lo atiende: el portal deja de ofrecer ese horario. Solo se puede elegir a quien puede empezar ahora; el resto del staff aparece con el motivo.</p>
 
     <h2 className="subtitulo">1. Cliente</h2>
     {cliente ? <p className="alerta ok">{cliente.nombre} {cliente.apellido ?? ""}{cliente.telefono ? ` · ${cliente.telefono}` : ""} <Link href={aqui()}>Cambiar</Link></p> : <>
@@ -75,7 +75,7 @@ export default async function AtenderAhora({ searchParams }: { searchParams: Pro
     </>}
 
     {cliente && <>
-      <h2 className="subtitulo">2. Profesional y servicios</h2>
+      <h2 className="subtitulo">2. Staff y servicios</h2>
       <Formulario accion={accionAtenderAhora} boton="Empezar ahora">
         <input type="hidden" name="sedeId" value={sede.id} />
         <input type="hidden" name="clienteId" value={cliente.id} />

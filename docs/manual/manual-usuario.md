@@ -5,7 +5,7 @@
 **Versión:** borrador 0.12 — 15 de diciembre de 2026. Completo: capítulos 1 a 16, referencia por pantalla y glosario.
 
 **Novedades de la 0.12:**
-- **Claude** ya responde con este manual, consulta la agenda, el catálogo, las profesionales y las clientas, y puede cambiar precios, francos, jornadas, feriados y datos de contacto, siempre con tu confirmación (capítulo 1, «Conectar Claude»).
+- **Claude** ya responde con este manual, consulta la agenda, el catálogo, el staff y las clientas, y puede cambiar precios, francos, jornadas, feriados y datos de contacto, siempre con tu confirmación (capítulo 1, «Conectar Claude»).
 
 **Novedades de la 0.11:**
 - **Mi cuenta**: nueva sección **Conexiones con Claude**, para ver y desconectar a Claude si lo conectaste a tu usuario (capítulo 1).
@@ -97,11 +97,11 @@ Si te habilitaron, podés usar el sistema desde Claude (en la web, la app de esc
 - Nunca cobra, toca la caja ni mueve dinero. Tampoco da, mueve ni cancela turnos.
 - **Qué podés pedirle**, según tu rol:
   - Cómo se hace algo en el sistema: responde con este manual y te dice en qué sección está.
-  - Consultar la agenda del día, el catálogo y los precios de la sede, las profesionales con sus jornadas y francos, los feriados y las fichas de las clientas.
+  - Consultar la agenda del día, el catálogo y los precios de la sede, el staff con sus jornadas y francos, los feriados y las fichas de las clientas.
   - Administración: cambiar el precio, la duración o la seña de un servicio en la sede, aumentar varios precios juntos (primero te muestra la lista y después confirmás), crear servicios propios, cargar francos, licencias y vacaciones, cambiar jornadas y cargar feriados. También ver el reporte de la sede.
   - Recepción: corregir el teléfono o el email de una clienta y anotar en sus observaciones.
   - Staff: ver sus propias comisiones.
-- **Antes de cambiar algo, Claude te pregunta.** Leé lo que va a hacer antes de aceptar. Si un cambio pisa turnos tomados (por ejemplo un franco el día que la profesional tiene clientas), el sistema no lo hace y Claude te dice cuáles son.
+- **Antes de cambiar algo, Claude te pregunta.** Leé lo que va a hacer antes de aceptar. Si un cambio pisa turnos tomados (por ejemplo un franco el día que esa persona tiene clientas), el sistema no lo hace y Claude te dice cuáles son.
 - Alergias, consentimientos, usuarios y roles no se cambian desde Claude: se hacen en el panel.
 - Para cortarlo, **Mi cuenta → Conexiones con Claude → Desconectar**. Deja de funcionar en el momento.
 
@@ -135,19 +135,19 @@ A la izquierda está el menú. Cada persona ve solo las secciones que le corresp
 Lo que ve **recepción**:
 
 - **Inicio**: la pantalla de bienvenida.
-- **Recepción**: el tablero del día. Tiene dos pestañas: **Manos y pies** (quién está libre, quién atiende, la lista de espera y lo que falta cobrar) y **Tratamientos** (la grilla por profesional o por cabina). Es la pantalla que más vas a usar (ver capítulos 3 y 6).
-- **Agenda**: todos los turnos del día o de la semana, una fila por profesional, y el botón **Nuevo turno** (ver capítulos 4 y 7).
+- **Recepción**: el tablero del día. Tiene dos pestañas: **Manos y pies** (quién está libre, quién atiende, la lista de espera y lo que falta cobrar) y **Tratamientos** (la grilla por persona del staff o por cabina). Es la pantalla que más vas a usar (ver capítulos 3 y 6).
+- **Agenda**: todos los turnos del día o de la semana, una fila por persona del staff, y el botón **Nuevo turno** (ver capítulos 4 y 7).
 - **Clientes**: las fichas de las clientas, con contacto, alergias y observaciones (ver capítulo 11).
 - **Ventas**: las ventas del día, cobradas y por cobrar, y la venta de productos y gift cards (ver capítulo 8).
 - **Caja**: abrir y cerrar la caja, movimientos de efectivo y cierres anteriores (ver capítulos 3 y 9).
 - **Gastos**: registrar un gasto pagado con la plata de la caja (ver capítulo 9).
 - **Stock**: cuánto hay de cada producto y el consumo interno (ver capítulo 14).
-- **Configuración**: se despliega al tocarla. Ahí están **Sedes**, **Catálogo**, **Productos** y **Profesionales**, para consultar horarios, servicios, precios de servicios y productos, y quién hace qué.
+- **Configuración**: se despliega al tocarla. Ahí están **Sedes**, **Catálogo**, **Productos** y **Staff**, para consultar horarios, servicios, precios de servicios y productos, y quién hace qué.
 
 Además, la **encargada** (administración de sede) ve:
 
 - **Reportes**: ventas, cobros, turnos y ocupación del período (ver capítulo 16).
-- **Comisiones**: lo que cobra cada profesional y las liquidaciones (ver capítulo 16).
+- **Comisiones**: lo que cobra cada persona del staff y las liquidaciones (ver capítulo 16).
 - **Usuarios**, dentro de **Configuración**: quién del equipo tiene acceso y con qué rol (ver capítulo 15).
 - **Incidencias**: pagos, emails y procesos que fallaron. El número al lado dice cuántas faltan revisar (ver capítulo 10).
 
@@ -159,7 +159,7 @@ Además, la **encargada** (administración de sede) ve:
 
 Casi todo el día se trabaja con tres pantallas:
 
-- **Recepción → Manos y pies**: llega una clienta, se la sienta con una profesional libre, termina y pasa a **Por cobrar**. Las profesionales se marcan con **Entrada** al llegar.
+- **Recepción → Manos y pies**: llega una clienta, se la sienta con alguien del staff que esté libre, termina y pasa a **Por cobrar**. El staff se marca con **Entrada** al llegar.
 - **Recepción → Tratamientos**: los turnos de masajes, cejas y depilación en una grilla, con los **Huecos de hoy** para ofrecer por teléfono.
 - **Agenda**: para dar, mover o cancelar turnos y ver cómo viene el día o la semana.
 
@@ -189,17 +189,17 @@ Hay una sola caja por sede. Si otra persona ya la abrió, vas a ver **Caja abier
 
 ### Marcar quién vino a trabajar
 
-En **Recepción**, pestaña **Manos y pies**, abajo de todo está **No llegaron**, con las profesionales que tienen horario hoy. A medida que cada una llega, tocá **Entrada** al lado de su nombre: recién ahí aparece en **Libres** y se le pueden sentar clientas.
+En **Recepción**, pestaña **Manos y pies**, abajo de todo está **No llegaron**, con el staff que tiene horario hoy. A medida que cada persona llega, tocá **Entrada** al lado de su nombre: recién ahí aparece en **Libres** y se le pueden sentar clientas.
 
 ![El tablero al empezar el día: todas en «No llegaron»](img/03-tablero-inicio-dia.png)
 
-**Consejo:** Si una profesional avisa que no viene, no la marques, y revisá sus turnos del día en la **Agenda**: siguen a su nombre. Pasalos a otra profesional con **Cambiar de profesional** (en **Turnos por llegar**) o reprogramalos avisándole a la clienta (ver capítulo 7).
+**Consejo:** Si alguien del staff avisa que no viene, no marques su entrada, y revisá sus turnos del día en la **Agenda**: siguen a su nombre. Pasalos a otra persona con **Pasar a otra persona** (en **Turnos por llegar**) o reprogramalos avisándole a la clienta (ver capítulo 7).
 
 ### Mirar los turnos del día
 
-- **Agenda**: una fila por profesional con todos los turnos del día. Sirve para ver de un vistazo dónde hay huecos y quién está más cargada (ver capítulo 4).
+- **Agenda**: una fila por persona del staff con todos los turnos del día. Sirve para ver de un vistazo dónde hay huecos y quién está más cargada (ver capítulo 4).
 - **Recepción → Manos y pies**: en **Turnos por llegar** están los de las próximas dos horas.
-- **Recepción → Tratamientos**: la grilla por profesional o por cabina, y a la derecha los **Huecos de hoy** para ofrecer por teléfono.
+- **Recepción → Tratamientos**: la grilla por persona del staff o por cabina, y a la derecha los **Huecos de hoy** para ofrecer por teléfono.
 - **Inicio** (solo encargada): si arriba aparece "Hay incidencias sin revisar", algo falló en un pago online, un email o un proceso automático. Recepción no ve este aviso (ver capítulo 10).
 
 Si hay turnos web esperando la seña, aparecen en la **Agenda** como **Pendiente de seña** (ver capítulo 5).
@@ -210,12 +210,12 @@ Una clienta llama o escribe por WhatsApp para reservar. El turno se carga en **A
 
 **Consejo:** También llegás a **Nuevo turno** desde el botón del mismo nombre en **Recepción**, pestaña **Tratamientos**, o tocando un horario libre en la grilla de esa pestaña (ver "Turnos de tratamientos", más abajo).
 
-![La agenda del día: una fila por profesional, los turnos como bloques y la línea roja de la hora actual](img/20-agenda-dia.png)
+![La agenda del día: una fila por persona del staff, los turnos como bloques y la línea roja de la hora actual](img/20-agenda-dia.png)
 
 ### Paso 1 — ¿Qué se hace?
 
 1. En **Buscá un servicio…** escribí parte del nombre o de la categoría ("semi", "pies", "cejas") y tocá el servicio en la lista. No importan las tildes ni el orden de las palabras. También podés moverte con las flechas y elegir con Enter.
-2. A la derecha, dejá **Cualquier profesional** o elegí una en particular si la clienta la pidió.
+2. A la derecha, dejá **Cualquiera del staff** o elegí a alguien en particular si la clienta lo pidió.
 3. Si quiere más de un servicio, usá **+ Agregar otro servicio a continuación** (hasta tres). Los servicios se hacen uno detrás del otro. Para sacar uno, tocá la **×** de su buscador.
 
 Debajo se ve la duración total y el precio.
@@ -224,7 +224,7 @@ Debajo se ve la duración total y el precio.
 
 1. Elegí el día: hoy y los seis siguientes están a un toque; con **›** pasás a la semana siguiente, y con **Otra fecha** elegís cualquier día.
 2. El sistema muestra solo los horarios en que hay alguien libre que hace ese servicio, agrupados en mañana, tarde y noche. Si pasás el mouse por un horario, te dice con quién sería.
-3. Tocá el horario que la clienta acepta. En el **Resumen** de la derecha queda el día, la hora, la profesional y el total.
+3. Tocá el horario que la clienta acepta. En el **Resumen** de la derecha queda el día, la hora, quién la atiende y el total.
 
 ![Nuevo turno con el servicio y el horario elegidos, buscando a la clienta](img/21-nuevo-turno-buscar.png)
 
@@ -243,7 +243,7 @@ Si querés, dejá una nota (por ejemplo, "trae su esmalte") y tocá **Confirmar 
 
 ![Todo listo para confirmar](img/22-nuevo-turno-listo.png)
 
-La agenda vuelve a abrirse con el mensaje **Turno reservado** y el turno aparece en la fila de la profesional, en estado **Confirmado**.
+La agenda vuelve a abrirse con el mensaje **Turno reservado** y el turno aparece en la fila de quien la atiende, en estado **Confirmado**.
 
 ![El turno nuevo en la lista del día, con sus acciones](img/24-turno-en-agenda.png)
 
@@ -256,18 +256,18 @@ Si después movés o cancelás el turno, también le llega un mail avisándole (
 ### Si algo no sale
 
 - **"Ese horario ya no está disponible"**: alguien tomó ese horario mientras cargabas (otra recepcionista o una reserva por la web). Elegí otro.
-- **No aparece ningún horario**: ese día no hay nadie libre que haga el servicio. Probá otro día u otra profesional.
+- **No aparece ningún horario**: ese día no hay nadie libre que haga el servicio. Probá otro día u otra persona del staff.
 - **El turno quedó "Pendiente de seña"**: tu sede está configurada para pedir seña también en los turnos de recepción. Por ahora el sistema no genera un link de pago para mandarle a la clienta, así que ese turno se libera solo cuando vence la espera (15 minutos). Avisale a la encargada para que revise esa configuración.
 
 ### Turnos de tratamientos (masajes, cejas, depilación)
 
-Los tratamientos se reservan casi siempre con anticipación, así que la pestaña **Tratamientos** de **Recepción** muestra la agenda del día como una grilla: una columna por profesional, los turnos como bloques del largo de su duración y las horas de arriba hacia abajo.
+Los tratamientos se reservan casi siempre con anticipación, así que la pestaña **Tratamientos** de **Recepción** muestra la agenda del día como una grilla: una columna por persona del staff, los turnos como bloques del largo de su duración y las horas de arriba hacia abajo.
 
-![La grilla de Tratamientos: turnos por profesional y huecos del día](img/30-tratamientos-grilla.png)
+![La grilla de Tratamientos: turnos por persona del staff y huecos del día](img/30-tratamientos-grilla.png)
 
-- **Para reservar**, tocá un horario libre en la columna de la profesional: se abre **Nuevo turno** con la profesional y la hora ya puestas. La cabina la elegís vos entre las libres.
+- **Para reservar**, tocá un horario libre en la columna de alguien del staff: se abre **Nuevo turno** con esa persona y la hora ya puestas. La cabina la elegís vos entre las libres.
 - **Huecos del día**, a la derecha, lista los espacios libres de una hora o más, para ofrecerlos cuando llaman.
-- **Por profesional / Por cabina** cambia las columnas. En la vista por cabina se ve qué sala está ocupada a cada hora.
+- **Por persona del staff / Por cabina** cambia las columnas. En la vista por cabina se ve qué sala está ocupada a cada hora.
 - Con **Anterior**, **Siguiente** o la fecha, mirás otros días.
 
 ## 5. Turnos que llegan por la web
@@ -276,7 +276,7 @@ Las clientas también reservan solas desde la web de Sicurella: eligen sede, ser
 
 ### Cómo reconocerlos
 
-- En la **Agenda**, la fila del turno dice **online** después del nombre de la profesional.
+- En la **Agenda**, la fila del turno dice **online** después del nombre de quien atiende.
 - En **Recepción → Tratamientos**, al tocar el turno el panel dice **Reservó online**.
 - En **Recepción → Manos y pies** se ven como cualquier otro turno en **Turnos por llegar**.
 
@@ -324,26 +324,26 @@ Cada pestaña muestra un resumen ("1 libre · 2 en espera") para que veas de un 
 
 ### Antes de empezar: marcar quién llegó
 
-Solo aparecen como disponibles las profesionales que marcaste como presentes. A la mañana (y en el cambio de turno), bajá hasta **No llegaron** y tocá **Entrada** al lado de cada profesional que llegó. Cuando una se va, tocá **Salida** en su tarjeta. Cómo se ve el tablero al empezar el día está en el capítulo 3.
+Solo aparece como disponible el staff que marcaste como presente. A la mañana (y en el cambio de turno), bajá hasta **No llegaron** y tocá **Entrada** al lado de cada persona que llegó. Cuando alguien se va, tocá **Salida** en su tarjeta. Cómo se ve el tablero al empezar el día está en el capítulo 3.
 
-**Consejo:** Si una profesional figura "en Norte" (u otra sede), tiene la entrada abierta allá. Primero hay que marcarle la salida en esa sede.
+**Consejo:** Si alguien del staff figura "en Norte" (u otra sede), tiene la entrada abierta allá. Primero hay que marcarle la salida en esa sede.
 
 ### Clienta sin turno (Manos y pies)
 
 1. En **Llegó sin turno** escribí el nombre de la clienta (el teléfono es opcional). Mientras escribís, el sistema busca si ya tiene ficha: si aparece, elegila. Si dice "Ninguna ficha coincide: se anota sin ficha", seguí igual; la ficha se completa al cobrar.
-2. En **Servicio…** escribí parte del nombre (por ejemplo "semi") y elegí el servicio. Al lado de cada uno ves cuánto dura y cuántas profesionales libres lo hacen ahora.
-3. Si quiere dos cosas a la vez (manos y pies), agregá **+ Otro servicio**. Con dos servicios, cada uno lo hace una profesional distinta, al mismo tiempo.
+2. En **Servicio…** escribí parte del nombre (por ejemplo "semi") y elegí el servicio. Al lado de cada uno ves cuánto dura y cuántas personas del staff libres lo hacen ahora.
+3. Si quiere dos cosas a la vez (manos y pies), agregá **+ Otro servicio**. Con dos servicios, cada uno lo hace una persona distinta, al mismo tiempo.
 4. Si pidió a alguien en particular, elegila en **Pidió a**.
-5. Tocá **Anotar y elegir profesional**.
+5. Tocá **Anotar y elegir quién la atiende**.
 
 ![Cargando a una clienta que llegó sin turno](img/10-llego-sin-turno-form.png)
 
-La clienta queda anotada y elegida. Arriba aparece el aviso **Sentando a …** y se resaltan las profesionales que pueden empezar ese servicio ahora. Tocá **Sentar acá** en la que corresponda (o arrastrá la tarjeta de la clienta hasta la profesional).
+La clienta queda anotada y elegida. Arriba aparece el aviso **Sentando a …** y se resalta quién del staff puede empezar ese servicio ahora. Tocá **Sentar acá** en quien corresponda (o arrastrá la tarjeta de la clienta hasta esa persona).
 
-![Elegir profesional: se resalta quién puede atenderla ahora](img/11-clienta-seleccionada.png)
+![Elegir quién la atiende: se resalta quién puede atenderla ahora](img/11-clienta-seleccionada.png)
 
-- **Borde punteado**: esa profesional tiene un turno reservado al rato y la atención lo pisaría. El sistema te dice cuál ("Pisa su turno de las 17:30"); podés **Sentar igual** si sabés que llega a terminar o vas a reacomodar ese turno.
-- Si quiere dos servicios y elegís una sola profesional, aparece **Sentar solo …**: la clienta sigue en espera para el servicio que falta.
+- **Borde punteado**: esa persona tiene un turno reservado al rato y la atención lo pisaría. El sistema te dice cuál ("Pisa su turno de las 17:30"); podés **Sentar igual** si sabés que llega a terminar o vas a reacomodar ese turno.
+- Si quiere dos servicios y elegís una sola persona, aparece **Sentar solo …**: la clienta sigue en espera para el servicio que falta.
 - Para salir sin sentarla, tocá **Cancelar** o apretá Escape.
 
 #### Si no hay nadie libre: la lista de espera
@@ -352,17 +352,17 @@ La clienta queda en **En espera**, con cuánto lleva esperando, qué pidió y qu
 
 ### Mientras la atienden
 
-La profesional pasa a **Atendiendo**, con la clienta, el servicio y la hora estimada de fin. Si se pasa de esa hora, la tarjeta la marca **Demorada**.
+Esa persona pasa a **Atendiendo**, con la clienta, el servicio y la hora estimada de fin. Si se pasa de esa hora, la tarjeta la marca **Demorada**.
 
-![Una profesional atendiendo: Terminó, Pasar y + servicio](img/12-atendiendo.png)
+![Alguien del staff atendiendo: Terminó, Pasar y + servicio](img/12-atendiendo.png)
 
 En la tarjeta tenés tres botones:
 
-- **Terminó**: la profesional terminó y queda libre en ese momento, aunque la clienta todavía no haya pagado.
-- **Pasar**: el servicio sigue con otra profesional (por ejemplo, si a la primera la necesitan para otra cosa).
-- **+ servicio**: la clienta pidió algo más ("ya que estoy, pies"). Se suma con otra profesional y queda todo en la misma comanda.
+- **Terminó**: quien atendía terminó y queda libre en ese momento, aunque la clienta todavía no haya pagado.
+- **Pasar**: el servicio sigue con otra persona (por ejemplo, si a la primera la necesitan para otra cosa).
+- **+ servicio**: la clienta pidió algo más ("ya que estoy, pies"). Se suma con otra persona del staff y queda todo en la misma comanda.
 
-**Consejo:** La profesional entrega la comanda en papel o la ves libre en el salón: ese es el momento de tocar **Terminó**. No hace falta esperar a que la clienta pague.
+**Consejo:** Quien atendió te entrega la comanda en papel o ves que quedó libre en el salón: ese es el momento de tocar **Terminó**. No hace falta esperar a que la clienta pague.
 
 ### Por cobrar
 
@@ -376,31 +376,31 @@ Si la clienta se sentó sin ficha, al cobrar el sistema te pide buscarla o crear
 
 Los turnos de las próximas dos horas están en **Turnos por llegar**. Cuando la clienta llega, tocá **Llegó** (se puede desde una hora antes del turno).
 
-![Un turno por llegar, con «Llegó» y «Cambiar de profesional»](img/14-turno-por-llegar.png)
+![Un turno por llegar, con «Llegó» y «Pasar a otra persona»](img/14-turno-por-llegar.png)
 
-- **Si su profesional está libre**, la atención empieza en ese momento. Si llegó antes de hora, el turno se adelanta.
-- **Si su profesional está ocupada**, la clienta queda primera en la lista de espera, marcada "Con turno 17:30 · con Bea" y ya elegida. La sentás con su profesional cuando se libere, o con otra si la clienta prefiere no esperar.
-- **"En riesgo"**: el tablero avisa cuando la profesional de un turno no va a estar libre a esa hora (por ejemplo, está con una atención que termina tarde). Con **Cambiar de profesional** pasás el turno a otra que esté libre a esa hora.
+- **Si la persona de su turno está libre**, la atención empieza en ese momento. Si llegó antes de hora, el turno se adelanta.
+- **Si la persona de su turno está ocupada**, la clienta queda primera en la lista de espera, marcada "Con turno 17:30 · con Bea" y ya elegida. La sentás con esa persona cuando se libere, o con otra si la clienta prefiere no esperar.
+- **"En riesgo"**: el tablero avisa cuando quien tiene un turno no va a estar libre a esa hora (por ejemplo, está con una atención que termina tarde). Con **Pasar a otra persona** pasás el turno a alguien que esté libre a esa hora.
 
-![Llegó con turno: empieza la atención con su profesional](img/15-llego-con-turno.png)
+![Llegó con turno: empieza la atención con la persona de su turno](img/15-llego-con-turno.png)
 
 ### Clienta con turno (Tratamientos)
 
 En **Tratamientos** no se marca la llegada: se marca cuándo **empieza la sesión**.
 
 1. En la grilla, tocá el turno. A la derecha se abre su panel.
-2. Cuando la clienta pasa a la cabina, tocá **Empezó**. Si llegó antes y la profesional y la cabina están libres, la sesión se adelanta.
+2. Cuando la clienta pasa a la cabina, tocá **Empezó**. Si llegó antes y quien la atiende y la cabina están libres, la sesión se adelanta.
 3. Al terminar, tocá **Terminó**: pasa a **Por cobrar**, igual que en Manos y pies.
 
 ![El panel de un turno de tratamiento con sus acciones](img/31-tratamientos-panel-turno.png)
 
-En el mismo panel están **Mover** (a otro horario o a otra profesional que haga ese tratamiento), **Cambiar cabina**, **Cancelar turno** y, desde la hora del turno, **Ausente** si no vino. **Empezó** y **Terminó** solo aparecen en los turnos de hoy.
+En el mismo panel están **Mover** (a otro horario o a otra persona que haga ese tratamiento), **Cambiar cabina**, **Cancelar turno** y, desde la hora del turno, **Ausente** si no vino. **Empezó** y **Terminó** solo aparecen en los turnos de hoy.
 
 ### Alergias y datos importantes
 
 Las alergias y sensibilidades se cargan en la ficha de la clienta (**Clientes** → la clienta → **Alergias y sensibilidades** → **Editar alergias**). Se marca de una lista (acetona, acrílico o gel, látex, cera, fragancias, piel sensible, etc.) y hay un campo **Otra** para lo que no esté.
 
-Lo que tenga cargado aparece como aviso en sus turnos, en la agenda, en el tablero y en la grilla. Ahí también se ve si pidió "disfrutarlo en silencio" al reservar por la web. Revisalo antes de sentarla y avisale a la profesional.
+Lo que tenga cargado aparece como aviso en sus turnos, en la agenda, en el tablero y en la grilla. Ahí también se ve si pidió "disfrutarlo en silencio" al reservar por la web. Revisalo antes de sentarla y avisale a quien la va a atender.
 
 ⚠️ **Atención:** En la ficha no se cargan datos de salud ni diagnósticos: solo lo necesario para atenderla bien.
 
@@ -413,7 +413,7 @@ Algunos servicios exigen que la clienta haya firmado un consentimiento (por ejem
 
 ### Otra forma: Atender ahora
 
-El botón **Atender ahora** (arriba a la derecha del tablero y en la agenda) carga una atención que empieza en este momento, eligiendo clienta, servicios y profesional en un formulario. Sirve para casos que el tablero no cubre, como un tratamiento que llega sin turno. Para el día a día de Manos y pies es más rápido el tablero.
+El botón **Atender ahora** (arriba a la derecha del tablero y en la agenda) carga una atención que empieza en este momento, eligiendo clienta, servicios y quién la atiende en un formulario. Sirve para casos que el tablero no cubre, como un tratamiento que llega sin turno. Para el día a día de Manos y pies es más rápido el tablero.
 
 ## 7. Cambiar, mover o cancelar un turno
 
@@ -423,8 +423,8 @@ Una clienta llama para cambiar el horario, avisa que no puede venir, o directame
 
 ### Cambiar el día o el horario (Reprogramar)
 
-1. En la **Agenda**, buscá el turno (con **Anterior** / **Siguiente** o el filtro por profesional) y tocá **Reprogramar**.
-2. Se abre **Reprogramar turno**, con el servicio y la clienta ya cargados. Si hace falta, cambiá la profesional en la lista del servicio.
+1. En la **Agenda**, buscá el turno (con **Anterior** / **Siguiente** o el filtro por persona del staff) y tocá **Reprogramar**.
+2. Se abre **Reprogramar turno**, con el servicio y la clienta ya cargados. Si hace falta, cambiá quién lo hace en la lista del servicio.
 3. Elegí el día y uno de los horarios libres.
 4. Tocá **Mover al …** (el botón dice el día y la hora nuevos).
 
@@ -434,13 +434,13 @@ Una clienta llama para cambiar el horario, avisa que no puede venir, o directame
 - **El horario viejo se libera solo cuando el nuevo queda confirmado.** Si el horario nuevo se ocupó mientras elegías, no cambia nada y podés elegir otro.
 - **La clienta recibe un email** con el horario nuevo (si su ficha tiene email).
 
-En **Recepción → Turnos por llegar** (Manos y pies) está además **Cambiar de profesional**: mismo horario, otra profesional. Sirve cuando la suya está ocupada o no vino (ver capítulo 6).
+En **Recepción → Turnos por llegar** (Manos y pies) está además **Pasar a otra persona**: mismo horario, otra persona del staff. Sirve cuando la de su turno está ocupada o no vino (ver capítulo 6).
 
 ### Turnos de tratamientos: Mover y Cambiar cabina
 
 En **Recepción → Tratamientos**, tocá el turno en la grilla y, en su panel:
 
-- **Mover**: la grilla resalta los horarios a los que se puede pasar, con esa profesional o con otra que haga el tratamiento. Tocá uno. Para pasarlo a otro día, cambiá la fecha arriba: el turno sigue "en movimiento". **Dejar de mover** sale sin cambiar nada.
+- **Mover**: la grilla resalta los horarios a los que se puede pasar, con esa persona o con otra que haga el tratamiento. Tocá uno. Para pasarlo a otro día, cambiá la fecha arriba: el turno sigue "en movimiento". **Dejar de mover** sale sin cambiar nada.
 - **Cambiar cabina**: mismo horario, otra cabina libre.
 
 ![Moviendo un turno de tratamiento: el aviso de arriba dice qué se está moviendo](img/52-tratamientos-mover.png)
@@ -483,21 +483,21 @@ Se pide confirmación. El turno queda como **Ausente** en la agenda y cuenta en 
 
 ## 8. Cobrar
 
-Se cobra **siempre después de atender**. Cuando la profesional termina (**Terminó** en el tablero), la atención queda en **Por cobrar**, en cualquiera de las dos pestañas de **Recepción**: la caja es una sola. Tocá **Cobrar** y se abre la pantalla de cobro.
+Se cobra **siempre después de atender**. Cuando quien atiende termina (**Terminó** en el tablero), la atención queda en **Por cobrar**, en cualquiera de las dos pestañas de **Recepción**: la caja es una sola. Tocá **Cobrar** y se abre la pantalla de cobro.
 
 **Consejo:** También se llega desde la **Agenda**: en un turno atendido aparece el botón **Cobrar**. Si el turno ya tiene una venta, el botón lleva a esa venta.
 
 ### La comanda: qué se hizo
 
-Arriba aparecen la clienta y los servicios del turno. Si se sentó sin ficha, primero te ofrece buscarla o crearla (ver capítulo 6). Debajo, en **Servicios realizados**, va la comanda: una línea por servicio, con la profesional que lo hizo y el precio.
+Arriba aparecen la clienta y los servicios del turno. Si se sentó sin ficha, primero te ofrece buscarla o crearla (ver capítulo 6). Debajo, en **Servicios realizados**, va la comanda: una línea por servicio, con quien lo hizo y el precio.
 
 Compará con la comanda en papel y corregí lo que haga falta:
 
-- **Se hizo algo más:** **+ Agregar servicio**, buscalo por nombre y elegí la profesional. No ocupa lugar en la agenda: ya está hecho.
+- **Se hizo algo más:** **+ Agregar servicio**, buscalo por nombre y elegí quién lo hizo. No ocupa lugar en la agenda: ya está hecho.
 - **No se hizo algo del turno:** tocá la **×** de esa línea.
-- **Lo hizo otra profesional:** cambiala en la lista de esa línea. Esto define a quién le corresponde la comisión.
+- **Lo hizo otra persona:** cambiala en la lista de esa línea. Esto define a quién le corresponde la comisión.
 - **Un precio distinto, por excepción:** **Cambiar precio** y escribilo. Ese precio queda fijo y no se ajusta según el medio de pago. Para volver al calculado, **Usar el calculado**.
-- **No se le cobra** (un retoque, una cortesía): **Bonificar**. Pide un motivo y, si es el arreglo de un trabajo anterior, de qué profesional era. La profesional no cobra comisión por un servicio bonificado.
+- **No se le cobra** (un retoque, una cortesía): **Bonificar**. Pide un motivo y, si es el arreglo de un trabajo anterior, de quién era. Quien lo hizo no cobra comisión por un servicio bonificado.
 
 Si la clienta compra algo más, sumalo en **Productos**.
 
@@ -615,7 +615,7 @@ Siempre con un **Motivo**. Si te equivocaste, en la lista de movimientos tocá *
 
 - En **Recepción**, **Por cobrar** tiene que estar vacío, en las dos pestañas.
 - En **Ventas**, **Pendiente de cobro** tiene que estar en $0. Si hay una venta con saldo, entrá con **Ver** y cobrá lo que falta (ver capítulo 8).
-- En **Recepción → Manos y pies**, marcá la **Salida** de las profesionales que se fueron.
+- En **Recepción → Manos y pies**, marcá la **Salida** del staff que se fue.
 
 ### Cerrar la caja
 
@@ -652,7 +652,7 @@ Casi siempre que el sistema no te deja hacer algo, el mensaje dice por qué y qu
 - **"Todavía falta más de una hora para el turno"**: no se puede sentar a una clienta con tanta anticipación. Si llegó muy temprano y hay alguien libre, atendela con **Atender ahora** (ver capítulo 6).
 - **"Solo se mueven turnos confirmados"** o **"La sesión ya empezó: no se puede mover el turno"**: un turno que ya empezó, o uno pendiente de seña, no se mueve.
 - **"Ese servicio exige un consentimiento firmado"**: elegí o cargá la ficha de la clienta antes de sentarla y registrá el consentimiento (ver capítulo 6).
-- **"Tiene una clienta en atención: marcá «Terminó» antes de la salida"**: no podés marcar la salida de una profesional que está atendiendo.
+- **"Tiene una clienta en atención: marcá «Terminó» antes de la salida"**: no podés marcar la salida de alguien que está atendiendo.
 
 **Cobros y caja**
 
@@ -771,7 +771,7 @@ Si sale "Ya existe un cliente con ese email o documento. Buscalo y vinculalo a t
 
 En **Configuración → Staff** está el equipo de la sede. Recepción lo ve para consultar; la encargada lo administra.
 
-Igual que las clientas, la ficha de una profesional es de toda la organización: si trabaja en dos sedes, es la misma ficha con una jornada en cada una.
+Igual que las clientas, la ficha de una persona del staff es de toda la organización: si trabaja en dos sedes, es la misma ficha con una jornada en cada una.
 
 ### Sumar a alguien al staff
 
@@ -780,7 +780,7 @@ Igual que las clientas, la ficha de una profesional es de toda la organización:
 3. Cargale la jornada y los servicios que hace (ver abajo). Sin jornada no se le pueden dar turnos.
 4. Si querés, subile una **foto**: se muestra en la página de reservas online, junto con su nombre y la inicial del apellido.
 
-![La ficha de una profesional: foto, jornada en la sede y servicios que hace](img/92-profesional-ficha.png)
+![La ficha de una persona del staff: foto, jornada en la sede y servicios que hace](img/92-profesional-ficha.png)
 
 ### La jornada de cada semana
 
@@ -800,7 +800,7 @@ Si la jornada cae fuera del horario de la sede, la ficha avisa "Fuera del horari
 
 ### Francos, licencias y vacaciones
 
-Un día libre puntual, una licencia o las vacaciones se cargan como **Ausencia**, en la ficha de la profesional:
+Un día libre puntual, una licencia o las vacaciones se cargan como **Ausencia**, en la ficha de esa persona:
 
 1. En **Ausencias**, completá **Desde** y **Hasta** (día y hora) y, si querés, el **Motivo**.
 2. Tocá **Agregar ausencia**. Durante ese tiempo no se le dan turnos, en ninguna sede.
@@ -809,7 +809,7 @@ Si en ese período ya tiene turnos, no se guarda: primero hay que moverlos. Para
 
 ### Qué servicios hace
 
-En **Habilidades y servicios** se marca qué puede hacer cada profesional. Solo aparecen en la agenda, para dar turnos, los servicios que tiene marcados.
+En **Habilidades y servicios** se marca qué puede hacer cada persona del staff. Solo aparecen en la agenda, para dar turnos, los servicios que tiene marcados.
 
 - Tildá una **categoría** (Manos, Pies, Masajes…) para habilitarla entera, o marcá servicio por servicio.
 - Si un servicio dice "(le faltan N habilidades)", marcá también la habilidad que pide (por ejemplo, Gel para Kapping gel).
@@ -822,13 +822,13 @@ En la misma tabla se cargan los porcentajes de **comisión** (ver capítulo 16).
 - **Desvincular de la sede**: deja de trabajar en tu sede pero sigue en las otras.
 - **Editar datos → Activo**: desmarcarlo la saca de la agenda en todas las sedes. No se borra: sus ventas y comisiones anteriores quedan.
 
-⚠️ **Atención:** Ni desvincular ni desactivar revisan los turnos que ya tiene dados. Antes, pasá sus turnos a otra profesional o cancelalos (ver capítulo 7).
+⚠️ **Atención:** Ni desvincular ni desactivar revisan los turnos que ya tiene dados. Antes, pasá sus turnos a otra persona o cancelalos (ver capítulo 7).
 
 ### El horario de la sede y los feriados
 
 En **Configuración → Sedes → Configurar**, pestaña **Horarios**:
 
-- **Horario de atención**: los días y horas en que abre el local. Ninguna profesional puede tener turnos fuera de este horario.
+- **Horario de atención**: los días y horas en que abre el local. Nadie del staff puede tener turnos fuera de este horario.
 - **Feriados y fechas especiales**: con **Agregar fecha** se marca un día cerrado o con horario especial. Igual que con las jornadas, si hay turnos que quedan afuera, no se guarda hasta moverlos.
 
 ## 13. Catálogo y precios
@@ -941,7 +941,7 @@ Cada persona que entra al sistema tiene su usuario, con un **rol** que define qu
 ### Los roles
 
 - **Recepción**: atiende el día a día. Recepción, Agenda, Clientes, Ventas y cobros, Caja, gastos en efectivo de la caja, Stock (ver y consumo interno). Consulta Sedes, Catálogo y Staff, pero no los cambia.
-- **Administración de sede (la encargada)**: todo lo de recepción, y además cambia precios, señas y medios de pago de la sede, administra profesionales y sus horarios, registra compras y ajustes de stock, anula gastos, ve Reportes, Comisiones e Incidencias y paga las liquidaciones.
+- **Administración de sede (la encargada)**: todo lo de recepción, y además cambia precios, señas y medios de pago de la sede, administra el staff y sus horarios, registra compras y ajustes de stock, anula gastos, ve Reportes, Comisiones e Incidencias y paga las liquidaciones.
 - **Staff**: solo ve **Mis comisiones** (lo que va a cobrar).
 - **Franquiciado**: lo mismo que la encargada en todas sus sedes, y además da de alta a la encargada y a recepción.
 - **Master (la central)**: todo, en todas las sedes. Es quien crea servicios, productos y textos de consentimiento.
@@ -966,19 +966,19 @@ La encargada **no da de alta usuarios**: lo hace el franquiciado (para la encarg
 
 Cuando alguien deja de trabajar, pedí que lo **desactiven** ese mismo día: pierde el acceso en el momento, y todo lo que hizo queda registrado con su nombre.
 
-### El acceso de las profesionales a «Mis comisiones»
+### El acceso del staff a «Mis comisiones»
 
-Esto sí lo hace la encargada, desde la ficha de la profesional (**Configuración → Staff → nombre**, sección **Acceso a «Mis comisiones»**):
+Esto sí lo hace la encargada, desde la ficha de esa persona (**Configuración → Staff → nombre**, sección **Acceso a «Mis comisiones»**):
 
-1. Escribí el email de la profesional y tocá **Dar acceso**. Se le crea un usuario que solo ve sus comisiones.
+1. Escribí su email y tocá **Dar acceso**. Se le crea un usuario que solo ve sus comisiones.
 2. Tocá **Mandar invitación**: le llega un email con un enlace para elegir la contraseña, que vence a las 72 horas. Si venció, tocá **Mandar invitación** otra vez: el anterior deja de valer.
 3. Ella abre el enlace, elige la contraseña y desde ahí entra como cualquier usuario, en la misma pantalla de ingreso (ver capítulo 1). La ficha pasa a decir "Ya entra con su usuario y ve solo sus comisiones".
 4. Si se olvidó la contraseña, puede pedirla sola con **Olvidé mi contraseña** (capítulo 1). Si no puede, tocá **Restablecer contraseña** en su ficha: le llega un enlace que dura 30 minutos, y su contraseña actual sigue valiendo hasta que elija otra. Vos nunca ves el enlace.
 5. Para sacárselo, **Quitar acceso**: deja de ver sus comisiones en el momento.
 
-Si la profesional también trabaja en una sede que no es tuya, el acceso lo da la central o quien administra todas sus sedes.
+Si esa persona también trabaja en una sede que no es tuya, el acceso lo da la central o quien administra todas sus sedes.
 
-**Consejo:** Si la profesional también tiene otro rol (por ejemplo, recepción), la invitación y el cambio de contraseña no se hacen desde su ficha sino desde **Configuración → Usuarios**, y los hace el franquiciado o la central.
+**Consejo:** Si esa persona también tiene otro rol (por ejemplo, recepción), la invitación y el cambio de contraseña no se hacen desde su ficha sino desde **Configuración → Usuarios**, y los hace el franquiciado o la central.
 
 ## 16. Reportes y comisiones
 
@@ -986,14 +986,14 @@ Si la profesional también trabaja en una sede que no es tuya, el acceso lo da l
 
 En **Reportes** están los números de la sede para un período. Arriba elegís **Desde** y **Hasta** y tocás **Ver período**, o usás **Este mes** y **Mes anterior**. Si la sede tiene manos y pies y tratamientos, las pestañas **Toda la sede**, **Manos y pies** y **Tratamientos** separan cada parte.
 
-![Reportes: ventas del período, por profesional y por servicio](img/103-reportes.png)
+![Reportes: ventas del período, por persona del staff y por servicio](img/103-reportes.png)
 
 Las secciones:
 
-- **Ventas** (por fecha de venta): **Vendido**, **Ticket promedio**, servicios y productos, **Anuladas**, y las tablas **Ventas por profesional** y **Ventas por servicio**.
+- **Ventas** (por fecha de venta): **Vendido**, **Ticket promedio**, servicios y productos, **Anuladas**, y las tablas **Ventas por persona del staff** y **Ventas por servicio**.
 - **Cobros** (por fecha del cobro): **Cobrado neto**, señas por Mercado Pago y **Cobros por medio**. Sirve para cruzar con la caja y los resúmenes de tarjeta.
 - **Turnos y clientes**: cantidad de turnos, **Ausentismo**, **Cancelación**, clientas nuevas y recurrentes, y **Turnos por estado**. Una reprogramación no cuenta como cancelación.
-- **Ocupación**: qué parte de las horas disponibles de cada profesional estuvo ocupada con turnos.
+- **Ocupación**: qué parte de las horas disponibles de cada persona del staff estuvo ocupada con turnos.
 - **Recepción**: cuánto duró de verdad cada atención, cuánto esperaron las clientas y cuántas se fueron sin atenderse.
 - **Comisiones**: la base sobre la que se calculan (para el importe a pagar, usá **Comisiones**, más abajo).
 
@@ -1005,25 +1005,25 @@ Cada tabla tiene **Descargar CSV**, para abrirla en Excel o Google Sheets. El re
 
 ### Comisiones
 
-En **Comisiones** está lo que se le debe a cada profesional.
+En **Comisiones** está lo que se le debe a cada persona del staff.
 
-**Cómo se configuran.** En la ficha de la profesional, tabla **Habilidades y servicios**: un porcentaje por categoría ("Comisión de la categoría") y, si algún servicio paga distinto, un porcentaje propio en ese servicio, que pisa al de la categoría. Un servicio sin porcentaje no va a comisión (profesional a sueldo). Un cambio de porcentaje rige para las ventas que se registren desde ese momento.
+**Cómo se configuran.** En la ficha de cada persona del staff, tabla **Habilidades y servicios**: un porcentaje por categoría ("Comisión de la categoría") y, si algún servicio paga distinto, un porcentaje propio en ese servicio, que pisa al de la categoría. Un servicio sin porcentaje no va a comisión (para quien está a sueldo). Un cambio de porcentaje rige para las ventas que se registren desde ese momento.
 
 **Cómo se calculan.** La base es el **precio en efectivo** del servicio al momento de la venta, sin importar con qué medio pagó la clienta. Solo cuentan las ventas **cobradas completas**; los servicios rehechos sin cargo (bonificados) no pagan comisión, y si una venta se anula, deja de contar.
 
-![Comisiones de la sede: a pagar, pendiente de cobro y una fila por profesional](img/99-comisiones.png)
+![Comisiones de la sede: a pagar, pendiente de cobro y una fila por persona del staff](img/99-comisiones.png)
 
 En la pantalla:
 
 - **A pagar**: lo generado en el período por servicios ya cobrados.
 - **Pendiente de cobro**: servicios cuya venta todavía tiene saldo. Se suman cuando la clienta termina de pagar.
-- **Por profesional**: tocá el nombre para ver el detalle día por día, servicio por servicio. **Sin reglas** quiere decir que no tiene porcentajes cargados; **Sin acceso**, que todavía no tiene usuario para ver «Mis comisiones».
+- **Por persona del staff**: tocá el nombre para ver el detalle día por día, servicio por servicio. **Sin reglas** quiere decir que no tiene porcentajes cargados; **Sin acceso**, que todavía no tiene usuario para ver «Mis comisiones».
 
 ### Liquidar y pagar las comisiones
 
-Liquidar es cerrar lo que se le debe a una profesional por un período. Las fechas son libres (una semana, una quincena, un mes), siempre que no se pisen con una liquidación anterior. Cada sede liquida lo suyo.
+Liquidar es cerrar lo que se le debe a una persona del staff por un período. Las fechas son libres (una semana, una quincena, un mes), siempre que no se pisen con una liquidación anterior. Cada sede liquida lo suyo.
 
-1. En **Comisiones**, tocá **Liquidar** en la fila de la profesional. El sistema propone el período que sigue a la última liquidación (o el mes en curso, si es la primera).
+1. En **Comisiones**, tocá **Liquidar** en la fila de esa persona. El sistema propone el período que sigue a la última liquidación (o el mes en curso, si es la primera).
 2. Revisá el total y la lista de servicios. Si querés otras fechas, cambiá **Desde** y **Hasta** y tocá **Ver**.
 3. Tocá **Cerrar liquidación por $…** y confirmá. Lo que entra queda congelado.
 
@@ -1037,7 +1037,7 @@ Para pagarla, en el detalle de la liquidación:
 
 ![El detalle de la liquidación, listo para marcar pagada](img/101-liquidacion-pagar.png)
 
-Con **Imprimir** sale el comprobante para que la profesional lo firme.
+Con **Imprimir** sale el comprobante para que esa persona lo firme.
 
 Qué pasa en los casos especiales:
 
@@ -1047,7 +1047,7 @@ Qué pasa en los casos especiales:
 
 ⚠️ **Atención:** Una liquidación **pagada no se anula**. Si hubo un error, anulá su gasto en **Gastos** y corregí la diferencia en la próxima liquidación.
 
-La profesional ve lo mismo desde su usuario, en **Mis comisiones**: lo que va a cobrar, el detalle por día y sus liquidaciones.
+Cada persona del staff ve lo mismo desde su usuario, en **Mis comisiones**: lo que va a cobrar, el detalle por día y sus liquidaciones.
 
 ---
 
@@ -1074,16 +1074,16 @@ Ver capítulo 2.
 Arriba: **Atender ahora**, **Agenda**, **Vender productos** y las dos pestañas.
 
 **Pestaña Manos y pies**
-- **Llegó sin turno**: nombre, teléfono, a quién pidió y hasta 2 servicios. Termina con **Anotar y elegir profesional**.
+- **Llegó sin turno**: nombre, teléfono, a quién pidió y hasta 2 servicios. Termina con **Anotar y elegir quién la atiende**.
 - **En espera**: la lista de espera.
-- **Turnos por llegar**: los de las próximas 2 horas, con **Llegó** y **Cambiar de profesional**.
-- **Libres**: profesionales disponibles, la que espera hace más primero.
+- **Turnos por llegar**: los de las próximas 2 horas, con **Llegó** y **Pasar a otra persona**.
+- **Libres**: el staff disponible, quien espera hace más primero.
 - **Atendiendo**: quién atiende a quién, con **Terminó**, **Pasar** y **+ servicio**.
 - **Por cobrar**: comandas terminadas sin cobrar.
-- **No llegaron**: profesionales con horario hoy que todavía no marcaron **Entrada**.
+- **No llegaron**: el staff con horario hoy que todavía no marcaron **Entrada**.
 
 **Pestaña Tratamientos**
-- La grilla del día **Por profesional** o **Por cabina**, con **← Anterior**, **Hoy** y **Siguiente →**.
+- La grilla del día **Por persona del staff** o **Por cabina**, con **← Anterior**, **Hoy** y **Siguiente →**.
 - **Nuevo turno**, y **+ hora** en los huecos libres.
 - El panel de cada turno, con sus acciones (**Llegó**, **Mover**, **Cambiar cabina**, **Cancelar**…).
 - **Huecos de hoy**, para ofrecer por teléfono.
@@ -1097,9 +1097,9 @@ Ver capítulos 3, 6 y 7.
 
 - **Atender ahora** y **Nuevo turno**.
 - **← Anterior**, **Hoy**, **Siguiente →** y **Ver semana** / **Ver día**.
-- Filtro por profesional, con **Incluir cancelados y vencidos**.
-- La ocupación de cada profesional en el día ("Bea 81% · 6 h 30 de 8 h").
-- Vista día: una fila por profesional, con los turnos como bloques y la línea roja de la hora actual.
+- Filtro por persona del staff, con **Incluir cancelados y vencidos**.
+- La ocupación de cada persona del staff en el día ("Bea 81% · 6 h 30 de 8 h").
+- Vista día: una fila por persona del staff, con los turnos como bloques y la línea roja de la hora actual.
 - Vista semana: la lista de turnos con **Atendido**, **Ausente**, **Reprogramar** y **Cancelar**.
 - Los turnos web llevan la etiqueta "online"; los que esperan la seña, **Pendiente de seña** con la hora en que vencen.
 
@@ -1203,12 +1203,12 @@ Ver capítulo 16.
 
 ## Comisiones
 
-**Para qué:** lo que se le debe a cada profesional, y su liquidación.
-**Quién:** la encargada. La profesional ve las suyas en **Mis comisiones**.
+**Para qué:** lo que se le debe a cada persona del staff, y su liquidación.
+**Quién:** la encargada. Cada persona del staff ve las suyas en **Mis comisiones**.
 
 - Período: **Esta semana**, **Esta quincena**, **Este mes**, **Mes anterior** y **Otras fechas**.
 - **A pagar**, **Pendiente de cobro** y **Bonificados**.
-- **Por profesional**: una fila por profesional, con **Liquidar**.
+- **Por persona del staff**: una fila por persona, con **Liquidar**.
 - **Liquidaciones de la sede**: cada liquidación con su estado (**A pagar**, **Pagada** o **Anulada**). En el detalle están **Marcar pagada**, **Anular** e **Imprimir**.
 
 Ver capítulo 16.
@@ -1312,7 +1312,7 @@ Ver capítulo 1.
 
 - **Ajuste (de un medio de pago):** el descuento o recargo, en porcentaje sobre el precio de lista, que se aplica según cómo paga la clienta. Se define por sede.
 - **Ajuste por conteo físico:** corrección del stock cuando lo que hay en el depósito no coincide con el sistema.
-- **Ausencia:** un período en que una profesional no trabaja (franco puntual, licencia, vacaciones). No se le dan turnos.
+- **Ausencia:** un período en que alguien del staff no trabaja (franco puntual, licencia, vacaciones). No se le dan turnos.
 - **Base comisionable:** el precio en efectivo del servicio al momento de la venta. Sobre eso se calcula la comisión.
 - **Bonificado:** un servicio rehecho sin cargo. No se cobra ni paga comisión.
 - **Caja:** el efectivo de la sede, desde que se abre a la mañana hasta que se cierra a la noche. Hay una sola por sede.
@@ -1321,8 +1321,8 @@ Ver capítulo 1.
 - **Consumo interno:** producto que se usa en el gabinete y no se vende (removedor, algodón).
 - **Gift card:** un regalo por servicios, con un código que se canjea en la sede (ver capítulo 8).
 - **Incidencia:** algo que falló por detrás (un pago online, un email, una factura) y necesita revisión. Las ve la encargada.
-- **Jornada:** el horario semanal fijo de una profesional en una sede.
-- **Liquidación:** el cierre de lo que se le debe a una profesional por un período. Se cierra, se paga y queda como gasto de la sede.
+- **Jornada:** el horario semanal fijo de una persona del staff en una sede.
+- **Liquidación:** el cierre de lo que se le debe a una persona del staff por un período. Se cierra, se paga y queda como gasto de la sede.
 - **Lista (precio de):** el precio base de un servicio en la sede, antes del ajuste por medio de pago.
 - **Pendiente de seña:** turno web reservado que espera el pago de la seña. Retiene el horario un rato (15 minutos, salvo que la sede lo cambie) y, si no se paga, vence solo.
 - **Recurso:** cabina, box o equipo que algunos servicios necesitan, como la cabina de masajes.

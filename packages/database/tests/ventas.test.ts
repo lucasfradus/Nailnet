@@ -228,7 +228,7 @@ test("ventas, cobros y caja (O01, O02, M03)", async (t) => {
       assert.ok(libres.some(l => l.inicio === en("18:00").toISOString()));
       await assert.rejects(atenderAhora(db, R, O, { sedeId: centro, clienteId: rapida, items: [{ servicioId: kapping, profesionalId: ana }] }, new Date(en("16:30").getTime())), (e: unknown) => e instanceof DatosInvalidos && e.message === PROFESIONAL_OCUPADA);
       await assert.rejects(atenderAhora(db, R, O, { sedeId: centro, clienteId: rapida, items: [{ servicioId: kapping, profesionalId: ana }] }, en("23:00")), (e: unknown) => e instanceof DatosInvalidos && e.message === PROFESIONAL_OCUPADA, "fuera del horario");
-      await assert.rejects(atenderAhora(db, R, O, { sedeId: centro, clienteId: rapida, items: [{ servicioId: kapping, profesionalId: "" }] }, llegada), /profesional/);
+      await assert.rejects(atenderAhora(db, R, O, { sedeId: centro, clienteId: rapida, items: [{ servicioId: kapping, profesionalId: "" }] }, llegada), /quién hace cada servicio/);
       await assert.rejects(atenderAhora(db, a.profesional.id, O, { sedeId: centro, clienteId: rapida, items: [{ servicioId: kapping, profesionalId: bea }] }, llegada), AccesoDenegado);
       await assert.rejects(atenderAhora(db, R, O, { sedeId: a.sur.id, clienteId: rapida, items: [{ servicioId: kapping, profesionalId: bea }] }, llegada), AccesoDenegado);
       // Bea está libre: también se la puede asignar ahora.

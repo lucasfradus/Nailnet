@@ -15,7 +15,7 @@ import { db } from "@/lib/db";
 import { requerirOrganizacion } from "@/lib/contexto";
 import { accionActualizarProfesional, accionFotoProfesional, accionCrearBloqueo, accionEliminarBloqueo, accionHabilidades, accionHorarioProfesional, accionVincularSedeProfesional } from "../../acciones";
 
-export const metadata: Metadata = { title: "Profesional · Sicurella" };
+export const metadata: Metadata = { title: "Staff · Sicurella" };
 
 export default async function Profesional({ params }: { params: Promise<{ profesionalId: string }> }) {
   const { profesionalId } = await params;
@@ -34,7 +34,7 @@ export default async function Profesional({ params }: { params: Promise<{ profes
   const tiene = skillsDe(p.skillIds);
 
   return <section className="panel">
-    <p className="eyebrow"><Link href="/profesionales">PROFESIONALES</Link></p>
+    <p className="eyebrow"><Link href="/profesionales">STAFF</Link></p>
     <h1>{p.nombre} {p.apellido}</h1>
     {!p.activo && <p className="alerta error">Inactivo: no aparece en la agenda.</p>}
     {p.otrasSedes > 0 && <p className="ayuda">También trabaja en {p.otrasSedes} {p.otrasSedes === 1 ? "sede" : "sedes"} fuera de tu alcance; su jornada allí bloquea esos horarios.</p>}

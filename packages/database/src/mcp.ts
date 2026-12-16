@@ -15,7 +15,7 @@ import { calendarioSede, crearBloqueo, crearExcepcion, eliminarBloqueo, eliminar
 
 // Datos de las tools del conector MCP (D24, doc 38). Ninguna decide permisos: leen lo que ya da access.ts.
 
-const ROLES: Record<Rol, string> = { MASTER_FRANQUICIADOR: "Master franquiciador", FRANQUICIADO: "Franquiciado", ADMIN_SEDE: "Administración de sede", RECEPCIONISTA: "Recepción", PROFESIONAL: "Profesional" };
+const ROLES: Record<Rol, string> = { MASTER_FRANQUICIADOR: "Master franquiciador", FRANQUICIADO: "Franquiciado", ADMIN_SEDE: "Administración de sede", RECEPCIONISTA: "Recepción", PROFESIONAL: "Staff" };
 
 // Qué se puede hacer en el sistema, en el lenguaje del manual. El orden es el de la operación del día.
 const CAPACIDADES: readonly [Permiso | PermisoGasto | PermisoVenta | PermisoReporte | PermisoComision, string][] = [
@@ -237,7 +237,7 @@ export async function mcpReporteSede(db: Database, usuarioId: string, organizaci
 export async function mcpMisComisiones(db: Database, usuarioId: string, organizacionId: string, filtro: { desde: string; hasta: string }) {
   const actor = await asignacionesActor(db, usuarioId, organizacionId);
   if (actor.some(a => tienePermiso(a, "comision:propia")) && !(await db.profesional.count({ where: { organizacionId, usuarioId } }))) {
-    throw new DatosInvalidos("Tu usuario todavía no está vinculado a tu ficha de profesional. Pedile a la administración de tu sede que lo vincule (manual, capítulo 15, «El acceso de las profesionales a Mis comisiones»).");
+    throw new DatosInvalidos("Tu usuario todavía no está vinculado a tu ficha del staff. Pedile a la administración de tu sede que lo vincule (manual, capítulo 15, «El acceso de las profesionales a Mis comisiones»).");
   }
   const c = await comisionesProfesional(db, usuarioId, organizacionId, { profesionalId: null, desde: filtro.desde, hasta: filtro.hasta });
   if (!c.propia) throw new AccesoDenegado();

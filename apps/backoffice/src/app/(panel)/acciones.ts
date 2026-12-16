@@ -352,7 +352,7 @@ function instante(f: FormData, k: string): Date {
 }
 export async function accionCrearProfesional(_: Estado, form: FormData) {
   let id = "";
-  const r = await ejecutar("/profesionales", async (actor, org) => { id = (await crearProfesional(db(), actor, org, texto(form, "sedeId"), { nombre: texto(form, "nombre"), apellido: texto(form, "apellido") })).id; }, "Profesional creado");
+  const r = await ejecutar("/profesionales", async (actor, org) => { id = (await crearProfesional(db(), actor, org, texto(form, "sedeId"), { nombre: texto(form, "nombre"), apellido: texto(form, "apellido") })).id; }, "Sumado al staff");
   if (r?.ok && id) redirect(`/profesionales/${id}`);
   return r;
 }

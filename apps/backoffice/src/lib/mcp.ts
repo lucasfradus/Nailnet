@@ -140,7 +140,7 @@ async function registrarLectura(server: McpServer, acceso: AccesoMcp) {
   }, ({ sedeId }) => ejecutar(async () => json("Catálogo (precios en pesos):", await mcpCatalogoSede(db(), u, o, sedeId))));
 
   if (visibles.has("listar_profesionales")) server.registerTool("listar_profesionales", {
-    title: "Profesionales de la sede", description: "Las profesionales de la sede, activas o no, con sus habilidades.",
+    title: "Staff de la sede", description: "Las profesionales de la sede, activas o no, con sus habilidades.",
     inputSchema: { sedeId: sedeOpcional }, annotations: SOLO_LECTURA,
   }, ({ sedeId }) => ejecutar(async () => json("Profesionales:", await mcpListarProfesionales(db(), u, o, sedeId))));
 

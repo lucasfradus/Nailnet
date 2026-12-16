@@ -100,7 +100,7 @@ Si te habilitaron, podés usar el sistema desde Claude (en la web, la app de esc
   - Consultar la agenda del día, el catálogo y los precios de la sede, las profesionales con sus jornadas y francos, los feriados y las fichas de las clientas.
   - Administración: cambiar el precio, la duración o la seña de un servicio en la sede, aumentar varios precios juntos (primero te muestra la lista y después confirmás), crear servicios propios, cargar francos, licencias y vacaciones, cambiar jornadas y cargar feriados. También ver el reporte de la sede.
   - Recepción: corregir el teléfono o el email de una clienta y anotar en sus observaciones.
-  - Profesionales: ver sus propias comisiones.
+  - Staff: ver sus propias comisiones.
 - **Antes de cambiar algo, Claude te pregunta.** Leé lo que va a hacer antes de aceptar. Si un cambio pisa turnos tomados (por ejemplo un franco el día que la profesional tiene clientas), el sistema no lo hace y Claude te dice cuáles son.
 - Alergias, consentimientos, usuarios y roles no se cambian desde Claude: se hacen en el panel.
 - Para cortarlo, **Mi cuenta → Conexiones con Claude → Desconectar**. Deja de funcionar en el momento.
@@ -767,16 +767,16 @@ Si sale "Ya existe un cliente con ese email o documento. Buscalo y vinculalo a t
 - La ficha no muestra el historial de visitas ni de compras. Para ver lo que se le vendió, buscá la venta en **Ventas**.
 - No se pueden unir dos fichas duplicadas ni borrar una clienta. Si encontrás una duplicada, avisale a la central.
 
-## 12. Profesionales y horarios
+## 12. Staff y horarios
 
-En **Configuración → Profesionales** está el equipo de la sede. Recepción lo ve para consultar; la encargada lo administra.
+En **Configuración → Staff** está el equipo de la sede. Recepción lo ve para consultar; la encargada lo administra.
 
 Igual que las clientas, la ficha de una profesional es de toda la organización: si trabaja en dos sedes, es la misma ficha con una jornada en cada una.
 
-### Dar de alta a una profesional
+### Sumar a alguien al staff
 
-1. Abajo de la lista, en **Nuevo profesional**, escribí **Nombre** y **Apellido**.
-2. Tocá **Crear profesional**. Se abre su ficha, ya vinculada a tu sede.
+1. Abajo de la lista, en **Sumar al staff**, escribí **Nombre** y **Apellido**.
+2. Tocá **Sumar**. Se abre su ficha, ya vinculada a tu sede.
 3. Cargale la jornada y los servicios que hace (ver abajo). Sin jornada no se le pueden dar turnos.
 4. Si querés, subile una **foto**: se muestra en la página de reservas online, junto con su nombre y la inicial del apellido.
 
@@ -940,9 +940,9 @@ Cada persona que entra al sistema tiene su usuario, con un **rol** que define qu
 
 ### Los roles
 
-- **Recepción**: atiende el día a día. Recepción, Agenda, Clientes, Ventas y cobros, Caja, gastos en efectivo de la caja, Stock (ver y consumo interno). Consulta Sedes, Catálogo y Profesionales, pero no los cambia.
+- **Recepción**: atiende el día a día. Recepción, Agenda, Clientes, Ventas y cobros, Caja, gastos en efectivo de la caja, Stock (ver y consumo interno). Consulta Sedes, Catálogo y Staff, pero no los cambia.
 - **Administración de sede (la encargada)**: todo lo de recepción, y además cambia precios, señas y medios de pago de la sede, administra profesionales y sus horarios, registra compras y ajustes de stock, anula gastos, ve Reportes, Comisiones e Incidencias y paga las liquidaciones.
-- **Profesional**: solo ve **Mis comisiones** (lo que va a cobrar).
+- **Staff**: solo ve **Mis comisiones** (lo que va a cobrar).
 - **Franquiciado**: lo mismo que la encargada en todas sus sedes, y además da de alta a la encargada y a recepción.
 - **Master (la central)**: todo, en todas las sedes. Es quien crea servicios, productos y textos de consentimiento.
 
@@ -968,7 +968,7 @@ Cuando alguien deja de trabajar, pedí que lo **desactiven** ese mismo día: pie
 
 ### El acceso de las profesionales a «Mis comisiones»
 
-Esto sí lo hace la encargada, desde la ficha de la profesional (**Configuración → Profesionales → nombre**, sección **Acceso a «Mis comisiones»**):
+Esto sí lo hace la encargada, desde la ficha de la profesional (**Configuración → Staff → nombre**, sección **Acceso a «Mis comisiones»**):
 
 1. Escribí el email de la profesional y tocá **Dar acceso**. Se le crea un usuario que solo ve sus comisiones.
 2. Tocá **Mandar invitación**: le llega un email con un enlace para elegir la contraseña, que vence a las 72 horas. Si venció, tocá **Mandar invitación** otra vez: el anterior deja de valer.
@@ -1250,13 +1250,13 @@ Ver capítulos 12 y 13.
 
 Ver capítulo 13.
 
-## Configuración → Profesionales
+## Configuración → Staff
 
 **Para qué:** el equipo, sus horarios y lo que hace cada una.
 **Quién:** recepción lo consulta; la encargada lo administra.
 
 - La lista, con sedes y habilidades de cada una.
-- **Nuevo profesional**.
+- **Sumar al staff**.
 - **Ficha**:
   - foto;
   - **Editar datos** (con **Activo**);

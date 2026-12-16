@@ -94,7 +94,7 @@ export async function opcionesDeRol(db: Database, actorId: string, organizacionI
     agregar(`Administración · ${s.nombre}`, { rol: "ADMIN_SEDE", alcance: "SEDE", franquiciadoId: null, sedeId: s.id });
     agregar(`Recepción · ${s.nombre}`, { rol: "RECEPCIONISTA", alcance: "SEDE", franquiciadoId: null, sedeId: s.id });
   }
-  agregar("Profesional", { rol: "PROFESIONAL", alcance: "PROPIO", franquiciadoId: null, sedeId: null });
+  agregar("Staff", { rol: "PROFESIONAL", alcance: "PROPIO", franquiciadoId: null, sedeId: null });
   return opciones;
 }
 

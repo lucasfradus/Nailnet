@@ -19,7 +19,7 @@ export default async function Home() {
     ["/comisiones", "comisiones", "Mis comisiones", "Tus servicios del período y lo que vas a cobrar.", puede.misComisiones && !puede.verComisiones],
     ["/sedes", "sedes", "Sedes", "Datos, horarios e integraciones.", puede.verSedes],
     ["/catalogo", "catalogo", "Catálogo", "Servicios, precios y señas.", puede.verSedes],
-    ["/profesionales", "profesionales", "Profesionales", "Equipo, habilidades y disponibilidad.", puede.verSedes],
+    ["/profesionales", "profesionales", "Staff", "Equipo, habilidades y disponibilidad.", puede.verSedes],
     ["/usuarios", "usuarios", "Usuarios", "Accesos y roles del backoffice.", puede.verUsuarios],
     ["/consentimientos", "consentimientos", "Consentimientos", "Textos legales que firman los clientes.", puede.administrarConsentimientos],
     ["/incidencias", "incidencias", "Incidencias", "Pagos a devolver, emails y trabajos fallidos.", incidencias !== null],

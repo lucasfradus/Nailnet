@@ -5,13 +5,18 @@ import { ROLES } from "@/lib/etiquetas";
 import { incidenciasAbiertas } from "@/lib/incidencias";
 import { bandejaLiquidaciones } from "@nailnet/database/liquidaciones";
 import { db } from "@/lib/db";
-import { ListaLiquidaciones } from "./comisiones/vista";
+import { ListaLiquidaciones, fechaCorta } from "./comisiones/vista";
+import { adelantosNoRecibidos, misAdelantos } from "@nailnet/database/adelantos";
+import { formatoPesos } from "@nailnet/domain/ventas";
 
 export default async function Home() {
   const { sesion, asignaciones, organizacion, sede, puede } = await contextoPanel();
   const incidencias = await incidenciasAbiertas();
   // La bandeja del dueño (doc 42): liquidaciones para aprobar y aprobadas sin pagar de sus sedes.
   const liquidaciones = organizacion ? await bandejaLiquidaciones(db(), sesion.usuario.id, organizacion.id) : null;
+  // Adelantos (doc 42): los «no lo recibí» para la administración y el dueño; los que faltan confirmar, para el staff.
+  const noRecibidos = organizacion ? await adelantosNoRecibidos(db(), sesion.usuario.id, organizacion.id) : null;
+  const porConfirmar = organizacion && puede.misComisiones ? (await misAdelantos(db(), sesion.usuario.id, organizacion.id))?.porConfirmar ?? 0 : 0;
   const atajos: [href: string, icono: Icono, titulo: string, detalle: string, visible: boolean][] = [
     ["/recepcion", "recepcion", "Recepción", "Quién está libre, quién atiende y qué falta cobrar.", puede.verSedes],
     ["/agenda", "agenda", "Agenda", "Turnos del día y de la semana por sede.", puede.verSedes],
@@ -37,6 +42,17 @@ export default async function Home() {
       {incidencias === 1 ? "Hay 1 incidencia sin revisar" : `Hay ${incidencias} incidencias sin revisar`} (pagos, emails o trabajos de la cola). <Link href="/incidencias">Ver incidencias</Link>
     </p>}
 
+    {porConfirmar > 0 && <p className="alerta aviso" role="status">
+      {porConfirmar === 1 ? "Tenés un adelanto para confirmar" : `Tenés ${porConfirmar} adelantos para confirmar`}. <Link href="/comisiones#adelantos">Confirmar</Link>
+    </p>}
+    {!!noRecibidos?.length && <>
+      <h2 className="subtitulo">Adelantos que dicen no haber recibido</h2>
+      <div className="tabla">{noRecibidos.map(a => <article key={a.id} className="fila comision-servicio">
+        <div><h2><Link href={`/comisiones/${a.profesional.id}#adelantos`}>{a.profesional.nombre}</Link></h2><p>Adelanto del {fechaCorta(a.fecha)} · {a.sede}</p></div>
+        <div className="comision-importe"><strong>{formatoPesos(a.monto)}</strong><span className="tag estado-anulada">No lo recibió</span></div>
+      </article>)}</div>
+      <p className="ayuda pie-tabla">Revisalo con esa persona: si no se entregó, anulalo desde sus comisiones (se anula también su gasto).</p>
+    </>}
     {!!liquidaciones?.paraAprobar.length && <>
       <h2 className="subtitulo">Liquidaciones para aprobar</h2>
       <ListaLiquidaciones liquidaciones={liquidaciones.paraAprobar} mostrar="ambos" />

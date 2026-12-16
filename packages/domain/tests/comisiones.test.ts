@@ -1,5 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { descontarAdelantos, validarMotivoAdelanto } from "../src/comisiones.ts";
 import { aPorcentajeComision, armarLiquidacion, diaSiguiente, periodosSeSuperponen, validarMotivoRechazoLiquidacion, validarPeriodoLiquidacion, comisionDe, comisionServicio, desdePorcentajeDecimal, estadoComision, periodosRapidos, porcentajeAplicable, porcentajeDecimal, porcentajeEditable, resumirComisiones, textoPorcentaje, validarMotivoBonificacion, validarPeriodo, type ServicioRealizado } from "../src/comisiones.ts";
 import { tienePermiso, type Asignacion } from "../src/access.ts";
 
@@ -117,4 +118,17 @@ test("liquidación: período, superposición, día siguiente y motivo", () => {
   assert.equal(diaSiguiente("2026-12-31"), "2027-01-01");
   assert.ok("error" in validarMotivoRechazoLiquidacion(" x "));
   assert.deepEqual(validarMotivoRechazoLiquidacion("  Faltó un   servicio "), { motivo: "Faltó un servicio" });
+});
+
+test("adelantos: se descuentan del más viejo al más nuevo hasta dejar el total en 0 (doc 42)", () => {
+  const a = (id: string, monto: number, saldo = monto) => ({ adelantoId: id, monto: $(monto), saldo: $(saldo) });
+  const r = descontarAdelantos($(50_000), [a("viejo", 30_000), a("parcial", 40_000, 25_000), a("nuevo", 10_000)]);
+  assert.deepEqual(r.lineas, [{ adelantoId: "viejo", base: $(30_000), monto: -$(30_000) }, { adelantoId: "parcial", base: $(40_000), monto: -$(20_000) }]);
+  assert.deepEqual([r.descontado, r.quedan], [$(50_000), $(15_000)], "5.000 del parcial y el nuevo entero quedan para la próxima");
+  assert.deepEqual(descontarAdelantos($(80_000), [a("x", 10_000)]), { lineas: [{ adelantoId: "x", base: $(10_000), monto: -$(10_000) }], descontado: $(10_000), quedan: 0n });
+  for (const total of [0n, -$(100)]) assert.deepEqual(descontarAdelantos(total, [a("x", 10_000)]), { lineas: [], descontado: 0n, quedan: $(10_000) });
+  assert.deepEqual(descontarAdelantos($(100), [a("ya", 5_000, 0)]).lineas, [], "uno ya descontado no aparece");
+  assert.deepEqual(validarMotivoAdelanto("  para   el alquiler "), { motivo: "para el alquiler" });
+  assert.deepEqual(validarMotivoAdelanto(""), { motivo: null });
+  assert.ok("error" in validarMotivoAdelanto("x".repeat(201)));
 });

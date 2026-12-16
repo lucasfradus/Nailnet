@@ -2,7 +2,7 @@ import Link from "next/link";
 import { periodosRapidos, textoPorcentaje, type EstadoComision } from "@nailnet/domain/comisiones";
 import { formatoPesos } from "@nailnet/domain/ventas";
 import type { comisionesProfesional } from "@nailnet/database/comisiones";
-import type { EstadoLiquidacion, listarLiquidaciones } from "@nailnet/database/liquidaciones";
+import type { EstadoLiquidacion, adelantosConSaldo, listarLiquidaciones } from "@nailnet/database/liquidaciones";
 
 type Comisiones = Awaited<ReturnType<typeof comisionesProfesional>>;
 
@@ -46,6 +46,32 @@ export function ListaLiquidaciones({ liquidaciones, mostrar }: { liquidaciones: 
   </article>)}</div>;
 }
 
+type Adelanto = Awaited<ReturnType<typeof adelantosConSaldo>>[number];
+
+/** Cómo está un adelanto (doc 42): esperando que el staff responda, confirmado (con lo que falta descontar) o «no lo recibí». */
+export function estadoAdelanto(a: Adelanto, propia = false): { etiqueta: string; clase: string } {
+  if (a.estado === "PENDIENTE") return { etiqueta: propia ? "Confirmá que lo recibiste" : "Sin confirmar", clase: "estado-pendiente" };
+  if (a.estado === "NO_RECIBIDO") return { etiqueta: "No lo recibió", clase: "estado-anulada" };
+  if (a.saldo === 0n) return { etiqueta: "Descontado", clase: "estado-completada" };
+  return { etiqueta: a.descontado > 0n ? `Faltan ${formatoPesos(a.saldo)}` : "Por descontar", clase: "estado-pendiente" };
+}
+
+/** Un adelanto en una lista: fecha, monto, sede y motivo, su estado y, a la derecha, lo que se le pase (acciones). */
+export function FilaAdelanto({ a, propia = false, mostrarSede = false, children }: { a: Adelanto; propia?: boolean; mostrarSede?: boolean; children?: React.ReactNode }) {
+  const e = estadoAdelanto(a, propia);
+  return <article className={`fila comision-servicio${a.saldo === 0n ? " apagada" : ""}`}>
+    <div>
+      <h2>Adelanto del {fechaCorta(a.fecha)}</h2>
+      <p>{[mostrarSede ? a.sede : null, a.motivo].filter(Boolean).join(" · ") || "Sin motivo"}</p>
+      {children}
+    </div>
+    <div className="comision-importe">
+      <strong>{formatoPesos(a.monto)}</strong>
+      <span className={`tag ${e.clase}`}>{e.etiqueta}</span>
+    </div>
+  </article>;
+}
+
 /** Atajos de período y fechas a mano. `ruta` es la página a la que vuelven. */
 export function SelectorPeriodo({ ruta, hoy, desde, hasta }: { ruta: string; hoy: string; desde: string; hasta: string }) {
   const enlace = (d: string, h: string) => `${ruta}?${new URLSearchParams({ desde: d, hasta: h })}`;
@@ -71,7 +97,7 @@ export function SelectorPeriodo({ ruta, hoy, desde, hasta }: { ruta: string; hoy
  * Lo que ve la profesional (y la administración cuando abre a una profesional): cuánto va a cobrar en el
  * período, lo pendiente, los bonificados y el detalle por día.
  */
-export function VistaComisiones({ c }: { c: Comisiones }) {
+export function VistaComisiones({ c, adelantos = 0n }: { c: Comisiones; adelantos?: bigint }) {
   const r = c.resumen;
   const porDia = new Map<string, Comisiones["servicios"]>();
   for (const s of c.servicios) porDia.set(s.fecha, [...porDia.get(s.fecha) ?? [], s]);
@@ -82,6 +108,7 @@ export function VistaComisiones({ c }: { c: Comisiones }) {
       <p>{c.propia ? "Vas a cobrar" : "A cobrar"}</p>
       <strong>{formatoPesos(r.aCobrar.comision)}</strong>
       <small>Por {plural(r.aCobrar.servicios, "servicio cobrado", "servicios cobrados")} del {fechaCorta(c.desde)} al {fechaCorta(c.hasta)}</small>
+      {adelantos > 0n && <small>{c.propia ? "Generaste" : "Generó"} {formatoPesos(r.aCobrar.comision)} · adelantos por descontar {formatoPesos(adelantos)} · {c.propia ? "vas a cobrar" : "cobraría"} {formatoPesos(r.aCobrar.comision > adelantos ? r.aCobrar.comision - adelantos : 0n)}</small>}
     </div>
     <div className="resumen indicadores comision-datos">
       <article className="fila"><p>Servicios realizados</p><strong>{r.realizados}</strong><small>En el período, sin las ventas anuladas</small></article>

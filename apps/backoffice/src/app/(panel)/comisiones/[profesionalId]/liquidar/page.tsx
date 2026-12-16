@@ -57,6 +57,8 @@ export default async function Liquidar({ params, searchParams }: { params: Promi
       <strong>{formatoPesos(p.total)}</strong>
       <small>Del {fechaCorta(p.desde)} al {fechaCorta(p.hasta)} · {plural(p.comisiones.servicios, "servicio", "servicios")}{p.ajustes.servicios ? ` · ${plural(p.ajustes.servicios, "ajuste", "ajustes")} por ventas anuladas (${formatoPesos(p.ajustes.monto)})` : ""}</small>
     </div>
+    {(p.adelantos.lineas.length > 0 || p.adelantos.quedan > 0n) && <p className="ayuda">Generó {formatoPesos(p.generado)} · se descuentan {formatoPesos(p.adelantos.descontado)} de adelantos{p.adelantos.quedan > 0n ? ` · quedan ${formatoPesos(p.adelantos.quedan)} para la próxima` : ""}.</p>}
+    {p.adelantos.enEspera.length > 0 && <p className="alerta aviso">{p.adelantos.enEspera.length === 1 ? "Un adelanto" : `${p.adelantos.enEspera.length} adelantos`} por {formatoPesos(p.adelantos.enEspera.reduce((s, a) => s + a.saldo, 0n))} no se descuentan: {p.profesional.nombre.split(" ")[0]} todavía no confirmó que los recibió{p.adelantos.enEspera.some(a => a.estado === "NO_RECIBIDO") ? " (o avisó que no)" : ""}.</p>}
     {p.pendientes.servicios > 0 && <p className="alerta aviso">{plural(p.pendientes.servicios, "servicio del período está pendiente", "servicios del período están pendientes")} de cobro ({formatoPesos(p.pendientes.comision)}): quedan para la próxima liquidación.</p>}
     {p.total < 0n && <p className="alerta error" role="alert">Los ajustes superan lo generado: elegí un período más largo.</p>}
 
@@ -66,6 +68,13 @@ export default async function Liquidar({ params, searchParams }: { params: Promi
       <div><h2><Link href={`/ventas/${l.ventaId}`}>{l.servicio}</Link></h2><p>{fechaCorta(l.fecha)} · {l.clienta}</p></div>
       <div className="comision-importe"><strong>{formatoPesos(l.monto)}</strong><small>{textoPorcentaje(l.porcentaje)} de {formatoPesos(l.base)}</small></div>
     </article>)}</div>
+    {p.adelantos.lineas.length > 0 && <>
+      <h2 className="subtitulo">Adelantos que se descuentan</h2>
+      <div className="tabla">{p.adelantos.lineas.map(l => <article key={l.adelantoId} className="fila comision-servicio apagada">
+        <div><h2>Adelanto del {fechaCorta(l.fecha)}</h2><p>{l.motivo ?? "Sin motivo"}{-l.monto < l.base ? ` · de ${formatoPesos(l.base)}` : ""}</p></div>
+        <div className="comision-importe"><strong>{formatoPesos(l.monto)}</strong></div>
+      </article>)}</div>
+    </>}
     {ajustes.length > 0 && <>
       <h2 className="subtitulo">Ajustes por ventas anuladas</h2>
       <div className="tabla">{ajustes.map(l => <article key={l.ventaItemId} className="fila comision-servicio apagada">

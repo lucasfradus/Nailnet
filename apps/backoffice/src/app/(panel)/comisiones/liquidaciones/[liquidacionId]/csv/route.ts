@@ -19,7 +19,7 @@ export async function GET(_: Request, { params }: { params: Promise<{ liquidacio
   if (!puede.verComisiones && !puede.misComisiones) return new NextResponse("No encontrado", { status: 404 });
   try {
     const l = await obtenerLiquidacion(db(), sesion.usuario.id, organizacion.id, liquidacionId);
-    const filas = l.lineas.map(x => [x.fecha, x.servicio, x.clienta, x.tipo === "COMISION" ? "Comisión" : "Ajuste por venta anulada", x.base, Number(porcentajeDecimal(x.porcentaje)), x.monto]);
+    const filas = l.lineas.map(x => [x.fecha, x.servicio, x.clienta, { COMISION: "Comisión", AJUSTE: "Ajuste por venta anulada", ADELANTO: "Adelanto descontado" }[x.tipo], x.base, x.porcentaje === null ? null : Number(porcentajeDecimal(x.porcentaje)), x.monto]);
     const csv = aCsv(
       ["Fecha", "Servicio", "Clienta", "Concepto", "Base (precio en efectivo)", "Porcentaje", "Importe"],
       [...filas, [`Total · ${l.profesional.nombre} · ${l.sede} · del ${l.desde} al ${l.hasta} · ${ESTADO[l.estado] ?? l.estado}`, null, null, null, null, null, l.total]],

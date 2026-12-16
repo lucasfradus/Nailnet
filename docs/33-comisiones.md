@@ -146,6 +146,7 @@ No hay otras transiciones: lo controla un trigger, y un `CHECK` exige los datos 
   - la categoría se crea la primera vez, a nivel de organización; si alguien la desactivó, se avisa;
   - en efectivo, con «sale de la caja» marcado, exige la caja abierta y genera el egreso. Si la caja está cerrada, no se paga nada;
   - con total 0 no hay gasto.
+- **Adelantos** (doc 42, etapa 4): los confirmados se descuentan con líneas `ADELANTO` hasta dejar el total en 0. El total que se carga y se paga es el neto.
 - **Rechazar** una pendiente o una aprobada sin pagar, con motivo (3 a 200 caracteres). Sus líneas dejan de estar vigentes y los servicios quedan libres: la administración la vuelve a cargar corregida. Lo cargado no se edita. Una pagada no se rechaza: se anula su gasto y la corrección va en la próxima.
 - **Nada se borra:** de una liquidación solo cambian el estado y sus datos; de una línea, solo `vigente` (de verdadero a falso). Lo controlan triggers.
 - **Auditoría:** `comision.liquidacion.cargar`, `.aprobar`, `.rechazar` y `.pagar`. Las anteriores a la etapa 3 quedan como `.cerrar` y `.anular`.
@@ -156,7 +157,7 @@ No hay otras transiciones: lo controla un trigger, y un `CHECK` exige los datos 
 - **Comisiones › profesional:** «Liquidar» y sus liquidaciones en la sede elegida.
 - **Liquidar:**
   - período, con el sugerido y la última liquidación;
-  - servicios que entran (con el vínculo a cada venta), ajustes, pendientes y el total;
+  - servicios que entran (con el vínculo a cada venta), ajustes, pendientes, los adelantos que se descuentan (y los que esperan confirmación) y el total;
   - «Cargar liquidación», con confirmación.
 - **Liquidación:**
   - estado («Para aprobar», «A pagar», «Pagada» o «Rechazada»), período, quién la cargó y la aprobó, servicios y ajustes, y lo que se pagó y con qué medio;

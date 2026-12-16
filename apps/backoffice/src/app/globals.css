@@ -637,3 +637,5 @@ button.aviso-web-cerrar{flex:none;padding:0 6px;border:0;background:none;box-sha
 @media (prefers-reduced-motion:reduce){.aviso-web{animation:none}}
 .aviso-fila{display:flex;justify-content:space-between;gap:16px;align-items:center;flex-wrap:wrap}.aviso-fila h2{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.aviso-fila .en-linea{margin:0}
 .preferencias-avisos{margin:0 0 16px}
+/* Mis turnos (doc 42): la hora y la clienta como título de cada tarjeta. */
+.mis-turnos .fila-cabecera h3{margin:0;font-size:16px}

@@ -77,7 +77,7 @@ test("liquidación de comisiones (L01 etapa 2, doc 33; aprobación, doc 42)", as
       const l = await db.liquidacionComision.findUniqueOrThrow({ where: { id: primera }, include: { lineas: true } });
       assert.deepEqual([l.estado, l.total.toFixed(2), l.lineas.length, l.cargadaPorId], ["PENDIENTE", "6000.00", 2, ADM]);
       await assert.rejects(cargarLiquidacion(db, ADM, O, sel(ana, 7, 6)), /Se pisa con la liquidación/);
-      await assert.rejects(cargarLiquidacion(db, ADM, O, sel(ana, 40, 31)), /No hay servicios cobrados/);
+      await assert.rejects(cargarLiquidacion(db, ADM, O, sel(ana, 40, 31)), /No hay nada para liquidar/);
       const p = await propuestaLiquidacion(db, ADM, O, sel(ana, 6, 0));
       assert.deepEqual([p.ultima?.id, p.sugerido], [primera, { desde: dia(6), hasta: hoy }]);
       assert.ok(!p.lineas.some(l => l.ventaId === v5), "lo anterior a la primera liquidación no se arrastra solo");

@@ -19,10 +19,13 @@ export async function GET(_: Request, { params }: { params: Promise<{ liquidacio
   if (!puede.verComisiones && !puede.misComisiones) return new NextResponse("No encontrado", { status: 404 });
   try {
     const l = await obtenerLiquidacion(db(), sesion.usuario.id, organizacion.id, liquidacionId);
-    const filas = l.lineas.map(x => [x.fecha, x.servicio, x.clienta, { COMISION: "Comisión", AJUSTE: "Ajuste por venta anulada", ADELANTO: "Adelanto descontado" }[x.tipo], x.base, x.porcentaje === null ? null : Number(porcentajeDecimal(x.porcentaje)), x.monto]);
+    const CONCEPTO = { COMISION: "Comisión", AJUSTE: "Ajuste por venta anulada", ADELANTO: "Adelanto descontado", SUELDO: "Sueldo", HORAS: "Horas en el local", AJUSTE_MANUAL: "Ajuste manual" } as const;
+    // Cantidad: días del tramo (sueldo) u horas del día (horas, con decimales).
+    const cantidad = (x: (typeof l.lineas)[number]) => x.cantidad === null ? null : x.tipo === "HORAS" ? Math.round(x.cantidad / 60 * 100) / 100 : x.cantidad;
+    const filas = l.lineas.map(x => [x.hasta && x.hasta !== x.fecha ? `${x.fecha} a ${x.hasta}` : x.fecha, x.servicio, x.clienta, CONCEPTO[x.tipo], x.base, x.porcentaje === null ? null : Number(porcentajeDecimal(x.porcentaje)), cantidad(x), x.monto]);
     const csv = aCsv(
-      ["Fecha", "Servicio", "Clienta", "Concepto", "Base (precio en efectivo)", "Porcentaje", "Importe"],
-      [...filas, [`Total · ${l.profesional.nombre} · ${l.sede} · del ${l.desde} al ${l.hasta} · ${ESTADO[l.estado] ?? l.estado}`, null, null, null, null, null, l.total]],
+      ["Fecha", "Servicio", "Clienta o motivo", "Concepto", "Base (precio en efectivo, sueldo mensual o tarifa por hora)", "Porcentaje", "Cantidad (días u horas)", "Importe"],
+      [...filas, [`Total · ${l.profesional.nombre} · ${l.sede} · del ${l.desde} al ${l.hasta} · ${ESTADO[l.estado] ?? l.estado}`, null, null, null, null, null, null, l.total]],
     );
     return new NextResponse(csv, { headers: {
       "Content-Type": "text/csv; charset=utf-8",

@@ -8,6 +8,9 @@
 // paga. Una rechazada libera sus servicios. Lo cargado no se edita: se rechaza y se vuelve a cargar.
 // Adelantos (doc 42, etapa 4): los confirmados se descuentan con líneas ADELANTO hasta dejar el total en 0; lo que
 // no entra queda para la próxima. Los que el staff todavía no confirmó quedan en espera, a la vista del dueño.
+// Sueldo y horas (doc 42, etapa 5): según la modalidad de pago vigente cada día (sueldos.ts), entran líneas SUELDO
+// (prorrateado por días del mes) y HORAS (presencias × tarifa); los días sin comisión no suman los servicios. Una
+// presencia sin salida en un día por hora frena la carga. Al cargar se puede sumar un AJUSTE_MANUAL con motivo.
 //
 // Qué entra: cada servicio cobrado del período que va a comisión, una sola vez (índice único parcial). También
 // los de períodos ya liquidados que entonces estaban pendientes de cobro y se cobraron después. Si se anula la
@@ -18,6 +21,8 @@ import { aLocal } from "@nailnet/domain/agenda";
 import { importe } from "@nailnet/domain/catalogo";
 import { armarLiquidacion, descontarAdelantos, desdePorcentajeDecimal, diaSiguiente, periodosSeSuperponen, porcentajeDecimal, validarMotivoRechazoLiquidacion, validarPeriodoLiquidacion, type CandidatoLiquidacion, type ComisionAnulada } from "@nailnet/domain/comisiones";
 import { MEDIOS_PAGO_GASTO, type MedioPagoGasto } from "@nailnet/domain/gastos";
+import { lineasHoras, lineasSueldo, modalidadDelDia, vaAComision, validarAjusteManual } from "@nailnet/domain/sueldos";
+import { horasDelPeriodo, modalidadesDe } from "./sueldos.ts";
 import type { Database } from "./client.ts";
 import { Prisma } from "../generated/client/client.ts";
 import { DatosInvalidos, asignacionesActor, auditar, exigirIds, mapaSedes, sedesConPermiso } from "./access.ts";
@@ -36,7 +41,8 @@ const clientaCorta = (c: { nombre: string; apellido: string | null } | null | un
 /** La categoría de gastos con la que se registra el pago (de la organización; se crea la primera vez). */
 export const CATEGORIA_COMISIONES = "Comisiones";
 
-export type SeleccionLiquidacion = { sedeId: string; profesionalId: string; desde: string; hasta: string };
+/** El período y, si se carga, un ajuste manual (premio con importe positivo, descuento con «-»; motivo obligatorio). */
+export type SeleccionLiquidacion = { sedeId: string; profesionalId: string; desde: string; hasta: string; ajusteMonto?: string | null; ajusteMotivo?: string | null };
 
 // ─── Alcance ──────────────────────────────────────────────────────────────────
 
@@ -108,7 +114,10 @@ async function calcular(db: Cliente, organizacionId: string, sel: SeleccionLiqui
     select: { id: true, precioEfectivo: true, comisionPct: true, bonificado: true, venta: { select: { fecha: true, estado: true } } },
   });
   const cubierto = (f: string) => f >= sel.desde || previas.some(p => p.desde <= f && f <= p.hasta);
-  const candidatos: CandidatoLiquidacion[] = items.filter(i => cubierto(fechaTexto(i.venta.fecha))).map(i => ({
+  // Modalidad de pago de cada día: los días a sueldo o por hora no suman comisión.
+  const modalidades = await modalidadesDe(db, organizacionId, sel.profesionalId, sel.sedeId);
+  const conComision = (f: string) => vaAComision(modalidadDelDia(modalidades, f));
+  const candidatos: CandidatoLiquidacion[] = items.filter(i => cubierto(fechaTexto(i.venta.fecha)) && conComision(fechaTexto(i.venta.fecha))).map(i => ({
     ventaItemId: i.id, estadoVenta: i.venta.estado as "PENDIENTE" | "COMPLETADA", bonificado: i.bonificado,
     base: i.precioEfectivo === null ? null : centavos(i.precioEfectivo),
     porcentaje: i.comisionPct === null ? null : desdePorcentajeDecimal(i.comisionPct.toFixed(2)),
@@ -123,13 +132,22 @@ async function calcular(db: Cliente, organizacionId: string, sel: SeleccionLiqui
     select: { ventaItemId: true, base: true, porcentaje: true, monto: true },
   })).map(l => ({ ventaItemId: l.ventaItemId!, base: centavos(l.base), porcentaje: desdePorcentajeDecimal(l.porcentaje!.toFixed(2)), monto: centavos(l.monto) }));
   const propuesta = armarLiquidacion(candidatos, anuladas);
+  // Sueldo del período y horas en el local de los días por hora (con lo que decía la jornada, para comparar).
+  const sueldo = lineasSueldo(sel.desde, sel.hasta, modalidades);
+  const presencia = await horasDelPeriodo(db, organizacionId, sel);
+  const horas = lineasHoras(presencia.dias, modalidades).map(l => ({ ...l, ...presencia.dias.find(d => d.fecha === l.fecha)! }));
+  const porHora = (f: string) => modalidadDelDia(modalidades, f)?.tipo === "HORA";
+  const abiertas = presencia.abiertas.filter(a => porHora(a.fecha));
+  const ajuste = validarAjusteManual(sel.ajusteMonto, sel.ajusteMotivo);
+  if (ajuste && "error" in ajuste) throw new DatosInvalidos(ajuste.error);
+  const generado = propuesta.total + sueldo.reduce((s, l) => s + l.monto, 0n) + horas.reduce((s, l) => s + l.monto, 0n) + (ajuste?.monto ?? 0n);
   // Adelantos entregados hasta el fin del período: los confirmados se descuentan; los demás quedan en espera.
   const adelantos = await adelantosConSaldo(db, organizacionId, { profesionalId: sel.profesionalId, sedeId: sel.sedeId, hasta: sel.hasta });
   const confirmados = adelantos.filter(a => a.estado === "CONFIRMADO");
-  const descuento = descontarAdelantos(propuesta.total, confirmados.map(a => ({ adelantoId: a.id, monto: a.monto, saldo: a.saldo })));
+  const descuento = descontarAdelantos(generado, confirmados.map(a => ({ adelantoId: a.id, monto: a.monto, saldo: a.saldo })));
   const delAdelanto = new Map(adelantos.map(a => [a.id, a]));
   return {
-    propuesta, previas, descuento,
+    propuesta, previas, descuento, sueldo, horas, abiertas, ajuste, generado, modalidades,
     lineasAdelanto: descuento.lineas.map(l => ({ ...l, fecha: delAdelanto.get(l.adelantoId)!.fecha, motivo: delAdelanto.get(l.adelantoId)!.motivo })),
     enEspera: adelantos.filter(a => a.estado !== "CONFIRMADO" && a.saldo > 0n),
   };
@@ -175,15 +193,17 @@ export async function propuestaLiquidacion(db: Database, actorId: string, organi
   const hoy = await hoyEnSede(db, seleccion.sedeId);
   const sel = periodo(seleccion, hoy);
   const profesional = await profesionalDe(db, organizacionId, sel.profesionalId);
-  const { propuesta, previas, descuento, lineasAdelanto, enEspera } = await calcular(db, organizacionId, sel);
+  const { propuesta, previas, descuento, lineasAdelanto, enEspera, sueldo, horas, abiertas, ajuste, generado, modalidades } = await calcular(db, organizacionId, sel);
   const detalle = await detalleServicios(db, propuesta.lineas.map(l => l.ventaItemId));
   const superpuesta = previas.find(p => periodosSeSuperponen(p, sel)) ?? null;
   return {
     profesional: { id: profesional.id, nombre: nombreCompleto(profesional) }, desde: sel.desde, hasta: sel.hasta, hoy,
     lineas: propuesta.lineas.map(l => ({ ...l, ...detalle.get(l.ventaItemId)! })),
     comisiones: propuesta.comisiones, ajustes: propuesta.ajustes, pendientes: propuesta.pendientes,
-    // generado: comisiones y ajustes; total: lo que se paga, después de los adelantos.
-    generado: propuesta.total, total: propuesta.total - descuento.descontado,
+    // generado: comisiones, ajustes, sueldo, horas y ajuste manual; total: lo que se paga, después de los adelantos.
+    generado, total: generado - descuento.descontado,
+    sueldo, horas, ajuste, abiertas,
+    modalidad: modalidadDelDia(modalidades, sel.hasta), conModalidad: modalidades.length > 0,
     adelantos: { lineas: lineasAdelanto, descontado: descuento.descontado, quedan: descuento.quedan, enEspera },
     superpuesta, sugerido: previas[0] && previas[0].hasta < hoy ? { desde: diaSiguiente(previas[0].hasta), hasta: hoy } : null,
     ultima: previas[0] ?? null,
@@ -202,26 +222,31 @@ export async function cargarLiquidacion(db: Database, actorId: string, organizac
     const sel = periodo(seleccion, await hoyEnSede(tx, seleccion.sedeId));
     const profesional = await profesionalDe(tx, organizacionId, sel.profesionalId);
     await tx.$queryRaw`SELECT 1 AS ok FROM (SELECT pg_advisory_xact_lock(hashtextextended(${`liquidacion:${sel.profesionalId}:${sel.sedeId}`}, 0))) AS l`;
-    const { propuesta, previas, descuento } = await calcular(tx, organizacionId, sel);
+    const { propuesta, previas, descuento, sueldo, horas, abiertas, ajuste, generado } = await calcular(tx, organizacionId, sel);
     const pisada = previas.find(p => periodosSeSuperponen(p, sel));
     if (pisada) throw new DatosInvalidos(`Se pisa con la liquidación del ${fechaCorta(pisada.desde)} al ${fechaCorta(pisada.hasta)}: elegí fechas desde el ${fechaCorta(diaSiguiente(previas[0]!.hasta))}`);
-    if (!propuesta.lineas.length) throw new DatosInvalidos("No hay servicios cobrados para liquidar en ese período");
-    if (propuesta.total < 0n) throw new DatosInvalidos("Los ajustes por ventas anuladas superan lo generado en el período: liquidá un período más largo");
+    if (abiertas.length) throw new DatosInvalidos(`Hay ${abiertas.length === 1 ? "una presencia" : `${abiertas.length} presencias`} sin salida en el período (${abiertas.map(a => fechaCorta(a.fecha)).join(", ")}): corregí la salida antes de cargar`);
+    if (!propuesta.lineas.length && !sueldo.length && !horas.length && !ajuste) throw new DatosInvalidos("No hay nada para liquidar en ese período: ni servicios cobrados, ni sueldo, ni horas");
+    if (generado < 0n) throw new DatosInvalidos("Los descuentos superan lo generado en el período: revisá el ajuste o liquidá un período más largo");
     const liq = await tx.liquidacionComision.create({
-      data: { organizacionId, sedeId: sel.sedeId, profesionalId: sel.profesionalId, desde: fechaDb(sel.desde), hasta: fechaDb(sel.hasta), total: importe(propuesta.total - descuento.descontado), cargadaPorId: actorId },
+      data: { organizacionId, sedeId: sel.sedeId, profesionalId: sel.profesionalId, desde: fechaDb(sel.desde), hasta: fechaDb(sel.hasta), total: importe(generado - descuento.descontado), cargadaPorId: actorId },
       select: { id: true },
     });
     await tx.lineaLiquidacion.createMany({ data: [
       ...propuesta.lineas.map(l => ({
         organizacionId, liquidacionId: liq.id, ventaItemId: l.ventaItemId, tipo: l.tipo, base: importe(l.base), porcentaje: porcentajeDecimal(l.porcentaje), monto: importe(l.monto),
       })),
+      ...sueldo.map(l => ({ organizacionId, liquidacionId: liq.id, tipo: "SUELDO" as const, base: importe(l.base), porcentaje: null, monto: importe(l.monto), desde: fechaDb(l.desde), hasta: fechaDb(l.hasta), cantidad: l.dias })),
+      ...horas.map(l => ({ organizacionId, liquidacionId: liq.id, tipo: "HORAS" as const, base: importe(l.base), porcentaje: null, monto: importe(l.monto), desde: fechaDb(l.fecha), hasta: fechaDb(l.fecha), cantidad: l.minutos })),
+      ...ajuste ? [{ organizacionId, liquidacionId: liq.id, tipo: "AJUSTE_MANUAL" as const, base: importe(ajuste.monto < 0n ? -ajuste.monto : ajuste.monto), porcentaje: null, monto: importe(ajuste.monto), motivo: ajuste.motivo }] : [],
       ...descuento.lineas.map(l => ({ organizacionId, liquidacionId: liq.id, adelantoId: l.adelantoId, tipo: "ADELANTO" as const, base: importe(l.base), porcentaje: null, monto: importe(l.monto) })),
     ] });
     await auditar(tx, organizacionId, actorId, "comision.liquidacion.cargar", "LiquidacionComision", liq.id, {
       profesional: nombreCompleto(profesional), sedeId: sel.sedeId, desde: sel.desde, hasta: sel.hasta, total: importe(propuesta.total), servicios: propuesta.comisiones.servicios, ajustes: propuesta.ajustes.servicios,
-      adelantos: importe(descuento.descontado),
+      adelantos: importe(descuento.descontado), sueldo: importe(sueldo.reduce((s, l) => s + l.monto, 0n)), horas: importe(horas.reduce((s, l) => s + l.monto, 0n)),
+      ajusteManual: ajuste ? { monto: importe(ajuste.monto), motivo: ajuste.motivo } : null,
     });
-    return { id: liq.id, total: importe(propuesta.total - descuento.descontado) };
+    return { id: liq.id, total: importe(generado - descuento.descontado) };
   }));
 }
 
@@ -331,7 +356,7 @@ export async function obtenerLiquidacion(db: Database, actorId: string, organiza
   const l = await db.liquidacionComision.findFirst({
     where: { id: liquidacionId, organizacionId },
     // Las líneas que tuvo: las vigentes, o todas si la liquidación se rechazó (para ver qué se había cargado).
-    select: { ...selResumen, motivoRechazo: true, rechazadaEn: true, cargadaPorId: true, aprobadaPorId: true, rechazadaPorId: true, gastoId: true, lineas: { orderBy: { createdAt: "asc" }, select: { ventaItemId: true, tipo: true, base: true, porcentaje: true, monto: true, adelanto: { select: { fecha: true, motivo: true } } } } },
+    select: { ...selResumen, motivoRechazo: true, rechazadaEn: true, cargadaPorId: true, aprobadaPorId: true, rechazadaPorId: true, gastoId: true, lineas: { orderBy: { createdAt: "asc" }, select: { ventaItemId: true, tipo: true, base: true, porcentaje: true, monto: true, desde: true, hasta: true, cantidad: true, motivo: true, adelanto: { select: { fecha: true, motivo: true } } } } },
   });
   if (!l) throw new AccesoDenegado();
   const admin = await puedeEnSede(db, actorId, organizacionId, l.sedeId, "comision:configurar");
@@ -347,18 +372,26 @@ export async function obtenerLiquidacion(db: Database, actorId: string, organiza
   const nombres = new Map((await db.usuario.findMany({ where: { id: { in: ids } }, select: { id: true, nombre: true } })).map(u => [u.id, u.nombre]));
   const quien = (id: string | null) => id ? nombres.get(id) ?? null : null;
   const detalle = await detalleServicios(db, l.lineas.flatMap(x => x.ventaItemId ? [x.ventaItemId] : []));
-  const orden = { COMISION: 0, AJUSTE: 1, ADELANTO: 2 } as const;
+  const orden = { SUELDO: 0, HORAS: 1, COMISION: 2, AJUSTE: 3, AJUSTE_MANUAL: 4, ADELANTO: 5 } as const;
+  const extra = { hasta: null as string | null, cantidad: null as number | null };
   const lineas = l.lineas.map(x => {
-    if (!x.ventaItemId) {
+    if (x.tipo === "ADELANTO") {
       // Un adelanto: la fecha en que se entregó y su motivo.
-      return { tipo: x.tipo, base: centavos(x.base), porcentaje: null, monto: centavos(x.monto), fecha: fechaTexto(x.adelanto!.fecha), servicio: "Adelanto", clienta: x.adelanto!.motivo ?? "", ventaAnulada: false, ventaId: null };
+      return { tipo: x.tipo, base: centavos(x.base), porcentaje: null, monto: centavos(x.monto), fecha: fechaTexto(x.adelanto!.fecha), servicio: "Adelanto", clienta: x.adelanto!.motivo ?? "", ventaAnulada: false, ventaId: null, ...extra };
     }
-    const d = detalle.get(x.ventaItemId)!;
+    if (x.tipo === "SUELDO" || x.tipo === "HORAS") {
+      // Un tramo de sueldo (días) o un día por hora (minutos): base = sueldo mensual o tarifa.
+      return { tipo: x.tipo, base: centavos(x.base), porcentaje: null, monto: centavos(x.monto), fecha: fechaTexto(x.desde!), servicio: x.tipo === "SUELDO" ? "Sueldo" : "Horas", clienta: "", ventaAnulada: false, ventaId: null, hasta: fechaTexto(x.hasta!), cantidad: x.cantidad };
+    }
+    if (x.tipo === "AJUSTE_MANUAL") {
+      return { tipo: x.tipo, base: centavos(x.base), porcentaje: null, monto: centavos(x.monto), fecha: fechaTexto(l.hasta), servicio: x.monto.isNegative() ? "Descuento" : "Premio", clienta: x.motivo ?? "", ventaAnulada: false, ventaId: null, ...extra };
+    }
+    const d = detalle.get(x.ventaItemId!)!;
     return {
       tipo: x.tipo, base: centavos(x.base), porcentaje: x.porcentaje === null ? null : desdePorcentajeDecimal(x.porcentaje.toFixed(2)), monto: centavos(x.monto),
       fecha: d.fecha, servicio: d.servicio, clienta: d.clienta, ventaAnulada: d.ventaAnulada,
       // El detalle de la venta es de la administración; la profesional no lo abre.
-      ventaId: admin ? d.ventaId : null,
+      ventaId: admin ? d.ventaId : null, ...extra,
     };
   }).sort((a, b) => a.tipo === b.tipo ? a.fecha.localeCompare(b.fecha) : orden[a.tipo] - orden[b.tipo]);
   // Para el dueño al aprobar: los adelantos de esa persona en la sede que todavía no confirmó (no se descontaron).
@@ -371,6 +404,9 @@ export async function obtenerLiquidacion(db: Database, actorId: string, organiza
     comisiones: lineas.filter(x => x.tipo === "COMISION").reduce((s, x) => s + x.monto, 0n),
     ajustes: lineas.filter(x => x.tipo === "AJUSTE").reduce((s, x) => s + x.monto, 0n),
     adelantos: lineas.filter(x => x.tipo === "ADELANTO").reduce((s, x) => s + x.monto, 0n),
+    sueldo: lineas.filter(x => x.tipo === "SUELDO").reduce((s, x) => s + x.monto, 0n),
+    horas: lineas.filter(x => x.tipo === "HORAS").reduce((s, x) => s + x.monto, 0n),
+    ajusteManual: lineas.filter(x => x.tipo === "AJUSTE_MANUAL").reduce((s, x) => s + x.monto, 0n),
     adelantosEnEspera: enEspera,
     puede: {
       aprobar: aprueba && l.estado === "PENDIENTE", rechazar: aprueba && (l.estado === "PENDIENTE" || l.estado === "APROBADA"),

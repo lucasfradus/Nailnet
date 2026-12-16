@@ -1073,6 +1073,23 @@ Qué pasa en los casos especiales:
 
 Cada persona del staff ve lo mismo desde su usuario, en **Mis comisiones**: lo que va a cobrar, el detalle por día y sus liquidaciones ya aprobadas o pagadas.
 
+### Sueldo y horas
+
+No todo el staff cobra por comisión. El dueño define cómo cobra cada persona en su sede, en **Comisiones → nombre → Modalidad de pago → Cambiar la modalidad**:
+
+- **Comisión**: lo de siempre (y lo que rige si no se cargó nada).
+- **Sueldo mensual**: un monto por mes. Cada liquidación paga la parte de los días del período (un mes completo, el sueldo entero).
+- **Por hora**: se pagan las horas en el local, según la entrada y la salida que marca recepción en el tablero.
+- **Sueldo + comisión**: el sueldo, y además la comisión de sus servicios.
+
+Se elige la fecha desde la que rige, y vale hasta que cargues otra. No puede empezar en un período ya liquidado.
+
+Al liquidar a alguien por hora, cada día muestra las horas, los horarios de entrada y salida y la jornada que tenía; las diferencias de un cuarto de hora o más quedan marcadas. Si quedó una **presencia sin salida**, no se puede cargar: escribí la hora de salida en el aviso y tocá **Corregir salida**.
+
+También podés sumar un **ajuste manual** al liquidar: un premio (importe positivo) o un descuento (con «-»), con su motivo. Completá **Ajuste manual** y **Motivo del ajuste** y tocá **Ver** antes de cargar.
+
+⚠️ **Atención:** El sistema registra lo que se paga. No reemplaza el recibo de sueldo ni calcula cargas sociales.
+
 ### Adelantos
 
 Cuando alguien del staff pide plata a cuenta (en persona o por WhatsApp), la encargada lo registra:
@@ -1252,7 +1269,7 @@ Ver capítulo 16.
 
 - Período: **Esta semana**, **Esta quincena**, **Este mes**, **Mes anterior** y **Otras fechas**.
 - **A pagar**, **Pendiente de cobro** y **Bonificados**.
-- **Por persona del staff**: una fila por persona, con **Liquidar**. Tocando el nombre, sus **Adelantos**: registrar, ver lo que falta descontar y anular.
+- **Por persona del staff**: una fila por persona, con **Liquidar**. Tocando el nombre, su **Modalidad de pago** (comisión, sueldo o por hora; la cambia el dueño) y sus **Adelantos**: registrar, ver lo que falta descontar y anular.
 - **Liquidaciones de la sede**: cada liquidación con su estado (**Para aprobar**, **A pagar**, **Pagada** o **Rechazada**). En el detalle, el dueño tiene **Aprobar**, **Marcar pagada** y **Rechazar**; todos, **Imprimir** y **Descargar CSV**.
 
 Ver capítulo 16.

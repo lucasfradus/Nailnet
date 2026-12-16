@@ -218,8 +218,8 @@ export function diaSiguiente(fecha: string): string {
   return d.toISOString().slice(0, 10);
 }
 
-/** Motivo para anular una liquidación sin pagar: de 3 a 200 caracteres. */
-export function validarMotivoAnulacionLiquidacion(texto: string | null | undefined): { error: string } | { motivo: string } {
+/** Motivo para rechazar una liquidación sin pagar (doc 42): de 3 a 200 caracteres. */
+export function validarMotivoRechazoLiquidacion(texto: string | null | undefined): { error: string } | { motivo: string } {
   const m = normalizarTexto(texto);
-  return m.length >= 3 && m.length <= 200 ? { motivo: m } : { error: "Indicá el motivo de la anulación (de 3 a 200 caracteres)" };
+  return m.length >= 3 && m.length <= 200 ? { motivo: m } : { error: "Indicá el motivo del rechazo (de 3 a 200 caracteres)" };
 }

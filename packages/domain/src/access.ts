@@ -90,6 +90,16 @@ const permisosComision: Partial<Record<Rol, readonly PermisoComision[]>> = {
  */
 export type PermisoAgenda = "agenda:propia";
 const permisosAgenda: Partial<Record<Rol, readonly PermisoAgenda[]>> = { PROFESIONAL: ["agenda:propia"] };
+/**
+ * Aprobación de liquidaciones (doc 42, etapa 3; D28, definido con el usuario el 2026-12-16). La administración de
+ * la sede carga la liquidación; el dueño la aprueba o la rechaza con motivo, y la paga. Dueño: el franquiciado en
+ * sus sedes y el master en todas. Siempre van junto con cubreSede.
+ */
+export type PermisoLiquidacion = "liquidacion:cargar" | "liquidacion:aprobar" | "liquidacion:pagar";
+const LIQUIDACION_DUENIO: readonly PermisoLiquidacion[] = ["liquidacion:cargar", "liquidacion:aprobar", "liquidacion:pagar"];
+const permisosLiquidacion: Partial<Record<Rol, readonly PermisoLiquidacion[]>> = {
+  MASTER_FRANQUICIADOR: LIQUIDACION_DUENIO, FRANQUICIADO: LIQUIDACION_DUENIO, ADMIN_SEDE: ["liquidacion:cargar"],
+};
 export function asignacionValida(a: Asignacion): boolean {
   switch (a.rol) {
     case "MASTER_FRANQUICIADOR": return a.alcance === "ORGANIZACION" && a.franquiciadoId === null && a.sedeId === null;
@@ -100,8 +110,9 @@ export function asignacionValida(a: Asignacion): boolean {
     default: return false;
   }
 }
-export function tienePermiso(a: Asignacion, permiso: Permiso | PermisoGasto | PermisoVenta | PermisoReporte | PermisoComision | PermisoAgenda): boolean {
+export function tienePermiso(a: Asignacion, permiso: Permiso | PermisoGasto | PermisoVenta | PermisoReporte | PermisoComision | PermisoAgenda | PermisoLiquidacion): boolean {
   if (!asignacionValida(a)) return false;
+  if (permiso.startsWith("liquidacion:")) return permisosLiquidacion[a.rol]?.includes(permiso as PermisoLiquidacion) ?? false;
   if (permiso.startsWith("agenda:")) return permisosAgenda[a.rol]?.includes(permiso as PermisoAgenda) ?? false;
   if (permiso.startsWith("comision:")) return permisosComision[a.rol]?.includes(permiso as PermisoComision) ?? false;
   if (permiso.startsWith("reporte:")) return permisosReporte[a.rol]?.includes(permiso as PermisoReporte) ?? false;

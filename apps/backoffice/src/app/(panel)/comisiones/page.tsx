@@ -100,7 +100,7 @@ export default async function Comisiones({ searchParams }: { searchParams: Promi
 
     <h2 className="subtitulo">Liquidaciones de la sede</h2>
     <ListaLiquidaciones liquidaciones={(await listarLiquidaciones(db(), actorId, organizacion.id, { sedeId: sede.id }).catch(e => { if (e instanceof AccesoDenegado) return []; throw e; })).slice(0, 20)} mostrar="profesional" />
-    <p className="ayuda pie-tabla">«Liquidar» cierra lo que se le debe a alguien del staff por un período (fechas libres, sin pisarse con otra liquidación). Al marcarla pagada se registra un gasto «Comisiones» en la sede.</p>
+    <p className="ayuda pie-tabla">«Liquidar» carga lo que se le debe a alguien del staff por un período (fechas libres, sin pisarse con otra liquidación). El dueño de la sede la aprueba o la rechaza, y la paga: al pagarla se registra un gasto «Comisiones» en la sede.</p>
     <p className="ayuda pie-tabla">Qué servicios van a comisión y con qué porcentaje se configura en la ficha de cada persona del staff (Staff › nombre › Comisiones). La base es el precio en efectivo del servicio al momento de la venta; los bonificados no pagan comisión.</p>
   </section>;
 }

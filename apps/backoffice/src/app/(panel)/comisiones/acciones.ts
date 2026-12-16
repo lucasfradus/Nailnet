@@ -7,7 +7,7 @@ import { llaveroEntorno } from "@nailnet/database/configuracion";
 import { CifradoNoConfigurado, type Llavero } from "@nailnet/domain/secretos";
 import { recuperacionPorEmail } from "@/lib/emails";
 import { urlBackoffice } from "@/lib/red";
-import { anularLiquidacion, cerrarLiquidacion, pagarLiquidacion } from "@nailnet/database/liquidaciones";
+import { aprobarLiquidacion, cargarLiquidacion, pagarLiquidacion, rechazarLiquidacion } from "@nailnet/database/liquidaciones";
 import { redirect } from "next/navigation";
 import { db } from "@/lib/db";
 import { requerirOrganizacion } from "@/lib/contexto";
@@ -23,6 +23,7 @@ async function ejecutar(fn: (actorId: string, organizacionId: string) => Promise
     await fn(sesion.usuario.id, organizacion.id);
     revalidatePath(`/profesionales/${profesionalId}`);
     revalidatePath("/comisiones", "layout");
+    revalidatePath("/");
     return { ok: exito };
   } catch (e) {
     if (e instanceof AccesoDenegado) return { error: "No tenés permiso para esa operación" };
@@ -46,13 +47,13 @@ export async function accionVincularUsuario(_: Estado, form: FormData): Promise<
   return ejecutar((actor, org) => vincularUsuarioProfesional(db(), actor, org, profesionalId, texto(form, "email")), "Acceso creado. Mandale la invitación para que elija la contraseña.", profesionalId);
 }
 
-// ─── Liquidaciones (etapa 2) ───────────────────────────────────────────────────
+// ─── Liquidaciones (etapa 2; aprobación, doc 42) ───────────────────────────────
 
-/** Cierra la liquidación del período y lleva a su detalle (donde se paga). */
-export async function accionCerrarLiquidacion(_: Estado, form: FormData): Promise<Estado> {
+/** La administración carga la liquidación del período (queda pendiente de aprobación) y va a su detalle. */
+export async function accionCargarLiquidacion(_: Estado, form: FormData): Promise<Estado> {
   const profesionalId = texto(form, "profesionalId");
   let id = "";
-  const r = await ejecutar(async (actor, org) => { id = (await cerrarLiquidacion(db(), actor, org, { sedeId: texto(form, "sedeId"), profesionalId, desde: texto(form, "desde"), hasta: texto(form, "hasta") })).id; }, "Liquidación cerrada", profesionalId);
+  const r = await ejecutar(async (actor, org) => { id = (await cargarLiquidacion(db(), actor, org, { sedeId: texto(form, "sedeId"), profesionalId, desde: texto(form, "desde"), hasta: texto(form, "hasta") })).id; }, "Liquidación cargada", profesionalId);
   if (r?.error) return r;
   redirect(`/comisiones/liquidaciones/${id}`);
 }
@@ -63,8 +64,12 @@ export async function accionPagarLiquidacion(_: Estado, form: FormData): Promise
     "Liquidación pagada: el gasto quedó registrado en la sede", texto(form, "profesionalId"));
 }
 
-export async function accionAnularLiquidacion(_: Estado, form: FormData): Promise<Estado> {
-  return ejecutar((actor, org) => anularLiquidacion(db(), actor, org, texto(form, "liquidacionId"), texto(form, "motivo")), "Liquidación anulada: sus servicios se pueden volver a liquidar", texto(form, "profesionalId"));
+export async function accionAprobarLiquidacion(_: Estado, form: FormData): Promise<Estado> {
+  return ejecutar((actor, org) => aprobarLiquidacion(db(), actor, org, texto(form, "liquidacionId")), "Liquidación aprobada: ya se puede pagar", texto(form, "profesionalId"));
+}
+
+export async function accionRechazarLiquidacion(_: Estado, form: FormData): Promise<Estado> {
+  return ejecutar((actor, org) => rechazarLiquidacion(db(), actor, org, texto(form, "liquidacionId"), texto(form, "motivo")), "Liquidación rechazada: sus servicios se pueden volver a liquidar", texto(form, "profesionalId"));
 }
 
 /**

@@ -848,9 +848,10 @@ model ReglaComision {
 // liquidación siguiente. CERRADA → PAGADA (con su gasto «Comisiones») o → ANULADA (solo sin pagar: sus líneas
 // dejan de estar vigentes y los servicios vuelven a quedar libres).
 enum EstadoLiquidacion {
-  CERRADA
+  PENDIENTE
+  APROBADA
   PAGADA
-  ANULADA
+  RECHAZADA
 }
 
 enum TipoLineaLiquidacion {
@@ -865,20 +866,23 @@ model LiquidacionComision {
   profesionalId   String             @db.Uuid
   desde           DateTime           @db.Date
   hasta           DateTime           @db.Date
-  estado          EstadoLiquidacion  @default(CERRADA)
+  /// Carga la administración (PENDIENTE); el dueño aprueba, rechaza y paga (doc 42).
+  estado          EstadoLiquidacion  @default(PENDIENTE)
   /// Lo que se paga: comisiones menos ajustes. Nunca negativo (CHECK).
   total           Decimal            @db.Decimal(12, 2)
-  cerradaPorId    String             @db.Uuid
+  cargadaPorId    String             @db.Uuid
   createdAt       DateTime           @default(now())
   updatedAt       DateTime           @updatedAt
+  aprobadaEn      DateTime?
+  aprobadaPorId   String?            @db.Uuid
   pagadaEn        DateTime?
   pagadaPorId     String?            @db.Uuid
   medioPago       MedioPagoGasto?
   /// El gasto «Comisiones» que registró el pago (sin gasto si el total era 0).
   gastoId         String?            @unique @db.Uuid
-  anuladaEn       DateTime?
-  anuladaPorId    String?            @db.Uuid
-  motivoAnulacion String?
+  rechazadaEn     DateTime?
+  rechazadaPorId  String?            @db.Uuid
+  motivoRechazo   String?
   sede            Sede               @relation(fields: [organizacionId, sedeId], references: [organizacionId, id], onDelete: Restrict)
   profesional     Profesional        @relation(fields: [organizacionId, profesionalId], references: [organizacionId, id], onDelete: Restrict)
   gasto           Gasto?             @relation(fields: [gastoId], references: [id], onDelete: Restrict)
@@ -887,9 +891,10 @@ model LiquidacionComision {
   @@unique([organizacionId, id])
   @@index([profesionalId, sedeId, hasta])
   @@index([sedeId, createdAt])
+  @@index([sedeId, estado])
 }
 
-/// Una línea de la liquidación. `vigente` pasa a false solo al anular su liquidación (sin pagar). Un servicio
+/// Una línea de la liquidación. `vigente` pasa a false solo al rechazar su liquidación (sin pagar). Un servicio
 /// tiene como mucho una COMISION y un AJUSTE vigentes (índices únicos parciales en la migración).
 model LineaLiquidacion {
   id             String               @id @default(uuid()) @db.Uuid

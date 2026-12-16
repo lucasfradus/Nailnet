@@ -1,0 +1,123 @@
+# Staff: rótulo, próximos turnos, liquidación con aprobación y adelantos · 2026-12-16
+
+Pedido del usuario del 2026-12-16, en cuatro partes:
+
+- **El rótulo:** «Profesionales» pasa a llamarse **Staff**.
+- **Próximos turnos:** el staff ve sus turnos futuros.
+- **Liquidaciones:** suman adelantos a cuenta, un flujo de aprobación, y personal que no va a comisión (sueldo mensual o por hora).
+
+Este doc junta el planteo, lo que definió el usuario y el orden de las etapas. Cada etapa se implementa en su propio PR y se documenta acá al terminar. Extiende el doc 33 (comisiones y liquidación). Decisiones: D27 (rótulo) y D28 (liquidación del staff) en `04-decisiones.md`.
+
+## Lo que definió el usuario (2026-12-16)
+
+| Tema | Respuesta |
+|---|---|
+| Rótulo | «Staff» en todo el backoffice. El portal público sigue diciendo «profesional» |
+| Próximos turnos | Una semana hacia adelante. Por cada turno: solo el nombre de pila de la clienta, el servicio y lo que se cargó en el formulario de reserva o de turno (preferencia de conversación, respuestas del servicio, foto de referencia y alergias). Nada de contacto, ni las notas del turno, ni las observaciones de la sede |
+| Aprobación | La administración de la sede **carga** la liquidación. El dueño de la franquicia la **aprueba** o la **rechaza** con motivo, y también la **paga** |
+| Adelantos | Los registra la administración (el staff los pide en persona o por WhatsApp). El staff tiene que **confirmar que lo recibió** |
+| Por hora | Se paga por **hora en el local** (presencia), no por hora de servicio |
+| Administrativos | Ya tienen su usuario. Hace falta liquidarles un sueldo mensual |
+
+## Etapas
+
+1. **Rótulo «Staff»** (hecho, PR #99): ver más abajo.
+2. **Próximos turnos** (hecho): ver más abajo.
+3. **Aprobación de liquidaciones**, sobre las de comisión que ya existen.
+4. **Adelantos**.
+5. **Sueldo mensual y por hora**.
+
+## 1 · Rótulo «Staff» · 2026-12-16
+
+Solo cambian los textos. El modelo `Profesional`, las tablas, las rutas (`/profesionales`), los permisos y los nombres de las herramientas del conector MCP quedan como estaban.
+
+- **Dónde cambia:**
+  - el módulo (Configuración → Staff), el rol `PROFESIONAL` (se muestra «Staff») y el alta («Sumar al staff»);
+  - agenda, recepción, cobro, catálogo, reportes y comisiones;
+  - los mensajes de error que ve el backoffice;
+  - las descripciones del conector MCP y el manual.
+- **El castellano:**
+  - el equipo es «el staff»;
+  - una persona es «alguien del staff», «esa persona» o «quién hace el servicio», según cómo se lea mejor. Se evita «la staff».
+- **El portal** sigue diciendo «profesional», y también el manual cuando describe el portal.
+
+## 2 · Próximos turnos · 2026-12-16
+
+Entrada **Mis turnos** en el menú, para quien tiene el rol Staff y una ficha vinculada a su usuario (la misma vinculación que «Mis comisiones», doc 33). Pensada para el celular.
+
+### Qué turnos entran
+
+- Los servicios **de su ficha** en todas sus sedes:
+  - desde ahora: incluye el que está en curso, si todavía no terminó;
+  - hasta 7 días adelante.
+- Estados del turno:
+  - entran los confirmados, los que tienen la seña en revisión y los que esperan la seña sin vencer (estos dos últimos, marcados «Seña pendiente»);
+  - no entran los cancelados, los vencidos, los ausentes ni los atendidos;
+  - tampoco entra un servicio que ya marcó «Terminó».
+- Ordenados por hora y agrupados por día, en la hora de cada sede.
+
+### Qué ve de cada turno
+
+| Se muestra | No se muestra |
+|---|---|
+| Día, hora de inicio y fin, sede | Apellido, email, teléfono, documento |
+| Servicio | Notas del turno |
+| Nombre de pila de la clienta (o el nombre provisional, si no tiene ficha) | Observaciones de la sede (`ClienteSede`) |
+| Avisos: alergias de la ficha, preferencia de conversación, presión y ocasión (`avisosTurno`, los mismos que ve recepción) | Precio, seña y pagos |
+| Foto de referencia, si la clienta subió una | El resto de la agenda de la sede |
+
+- **El recorte se hace en el servidor:** la consulta arma un objeto con solo esos campos, así que los datos de contacto nunca llegan al navegador.
+- **La foto de referencia:** hasta ahora solo la veía quien gestiona turnos de la sede. Ahora también la ve el staff del servicio que la tiene.
+
+### Permiso
+
+Se agrega `agenda:propia`, que tiene solo el rol Staff (`PROFESIONAL`, alcance PROPIO). Lo resuelve la ficha vinculada al usuario. Sin ficha vinculada, la pantalla avisa que hay que pedírselo a la administración, como en «Mis comisiones».
+
+## 3 · Aprobación de liquidaciones (planteo, pendiente)
+
+```
+Administración carga → PENDIENTE ─ dueño aprueba → APROBADA ─ dueño paga → PAGADA
+                          └─ dueño rechaza (con motivo) → RECHAZADA
+```
+
+- **Quién:**
+  - carga la administración de la sede;
+  - aprueba, rechaza y paga el **dueño**: el franquiciado de la sede, o el master en las sedes propias;
+  - el franquiciado puede aprobar una liquidación que cargó él mismo.
+- **Corregir:** no se edita una liquidación cargada. El dueño la rechaza con motivo y la administración la vuelve a cargar. Los servicios (y los adelantos) quedan libres, como hoy con «Anular».
+- **Pagar:** igual que hoy:
+  - se elige el medio y se registra el gasto «Comisiones» de la sede;
+  - en efectivo, con «sale de la caja», sale de la caja abierta; si no, queda solo el gasto (el dueño pudo pagar por fuera de la caja).
+- **Bandeja del dueño:** «Para aprobar» y «Aprobadas sin pagar» en el inicio, y opcionalmente un mail.
+- **Lo ya cargado:** las liquidaciones `CERRADA` actuales pasan a `APROBADA` en la migración.
+- **Permisos nuevos:** `liquidacion:cargar`, `liquidacion:aprobar` y `liquidacion:pagar`. Los triggers de transición se actualizan.
+- **Auditoría:** se suman `.aprobar` y `.rechazar`.
+
+## 4 · Adelantos (planteo, pendiente)
+
+- **Registro:** tabla `Adelanto` con staff, **sede**, fecha, monto, medio, motivo y quién lo entregó.
+  - Lo registra la administración.
+  - Sale en el momento, con su gasto, y en efectivo de la caja abierta.
+- **Confirmación:** el staff ve «Recibiste $X el …» en su panel, con dos opciones:
+  - **Confirmar**;
+  - **No lo recibí**, que avisa a la administración y al dueño.
+- **Descuento:** solo los adelantos confirmados se descuentan, con una línea `ADELANTO` en la liquidación.
+  - `LineaLiquidacion.ventaItemId` pasa a ser opcional, con `adelantoId` y un CHECK de que tenga uno de los dos.
+  - Uno sin confirmar queda en espera, a la vista del dueño al aprobar.
+- **Total negativo:** se descuenta hasta llegar a 0 y el saldo del adelanto queda para la próxima.
+- **Anular:**
+  - un adelanto sin descontar se anula con motivo, y con él su gasto;
+  - uno ya descontado no se anula: se corrige con un ajuste.
+- **Qué ve el staff:** «Generaste $X · adelantos $Y · vas a cobrar $Z», y sus adelantos con lo que queda por descontar.
+
+## 5 · Sueldo mensual y por hora (planteo, pendiente)
+
+- **Modalidad de pago** por persona del staff y sede, con vigencia: comisión, sueldo mensual, por hora, o sueldo + comisión.
+  - La tarifa se congela en cada línea de la liquidación.
+- **Líneas nuevas:** `SUELDO`, `HORAS`, `ADELANTO` y `AJUSTE_MANUAL` (premio o descuento, con motivo).
+- **Por hora:** horas en el local según las **presencias** (entrada y salida que marca recepción, doc 29) × la tarifa.
+  - Al lado se muestra lo que decía la jornada, y las diferencias quedan marcadas.
+  - Una presencia sin salida bloquea la carga hasta que se corrija.
+- **Sueldo mensual:** proporcional a los días si el período no es un mes completo.
+- **Administrativos:** ficha de staff marcada «no atiende turnos», para que no aparezcan en la agenda, la grilla ni el portal.
+- **Límite:** el sistema registra lo que se paga. No reemplaza al recibo de sueldo ni calcula cargas sociales.

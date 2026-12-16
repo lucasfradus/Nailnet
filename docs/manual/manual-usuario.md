@@ -942,7 +942,7 @@ Cada persona que entra al sistema tiene su usuario, con un **rol** que define qu
 
 - **Recepción**: atiende el día a día. Recepción, Agenda, Clientes, Ventas y cobros, Caja, gastos en efectivo de la caja, Stock (ver y consumo interno). Consulta Sedes, Catálogo y Staff, pero no los cambia.
 - **Administración de sede (la encargada)**: todo lo de recepción, y además cambia precios, señas y medios de pago de la sede, administra el staff y sus horarios, registra compras y ajustes de stock, anula gastos, ve Reportes, Comisiones e Incidencias y paga las liquidaciones.
-- **Staff**: solo ve **Mis comisiones** (lo que va a cobrar).
+- **Staff**: solo ve **Mis turnos** (sus turnos de la próxima semana) y **Mis comisiones** (lo que va a cobrar).
 - **Franquiciado**: lo mismo que la encargada en todas sus sedes, y además da de alta a la encargada y a recepción.
 - **Master (la central)**: todo, en todas las sedes. Es quien crea servicios, productos y textos de consentimiento.
 
@@ -970,15 +970,29 @@ Cuando alguien deja de trabajar, pedí que lo **desactiven** ese mismo día: pie
 
 Esto sí lo hace la encargada, desde la ficha de esa persona (**Configuración → Staff → nombre**, sección **Acceso a «Mis comisiones»**):
 
-1. Escribí su email y tocá **Dar acceso**. Se le crea un usuario que solo ve sus comisiones.
+1. Escribí su email y tocá **Dar acceso**. Se le crea un usuario que solo ve sus turnos y sus comisiones.
 2. Tocá **Mandar invitación**: le llega un email con un enlace para elegir la contraseña, que vence a las 72 horas. Si venció, tocá **Mandar invitación** otra vez: el anterior deja de valer.
-3. Ella abre el enlace, elige la contraseña y desde ahí entra como cualquier usuario, en la misma pantalla de ingreso (ver capítulo 1). La ficha pasa a decir "Ya entra con su usuario y ve solo sus comisiones".
+3. Ella abre el enlace, elige la contraseña y desde ahí entra como cualquier usuario, en la misma pantalla de ingreso (ver capítulo 1). La ficha pasa a decir "Ya entra con su usuario y ve solo sus turnos y sus comisiones".
 4. Si se olvidó la contraseña, puede pedirla sola con **Olvidé mi contraseña** (capítulo 1). Si no puede, tocá **Restablecer contraseña** en su ficha: le llega un enlace que dura 30 minutos, y su contraseña actual sigue valiendo hasta que elija otra. Vos nunca ves el enlace.
-5. Para sacárselo, **Quitar acceso**: deja de ver sus comisiones en el momento.
+5. Para sacárselo, **Quitar acceso**: deja de ver sus turnos y sus comisiones en el momento.
 
 Si esa persona también trabaja en una sede que no es tuya, el acceso lo da la central o quien administra todas sus sedes.
 
 **Consejo:** Si esa persona también tiene otro rol (por ejemplo, recepción), la invitación y el cambio de contraseña no se hacen desde su ficha sino desde **Configuración → Usuarios**, y los hace el franquiciado o la central.
+
+### Lo que ve el staff: «Mis turnos»
+
+Con ese mismo usuario, cada persona del staff ve en **Mis turnos** sus turnos de los **próximos 7 días**, en todas las sedes donde trabaja, agrupados por día (**Hoy**, **Mañana**, …). Está pensado para mirarlo en el celular.
+
+De cada turno ve:
+
+- la hora de inicio y de fin, y la sede si trabaja en más de una;
+- el **nombre de pila** de la clienta y el servicio;
+- los avisos que se cargaron al reservar: **alergias**, si prefiere conversar o estar en silencio, la presión o la ocasión;
+- la **foto de referencia**, si la clienta subió una;
+- **Seña pendiente**, si el turno todavía espera la seña.
+
+No ve el apellido, el teléfono, el email ni las notas del turno. Tampoco los turnos de otras personas del staff. Un turno que se canceló, que pasó a otra persona o que ya marcaste **Terminó** desaparece de la lista al actualizar la página.
 
 ## 16. Reportes y comisiones
 
@@ -1249,6 +1263,16 @@ Ver capítulos 12 y 13.
   - **Habilitado** y **Reservable online**.
 
 Ver capítulo 13.
+
+## Mis turnos
+
+**Para qué:** los turnos de la próxima semana de quien entra con el rol Staff.
+**Quién:** cada persona del staff, solo los suyos.
+
+- Agrupados por día, con hora, nombre de pila de la clienta, servicio, avisos (alergias, conversación, presión, ocasión), foto de referencia y **Seña pendiente**.
+- Sin datos de contacto ni notas del turno.
+
+Ver capítulo 15.
 
 ## Configuración → Staff
 

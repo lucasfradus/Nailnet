@@ -1,7 +1,7 @@
-import { AccesoDenegado } from "@nailnet/domain";
+import { AccesoDenegado, tienePermiso } from "@nailnet/domain";
 import { hashToken } from "@nailnet/domain/credenciales";
 import type { Database } from "./client.ts";
-import { DatosInvalidos, exigirIds, sedesConPermiso } from "./access.ts";
+import { DatosInvalidos, asignacionesActor, exigirIds, sedesConPermiso } from "./access.ts";
 import { borrarImagenHuerfana, insertarImagen, procesarImagen } from "./imagenes.ts";
 import { tokenConFormato } from "./publico.ts";
 
@@ -36,13 +36,20 @@ export async function subirFotoReferencia(db: Database, token: string | null, po
   });
 }
 
-/** La foto para el personal: solo quien gestiona turnos de la sede del turno. Si no, 404 sin distinguir. */
+/**
+ * La foto para el personal: quien gestiona turnos de la sede del turno, o el staff del servicio que la tiene
+ * (Mis turnos, doc 42). Si no, 404 sin distinguir.
+ */
 export async function fotoReferencia(db: Database, actorId: string, organizacionId: string, imagenId: string) {
   exigirIds(imagenId);
-  const item = await db.reservaItem.findFirst({ where: { organizacionId, fotoReferenciaId: imagenId }, select: { reserva: { select: { sedeId: true } }, fotoReferencia: { select: { datos: true, mime: true, sha256: true } } } });
+  const item = await db.reservaItem.findFirst({ where: { organizacionId, fotoReferenciaId: imagenId }, select: { profesionalId: true, reserva: { select: { sedeId: true } }, fotoReferencia: { select: { datos: true, mime: true, sha256: true } } } });
   if (!item?.fotoReferencia) throw new AccesoDenegado();
   const { ids } = await sedesConPermiso(db, actorId, organizacionId, "reserva:gestionar");
-  if (!ids.has(item.reserva.sedeId)) throw new AccesoDenegado();
+  if (ids.has(item.reserva.sedeId)) return item.fotoReferencia;
+  const actor = await asignacionesActor(db, actorId, organizacionId);
+  const propia = actor.some(a => tienePermiso(a, "agenda:propia"))
+    && await db.profesional.count({ where: { organizacionId, usuarioId: actorId, id: item.profesionalId } }) > 0;
+  if (!propia) throw new AccesoDenegado();
   return item.fotoReferencia;
 }
 

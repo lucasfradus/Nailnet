@@ -84,6 +84,12 @@ const COMISIONES_ADMIN: readonly PermisoComision[] = ["comision:leer", "comision
 const permisosComision: Partial<Record<Rol, readonly PermisoComision[]>> = {
   MASTER_FRANQUICIADOR: COMISIONES_ADMIN, FRANQUICIADO: COMISIONES_ADMIN, ADMIN_SEDE: COMISIONES_ADMIN, PROFESIONAL: ["comision:propia"],
 };
+/**
+ * Mis turnos (doc 42): el staff ve sus próximos turnos, los de su ficha vinculada al usuario, sin datos de
+ * contacto de la clienta. Solo el rol Staff (PROFESIONAL, alcance PROPIO); la agenda de la sede es reserva:gestionar.
+ */
+export type PermisoAgenda = "agenda:propia";
+const permisosAgenda: Partial<Record<Rol, readonly PermisoAgenda[]>> = { PROFESIONAL: ["agenda:propia"] };
 export function asignacionValida(a: Asignacion): boolean {
   switch (a.rol) {
     case "MASTER_FRANQUICIADOR": return a.alcance === "ORGANIZACION" && a.franquiciadoId === null && a.sedeId === null;
@@ -94,8 +100,9 @@ export function asignacionValida(a: Asignacion): boolean {
     default: return false;
   }
 }
-export function tienePermiso(a: Asignacion, permiso: Permiso | PermisoGasto | PermisoVenta | PermisoReporte | PermisoComision): boolean {
+export function tienePermiso(a: Asignacion, permiso: Permiso | PermisoGasto | PermisoVenta | PermisoReporte | PermisoComision | PermisoAgenda): boolean {
   if (!asignacionValida(a)) return false;
+  if (permiso.startsWith("agenda:")) return permisosAgenda[a.rol]?.includes(permiso as PermisoAgenda) ?? false;
   if (permiso.startsWith("comision:")) return permisosComision[a.rol]?.includes(permiso as PermisoComision) ?? false;
   if (permiso.startsWith("reporte:")) return permisosReporte[a.rol]?.includes(permiso as PermisoReporte) ?? false;
   if (permiso.startsWith("gasto:")) return permisosGasto[a.rol]?.includes(permiso as PermisoGasto) ?? false;

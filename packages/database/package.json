@@ -39,7 +39,8 @@
     "./avisos-web": "./src/avisos-web.ts",
     "./origen": "./src/origen.ts",
     "./oauth": "./src/oauth.ts",
-    "./mcp": "./src/mcp.ts"
+    "./mcp": "./src/mcp.ts",
+    "./mis-turnos": "./src/mis-turnos.ts"
   },
   "scripts": {
     "generate": "prisma generate",

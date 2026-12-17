@@ -1,7 +1,7 @@
 import { AccesoDenegado } from "@nailnet/domain";
 import { aHora, aLocal, aUtc, validarFecha } from "@nailnet/domain/agenda";
 import { aCentavos } from "@nailnet/domain/catalogo";
-import { asignarEn } from "@nailnet/domain/disponibilidad";
+import { asignarEn, puedeOcupar } from "@nailnet/domain/disponibilidad";
 import type { Database } from "./client.ts";
 import { Prisma } from "../generated/client/client.ts";
 import type { Conversacion, Ocasion, Presion } from "../generated/client/enums.ts";
@@ -40,7 +40,7 @@ export async function conReintento<T>(fn: () => Promise<T>): Promise<T> {
   }
 }
 
-export async function registrarEvento(tx: Tx, organizacionId: string, reservaId: string, tipo: "CREADA" | "CONFIRMADA" | "EXPIRADA" | "CANCELADA" | "REPROGRAMADA" | "ATENDIDA" | "AUSENTE" | "SERVICIO_SUMADO", estadoAnterior: Estado | null, estadoNuevo: Estado, actorId: string | null, detalle?: Prisma.InputJsonValue) {
+export async function registrarEvento(tx: Tx, organizacionId: string, reservaId: string, tipo: "CREADA" | "CONFIRMADA" | "EXPIRADA" | "CANCELADA" | "REPROGRAMADA" | "ATENDIDA" | "AUSENTE" | "SERVICIO_SUMADO" | "PROFESIONAL_CAMBIADA",estadoAnterior: Estado | null, estadoNuevo: Estado, actorId: string | null, detalle?: Prisma.InputJsonValue) {
   await tx.reservaEvento.create({ data: { organizacionId, reservaId, tipo, estadoAnterior, estadoNuevo, actorId, detalle } });
   // P03: confirmación, cancelación y reprogramación avisan al cliente por email, en esta misma transacción (outbox).
   await encolarEmailReserva(tx, { organizacionId, reservaId, tipo, estadoNuevo, detalle });
@@ -116,7 +116,9 @@ export async function tomarTurno(db: Database, actorId: string | null, organizac
 
     const sinTurnoPrevio = !!pedido.sinTurnoPrevio;
     // Sin turno previo la clienta ya está en el local: la atención empieza con el turno (doc 29).
-    const r = await escribirTurno(tx, organizacionId, { sedeId: pedido.sedeId, clienteId, clienteProvisional: clienteId ? null : provisional, canal: pedido.canal, estado, expiraEn, notas, creadoPor: actorId, sinTurnoPrevio, iniciadaEn: sinTurnoPrevio ? pedido.inicio : null, esperaId: pedido.esperaId ?? null, conversacion: pedido.conversacion ?? null }, turno, efectivos);
+    // Doc 43: en el portal, un ítem sin profesional es «cualquier profesional» (la asignó el motor).
+    const cualquiera = pedido.canal === "ONLINE" ? pedido.items.map(i => !i.profesionalId) : undefined;
+    const r = await escribirTurno(tx, organizacionId, { sedeId: pedido.sedeId, clienteId, clienteProvisional: clienteId ? null : provisional, canal: pedido.canal, estado, expiraEn, notas, creadoPor: actorId, sinTurnoPrevio, iniciadaEn: sinTurnoPrevio ? pedido.inicio : null, esperaId: pedido.esperaId ?? null, conversacion: pedido.conversacion ?? null }, turno, efectivos, undefined, cualquiera);
     await registrarEvento(tx, organizacionId, r.reservaId, "CREADA", null, estado, actorId, { canal: pedido.canal, exigeSena, ...(sinTurnoPrevio ? { sinTurnoPrevio } : {}), ...opciones.evento, ...(pisadas.length ? { pisadas } : {}) });
     await opciones.despues?.(tx, r);
     return r;
@@ -185,22 +187,28 @@ export async function atenderAhora(db: Database, actorId: string, organizacionId
 
 type Asignado = NonNullable<ReturnType<typeof asignarEn>>;
 type Efectivos = Awaited<ReturnType<typeof cargarConsulta>>["efectivos"];
-/** Lo que un ítem reprogramado conserva del anterior: precio, seña y las respuestas de la clienta (doc 40). */
-type Congelado = { precio: string; sena: string | null; respuestas?: { presion: Presion | null; ocasion: Ocasion | null; ocasionDetalle: string | null; fotoReferenciaId: string | null } };
-const congelar = (it: { precio: Prisma.Decimal; sena: Prisma.Decimal | null; presion: Presion | null; ocasion: Ocasion | null; ocasionDetalle: string | null; fotoReferenciaId: string | null }): Congelado => ({
-  precio: it.precio.toFixed(2), sena: it.sena?.toFixed(2) ?? null,
+/**
+ * Lo que un ítem reprogramado conserva del anterior: precio, seña, las respuestas de la clienta (doc 40) y si
+ * eligió «cualquier profesional» (doc 43).
+ */
+type Congelado = { precio: string; sena: string | null; eligioCualquiera?: boolean; respuestas?: { presion: Presion | null; ocasion: Ocasion | null; ocasionDetalle: string | null; fotoReferenciaId: string | null } };
+const congelar = (it: { precio: Prisma.Decimal; sena: Prisma.Decimal | null; eligioCualquiera: boolean; presion: Presion | null; ocasion: Ocasion | null; ocasionDetalle: string | null; fotoReferenciaId: string | null }): Congelado => ({
+  precio: it.precio.toFixed(2), sena: it.sena?.toFixed(2) ?? null, eligioCualquiera: it.eligioCualquiera,
   respuestas: { presion: it.presion, ocasion: it.ocasion, ocasionDetalle: it.ocasionDetalle, fotoReferenciaId: it.fotoReferenciaId },
 });
-/** Escribe reserva, ítems y recursos. `congelados` (por posición) conserva precio, seña y respuestas de una reserva anterior. */
-async function escribirTurno(tx: Tx, organizacionId: string, base: { sedeId: string; clienteId: string | null; clienteProvisional?: string | null; canal: "ONLINE" | "RECEPCION"; estado: Estado; expiraEn: Date | null; notas: string | null; creadoPor: string | null; reemplazaId?: string; sinTurnoPrevio?: boolean; iniciadaEn?: Date | null; llegoEn?: Date | null; esperaId?: string | null; conversacion?: Conversacion | null }, turno: Asignado, efectivos: Efectivos, congelados?: Map<number, Congelado>): Promise<TurnoTomado> {
+/**
+ * Escribe reserva, ítems y recursos. `congelados` (por posición) conserva precio, seña y respuestas de una
+ * reserva anterior. `cualquiera` (por posición): la clienta no eligió profesional en el portal (doc 43).
+ */
+async function escribirTurno(tx: Tx, organizacionId: string, base: { sedeId: string; clienteId: string | null; clienteProvisional?: string | null; canal: "ONLINE" | "RECEPCION"; estado: Estado; expiraEn: Date | null; notas: string | null; creadoPor: string | null; reemplazaId?: string; sinTurnoPrevio?: boolean; iniciadaEn?: Date | null; llegoEn?: Date | null; esperaId?: string | null; conversacion?: Conversacion | null }, turno: Asignado, efectivos: Efectivos, congelados?: Map<number, Congelado>, cualquiera?: readonly boolean[]): Promise<TurnoTomado> {
   const reserva = await tx.reserva.create({ data: { organizacionId, ...base }, select: { id: true } });
   if (base.clienteId) await tx.clienteSede.upsert({ where: { clienteId_sedeId: { clienteId: base.clienteId, sedeId: base.sedeId } }, create: { organizacionId, clienteId: base.clienteId, sedeId: base.sedeId }, update: {} });
-  const items = await escribirItems(tx, organizacionId, reserva.id, turno.items, efectivos, 0, congelados);
+  const items = await escribirItems(tx, organizacionId, reserva.id, turno.items, efectivos, 0, congelados, cualquiera);
   return { reservaId: reserva.id, estado: base.estado, expiraEn: base.expiraEn, items };
 }
 
 /** Ítems y recursos de un turno, desde la posición `desde` (sumar un servicio escribe después de los que ya tiene). */
-async function escribirItems(tx: Tx, organizacionId: string, reservaId: string, asignados: Asignado["items"], efectivos: Efectivos, desde: number, congelados?: Map<number, Congelado>) {
+async function escribirItems(tx: Tx, organizacionId: string, reservaId: string, asignados: Asignado["items"], efectivos: Efectivos, desde: number, congelados?: Map<number, Congelado>, cualquiera?: readonly boolean[]) {
   const items: TurnoTomado["items"] = [];
   for (const [n, it] of asignados.entries()) {
     const posicion = desde + n;
@@ -211,6 +219,7 @@ async function escribirItems(tx: Tx, organizacionId: string, reservaId: string, 
       inicio: new Date(it.inicio), fin: new Date(it.fin), ocupaDesde: new Date(it.ocupaDesde), ocupaHasta: new Date(it.ocupaHasta),
       // Snapshots: cambios posteriores de precio, duración o seña no alteran este turno.
       duracionMinutos: e.duracionMinutos, bufferAntesMinutos: e.bufferAntesMinutos, bufferDespuesMinutos: e.bufferDespuesMinutos, precio, sena,
+      eligioCualquiera: congelados?.get(posicion)?.eligioCualquiera ?? cualquiera?.[n] ?? false,
       ...congelados?.get(posicion)?.respuestas,
     }, select: { id: true } });
     if (it.recursoIds.length) await tx.reservaItemRecurso.createMany({ data: it.recursoIds.map(recursoId => ({ organizacionId, itemId: item.id, recursoId, ocupaDesde: new Date(it.ocupaDesde), ocupaHasta: new Date(it.ocupaHasta) })) });
@@ -241,7 +250,7 @@ export async function agendaSede(db: Database, actorId: string, organizacionId: 
       ...(filtro.profesionalId ? { profesionalId: filtro.profesionalId } : {}),
     },
     include: {
-      reserva: { select: { id: true, estado: true, canal: true, sinTurnoPrevio: true, expiraEn: true, notas: true, conversacion: true, clienteProvisional: true, cliente: { select: { id: true, nombre: true, apellido: true, telefono: true, alergias: true, alergiasDetalle: true } } } },
+      reserva: { select: { id: true, estado: true, canal: true, sinTurnoPrevio: true, expiraEn: true, notas: true, conversacion: true, clienteProvisional: true, iniciadaEn: true, cliente: { select: { id: true, nombre: true, apellido: true, telefono: true, alergias: true, alergiasDetalle: true } } } },
       servicio: { select: { nombre: true } }, profesional: { select: { id: true, nombre: true, apellido: true } },
       recursos: { select: { recurso: { select: { nombre: true } } } },
     },
@@ -255,6 +264,8 @@ export async function agendaSede(db: Database, actorId: string, organizacionId: 
     // Foto de referencia que subió la clienta (doc 40); se ve en /api/referencias/{id} con sesión.
     fotoReferenciaId: i.fotoReferenciaId,
     cliente: i.reserva.cliente, clienteProvisional: i.reserva.clienteProvisional, servicio: i.servicio.nombre, profesional: i.profesional, recursos: i.recursos.map(r => r.recurso.nombre),
+    // Doc 43: la clienta eligió «cualquier profesional»; recepción la puede cambiar sin moverle el horario.
+    eligioCualquiera: i.eligioCualquiera, iniciadaEn: i.reserva.iniciadaEn,
     precio: i.precio.toFixed(2), sena: i.sena?.toFixed(2) ?? null,
   })) };
 }
@@ -769,6 +780,104 @@ export async function pasarAtencion(db: Database, actorId: string, organizacionI
     }
     await auditar(tx, organizacionId, actorId, "reserva.atencion_pasada", "Reserva", datos.reservaId, {
       deProfesionalId: datos.deProfesionalId, aProfesionalId: datos.aProfesionalId, servicioIds: r.items.map(i => i.servicioId), ...(pisadas.length ? { pisadas } : {}),
+    });
+  }, { maxWait: 10_000, timeout: 20_000 }));
+}
+
+// ─── Cambiar profesional (doc 43) ─────────────────────────────────────────────
+
+/** Estados en que un servicio todavía se pasa a otra profesional sin moverlo: reservado y sin empezar. */
+const CAMBIABLE: readonly Estado[] = ["CONFIRMADA", "PENDIENTE_PAGO", "PAGO_EN_REVISION"];
+const ITEM_PARA_CAMBIO = {
+  id: true, reservaId: true, servicioId: true, profesionalId: true, inicio: true, ocupaDesde: true, ocupaHasta: true, eligioCualquiera: true,
+  servicio: { select: { nombre: true } }, profesional: { select: { nombre: true, apellido: true } },
+  reserva: { select: { sedeId: true, estado: true, expiraEn: true, iniciadaEn: true, sede: { select: { timezone: true } }, items: { select: { id: true, profesionalId: true, ocupaDesde: true, ocupaHasta: true } } } },
+} satisfies Prisma.ReservaItemSelect;
+type ItemParaCambio = Prisma.ReservaItemGetPayload<{ select: typeof ITEM_PARA_CAMBIO }>;
+
+function exigirCambiable(item: ItemParaCambio, ahora: Date) {
+  const r = item.reserva;
+  if (!CAMBIABLE.includes(r.estado as Estado)) throw new DatosInvalidos(`Solo se cambia la profesional de un turno reservado; este está ${ETIQUETA[r.estado as Estado]}`);
+  if (r.estado !== "CONFIRMADA" && r.expiraEn && r.expiraEn <= ahora) throw new DatosInvalidos("La reserva venció sin seña: ya no ocupa la agenda");
+  if (r.iniciadaEn) throw new DatosInvalidos("La atención ya empezó: usá «Pasar» en Recepción");
+}
+
+/**
+ * Quién puede tomar el servicio en su mismo horario: las profesionales que lo hacen en la sede (mismo criterio
+ * que el motor), con jornada que cubre el tramo y sin otro turno ni ausencia ahí. La propia reserva no cuenta
+ * como ocupación, salvo sus otros servicios: una profesional no hace dos servicios a la vez del mismo turno.
+ * Con `bloqueados` (dentro de la transacción) solo mira esas profesionales.
+ */
+async function evaluarCambio(db: Database | Tx, organizacionId: string, item: ItemParaCambio, ahora: Date, bloqueados?: { profesionales: ReadonlySet<string>; recursos: ReadonlySet<string> }) {
+  const tz = item.reserva.sede.timezone;
+  const pedido: Pedido = { sedeId: item.reserva.sedeId, fecha: aLocal(item.inicio, tz).fecha, canal: "RECEPCION", items: [{ servicioId: item.servicioId }] };
+  const { consulta, nombres } = await cargarConsulta(db, organizacionId, pedido, ahora, bloqueados, { ignorarReservaId: item.reservaId });
+  const ocupa = { desde: item.ocupaDesde.getTime(), hasta: item.ocupaHasta.getTime() };
+  const hermanos = item.reserva.items.filter(i => i.id !== item.id);
+  return consulta.items[0]!.candidatos.filter(id => id !== item.profesionalId).map(id => {
+    const p = consulta.profesionales.get(id);
+    const propios = hermanos.filter(h => h.profesionalId === id).map(h => ({ desde: h.ocupaDesde.getTime(), hasta: h.ocupaHasta.getTime() }));
+    return { id, nombre: nombres.get(id) ?? "", libre: !!p && puedeOcupar({ ...p, ocupado: [...p.ocupado, ...propios] }, ocupa) };
+  }).sort((a, b) => Number(b.libre) - Number(a.libre) || a.nombre.localeCompare(b.nombre, "es"));
+}
+
+async function leerParaCambio(db: Database, actorId: string, organizacionId: string, itemId: string) {
+  exigirIds(itemId);
+  const item = await db.reservaItem.findFirst({ where: { id: itemId, organizacionId }, select: ITEM_PARA_CAMBIO });
+  if (!item) throw new AccesoDenegado();
+  const { ids } = await sedesConPermiso(db, actorId, organizacionId, "reserva:gestionar");
+  if (!ids.has(item.reserva.sedeId)) throw new AccesoDenegado();
+  return item;
+}
+
+/**
+ * Para el selector de «Cambiar profesional»: quién hace hoy el servicio, si la clienta eligió «cualquiera»,
+ * y las demás profesionales que lo hacen, primero las libres en ese horario. Es orientativo:
+ * `cambiarProfesional` revalida con locks.
+ */
+export async function opcionesCambioProfesional(db: Database, actorId: string, organizacionId: string, itemId: string, ahora = new Date()) {
+  const item = await leerParaCambio(db, actorId, organizacionId, itemId);
+  exigirCambiable(item, ahora);
+  return {
+    itemId: item.id, servicio: item.servicio.nombre, inicio: item.inicio, eligioCualquiera: item.eligioCualquiera,
+    actual: { id: item.profesionalId, nombre: nombreDe(item.profesional) },
+    opciones: await evaluarCambio(db, organizacionId, item, ahora),
+  };
+}
+
+/**
+ * Doc 43: pasa un servicio reservado (todavía sin empezar) a otra profesional, en el mismo horario. Es para
+ * los turnos de «cualquier profesional», pero sirve para cualquiera. No mueve el turno (eso es «Reprogramar»),
+ * no cambia cabina, precio ni seña y no le avisa a la clienta. La reserva sigue siendo la misma (no se crea
+ * una nueva como al reprogramar), así el pago y el aviso de reservas web no se tocan.
+ *
+ * Bajo los locks de las dos profesionales (doc 16, en orden de ID): se relee el servicio, se revalida que la
+ * nueva esté libre y se actualiza de forma condicional (si otra persona lo cambió antes, falla). Queda en el
+ * historial del turno (evento `PROFESIONAL_CAMBIADA`). Una atención ya empezada se pasa con `pasarAtencion`.
+ */
+export async function cambiarProfesional(db: Database, actorId: string, organizacionId: string, datos: { itemId: string; profesionalId: string }, ahora = new Date()): Promise<void> {
+  exigirIds(datos.itemId, datos.profesionalId);
+  if (!datos.profesionalId) throw new DatosInvalidos("Elegí a quién pasar el servicio");
+  const previo = await leerParaCambio(db, actorId, organizacionId, datos.itemId);
+  if (previo.profesionalId === datos.profesionalId) throw new DatosInvalidos("Ese servicio ya lo hace esa persona");
+
+  await conReintento(() => db.$transaction(async tx => {
+    await bloquearAgenda(tx, ordenar([previo.profesionalId, datos.profesionalId]), []);
+    // Releído bajo lock: otra recepcionista pudo cambiarlo, moverlo o cancelarlo mientras tanto.
+    const item = await tx.reservaItem.findUnique({ where: { id: datos.itemId }, select: ITEM_PARA_CAMBIO });
+    if (!item || item.profesionalId !== previo.profesionalId || item.inicio.getTime() !== previo.inicio.getTime()) throw new DatosInvalidos("El turno cambió mientras tanto; actualizá la pantalla");
+    exigirCambiable(item, ahora);
+    const nueva = await tx.profesional.findFirst({ where: { id: datos.profesionalId, organizacionId }, select: { nombre: true, apellido: true } });
+    if (!nueva) throw new AccesoDenegado();
+    const [opcion] = await evaluarCambio(tx, organizacionId, item, ahora, { profesionales: new Set([datos.profesionalId]), recursos: new Set() });
+    if (!opcion) throw new DatosInvalidos(`${nombreDe(nueva)} no hace ${item.servicio.nombre} en esta sede`);
+    if (!opcion.libre) throw new DatosInvalidos(`${nombreDe(nueva)} no está libre en ese horario (tiene otro turno o una ausencia, o está fuera de su horario)`);
+
+    const { count } = await tx.reservaItem.updateMany({ where: { id: item.id, profesionalId: item.profesionalId }, data: { profesionalId: datos.profesionalId } });
+    if (count !== 1) throw new DatosInvalidos("El turno cambió mientras tanto; actualizá la pantalla");
+    const estado = item.reserva.estado as Estado;
+    await registrarEvento(tx, organizacionId, item.reservaId, "PROFESIONAL_CAMBIADA", estado, estado, actorId, {
+      itemId: item.id, servicioId: item.servicioId, deProfesionalId: item.profesionalId, aProfesionalId: datos.profesionalId, ...(item.eligioCualquiera ? { eligioCualquiera: true } : {}),
     });
   }, { maxWait: 10_000, timeout: 20_000 }));
 }

@@ -279,8 +279,18 @@ Las clientas también reservan solas desde la web de Sicurella: eligen sede, ser
 - En la **Agenda**, la fila del turno dice **online** después del nombre de quien atiende.
 - En **Recepción → Tratamientos**, al tocar el turno el panel dice **Reservó online**.
 - En **Recepción → Manos y pies** se ven como cualquier otro turno en **Turnos por llegar**.
+- Si la clienta eligió **Cualquier profesional**, el turno lleva la etiqueta **Eligió cualquiera** en **Reservas web** y en la **Agenda**, y en la línea de tiempo tiene un borde de color a la izquierda. A quién se lo asignó el sistema se ve con la marca **(asignada)**.
 
 ![Agenda: turnos web confirmados y uno pendiente de seña](img/70-agenda-turnos-web.png)
+
+### Pasarle el turno a otra profesional
+
+Sobre todo cuando la clienta eligió «cualquiera», podés pasar el servicio a otra persona del staff **en el mismo horario**. A la clienta no le llega ningún aviso.
+
+- **Desde Reservas web o la lista de la Agenda**: tocá **Cambiar profesional** debajo del turno, elegí a quién y tocá **Cambiar**. Arriba aparecen las que están libres a esa hora; las otras se ven pero no se pueden elegir.
+- **Desde la línea de tiempo de la Agenda** (vista día, en computadora): arrastrá el turno a la fila de la otra persona. Mientras lo arrastrás, las filas de quien no hace ese servicio se apagan. Si la persona no está libre, el turno no se mueve y aparece el motivo arriba de la línea.
+
+Se puede en turnos confirmados o pendientes de seña que todavía no empezaron. Si la clienta ya se está atendiendo, usá **Pasar** en Recepción (capítulo 6). Para cambiar el horario, **Reprogramar** (capítulo 7).
 
 Si la clienta cargó alergias o pidió "disfrutarlo en silencio" al reservar, aparece como aviso en el turno (ver capítulo 6).
 
@@ -437,6 +447,10 @@ Una clienta llama para cambiar el horario, avisa que no puede venir, o directame
 - **La clienta recibe un email** con el horario nuevo (si su ficha tiene email).
 
 En **Recepción → Turnos por llegar** (Manos y pies) está además **Pasar a otra persona**: mismo horario, otra persona del staff. Sirve cuando la de su turno está ocupada o no vino (ver capítulo 6).
+
+### Cambiar solo quién lo hace
+
+Si el horario no cambia, no hace falta reprogramar: en la **Agenda** tocá **Cambiar profesional** debajo del servicio, o arrastralo en la línea de tiempo a la fila de otra persona. Mantiene el horario, la seña y la cabina, y no le manda email a la clienta (ver capítulo 5, «Pasarle el turno a otra profesional»).
 
 ### Turnos de tratamientos: Mover y Cambiar cabina
 

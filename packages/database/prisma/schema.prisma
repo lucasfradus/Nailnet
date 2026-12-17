@@ -146,6 +146,8 @@ enum TipoEventoReserva {
   AUSENTE
   // Universos, etapa 3b (doc 31): a una atención en curso se le sumó un servicio (una sola comanda por visita).
   SERVICIO_SUMADO
+  // Doc 43: recepción cambió la profesional de un servicio sin moverlo de horario.
+  PROFESIONAL_CAMBIADA
 }
 
 enum Ambiente {
@@ -1259,6 +1261,9 @@ model ReservaItem {
   sena                 Decimal?             @db.Decimal(12, 2)
   // Tablero de recepción (doc 29): su profesional terminó («Terminó» por profesional, servicios a la vez).
   terminadoEn          DateTime?
+  // Doc 43: la clienta eligió «cualquier profesional» en el portal y la asignó el motor (menor carga). Se
+  // conserva al reprogramar y al cambiar la profesional: dice qué eligió la clienta, no quién la atiende.
+  eligioCualquiera     Boolean              @default(false)
   // Respuestas de la clienta a las preguntas del servicio (doc 40). Solo las que el servicio pregunta.
   presion              Presion?
   ocasion              Ocasion?

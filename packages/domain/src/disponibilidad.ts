@@ -181,6 +181,15 @@ export function buscarTurnos(c: Consulta): Turno[] {
   return turnos;
 }
 
+/**
+ * Doc 43, «Cambiar profesional»: ¿puede esta profesional tomar un servicio ya reservado sin moverlo? El
+ * tramo que ocupa (con preparación) tiene que caer dentro de su jornada y no cruzarse con nada de lo que ya
+ * ocupa (turnos, ausencias). La apertura de la sede no se mira: el horario del servicio no cambia.
+ */
+export function puedeOcupar(p: DatosProfesional, ocupa: Intervalo): boolean {
+  return p.jornada.some(j => contiene(j, ocupa)) && !p.ocupado.some(o => cruza(o, ocupa));
+}
+
 /** Útil para validar una solicitud concreta (retención): ¿sigue libre exactamente este inicio? */
 export function asignarEn(c: Consulta, inicio: number): Turno | null {
   if (inicio < c.desdeMs || (c.hastaMs !== null && inicio > c.hastaMs)) return null;

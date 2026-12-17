@@ -6,6 +6,7 @@
 
 **Novedades de la 0.13:**
 - Nueva pantalla **Asistente (Claude)** en el menú, para la administración: la dirección para conectar Claude con el botón **Copiar**, los pasos, y qué puede y qué no puede hacer Claude con tu rol (capítulo 1, «Conectar Claude»).
+- **Incidencias** más simples y en castellano: cada una dice qué pasó y qué hacer, con un botón principal; recepción ve las de su sede (capítulo 10).
 
 **Novedades de la 0.12:**
 - **Claude** ya responde con este manual, consulta la agenda, el catálogo, el staff y las clientas, y puede cambiar precios, francos, jornadas, feriados y datos de contacto, siempre con tu confirmación (capítulo 1, «Conectar Claude»).
@@ -133,7 +134,7 @@ Es la primera pantalla después de ingresar. Muestra:
 
 - **Tu acceso**: con qué rol entrás y en qué sede (por ejemplo, "Recepción — Centro"). Si dice "Sin roles asignados", pedile acceso a la encargada.
 - **Accesos directos** a las secciones que podés usar, con una línea que explica cada una.
-- Solo para la encargada: el aviso de **incidencias sin revisar**, si hay (ver capítulo 10).
+- Para recepción y la encargada: el aviso de **incidencias sin revisar** de su sede, si hay (ver capítulo 10).
 
 ![Inicio con el usuario de recepción](img/05-inicio-recepcion.png)
 
@@ -209,7 +210,7 @@ En **Recepción**, pestaña **Manos y pies**, abajo de todo está **No llegaron*
 - **Agenda**: una fila por persona del staff con todos los turnos del día. Sirve para ver de un vistazo dónde hay huecos y quién está más cargada (ver capítulo 4).
 - **Recepción → Manos y pies**: en **Turnos por llegar** están los de las próximas dos horas.
 - **Recepción → Tratamientos**: la grilla por persona del staff o por cabina, y a la derecha los **Huecos de hoy** para ofrecer por teléfono.
-- **Inicio** (solo encargada): si arriba aparece "Hay incidencias sin revisar", algo falló en un pago online, un email o un proceso automático. Recepción no ve este aviso (ver capítulo 10).
+- **Inicio**: si arriba aparece "Hay incidencias sin revisar", algo salió mal con un email a una clienta, un pago online o una factura. Entrá a mirarlo (ver capítulo 10).
 
 Si hay turnos web esperando la seña, aparecen en la **Agenda** como **Pendiente de seña** (ver capítulo 5).
 
@@ -693,38 +694,50 @@ Casi siempre que el sistema no te deja hacer algo, el mensaje dice por qué y qu
 - **"No pudimos completar la operación"**: no tenés permiso para eso o algo cambió mientras tanto. Tocá **Reintentar**. Si se repite, anotá el **Código** que aparece y pasáselo a la encargada.
 - **"El formulario venció: recargá la página"**: dejaste la pantalla abierta mucho tiempo. Recargá y cargá de nuevo.
 - **Te manda a la pantalla de ingreso**: se venció tu sesión. Volvé a entrar (ver capítulo 1).
-- **No ves una sección del menú** (Reportes, Incidencias, Configuración): tu usuario no tiene ese permiso. Es normal en recepción.
+- **No ves una sección del menú** (Reportes, Configuración): tu usuario no tiene ese permiso. Es normal en recepción.
 
 ### Lo que falla por detrás: incidencias
 
 Algunas cosas pasan solas, sin que nadie toque un botón: confirmar la seña cuando Mercado Pago avisa, mandar los emails a las clientas, emitir las facturas. Cuando una falla, el sistema la anota como **incidencia**.
 
-Recepción no ve las incidencias. Las revisa la **encargada** (administración de sede) o el franquiciado, desde **Incidencias** en el menú. Al lado aparece cuántas hay sin revisar, y en **Inicio** un aviso con el enlace.
+Las ven y las resuelven **recepción** y la **encargada** (administración de sede), cada una solo las de **su sede**; el franquiciado, las de todas sus sedes. Entran desde **Incidencias** en el menú. Al lado aparece cuántas hay sin revisar, y en **Inicio** un aviso con el enlace.
 
-![La bandeja de Incidencias, que ve la encargada](img/80-incidencias.png)
+![La bandeja de Incidencias](img/80-incidencias.png)
+
+Cada fila dice **qué pasó**, **con quién** (la clienta o su email) y **cuándo** ("hoy 14:32", "ayer 09:10"). Al tocar **Ver** se abre una tarjeta con dos partes:
+
+- **Qué pasó**, en palabras simples. Por ejemplo: "El email de la clienta no acepta correo: la dirección no existe o está mal escrita".
+- **Qué hacer**, paso a paso.
+
+Abajo hay **un botón principal** con lo que más probablemente lo resuelve, y al lado las otras acciones.
+
+![Detalle de una incidencia: email rebotado](img/81-incidencia-sena.png)
 
 Las más comunes y qué hacer:
 
-- **Seña sin imputar**: la clienta pagó la seña, pero el turno se canceló o se reprogramó. Hay que devolverla desde Mercado Pago, o dejar constancia de que se pasó al turno nuevo.
+- **Email rebotado** o **no enviado** porque la dirección está mal: el botón principal es **Corregir email**. Te lleva a la ficha de la clienta con el email listo para editar. Confirmá la dirección con ella (por WhatsApp o en el local), guardá y volvé a la incidencia para **Marcar resuelta**. Si el email ya se corrigió, la tarjeta lo avisa.
+- **Email rebotado** porque la casilla está llena o el correo de la clienta lo bloqueó: el email está bien escrito. Si el aviso era importante, escribile por WhatsApp.
+- **Email marcado como spam**: no le mandes más emails hasta hablar con ella.
+- **Seña sin turno**: la clienta pagó la seña, pero el turno se canceló o se reprogramó. Hay que devolverla desde Mercado Pago, o dejar constancia de que se pasó al turno nuevo.
 - **Pago a devolver**: Mercado Pago cobró, pero no había turno que confirmar (horario ocupado, pago duplicado, monto distinto). Se devuelve desde Mercado Pago.
-- **Pago en estado ambiguo**: Mercado Pago no terminó de aprobarlo ni rechazarlo. Revisalo en Mercado Pago antes de tocar el turno.
-- **Email rebotado**: la dirección de la clienta no existe. Corregí el email en su ficha y avisale por WhatsApp o teléfono, porque no recibió el aviso.
-- **Email no enviado** o **marcado como spam**: la clienta no recibió el aviso. Contactala por otro medio.
-- **Comprobante no emitido**, **rechazado por ARCA** o **a revisar**: una factura no salió o no se sabe si salió. El detalle dice qué revisar.
-- **Trabajo atrasado** o **fallido**: un proceso automático no corrió. Si es un email o un pago, se puede **Reintentar** desde la incidencia. Si se acumulan, avisá al soporte del sistema.
+- **Pago sin confirmar**: Mercado Pago no terminó de aprobarlo ni rechazarlo. Revisalo en Mercado Pago antes de tocar el turno.
+- **Factura no emitida**, **rechazada por ARCA** o **a revisar**: una factura no salió o no se sabe si salió. La tarjeta dice qué revisar.
+- **Tarea automática fallida o demorada**: algo que el sistema hace solo no corrió. Si se puede, el botón principal es **Reintentar**. Si se acumulan, avisá al soporte del sistema.
 
-Al tocar **Ver** se abre el detalle: los datos del pago, email o factura, qué conviene hacer, las acciones posibles y el historial.
+Si la tarjeta dice que **no es un problema de la clienta** (falta configuración, la conexión con Mercado Pago o Facturante venció), avisale a quien administra el sistema.
 
-![Detalle de una incidencia: seña de un turno cancelado](img/81-incidencia-sena.png)
+**Detalle técnico:** al pie de la tarjeta hay un desplegable con los datos tal como los guardó el sistema y el error original del proveedor (a veces en inglés). No hace falta leerlo: sirve para el soporte.
 
 **Acciones:**
 
+- **Corregir email**: abre la ficha de la clienta en el campo email.
+- **Reintentar**: vuelve a hacer la tarea (mandar el email, emitir la factura) sin duplicar nada.
 - **Marcar revisada**: "ya la vi, la estoy siguiendo". Deja de contar como sin revisar.
 - **Registrar devolución gestionada**: dejás constancia de que pediste o hiciste la devolución en Mercado Pago (anotá el número de operación). No la da por cerrada: se cierra sola cuando Mercado Pago informa el reembolso.
 - **Marcar resuelta**: cerrás la incidencia. Si el problema vuelve a pasar, reaparece.
 - **Reabrir**: si la cerraste por error.
 
-Todas piden una **nota** que explique qué se revisó o qué se hizo, y queda registrado quién y cuándo. Nada se borra.
+La **nota** es opcional, salvo en **pagos**, donde siempre hay que explicar qué se hizo (mueve plata). Para agregar una nota a otra acción, tocá **Agregar una nota** debajo del botón. Queda registrado quién y cuándo. Nada se borra.
 
 ⚠️ **Atención:** El sistema todavía **no devuelve plata solo**. Toda devolución de seña se hace desde la cuenta de Mercado Pago de la sede, y después se registra en la incidencia.
 
@@ -733,7 +746,7 @@ Todas piden una **nota** que explique qué se revisó o qué se hizo, y queda re
 ### A quién recurrir
 
 - **Algo del día a día** (un cobro mal cargado, un turno raro, una diferencia de caja): la encargada.
-- **Algo de plata online** (señas, pagos, devoluciones): la encargada, desde **Incidencias**.
+- **Algo de plata online** (señas, pagos, devoluciones): recepción o la encargada, desde **Incidencias**.
 - **El sistema no anda** (no carga, da error en todas las pantallas, el mismo error se repite): la encargada avisa al soporte, con el **Código** del error si apareció y qué estabas haciendo.
 
 ---
@@ -985,7 +998,7 @@ Cada persona que entra al sistema tiene su usuario, con un **rol** que define qu
 
 ### Los roles
 
-- **Recepción**: atiende el día a día. Recepción, Agenda, Clientes, Ventas y cobros, Caja, gastos en efectivo de la caja, Stock (ver y consumo interno). Consulta Sedes, Catálogo y Staff, pero no los cambia.
+- **Recepción**: atiende el día a día. Recepción, Agenda, Clientes, Ventas y cobros, Caja, gastos en efectivo de la caja, Stock (ver y consumo interno) e Incidencias de su sede. Consulta Sedes, Catálogo y Staff, pero no los cambia.
 - **Administración de sede (la encargada)**: todo lo de recepción, y además cambia precios, señas y medios de pago de la sede, administra el staff y sus horarios, registra compras y ajustes de stock, anula gastos, ve Reportes, Comisiones e Incidencias y carga las liquidaciones del staff (las aprueba y las paga el dueño).
 - **Staff**: solo ve **Mis turnos** (sus turnos de la próxima semana) y **Mis comisiones** (lo que va a cobrar).
 - **Franquiciado**: lo mismo que la encargada en todas sus sedes, y además da de alta a la encargada y a recepción. Es el **dueño** de sus sedes: aprueba, rechaza y paga las liquidaciones del staff.
@@ -1167,7 +1180,7 @@ Una ficha corta por pantalla, en el orden del menú: para qué sirve, quién la 
 
 - **Tu acceso**: con qué rol y en qué sede entrás.
 - **Accesos directos** a cada sección que podés usar.
-- Solo la encargada: el aviso "Hay N incidencias sin revisar".
+- Recepción y la encargada: el aviso "Hay N incidencias sin revisar" de su sede.
 - Solo el dueño (franquiciado o master): **Liquidaciones para aprobar** y **Liquidaciones aprobadas sin pagar** de sus sedes.
 - La encargada y el dueño: **Adelantos que dicen no haber recibido**.
 - El staff: el aviso "Tenés un adelanto para confirmar".
@@ -1409,16 +1422,16 @@ Ver capítulo 15.
 ## Incidencias
 
 **Para qué:** lo que falló por detrás (pagos online, emails, comprobantes fiscales, procesos automáticos) y necesita que alguien lo mire.
-**Quién:** la encargada. El número al lado del menú dice cuántas faltan revisar.
+**Quién:** recepción y la encargada, las de su sede; el franquiciado, las de sus sedes. El número al lado del menú dice cuántas faltan revisar.
 
-- Filtros por tipo (**Cola de trabajos**, **Pagos**, **Emails**, **Comprobantes fiscales**), por sede y por estado (**Pendientes**, **Sin revisar**, **Resueltas**, **Todas**).
-- Cada incidencia con **Ver**.
-- **El detalle**:
-  - **Marcar revisada** y **Marcar resuelta**;
-  - **Reabrir**;
-  - **Reintentar**, para trabajos;
-  - **Registrar devolución gestionada**, para pagos.
-- Toda acción pide una nota, y las incidencias se cierran solas cuando el problema se normaliza.
+- Filtros por tipo (**Tareas automáticas**, **Pagos**, **Emails**, **Facturas**), por sede (si tenés más de una) y por estado (**Pendientes**, **Sin revisar**, **Resueltas**, **Todas**).
+- Cada fila: qué pasó, la clienta o su email, el aviso (por ejemplo, **Confirmación de turno**) y cuándo. **Ver** abre la tarjeta.
+- **La tarjeta**:
+  - **Qué pasó** y **Qué hacer**, en castellano;
+  - un **botón principal** según el caso: **Corregir email**, **Reintentar**, **Registrar devolución gestionada** o **Marcar resuelta**;
+  - las demás acciones al lado (**Marcar revisada**, **Marcar resuelta**, **Reabrir**);
+  - **Detalle técnico**, plegado: estado, intentos, ids y el error original.
+- La nota es opcional salvo en pagos. Las incidencias se cierran solas cuando el problema se normaliza.
 
 Ver capítulo 10.
 

@@ -151,23 +151,42 @@ export function accionesPermitidas(i: { tipo: TipoIncidencia | null; estado: Est
   return r;
 }
 
-/** Nota obligatoria en toda acción: qué se vio o qué se hizo. Devuelve el error o null. */
-export function validarNota(nota: string | null | undefined): string | null {
+/**
+ * La nota es obligatoria solo donde se mueve plata (decisión de Lucas, 2026-12-17): cualquier acción
+ * sobre un pago y la devolución gestionada. En las demás (revisar, resolver, reabrir o reintentar un
+ * email, un trabajo o un comprobante) es opcional: sin nota se guarda una automática, para que el
+ * historial siga diciendo qué pasó (y la base sigue exigiendo texto, CHECK de la migración).
+ */
+export const notaObligatoria = (fuente: FuenteIncidencia, accion: TipoAccion) => fuente === "PAGO" || accion === "DEVOLUCION_GESTIONADA";
+export const NOTA_AUTOMATICA: Record<TipoAccion, string> = {
+  REVISADA: "Marcada como revisada (sin nota)", RESUELTA: "Marcada como resuelta (sin nota)", REABIERTA: "Reabierta (sin nota)",
+  REINTENTADA: "Reintentada (sin nota)", DEVOLUCION_GESTIONADA: "Devolución gestionada (sin nota)",
+};
+
+/** Valida la nota (obligatoria o no, según `notaObligatoria`). Devuelve el error o null. */
+export function validarNota(nota: string | null | undefined, obligatoria = true): string | null {
   const t = (nota ?? "").normalize("NFC").trim().replace(/\s+/g, " ");
-  if (t.length < POLITICA_INCIDENCIAS.notaMinima) return `La nota es obligatoria (al menos ${POLITICA_INCIDENCIAS.notaMinima} caracteres): qué se revisó o qué se hizo`;
+  if (!obligatoria && t.length === 0) return null;
+  if (t.length < POLITICA_INCIDENCIAS.notaMinima) return obligatoria
+    ? `La nota es obligatoria (al menos ${POLITICA_INCIDENCIAS.notaMinima} caracteres): qué se revisó o qué se hizo`
+    : `La nota necesita al menos ${POLITICA_INCIDENCIAS.notaMinima} caracteres (o dejala vacía)`;
   if (t.length > POLITICA_INCIDENCIAS.notaMaxima) return `La nota admite hasta ${POLITICA_INCIDENCIAS.notaMaxima} caracteres`;
   return null;
 }
 export const normalizarNota = (nota: string) => nota.normalize("NFC").trim().replace(/\s+/g, " ");
+/** La nota que se guarda: la escrita o, si es opcional y quedó vacía, la automática. */
+export const notaFinal = (fuente: FuenteIncidencia, accion: TipoAccion, nota: string | null | undefined) =>
+  !notaObligatoria(fuente, accion) && !normalizarNota(nota ?? "") ? NOTA_AUTOMATICA[accion] : normalizarNota(nota ?? "");
 
 // ─── Alcance ───────────────────────────────────────────────────────────────────
 
 /**
  * ¿El actor ve (y opera) esta incidencia? Mismo mecanismo de alcance que el resto (access.ts):
- * - con sede: quien tenga el permiso sobre esa sede (master, franquiciado de la sede, admin de la sede);
+ * - con sede: quien tenga el permiso sobre esa sede (master, franquiciado de la sede, admin o recepción
+ *   de la sede);
  * - sin sede (trabajo de la organización que no apunta a una sede) o sin organización (tareas del
  *   sistema, recuperación de contraseña): solo el alcance de organización, es decir el master.
- * Recepción y profesional no tienen el permiso.
+ * Profesional no tiene el permiso.
  */
 export function alcanzaIncidencia(actores: readonly Asignacion[], incidencia: { organizacionId: string | null; sedeId: string | null }, franquiciadoDe: FranquiciadoDeSede): boolean {
   return actores.some(a => {

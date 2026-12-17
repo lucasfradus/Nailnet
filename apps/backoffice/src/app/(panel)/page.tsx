@@ -33,13 +33,13 @@ export default async function Home() {
     ["/profesionales", "profesionales", "Staff", "Equipo, habilidades y disponibilidad.", puede.verSedes],
     ["/usuarios", "usuarios", "Usuarios", "Accesos y roles del backoffice.", puede.verUsuarios],
     ["/consentimientos", "consentimientos", "Consentimientos", "Textos legales que firman los clientes.", puede.administrarConsentimientos],
-    ["/incidencias", "incidencias", "Incidencias", "Pagos a devolver, emails y trabajos fallidos.", incidencias !== null],
+    ["/incidencias", "incidencias", "Incidencias", "Emails que no llegaron, pagos a devolver y facturas.", incidencias !== null],
   ];
   return <section className="panel">
     <p className="eyebrow">{organizacion?.nombre ?? "Sin organización"}{sede ? ` · ${sede.nombre}` : ""}</p>
     <h1>Inicio</h1>
     {!!incidencias && <p className="alerta error" role="status">
-      {incidencias === 1 ? "Hay 1 incidencia sin revisar" : `Hay ${incidencias} incidencias sin revisar`} (pagos, emails o trabajos de la cola). <Link href="/incidencias">Ver incidencias</Link>
+      {incidencias === 1 ? "Hay 1 incidencia sin revisar" : `Hay ${incidencias} incidencias sin revisar`} (emails, pagos o facturas). <Link href="/incidencias">Ver incidencias</Link>
     </p>}
 
     {porConfirmar > 0 && <p className="alerta aviso" role="status">

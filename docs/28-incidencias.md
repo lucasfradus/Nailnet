@@ -2,7 +2,7 @@
 
 Implementa M04. Migración `202610150020_incidencias`. Reglas puras en `packages/domain/src/incidencias.ts`, repositorio en `packages/database/src/incidencias.ts`, pantallas en `apps/backoffice/src/app/(panel)/incidencias/` (acciones en `acciones.ts`).
 
-**Estado:** bandeja, ficha, acciones y aviso funcionando con Postgres real. Desde el 2026-12-05 incluye los comprobantes fiscales de Facturante (ver «Comprobantes», migración `202612050010_incidencias_comprobantes`).
+**Estado:** bandeja, ficha, acciones y aviso funcionando con Postgres real. Desde el 2026-12-05 incluye los comprobantes fiscales de Facturante (ver «Comprobantes», migración `202612050010_incidencias_comprobantes`). Desde el 2026-12-17 la operan también recepción y los textos están en castellano claro (ver «Incidencias simples para la sede»).
 
 ## Qué es una incidencia
 
@@ -50,7 +50,7 @@ Estado de la ocurrencia actual: **sin revisar** → **en seguimiento** → **res
 | Reintentar emisión | Comprobante no emitido, rechazado o a revisar | El comprobante vuelve a `PENDIENTE` y a la cola, con el **mismo** código externo. Un «a revisar» pide confirmar que no está en el panel de Facturante |
 | Registrar devolución gestionada | Pago a devolver o seña sin imputar | En seguimiento. **No** da la devolución por completa ni toca el pago |
 
-- **Nota obligatoria** en todas (5 a 1000 caracteres): qué se revisó o qué se hizo. También la exige la base (`CHECK`).
+- **Nota** (5 a 1000 caracteres): **obligatoria solo donde se mueve plata**, es decir en cualquier acción sobre un pago y en la devolución gestionada (`notaObligatoria`). En las demás es opcional: vacía, se guarda una nota automática («Marcada como resuelta (sin nota)», `NOTA_AUTOMATICA`), así el historial sigue diciendo qué pasó y la base sigue exigiendo texto (`CHECK`, sin migración nueva). Una nota corta pero no vacía se rechaza igual.
 - **Trazabilidad:** cada acción guarda quién, cuándo, la nota, el tipo de incidencia y el estado de la fuente en ese momento. También queda en `AuditLog` (`incidencia.revisada`, `incidencia.reintentada`…).
 - **Nada se borra:** `AccionIncidencia` es solo inserción (trigger `solo_insercion`), las fuentes no se borran y la purga de la cola ya conservaba los fallidos.
 - **Concurrencia:** la acción bloquea la fila de la fuente (`FOR UPDATE`). Dos reintentos simultáneos dejan pasar uno solo; el otro recibe «ya no está fallido» (probado).
@@ -80,7 +80,8 @@ Permiso nuevo `incidencia:gestionar`, con el mismo mecanismo de alcance que el r
 | Master | Todo lo de la organización, incluidos trabajos sin sede y trabajos del sistema |
 | Franquiciado | Incidencias de sus sedes |
 | Administración de sede | Incidencias de su sede |
-| Recepción, profesional | Nada (ni bandeja, ni ficha, ni aviso) |
+| Recepción | Incidencias de sus sedes (desde el 2026-12-17), con bandeja, ficha, acciones y contador del menú |
+| Profesional | Nada (ni bandeja, ni ficha, ni aviso) |
 
 - **La sede de una incidencia:**
   - pago: su sede;
@@ -91,16 +92,42 @@ Permiso nuevo `incidencia:gestionar`, con el mismo mecanismo de alcance que el r
 - Las acciones de un trabajo sin organización quedan auditadas en la organización del master que actuó.
 - **Por ID:** leer o actuar sobre una incidencia fuera del alcance (otra sede, otra organización, fuente equivocada, id mal formado) es «acceso denegado», igual que si no existiera. Un filtro de sede ajena se rechaza; no amplía.
 
-**Por qué recepción no:** la bandeja es revisión de dinero (devoluciones) y de la cola, no operación del día. El código ya separa así otros permisos (credenciales, compras y ajustes de stock). A confirmar con Sicurella.
+**Recepción (decisión de Lucas, 2026-12-17):** las incidencias las operan recepción y administración, cada una solo en su sede. Hasta entonces recepción no las veía («revisión de dinero y de la cola»); en la práctica el caso más común es un email rebotado, que resuelve quien atiende a la clienta. Lo que no tiene sede (trabajos de la organización o del sistema) sigue siendo solo del master. Recepción puede registrar la devolución gestionada de un pago, con nota obligatoria.
 
 ## Pantallas
 
-- **Bandeja** (`/incidencias`): todas las sedes del alcance, de la más urgente a la más reciente. Filtros:
-  - tipo: cola, pagos, emails, comprobantes fiscales;
-  - sede, o «sin sede» para el master;
+- **Bandeja** (`/incidencias`): todas las sedes del alcance, de la más urgente a la más reciente. Cada fila: título corto («Email rebotado», «Seña sin turno»), la clienta (o el email si no tiene ficha), el aviso («Confirmación de turno»), la sede si hay más de una y cuándo («hoy 14:32»). Sin la línea técnica (tipo de trabajo, ids, error crudo). Filtros:
+  - tipo: tareas automáticas, pagos, emails, facturas;
+  - sede (solo si el actor tiene más de una), o «sin sede» para el master;
   - estado: pendientes (por defecto), sin revisar, resueltas, todas.
-- **Ficha** (`/incidencias/{trabajo|pago|email|comprobante}/{id}`): datos de la fuente, qué hacer según el tipo, acciones con nota e historial. Si la fuente ya se normalizó, queda el historial sin acciones.
+- **Ficha** (`/incidencias/{trabajo|pago|email|comprobante}/{id}`): una tarjeta con **Qué pasó** y **Qué hacer**, los datos que sirven para actuar (clienta con enlace a su ficha, email, aviso, turno, monto, factura, sede, cuándo) y **un botón principal** según el tipo (`accionPrincipal` en `formato.ts`):
+  - rebote o email inválido con clienta conocida → **Corregir email**: `/clientes/{id}?editar=email` abre «Editar datos» con el foco en el email y un aviso. Si el email de la ficha ya no es el que falló, la tarjeta lo dice y el principal pasa a «Marcar resuelta»;
+  - gift card devuelta → la venta de la tarjeta;
+  - si no, en orden: reintentar, registrar devolución gestionada, marcar resuelta, reabrir.
+  
+  Las demás acciones quedan al lado como secundarias. Lo técnico (estado crudo, intentos, próximo intento, ids, código externo, el error original) va plegado en **Detalle técnico**, con los enlaces entre el trabajo y su email. Abajo, el historial. Si la fuente ya se normalizó, queda el historial sin acciones.
 - **Aviso:** el lateral muestra el número de incidencias sin revisar junto a «Incidencias», y el inicio muestra un aviso con enlace. Las que están en seguimiento no cuentan.
+
+## Incidencias simples para la sede · 2026-12-17
+
+Pedido de Lucas: que recepción y administración entiendan y resuelvan las incidencias sin leer inglés ni datos técnicos. El disparador fue un «Email rebotado» en producción cuya ficha mostraba «Estado de la fuente: REBOTADO», «Email: email.reserva_confirmada» y el texto de Resend en inglés.
+
+- **Traducción** en `packages/domain/src/incidencias-textos.ts` (puro, con tests). `explicarIncidencia({ tipo, detalle, tipoTrabajo })` devuelve `{ caso, quePaso, queHacer, corregirEmail }`. Reglas por proveedor, la primera que coincide gana:
+
+  | Fuente del texto | Casos reconocidos |
+  |---|---|
+  | Rebotes (motivo del webhook de Resend/SES) | suprimido por rebotes anteriores, casilla llena, dominio inexistente, casilla inexistente, bloqueado por filtros/spam, rebote temporal, rebote duro sin motivo (el de producción) |
+  | API de Resend y worker | email mal escrito (`validation_error` sobre `to`), remitente sin verificar, falta de clave o configuración, límite de envíos |
+  | Mercado Pago | conexión vencida (401/403, `invalid_grant`), pago inexistente (404) |
+  | Facturante/ARCA | credenciales de Facturante, documento/CUIT del receptor, punto de venta, fecha, importe |
+  | Cualquiera | el proveedor no respondió (timeout, red) |
+  | Pagos a devolver | los motivos que deja el sistema (duplicado, turno cancelado, pago tardío, compra ya pagada, monto distinto, otra cuenta) |
+
+  Lo que no se reconoce usa el texto genérico del tipo, en castellano; el crudo **nunca** entra en «qué pasó / qué hacer» y solo se ve en «Detalle técnico». Un caso nuevo se agrega como regla con su test.
+- **Etiquetas:** `etiquetaEmail` («Confirmación de turno», «Envío de recibo»…), `etiquetaTrabajo` («Consulta de un pago de Mercado Pago», «Tarea automática» si es desconocido), `etiquetaEstadoFuente` y `etiquetaEstadoTurno` («Rebotado», «A devolver», «Vencido sin pagar»…).
+- **Títulos** más cortos y sin jerga: «Tarea automática fallida», «Seña sin turno», «Pago sin confirmar», «Factura rechazada por ARCA». Un trabajo de email fallido se titula «Email no enviado».
+- **Repositorio:** cada incidencia trae `cliente` (`{ id, nombre, email }`) desde la reserva del email, del trabajo, del pago o del pago del comprobante.
+- **Producción:** no se pudo revisar la base de producción desde la sesión (la consulta de solo lectura quedó bloqueada por permisos). Las reglas salen del código de cada integración y del caso real de la captura; conviene repasar los `ultimoError`/`motivo` reales y sumar los que falten.
 
 ## Comprobantes (M02) · 2026-12-05
 
@@ -115,7 +142,9 @@ Permiso nuevo `incidencia:gestionar`, con el mismo mecanismo de alcance que el r
 - **Alertas fuera del panel** (email o canal al master) para trabajos atrasados y pagos a devolver: hoy el aviso se ve al entrar al backoffice.
 - **Paginación:** se leen hasta 200 registros por fuente (los más recientes) y la pantalla avisa si se cortó. Alcanza para el piloto.
 - **Trabajos sin organización** con varias organizaciones (ver «Alcance»).
-- **Rebotes:** marcar al cliente para no volver a escribirle (doc 24) sigue pendiente; la incidencia solo avisa.
+- **Rebotes:** marcar al cliente para no volver a escribirle (doc 24) sigue pendiente; la incidencia avisa y lleva a corregir el email. Corregir el email no reenvía el aviso que rebotó (el envío tiene clave única); si hace falta, se avisa por WhatsApp.
+- **Capturas del manual** (`img/80-incidencias.png`, `img/81-incidencia-sena.png`): son de la pantalla anterior; hay que rehacerlas con la nueva.
+- **Revisar errores reales de producción** (solo lectura) y sumar reglas de traducción para los que caigan en el genérico.
 - **Conciliación periódica** de pagos aprobados que nunca llegaron (doc 23, M01): un pago que no se registró no puede aparecer acá.
 
 ## Verificación
@@ -137,3 +166,10 @@ Permiso nuevo `incidencia:gestionar`, con el mismo mecanismo de alcance que el r
   - reintento: mismo trabajo, dos personas a la vez, reaparición si vuelve a fallar, tipos no habilitados;
   - inmutabilidad y `CHECK` de la tabla.
 - `npm run check` y `node scripts/smoke.mjs`. No se probó en un navegador real.
+
+**Incidencias simples (2026-12-17):**
+
+- `npm run test:domain`: `incidencias-textos.test.ts` (6 casos: el rebote real de producción, rebotes conocidos, errores de Resend, Mercado Pago, Facturante/ARCA, motivos de pagos, desconocidos siempre en castellano sin el crudo, etiquetas) y en `incidencias.test.ts` la nota opcional y el alcance de recepción.
+- `incidencias.test.ts` sobre Postgres: recepción ve las de Centro y Norte (y su contador), no las de Sur ni las sin sede; la clienta de cada incidencia; resolver un rebote sin nota guarda la automática; en pagos la nota sigue obligatoria. `facturacion.test.ts`: recepción ve el comprobante de su sede.
+- En el navegador (base local con la demo y el texto real del rebote), como recepción: bandeja con filas simples y contador del menú; ficha del email rebotado con «qué pasó / qué hacer», «Corregir email» → ficha de la clienta con la edición abierta y el foco en el email; al volver, el aviso «el email ya cambió» y «Marcar resuelta» de un clic; pago a devolver con la nota obligatoria a la vista; trabajo de email fallido con el error de Resend traducido.
+

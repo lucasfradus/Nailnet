@@ -14,8 +14,10 @@ export const metadata: Metadata = { title: "Cliente · Sicurella" };
 const ESTADOS = { VIGENTE: "Aceptado", DESACTUALIZADO: "Aceptó una versión anterior", REVOCADO: "Revocado", NUNCA: "Sin registrar" } as const;
 const TIPOS = { PRACTICA: "Práctica", TERMINOS: "Términos", MARKETING: "Comunicaciones" } as const;
 
-export default async function Cliente({ params }: { params: Promise<{ clienteId: string }> }) {
+/** `?editar=email` (desde «Corregir email» de una incidencia, doc 28): abre la edición con el foco en el email. */
+export default async function Cliente({ params, searchParams }: { params: Promise<{ clienteId: string }>; searchParams: Promise<{ editar?: string }> }) {
   const { clienteId } = await params;
+  const editarEmail = (await searchParams).editar === "email";
   const { sesion, organizacion } = await requerirOrganizacion();
   const cliente = await obtenerCliente(db(), sesion.usuario.id, organizacion.id, clienteId).catch(e => { if (e instanceof AccesoDenegado) return null; throw e; });
   if (!cliente) notFound();
@@ -26,9 +28,10 @@ export default async function Cliente({ params }: { params: Promise<{ clienteId:
     <h1>{cliente.nombre} {cliente.apellido}</h1>
     <p className="intro">{[cliente.email, cliente.telefono, cliente.documento && `${cliente.tipoDocumento} ${cliente.documento}`].filter(Boolean).join(" · ")}</p>
 
-    {cliente.editable && <details><summary>Editar datos</summary>
+    {editarEmail && <p className="alerta aviso">Un email a esta clienta rebotó o no se pudo mandar. Confirmá su dirección con ella, corregila acá y guardá; después marcá la incidencia como resuelta.</p>}
+    {cliente.editable && <details open={editarEmail}><summary>Editar datos</summary>
       <Formulario accion={accionActualizarCliente} boton="Guardar datos">
-        <input type="hidden" name="clienteId" value={cliente.id} /><CamposCliente valores={cliente} />
+        <input type="hidden" name="clienteId" value={cliente.id} /><CamposCliente valores={cliente} enfocar={editarEmail ? "email" : undefined} />
       </Formulario>
       <p className="ayuda">La ficha es compartida en la organización: los cambios se ven en todas las sedes vinculadas.</p>
     </details>}

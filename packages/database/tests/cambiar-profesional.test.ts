@@ -98,7 +98,7 @@ test("cambiar profesional (doc 43)", async () => {
     assert.equal(opciones.opciones[0]!.libre, true, "primero las libres");
 
     // ─── Cambiar ──────────────────────────────────────────────────────────────
-    const jobsAntes = await db.job.count();
+    const jobsAntes = await db.job.count({ where: { organizacionId: O } });
     await assert.rejects(cambiarProfesional(db, R, O, { itemId: item!.id, profesionalId: dani }, temprano), (e: unknown) => e instanceof DatosInvalidos && /Dani no está libre/.test(e.message));
     await assert.rejects(cambiarProfesional(db, R, O, { itemId: item!.id, profesionalId: eli }, temprano), /Eli no hace Manos/);
     await assert.rejects(cambiarProfesional(db, R, O, { itemId: item!.id, profesionalId: item!.profesionalId }, temprano), /ya lo hace/);
@@ -114,7 +114,7 @@ test("cambiar profesional (doc 43)", async () => {
     const ev = await db.reservaEvento.findFirstOrThrow({ where: { reservaId: cualquiera.reservaId, tipo: "PROFESIONAL_CAMBIADA" } });
     assert.deepEqual(ev.detalle, { itemId: item!.id, servicioId: manos, deProfesionalId: item!.profesionalId, aProfesionalId: otra, eligioCualquiera: true });
     assert.equal(ev.actorId, R);
-    assert.equal(await db.job.count(), jobsAntes, "no le avisa a la clienta");
+    assert.equal(await db.job.count({ where: { organizacionId: O } }), jobsAntes, "no le avisa a la clienta");
 
     // ─── Servicios a la vez: la misma profesional no hace dos a la vez del mismo turno ──
     const doble = await recepcion([{ servicioId: manos, profesionalId: ana }, { servicioId: pies, profesionalId: bea, conAnterior: true }], "10:00");

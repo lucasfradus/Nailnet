@@ -8,7 +8,7 @@ El motor es una función pura (`packages/domain/src/disponibilidad.ts`): no lee 
 
 Para cada inicio posible en la fecha, el motor intersecta:
 
-1. **Apertura de la sede.** Prioridad: fecha especial de la sede > feriado de la organización > horario semanal vigente. Un «cerrado» cierra el día. El servicio (sin tiempos de preparación) debe caer dentro de la apertura.
+1. **Apertura de la sede.** Prioridad: fecha especial de la sede > feriado de la organización > horario semanal vigente. Un «cerrado» cierra el día. Encima se restan los **cierres parciales** (feriado «desde/hasta las HH:MM», ver «Feriados por sede» abajo). El servicio (sin tiempos de preparación) debe caer dentro de la apertura.
 2. **Profesionales aptos:**
    - activos y vinculados a la sede;
    - con habilitación expresa del servicio y **todas** sus habilidades.
@@ -27,6 +27,19 @@ Para cada inicio posible en la fecha, el motor intersecta:
 **«Cualquiera» (D16):** se elige el profesional con menor carga del día (minutos ya ocupados en esa fecha local, en cualquier sede) y se desempata por ID, de forma determinista. Se puede elegir profesional por ítem.
 
 **Zonas horarias:** los inicios se generan en hora local de la sede y se convierten a UTC con el desfasaje real de la fecha (doc 14).
+
+## Feriados por sede · 2026-12-17
+
+Pedido de Lucas: cada sede carga sus feriados completos o parciales desde una página propia, y el feriado bloquea la agenda por encima de los horarios del staff. Migración `202612240010_feriado_parcial`.
+
+- **Pantalla:** **Configuración › Feriados** (`/feriados`), para administración de sede, franquiciado y master (`sede:administrar`), siempre sobre la sede elegida arriba y solo si la administra. La sección de la ficha de sede quedó como un link a esta página.
+- **Tipos:** «Cerrado todo el día», «Cerrado desde las HH:MM» y «Cerrado hasta las HH:MM», con motivo.
+- **Cómo se guarda:** `ExcepcionHorario.cierreParcial = true` con `inicioMinutos`/`finMinutos` = el **tramo cerrado** (desde las 12 → 720-1440; hasta las 11 → 0-660). No se copia un rango de apertura: el tramo se resta de lo que corresponda ese día (horario semanal, o el horario especial de la sede, o el feriado de la organización), así que si cambia el horario semanal el feriado sigue siendo correcto. Un `CHECK` impide `cerrado` y `cierreParcial` a la vez.
+- **Compatibilidad:** las filas existentes quedan con `cierreParcial = false` y significan lo mismo que antes (cerrado, o rango especial de apertura que reemplaza al horario). Los cierres parciales no reemplazan a nadie: se suman encima.
+- **Bloqueo duro:** todo pasa por `aperturaDelDia` (dominio), que alimenta `cargarConsulta` (portal, turno manual, «Atender ahora», sentar, sumar servicio, reprogramar, pasar la atención), la grilla de agenda/recepción (`agenda-dia.ts`), la ocupación del día y los reportes (`reportes.ts`). La jornada del staff siempre se intersecta con la apertura, así que un feriado manda aunque la persona trabaje. «Sentar igual» (`pisar`) solo ignora turnos ajenos, no la apertura. No hay ningún camino del backoffice que tome turnos sin `cargarConsulta`.
+- **Turnos ya tomados:** se mantiene el rechazo (R03), pero `exigirSinTurnosAfectados` ahora lanza `TurnosAfectados` (subclase de `DatosInvalidos`) con la lista: clienta, fecha y hora, profesional, uno por reserva. La página la muestra con un link **Reprogramar** a `/agenda/nuevo?reprogramar=…` y conserva lo cargado para volver a enviarlo. El mensaje de texto (que ven las demás pantallas y Claude) nombra los primeros cinco. Para el cierre parcial, cuenta como afectado todo turno de esa fecha cuyo servicio pise el tramo cerrado.
+- **Feriado de toda la organización:** no se muestra ni se carga en esta página (decisión de Lucas). Los que existan siguen rigiendo igual.
+- **Claude:** `cargar_feriado` acepta `cerradoDesde` y/o `cerradoHasta` (HH:MM) para el feriado parcial (doc 38).
 
 ## Intervalo entre inicios (D17): configurable, sin valor por defecto
 
@@ -63,7 +76,8 @@ Todavía no hay API que escriba reservas: la retención con locks y la prueba de
   - «cualquiera» por carga e ID;
   - recursos por cantidad y tipo;
   - cadena de servicios con profesionales distintos y vuelta atrás;
-  - anticipación y horizonte.
+  - anticipación y horizonte;
+  - feriado parcial (2026-12-17): cerrado desde las 12 con staff hasta las 20 → sin turnos desde las 12; cerrado hasta; todo el día; tramo en el medio; encima de un horario especial o de un feriado de la organización; ocupación del día recortada.
 - `npm run test:database` (7 escenarios contra PostgreSQL):
   - configuración incompleta (D17 y D18);
   - skills, jornada y recurso;
@@ -72,6 +86,7 @@ Todavía no hay API que escriba reservas: la retención con locks y la prueba de
   - recurso ocupado por otro profesional;
   - cadena manos + pies con profesional elegido por ítem;
   - feriado de la organización;
+  - feriado parcial de la sede (2026-12-17): rechazo con la lista de turnos afectados, alta del «cerrado desde las 12» y ningún turno que termine después aunque el staff trabaje hasta las 20;
   - anticipación y horizonte online;
   - alcance y servicio no habilitado.
 - Prueba E2E manual con `next dev`:
@@ -79,3 +94,7 @@ Todavía no hay API que escriba reservas: la retención con locks y la prueba de
   - la agenda primero avisa que falta el intervalo;
   - con 30 minutos muestra 09:00–12:00 dentro de la jornada de la profesional.
   - No se probó en un navegador real.
+- Feriados por sede (2026-12-17), en el navegador con `next dev` contra una base local con la demo, como administración de sede:
+  - **Configuración › Feriados** aparece en el menú y la ficha de sede solo tiene el link;
+  - «Cerrado desde las 12:00» en un día con 17 turnos de tarde: no se carga, lista los turnos con **Reprogramar** (link a `/agenda/nuevo?reprogramar=…`) y el formulario conserva lo cargado;
+  - el mismo feriado en un día sin turnos se carga; el turno manual de ese martes ofrece 09:00–11:30 (un martes normal, 09:00–19:30) y la agenda cuenta disponible solo hasta las 12.

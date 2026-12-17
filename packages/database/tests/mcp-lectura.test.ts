@@ -6,7 +6,7 @@ import { createDatabase } from "../src/client.ts";
 import { crearFixture } from "../prisma/fixture.ts";
 import { DatosInvalidos } from "../src/access.ts";
 import {
-  TOOLS_LECTURA, enPesos, libre, mcpAgendaDia, mcpMisComisiones, mcpReporteSede, mcpBuscarClientas, mcpCalendarioSede, mcpCatalogoSede, mcpListarProfesionales,
+  GRUPOS_ASISTENTE, TOOLS_ESCRITURA, TOOLS_LECTURA, capacidadesAsistente, enPesos, libre, mcpAgendaDia, mcpMisComisiones, mcpReporteSede, mcpBuscarClientas, mcpCalendarioSede, mcpCatalogoSede, mcpListarProfesionales,
   mcpMisSedes, mcpVerClienta, mcpVerProfesional, toolsLecturaVisibles,
 } from "../src/mcp.ts";
 
@@ -38,6 +38,26 @@ test("conector MCP: tools de lectura por rol", async (t) => {
       for (const u of [f.master, f.franquiciado, f.admin]) assert.deepEqual((await toolsLecturaVisibles(db, u.id, o)).sort(), sin("mis_comisiones"));
       assert.deepEqual((await toolsLecturaVisibles(db, f.recepcion.id, o)).sort(), sin("mis_comisiones", "reporte_sede"));
       assert.deepEqual(await toolsLecturaVisibles(db, f.profesional.id, o), ["mis_comisiones"]);
+    });
+
+    await t.test("página Asistente: cada tool tiene su grupo y lo que se muestra sigue al rol", async () => {
+      // Una tool nueva sin grupo dejaría la página desactualizada: tiene que caer en exactamente uno.
+      const agrupadas = GRUPOS_ASISTENTE.flatMap(g => g.tools as readonly string[]).sort();
+      assert.deepEqual(agrupadas, [...Object.keys(TOOLS_LECTURA), ...Object.keys(TOOLS_ESCRITURA)].sort());
+      const master = await capacidadesAsistente(db, f.master.id, o);
+      assert.equal(master.puede.length, GRUPOS_ASISTENTE.length - 1);
+      assert.deepEqual(master.noPuedeTuRol, [], "las comisiones propias no se le listan a quien no es staff");
+      assert.ok(master.ejemplos.length <= 6 && master.ejemplos.length > 0);
+      assert.ok(master.cambia);
+      assert.ok(master.noPuedeNadie.some(x => x.includes("turnos")) && master.noPuedeNadie.some(x => x.includes("dinero")));
+      const recepcion = await capacidadesAsistente(db, f.recepcion.id, o);
+      assert.ok(recepcion.puede.includes("Buscar clientas y leer su ficha"));
+      assert.ok(recepcion.noPuedeTuRol.includes("Cargar y quitar feriados de la sede"));
+      assert.ok(recepcion.noPuedeTuRol.includes("Ver el reporte de la sede"));
+      assert.ok(!recepcion.noPuedeTuRol.includes("Ver tus propias comisiones"));
+      const profesional = await capacidadesAsistente(db, f.profesional.id, o);
+      assert.equal(profesional.puede.length, 2, "manual y sus comisiones");
+      assert.ok(!profesional.cambia);
     });
 
     await t.test("reportes por sede y comisiones solo propias", async () => {

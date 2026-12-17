@@ -119,7 +119,7 @@ Claude puede reintentar una llamada. En lugar de pedirle una clave de idempotenc
 | `preparar_cambio_precios` / `confirmar_cambio_precios` | Función nueva `guardarPreciosSede` | `catalogo:precios` |
 | `bloquear_agenda` / `quitar_bloqueo` | `crearBloqueo` / `eliminarBloqueo` (francos, licencias, vacaciones) | `profesional:administrar` |
 | `cambiar_jornada` | `guardarHorarioProfesional` | `profesional:administrar` |
-| `cargar_feriado` / `quitar_feriado` | `crearExcepcion` / `eliminarExcepcion`, solo con sede | `sede:administrar` |
+| `cargar_feriado` / `quitar_feriado` | `crearExcepcion` / `eliminarExcepcion`, solo con sede. `cargar_feriado` acepta `cerradoDesde` / `cerradoHasta` (HH:MM) para el feriado parcial (doc 15, 2026-12-17) | `sede:administrar` |
 | `actualizar_contacto_clienta` | `actualizarCliente` | `cliente:editar` |
 | `actualizar_observaciones_clienta` | `actualizarObservaciones` | `cliente:editar` |
 
@@ -130,7 +130,7 @@ Detalles:
   - `preparar_cambio_precios` recibe la sede, un filtro (categoría, universo o lista de servicios) y un ajuste (porcentaje o monto). Devuelve el precio actual y el nuevo de cada servicio, más un token de confirmación válido por 10 minutos. El token guarda el resultado de la vista previa.
   - `confirmar_cambio_precios(token)` aplica exactamente esa vista previa, en una sola transacción con `guardarPreciosSede`. Si algún precio cambió desde la vista previa, no aplica nada.
   - Hoy cada `guardarServicioSede` abre su propia transacción, así que encadenarlos dejaría cambios a medias si uno falla.
-- **Bloqueos, jornadas y feriados** ya rechazan el cambio si pisa turnos tomados (`exigirSinTurnosAfectados`). Claude recibe ese error y lo explica.
+- **Bloqueos, jornadas y feriados** ya rechazan el cambio si pisa turnos tomados (`exigirSinTurnosAfectados`). Claude recibe ese error y lo explica; desde 2026-12-17 el mensaje nombra los turnos (fecha, hora, clienta y profesional) para que pueda ofrecer reprogramarlos.
 - **Las fechas y horas que vienen de Claude** se interpretan en la zona horaria de la sede, como en el panel.
 
 ### Fuera de alcance
@@ -225,6 +225,17 @@ La matriz no agrega permisos: es lo que ya da `access.ts`, recortado a las tools
 - **`sedeDeLaTool`** ya no usa `sedesConPermiso`, que solo admite permisos de sede y comisiones: hace la misma cuenta con `cubreSede` para cualquier familia de permisos (hacía falta para `reporte:leer`).
 - **Manual 0.12:** «Conectar Claude» (capítulo 1) dice qué se le puede pedir según el rol, que confirma antes de cambiar algo y qué queda afuera.
 - **Pruebas:** en `mcp-lectura.test.ts`: tools visibles por rol (`reporte_sede` para master, franquiciado y admin; `mis_comisiones` solo para la profesional), reporte de sede ajena y de recepción denegados, comisiones solo propias.
+
+### Página «Asistente (Claude)» (2026-12-17)
+
+Para que la administración conecte Claude sin ayuda y sepa qué le puede pedir. Decisiones del usuario: ítem **«Asistente (Claude)»** en el menú para master, franquiciado y administración de sede; página lo más simple posible; sin pantalla para administrar accesos (alcanza con «Mi cuenta → Conexiones con Claude»).
+
+- **Ruta y menú.** `/asistente`, último ítem del menú (después de Incidencias). `contextoPanel().puede.usarAsistente` mira el rol (`MASTER_FRANQUICIADOR`, `FRANQUICIADO`, `ADMIN_SEDE`), no un permiso; para el resto la página da 404. Recepción y staff igual pueden conectarlo con la dirección de «Mi cuenta».
+- **Dirección.** `urlMcp()` (`BACKOFFICE_URL` o el dominio de Railway), la misma que publica la metadata OAuth: en producción `https://admin.sicurella57.ar/api/mcp`. Botón **Copiar** con el portapapeles; si el navegador no da permiso, selecciona el texto y pide Ctrl+C.
+- **Qué puede y qué no.** `capacidadesAsistente` en `mcp.ts` arma la lista con las mismas tools que se le listan al usuario (`toolsLecturaVisibles` + `toolsEscrituraVisibles`). `GRUPOS_ASISTENTE` agrupa las tools en frases del manual con una pregunta de ejemplo; un grupo se muestra si el usuario ve alguna de sus tools (el del manual, siempre). «Qué no puede» junta `FUERA_DEL_ASISTENTE` (dinero, turnos, stock, usuarios y roles, alergias y consentimientos: lo de «Fuera de alcance») y los grupos que el rol no alcanza; las comisiones propias no se le listan a quien no es staff. Si ve alguna escritura, aclara que Claude confirma antes de cambiar.
+- **Ejemplos.** Hasta 6 preguntas de los grupos que ve: 4 consultas y 2 cambios.
+- **Que no se desactualice.** Una prueba en `mcp-lectura.test.ts` exige que cada tool de `TOOLS_LECTURA` y `TOOLS_ESCRITURA` esté en exactamente un grupo: una tool nueva sin frase hace fallar la prueba. También revisa lo que ven master, recepción y staff.
+- **Manual 0.13:** «Conectar Claude» (capítulo 1) con los pasos y la pantalla nueva en la Parte 4.
 
 Salida:
 

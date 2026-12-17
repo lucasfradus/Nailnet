@@ -29,6 +29,7 @@ Implementa C03. Migración `202610010005_profesionales`. Pantallas: Profesionale
 - **Fechas especiales:** cerrado o con horario especial.
   - Sin sede, aplican a toda la organización: son feriados y solo los carga el master.
   - Si la sede tiene filas propias para una fecha, reemplazan a las de la organización. Por ejemplo, abrir medio día un feriado.
+  - Feriado parcial de la sede («cerrado desde/hasta las HH:MM», 2026-12-17): tramo cerrado que se resta del horario que corresponda, sin reemplazarlo. Se carga en Configuración › Feriados (doc 15).
 - **Disponibilidad:** el motor tomará la intersección entre horario de la sede, fechas especiales, jornada del profesional y ausencias.
 
 ## Recursos

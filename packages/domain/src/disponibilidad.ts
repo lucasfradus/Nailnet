@@ -1,4 +1,4 @@
-import { aUtc, diaSemana, type Rango } from "./agenda.ts";
+import { aHora, aUtc, diaSemana, type Rango } from "./agenda.ts";
 
 // Motor puro: sin base de datos ni reloj implícito. Trabaja en milisegundos UTC con intervalos [desde, hasta).
 export type Intervalo = { desde: number; hasta: number };
@@ -9,22 +9,41 @@ const MIN = 60_000;
 // ─── Calendario del día ───────────────────────────────────────────────────────
 
 export type FilaSemanal = { diaSemana: number; inicioMinutos: number; finMinutos: number; vigenteDesde: string | null; vigenteHasta: string | null };
-export type FilaExcepcion = { cerrado: boolean; inicioMinutos: number | null; finMinutos: number | null };
+/** `cierreParcial`: el rango es un tramo cerrado que se resta del horario del día (feriado parcial, doc 15). */
+export type FilaExcepcion = { cerrado: boolean; inicioMinutos: number | null; finMinutos: number | null; cierreParcial?: boolean };
 
 const vigente = (f: FilaSemanal, fecha: string) => (f.vigenteDesde === null || f.vigenteDesde <= fecha) && (f.vigenteHasta === null || fecha <= f.vigenteHasta);
 function desdeExcepciones(filas: readonly FilaExcepcion[]): Rango[] {
   if (filas.some(f => f.cerrado)) return [];
   return filas.map(f => ({ inicio: f.inicioMinutos!, fin: f.finMinutos! })).sort((a, b) => a.inicio - b.inicio);
 }
+/** Resta tramos cerrados (en minutos del día) a los rangos de apertura. */
+export function restarTramos(base: readonly Rango[], cerrados: readonly Rango[]): Rango[] {
+  return cerrados.reduce<Rango[]>((resto, c) => resto.flatMap(r => r.fin <= c.inicio || c.fin <= r.inicio ? [r]
+    : [...(r.inicio < c.inicio ? [{ inicio: r.inicio, fin: c.inicio }] : []), ...(c.fin < r.fin ? [{ inicio: c.fin, fin: r.fin }] : [])]), [...base]);
+}
 
 /**
  * Apertura de la sede en una fecha local. Prioridad: fechas especiales de la sede, luego de la
  * organización (feriados), luego el horario semanal vigente. Cualquier «cerrado» cierra el día.
+ * Los cierres parciales no reemplazan: se restan de lo que resulte, vengan de la sede o de la
+ * organización. Es la base de todo lo demás (portal, turno manual, agenda, ocupación): la jornada
+ * del staff se intersecta con esto, así que un feriado manda aunque la profesional trabaje.
  */
 export function aperturaDelDia(semanal: readonly FilaSemanal[], excepcionesSede: readonly FilaExcepcion[], excepcionesOrganizacion: readonly FilaExcepcion[], fecha: string): Rango[] {
-  if (excepcionesSede.length) return desdeExcepciones(excepcionesSede);
-  if (excepcionesOrganizacion.length) return desdeExcepciones(excepcionesOrganizacion);
-  return jornadaDelDia(semanal, fecha);
+  const reemplazan = (xs: readonly FilaExcepcion[]) => xs.filter(x => !x.cierreParcial);
+  const sede = reemplazan(excepcionesSede), organizacion = reemplazan(excepcionesOrganizacion);
+  const base = sede.length ? desdeExcepciones(sede) : organizacion.length ? desdeExcepciones(organizacion) : jornadaDelDia(semanal, fecha);
+  const cierres = [...excepcionesSede, ...excepcionesOrganizacion].filter(x => x.cierreParcial).map(x => ({ inicio: x.inicioMinutos!, fin: x.finMinutos! }));
+  return restarTramos(base, cierres);
+}
+/** Texto de una fecha especial para listas y para Claude: «Cerrado desde las 12:00», «Abre 10:00-14:00»… */
+export function describirExcepcion(e: { cerrado: boolean; inicio: number | null; fin: number | null; cierreParcial?: boolean }): string {
+  if (e.cerrado) return "Cerrado todo el día";
+  if (!e.cierreParcial) return `Abre ${aHora(e.inicio!)}-${aHora(e.fin!)}`;
+  if (e.fin === 1440) return `Cerrado desde las ${aHora(e.inicio!)}`;
+  if (e.inicio === 0) return `Cerrado hasta las ${aHora(e.fin!)}`;
+  return `Cerrado de ${aHora(e.inicio!)} a ${aHora(e.fin!)}`;
 }
 export function jornadaDelDia(semanal: readonly FilaSemanal[], fecha: string): Rango[] {
   const dia = diaSemana(fecha);
@@ -179,6 +198,15 @@ export function buscarTurnos(c: Consulta): Turno[] {
     if (items) turnos.push({ inicio, fin: finDe(items), items });
   }
   return turnos;
+}
+
+/**
+ * Doc 43, «Cambiar profesional»: ¿puede esta profesional tomar un servicio ya reservado sin moverlo? El
+ * tramo que ocupa (con preparación) tiene que caer dentro de su jornada y no cruzarse con nada de lo que ya
+ * ocupa (turnos, ausencias). La apertura de la sede no se mira: el horario del servicio no cambia.
+ */
+export function puedeOcupar(p: DatosProfesional, ocupa: Intervalo): boolean {
+  return p.jornada.some(j => contiene(j, ocupa)) && !p.ocupado.some(o => cruza(o, ocupa));
 }
 
 /** Útil para validar una solicitud concreta (retención): ¿sigue libre exactamente este inicio? */

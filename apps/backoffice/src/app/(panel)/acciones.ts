@@ -19,7 +19,7 @@ import { actualizarAlergias, actualizarCliente, actualizarObservaciones, crearCl
 import type { Sena, TipoSena, Universo } from "@nailnet/domain/catalogo";
 import { guardarCategoria, guardarSkill, guardarTipoRecurso, guardarImagenServicio, guardarImagenServicioSede, guardarServicio, guardarServicioSede, guardarSimultaneos, renombrarServicio } from "@nailnet/database/catalogo";
 import { aMinutos, aUtc, validarFecha } from "@nailnet/domain/agenda";
-import { actualizarProfesional, guardarFotoProfesional, cambiarEstadoRecurso, crearBloqueo, crearExcepcion, crearProfesional, crearRecurso, eliminarBloqueo, eliminarExcepcion, guardarHabilidades, guardarHorarioProfesional, guardarHorarioSede, semanaDesdeTextos, vincularSede } from "@nailnet/database/profesionales";
+import { actualizarProfesional, guardarFotoProfesional, cambiarEstadoRecurso, crearBloqueo, crearProfesional, crearRecurso, eliminarBloqueo, guardarHabilidades, guardarHorarioProfesional, guardarHorarioSede, semanaDesdeTextos, vincularSede } from "@nailnet/database/profesionales";
 import { ConfiguracionIncompleta } from "@nailnet/database/disponibilidad";
 import { reemplazarReglasComision } from "@nailnet/database/comisiones";
 import { TurnoNoDisponible, cancelarReserva, marcarAtendida, marcarAusente, reprogramarReserva, tomarTurno } from "@nailnet/database/reservas";
@@ -397,17 +397,6 @@ export async function accionEliminarBloqueo(_: Estado, form: FormData) {
 export async function accionHorarioSede(_: Estado, form: FormData) {
   const sedeId = texto(form, "sedeId");
   return ejecutar(`/sedes/${sedeId}`, (actor, org) => guardarHorarioSede(db(), actor, org, sedeId, semanaForm(form)), "Horario de la sede guardado");
-}
-export async function accionCrearExcepcion(_: Estado, form: FormData) {
-  const sedeId = texto(form, "sedeId");
-  const inicio = aMinutos(texto(form, "desde")), fin = aMinutos(texto(form, "hasta"));
-  return ejecutar(`/sedes/${sedeId}`, async (actor, org) => {
-    if (!marcado(form, "cerrado") && (inicio === null || fin === null || inicio >= fin)) throw new DatosInvalidos("Indicá el horario especial o marcá cerrado");
-    await crearExcepcion(db(), actor, org, { sedeId: marcado(form, "toda") ? null : sedeId, fecha: texto(form, "fecha"), rango: marcado(form, "cerrado") ? null : { inicio: inicio!, fin: fin! }, motivo: texto(form, "motivo") });
-  }, "Fecha especial agregada");
-}
-export async function accionEliminarExcepcion(_: Estado, form: FormData) {
-  return ejecutar(`/sedes/${texto(form, "sedeId")}`, (actor, org) => eliminarExcepcion(db(), actor, org, texto(form, "excepcionId")), "Fecha especial eliminada");
 }
 export async function accionCrearRecurso(_: Estado, form: FormData) {
   const sedeId = texto(form, "sedeId");

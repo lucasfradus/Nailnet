@@ -4,6 +4,10 @@
 
 **Versión:** borrador 0.13 — 17 de diciembre de 2026. Completo: capítulos 1 a 16, referencia por pantalla y glosario.
 
+**Novedades de la 0.13:**
+- Nueva pantalla **Asistente (Claude)** en el menú, para la administración: la dirección para conectar Claude con el botón **Copiar**, los pasos, y qué puede y qué no puede hacer Claude con tu rol (capítulo 1, «Conectar Claude»).
+- **Incidencias** más simples y en castellano: cada una dice qué pasó y qué hacer, con un botón principal; recepción ve las de su sede (capítulo 10).
+
 **Novedades de la 0.12:**
 - **Claude** ya responde con este manual, consulta la agenda, el catálogo, el staff y las clientas, y puede cambiar precios, francos, jornadas, feriados y datos de contacto, siempre con tu confirmación (capítulo 1, «Conectar Claude»).
 
@@ -91,7 +95,13 @@ Tocando tu nombre, abajo a la izquierda, entrás a **Mi cuenta**. Desde ahí pod
 
 #### Conectar Claude
 
-Si te habilitaron, podés usar el sistema desde Claude (en la web, la app de escritorio o el celular). En Claude agregás un conector personalizado con la dirección que figura en **Mi cuenta → Conexiones con Claude**. Claude te manda a la pantalla **Conectar con Claude** del sistema: ahí ves con qué usuario se conecta, elegís la organización si tenés más de una y tocás **Permitir**.
+Si te habilitaron, podés usar el sistema desde Claude (en la web, la app de escritorio o el celular). Si sos de la administración (master, franquiciado o administración de sede), la pantalla **Asistente (Claude)** del menú te lo explica con tu rol: la dirección del conector con el botón **Copiar**, los pasos, qué puede y qué no puede hacer Claude con tu usuario y preguntas para probar. La dirección también figura en **Mi cuenta → Conexiones con Claude**.
+
+1. En claude.ai andá a **Configuración › Conectores** y tocá **Agregar conector personalizado**.
+2. Poné de nombre **Sicurella**, pegá la dirección y tocá **Conectar**.
+3. Se abre la pantalla **Conectar con Claude** del sistema (si no tenés la sesión abierta, primero te pide ingresar): ahí ves con qué usuario se conecta, elegís la organización si tenés más de una y tocás **Permitir**.
+
+Queda conectado también en la app de escritorio y en el celular, con la misma cuenta de Claude.
 
 - Claude usa **tus mismos permisos**: no puede hacer nada que vos no puedas hacer desde el panel.
 - Nunca cobra, toca la caja ni mueve dinero. Tampoco da, mueve ni cancela turnos.
@@ -279,8 +289,18 @@ Las clientas también reservan solas desde la web de Sicurella: eligen sede, ser
 - En la **Agenda**, la fila del turno dice **online** después del nombre de quien atiende.
 - En **Recepción → Tratamientos**, al tocar el turno el panel dice **Reservó online**.
 - En **Recepción → Manos y pies** se ven como cualquier otro turno en **Turnos por llegar**.
+- Si la clienta eligió **Cualquier profesional**, el turno lleva la etiqueta **Eligió cualquiera** en **Reservas web** y en la **Agenda**, y en la línea de tiempo tiene un borde de color a la izquierda. A quién se lo asignó el sistema se ve con la marca **(asignada)**.
 
 ![Agenda: turnos web confirmados y uno pendiente de seña](img/70-agenda-turnos-web.png)
+
+### Pasarle el turno a otra profesional
+
+Sobre todo cuando la clienta eligió «cualquiera», podés pasar el servicio a otra persona del staff **en el mismo horario**. A la clienta no le llega ningún aviso.
+
+- **Desde Reservas web o la lista de la Agenda**: tocá **Cambiar profesional** debajo del turno, elegí a quién y tocá **Cambiar**. Arriba aparecen las que están libres a esa hora; las otras se ven pero no se pueden elegir.
+- **Desde la línea de tiempo de la Agenda** (vista día, en computadora): arrastrá el turno a la fila de la otra persona. Mientras lo arrastrás, las filas de quien no hace ese servicio se apagan. Si la persona no está libre, el turno no se mueve y aparece el motivo arriba de la línea.
+
+Se puede en turnos confirmados o pendientes de seña que todavía no empezaron. Si la clienta ya se está atendiendo, usá **Pasar** en Recepción (capítulo 6). Para cambiar el horario, **Reprogramar** (capítulo 7).
 
 Si la clienta cargó alergias o pidió "disfrutarlo en silencio" al reservar, aparece como aviso en el turno (ver capítulo 6).
 
@@ -437,6 +457,10 @@ Una clienta llama para cambiar el horario, avisa que no puede venir, o directame
 - **La clienta recibe un email** con el horario nuevo (si su ficha tiene email).
 
 En **Recepción → Turnos por llegar** (Manos y pies) está además **Pasar a otra persona**: mismo horario, otra persona del staff. Sirve cuando la de su turno está ocupada o no vino (ver capítulo 6).
+
+### Cambiar solo quién lo hace
+
+Si el horario no cambia, no hace falta reprogramar: en la **Agenda** tocá **Cambiar profesional** debajo del servicio, o arrastralo en la línea de tiempo a la fila de otra persona. Mantiene el horario, la seña y la cabina, y no le manda email a la clienta (ver capítulo 5, «Pasarle el turno a otra profesional»).
 
 ### Turnos de tratamientos: Mover y Cambiar cabina
 
@@ -851,10 +875,19 @@ Si tiene turnos por delante no te deja marcarlo: pasalos antes a otra persona (v
 
 ### El horario de la sede y los feriados
 
-En **Configuración → Sedes → Configurar**, pestaña **Horarios**:
+En **Configuración → Sedes → Configurar**, pestaña **Horarios**, está el **Horario de atención**: los días y horas en que abre el local. Nadie del staff puede tener turnos fuera de este horario.
 
-- **Horario de atención**: los días y horas en que abre el local. Nadie del staff puede tener turnos fuera de este horario.
-- **Feriados y fechas especiales**: con **Agregar fecha** se marca un día cerrado o con horario especial. Igual que con las jornadas, si hay turnos que quedan afuera, no se guarda hasta moverlos.
+Los feriados se cargan en **Configuración → Feriados**, para la sede elegida arriba. La usan la encargada de la sede, el franquiciado y la central, cada uno para las sedes que tiene a cargo.
+
+- **+ Cargar feriado**: elegí la fecha, el tipo y un motivo (por ejemplo, «Navidad»):
+  - **Cerrado todo el día**: la sede no abre.
+  - **Cerrado desde las…**: abre con su horario de siempre y cierra a esa hora (por ejemplo, Nochebuena desde las 13:00).
+  - **Cerrado hasta las…**: abre a esa hora y cierra con su horario de siempre.
+- El feriado **manda sobre los horarios del staff**: aunque alguien tenga jornada hasta las 20, si la sede cierra a las 13 no se ofrecen turnos después, ni en el portal ni desde recepción, y la agenda no cuenta esas horas como disponibles.
+- Si cambiás el horario de atención de la sede, los feriados parciales se acomodan solos: «cerrado desde las 13» sigue cerrando a las 13.
+- **Si ya hay turnos** en el tramo cerrado, el feriado no se carga: aparece la lista de esos turnos (fecha, hora, clienta y quién atiende) con **Reprogramar** al lado de cada uno. Movelos o cancelalos y volvé a tocar **Cargar feriado**: lo que habías completado sigue ahí.
+- **Quitar** borra el feriado y la sede vuelve a su horario normal ese día.
+- Los feriados de toda la organización que cargue la central no aparecen en esta lista, pero rigen igual.
 
 ## 13. Catálogo y precios
 
@@ -1312,7 +1345,7 @@ Ver capítulo 16.
   - nombre;
   - **Link de reservas** para compartir con las clientas;
   - contacto para clientas (dirección y WhatsApp), que se muestra en la confirmación del turno.
-- **Horarios**: **Horario de atención** y **Feriados y fechas especiales**.
+- **Horarios**: **Horario de atención** (los feriados se cargan en **Configuración → Feriados**).
 - **Reservas**:
   - reglas de la reserva online (cuántos días adelante, anticipación mínima, cada cuántos minutos empiezan los turnos y cuánto se retiene un turno pendiente de seña);
   - **Seña en reservas de recepción**;
@@ -1338,6 +1371,16 @@ Ver capítulos 12 y 13.
   - **Habilitado** y **Reservable online**.
 
 Ver capítulo 13.
+
+## Configuración → Feriados
+
+**Para qué:** los días en que la sede cierra todo el día o una parte.
+**Quién:** la encargada de la sede, el franquiciado y la central, para las sedes que tienen a cargo. Recepción no la ve.
+
+- La lista de feriados desde hoy, con el tipo («Cerrado todo el día», «Cerrado desde las 13:00», «Cerrado hasta las 11:00») y el motivo. **Quitar** en cada uno.
+- **+ Cargar feriado**: fecha, tipo, hora (si es parcial) y motivo. Si pisa turnos tomados, los lista con **Reprogramar**.
+
+Ver capítulo 12, «El horario de la sede y los feriados».
 
 ## Mis turnos
 
@@ -1391,6 +1434,20 @@ Ver capítulo 15.
 - La nota es opcional salvo en pagos. Las incidencias se cierran solas cuando el problema se normaliza.
 
 Ver capítulo 10.
+
+## Asistente (Claude)
+
+**Para qué:** conectar Claude al sistema y saber qué le podés pedir.
+**Quién:** master, franquiciado y administración de sede.
+
+- **Cómo conectarlo**: la dirección del conector con **Copiar** y los pasos en claude.ai.
+- **Qué puede hacer con tu rol** y **Qué no puede hacer**: salen de los permisos de tu usuario, así que siempre están al día.
+- **Preguntas para probar**.
+- **Ver o cortar la conexión**: lleva a **Mi cuenta → Conexiones con Claude**.
+
+Ver capítulo 1.
+
+---
 
 ## Mi cuenta
 

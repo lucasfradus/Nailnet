@@ -535,6 +535,15 @@ input.corto{flex:0 1 150px!important}
 .tabla .fila{scroll-margin-top:calc(var(--alto-barra) + 16px)}.tabla .fila:target{box-shadow:0 0 0 2px var(--color-primary)}
 .lt-leyenda i.lt-fuera{border:1px solid var(--color-border)}
 
+/* Doc 43 · «Eligió cualquiera» y cambiar profesional (botón en la lista y arrastre en la línea de tiempo). */
+.tag.cualquiera{background:var(--teal-50);border-color:var(--teal-200);color:var(--teal-800);font-size:11px;padding:0 6px;vertical-align:1px}
+.lt-bloque.lt-cualquiera{box-shadow:inset 3px 0 0 var(--teal-500)}
+.lt-bloque.lt-arrastrable{cursor:grab}.lt-bloque.lt-arrastrable:active{cursor:grabbing}
+.lt-fila.lt-destino .lt-pista{background:var(--teal-50);box-shadow:inset 0 0 0 2px var(--color-primary)}
+.lt-fila.lt-no-destino{opacity:.45}
+.cambiar-profesional{margin:4px 0 8px}.cambiar-profesional summary{cursor:pointer;color:var(--color-primary);font-size:13px}
+.cambiar-profesional form{margin-top:6px;gap:8px;align-items:center}.cambiar-profesional select{max-width:260px}
+
 /* L01 · Comisiones (doc 33). Pensado también para el celular de la profesional. */
 .comisiones .pestanas.periodo{margin-bottom:8px}
 .comisiones .desplegable{margin-bottom:16px}
@@ -650,3 +659,8 @@ button.aviso-web-cerrar{flex:none;padding:0 6px;border:0;background:none;box-sha
 .preferencias-avisos{margin:0 0 16px}
 /* Mis turnos (doc 42): la hora y la clienta como título de cada tarjeta. */
 .mis-turnos .fila-cabecera h3{margin:0;font-size:16px}
+/* Asistente (Claude), doc 38 */
+.asistente-direccion{max-width:560px}.asistente-direccion input{font-family:var(--font-mono,ui-monospace,monospace);font-size:13px}
+.asistente-pasos,.asistente-lista{max-width:640px;margin:8px 0 10px;padding-left:20px;display:grid;gap:4px;font-size:14px}
+.asistente-rol{margin-top:12px}
+.asistente-ejemplos{list-style:none;padding:0;margin:0;display:grid;gap:6px;max-width:640px}.asistente-ejemplos li{background:var(--gris-50);border:1px solid var(--gris-200);border-radius:var(--radius-md);padding:8px 12px;font-size:14px}

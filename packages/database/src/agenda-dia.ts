@@ -62,7 +62,7 @@ export async function agendaDia(db: Database, actorId: string, organizacionId: s
   const filas = await db.reservaItem.findMany({
     where: { organizacionId, inicio: { gte: inicioDia, lt: finDia }, reserva: { AND: [{ sedeId }, reservaActiva(ahora)] } },
     select: {
-      id: true, reservaId: true, posicion: true, profesionalId: true, inicio: true, fin: true, ocupaDesde: true, ocupaHasta: true, terminadoEn: true, servicioId: true,
+      id: true, reservaId: true, posicion: true, profesionalId: true, inicio: true, fin: true, ocupaDesde: true, ocupaHasta: true, terminadoEn: true, servicioId: true, eligioCualquiera: true,
       presion: true, ocasion: true, ocasionDetalle: true, fotoReferenciaId: true,
       servicio: { select: { nombre: true, categoria: { select: { universo: true } } } },
       recursos: { select: { recursoId: true }, orderBy: { recursoId: "asc" } },
@@ -90,6 +90,8 @@ export async function agendaDia(db: Database, actorId: string, organizacionId: s
       avisos: avisosTurno(r.cliente, r.conversacion, [f]), fotoReferenciaId: f.fotoReferenciaId,
       // Además del contrato: para distinguir un servicio ya terminado de un turno que todavía no empezó.
       iniciadaEn: r.iniciadaEn, terminadoEn: f.terminadoEn,
+      // Doc 43: la clienta eligió «cualquier profesional» (se puede arrastrar a otra sin avisarle).
+      eligioCualquiera: f.eligioCualquiera,
     };
   });
 

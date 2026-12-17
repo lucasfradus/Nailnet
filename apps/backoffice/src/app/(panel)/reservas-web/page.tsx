@@ -9,8 +9,11 @@ import { requerirOrganizacion } from "@/lib/contexto";
 import { db } from "@/lib/db";
 import { marcarAvisosVistos } from "./acciones";
 import { PreferenciasAvisos } from "./preferencias";
+import { CambiarProfesional } from "@/components/cambiar-profesional";
 
 export const metadata: Metadata = { title: "Reservas web · Sicurella" };
+/** Reservas todavía vigentes, a las que se les puede cambiar la profesional (doc 43). */
+const CAMBIABLE = ["CONFIRMADA", "PENDIENTE_PAGO", "PAGO_EN_REVISION"];
 
 /**
  * Bandeja de reservas web (doc 41) de la sede elegida: turnos que las clientas sacaron, señaron o
@@ -50,9 +53,13 @@ export default async function ReservasWeb({ searchParams }: { searchParams: Prom
         <div>
           <h2>{a.tipo === "CANCELADA" ? "Turno cancelado por la clienta" : "Nueva reserva"}
             {a.tipo === "CANCELADA" ? <span className="tag estado-cancelada">Cancelado</span> : a.conSena ? <span className="tag estado-confirmada">Seña pagada</span> : <span className="tag">Sin seña</span>}
+            {a.eligioCualquiera && <span className="tag cualquiera" title="La clienta no eligió profesional: la asignó el sistema y se puede cambiar sin avisarle">Eligió cualquiera</span>}
           </h2>
-          <p><strong>{a.cliente}</strong>{a.telefono && ` · ${a.telefono}`} · {a.servicios.join(" + ")}{a.profesionales.length ? ` con ${a.profesionales.join(" y ")}` : ""}</p>
+          <p><strong>{a.cliente}</strong>{a.telefono && ` · ${a.telefono}`} · {a.items.map(i => `${i.servicio} con ${i.eligioCualquiera ? `${i.profesional} (asignada)` : i.profesional}`).join(" + ")}</p>
           <p>Turno <strong>{a.inicio ? fecha(a.inicio) : "sin horario"}</strong> · <span className="ayuda">entró {fecha(a.creado)}{a.visto && ` · visto por ${a.visto.por} el ${fecha(a.visto.en)}`}</span></p>
+          {/* Doc 43: pasar un servicio a otra profesional en el mismo horario (sobre todo si eligió «cualquiera»). */}
+          {a.tipo === "NUEVA" && CAMBIABLE.includes(a.estadoReserva) && a.items.map(i =>
+            <CambiarProfesional key={i.itemId} itemId={i.itemId} servicio={a.items.length > 1 ? i.servicio : undefined} />)}
         </div>
         <div className="en-linea">
           {a.inicio && <Link className="boton secundario" href={`/agenda?fecha=${aLocal(a.inicio, sede.timezone).fecha}`}>Ver en agenda</Link>}

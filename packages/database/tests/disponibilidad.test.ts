@@ -8,7 +8,7 @@ import { DatosInvalidos } from "../src/access.ts";
 import { crearCategoria, crearSkill, crearTipoRecurso, guardarServicio, guardarServicioSede } from "../src/catalogo.ts";
 import { actualizarConfiguracionSede } from "../src/configuracion.ts";
 import { ConfiguracionIncompleta, consultarDisponibilidad } from "../src/disponibilidad.ts";
-import { crearBloqueo, crearExcepcion, crearProfesional, crearRecurso, guardarHabilidades, guardarHorarioProfesional, guardarHorarioSede, semanaDesdeTextos, vincularSede } from "../src/profesionales.ts";
+import { TurnosAfectados, crearBloqueo, crearExcepcion, crearProfesional, crearRecurso, eliminarExcepcion, guardarHabilidades, guardarHorarioProfesional, guardarHorarioSede, semanaDesdeTextos, vincularSede } from "../src/profesionales.ts";
 import { crearFixture } from "../prisma/fixture.ts";
 
 const TZ = "America/Argentina/Buenos_Aires";
@@ -86,6 +86,26 @@ test("disponibilidad desde la base", async (t) => {
       assert.deepEqual(t10.items.map(i => [hora(i.inicio), i.profesional]), [["10:00", "Ana"], ["10:50", "Ana"]], "Ana tiene menos carga del día que Bea (50 min)");
       const conBea = await consultarDisponibilidad(db, a.recepcion.id, O, pedido([{ servicioId: manos }, { servicioId: pies, profesionalId: bea }]), ahora);
       assert.deepEqual(conBea.find(x => hora(x.inicio) === "10:00")!.items.map(i => [hora(i.inicio), i.profesional]), [["10:00", "Ana"], ["10:50", "Bea"]], "profesional elegido por ítem");
+    });
+
+    await t.test("feriado parcial de la sede: manda sobre la jornada y lista los turnos que pisa (doc 15)", async () => {
+      // Bea trabaja hasta las 20: sin feriado hay turnos de tarde.
+      await guardarHorarioProfesional(db, M, O, bea, a.centro.id, semanaDesdeTextos({ 2: "09:00-20:00" }));
+      const antes = await consultarDisponibilidad(db, a.recepcion.id, O, pedido([{ servicioId: pies }]), ahora);
+      assert.ok(antes.some(x => hora(x.inicio) >= "12:00"), "hay turnos después de las 12");
+      // «Cerrado hasta las 10» pisa el turno de Bea de las 09:00 (cargado más arriba): no se carga y lo nombra.
+      const error = await crearExcepcion(db, M, O, { sedeId: a.centro.id, fecha: FECHA, rango: { inicio: 0, fin: 600 }, cierreParcial: true }).catch(e => e);
+      assert.ok(error instanceof TurnosAfectados, "rechaza con la lista de turnos");
+      assert.deepEqual(error.turnos.map((x: { hora: string; profesional: string }) => [x.hora, x.profesional]), [["09:00", "Bea"]]);
+      assert.match(error.message, /deja afuera 1 turno: \d\d\/\d\d 09:00 .+ con Bea/);
+      // «Cerrado desde las 12» no pisa nada: se carga y no quedan turnos desde las 12 aunque Bea trabaje hasta las 20.
+      const fer = await crearExcepcion(db, M, O, { sedeId: a.centro.id, fecha: FECHA, rango: { inicio: 720, fin: 1440 }, cierreParcial: true, motivo: "Nochebuena" });
+      const despues = await consultarDisponibilidad(db, a.recepcion.id, O, pedido([{ servicioId: pies }]), ahora);
+      assert.ok(despues.length > 0 && despues.every(x => new Date(x.fin).getTime() <= en("12:00").getTime()), "nada termina después de las 12");
+      assert.equal((await db.excepcionHorario.findUniqueOrThrow({ where: { id: fer.id } })).cierreParcial, true);
+      await assert.rejects(crearExcepcion(db, M, O, { sedeId: a.centro.id, fecha: FECHA, rango: null, cierreParcial: true }), DatosInvalidos, "parcial sin hora");
+      await eliminarExcepcion(db, M, O, fer.id);
+      await guardarHorarioProfesional(db, M, O, bea, a.centro.id, semanaDesdeTextos({ 2: "09:00-13:00" }));
     });
 
     await t.test("feriado de la organización cierra el día", async () => {

@@ -8,7 +8,7 @@ import { createDatabase } from "../src/client.ts";
 import { abrirCaja } from "../src/caja.ts";
 import { crearCategoria, guardarServicio, guardarServicioSede } from "../src/catalogo.ts";
 import { actualizarConfiguracionOrganizacion } from "../src/configuracion.ts";
-import { guardarReglaComision } from "../src/comisiones.ts";
+import { comisionesProfesional, guardarReglaComision } from "../src/comisiones.ts";
 import { aprobarLiquidacion, bandejaLiquidaciones, cargarLiquidacion, listarLiquidaciones, obtenerLiquidacion, pagarLiquidacion, propuestaLiquidacion, rechazarLiquidacion } from "../src/liquidaciones.ts";
 import { crearProfesional, guardarHabilidades, guardarHorarioProfesional, guardarHorarioSede, semanaDesdeTextos } from "../src/profesionales.ts";
 import { marcarAtendida, tomarTurno } from "../src/reservas.ts";
@@ -126,6 +126,11 @@ test("liquidación de comisiones (L01 etapa 2, doc 33; aprobación, doc 42)", as
       await assert.rejects(pagarLiquidacion(db, R, O, primera, { medioPago: "TRANSFERENCIA" }), AccesoDenegado);
       await assert.rejects(pagarLiquidacion(db, ADM, O, primera, { medioPago: "TRANSFERENCIA" }), AccesoDenegado, "la administración no paga");
       await pagarLiquidacion(db, F, O, primera, { medioPago: "TRANSFERENCIA" });
+      // «Vas a cobrar» deja afuera lo ya pagado (v2); v1 se anuló; v3 y v7 están en una aprobada sin pagar; v5 nunca se liquidó.
+      const c = await comisionesProfesional(db, ADM, O, { profesionalId: ana, desde: dia(21), hasta: hoy });
+      assert.deepEqual([c.resumen.aCobrar.comision, c.resumen.pagado, c.resumen.porCobrar], [$(12000), { servicios: 1, comision: $(3000) }, { servicios: 3, comision: $(9000) }]);
+      const liq = new Map(await Promise.all([v2, v3, v5].map(async v => [await itemDe(v), v] as const)));
+      assert.deepEqual(c.servicios.filter(s => liq.has(s.id)).map(s => [liq.get(s.id), s.liquidacion]).sort(), [[v2, "PAGADA"], [v3, "APROBADA"], [v5, null]].sort());
       const l = await db.liquidacionComision.findUniqueOrThrow({ where: { id: primera }, include: { gasto: { include: { categoria: true } } } });
       assert.deepEqual([l.estado, l.medioPago, l.gasto?.monto.toFixed(2), l.gasto?.categoria.nombre, l.gasto?.sedeId], ["PAGADA", "TRANSFERENCIA", "6000.00", "Comisiones", centro]);
       assert.match(l.gasto!.descripcion, /^Comisiones de Ana Pérez · /);
@@ -140,6 +145,8 @@ test("liquidación de comisiones (L01 etapa 2, doc 33; aprobación, doc 42)", as
       const mov = await db.movimientoCaja.findFirstOrThrow({ where: { gastoId: gastoId! } });
       assert.deepEqual([mov.tipo, mov.monto.toFixed(2)], ["EGRESO_GASTO", "-3000.00"]);
       assert.equal(await db.categoriaGasto.count({ where: { organizacionId: O, nombre: "Comisiones" } }), 1, "la categoría se crea una sola vez");
+      const r = (await comisionesProfesional(db, ADM, O, { profesionalId: ana, desde: dia(21), hasta: hoy })).resumen;
+      assert.deepEqual([r.pagado.comision, r.porCobrar.comision], [$(9000), $(3000)], "pagada la segunda, solo queda v5");
     });
 
     await t.test("rechazar una sin pagar (con motivo, solo el dueño): sus servicios vuelven a quedar libres", async () => {

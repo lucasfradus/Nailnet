@@ -664,3 +664,9 @@ button.aviso-web-cerrar{flex:none;padding:0 6px;border:0;background:none;box-sha
 .asistente-pasos,.asistente-lista{max-width:640px;margin:8px 0 10px;padding-left:20px;display:grid;gap:4px;font-size:14px}
 .asistente-rol{margin-top:12px}
 .asistente-ejemplos{list-style:none;padding:0;margin:0;display:grid;gap:6px;max-width:640px}.asistente-ejemplos li{background:var(--gris-50);border:1px solid var(--gris-200);border-radius:var(--radius-md);padding:8px 12px;font-size:14px}
+/* Reservas web agrupadas por clienta y día (doc 45) */
+.grupo-web{margin-bottom:16px}
+.grupo-web-cabecera{display:flex;justify-content:space-between;gap:12px;align-items:flex-end;flex-wrap:wrap;margin:0 0 6px}
+.grupo-web-cabecera h2{margin:0;font-size:15px;font-weight:600}.grupo-web-cabecera p{margin:2px 0 0;font-size:13px;display:flex;gap:8px;align-items:center;flex-wrap:wrap}.grupo-web-cabecera .en-linea{margin:0}
+.servicios-web{list-style:none;padding:0;margin:6px 0 0;display:grid;gap:2px;font-size:13px}.servicios-web li>span{display:inline-flex;gap:6px;align-items:center;flex-wrap:wrap}
+.servicios-web .cambiar-profesional{margin:2px 0 6px}

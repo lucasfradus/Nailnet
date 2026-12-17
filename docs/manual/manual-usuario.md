@@ -282,14 +282,36 @@ Los tratamientos se reservan casi siempre con anticipación, así que la pestañ
 
 ## 5. Turnos que llegan por la web
 
-Las clientas también reservan solas desde la web de Sicurella: eligen sede, servicio, profesional (o "cualquiera"), día y horario, y dejan sus datos. No tenés que cargar nada: el turno aparece solo en la **Agenda** y en **Recepción**, igual que uno que diste vos.
+Las clientas también reservan solas desde la web de Sicurella: eligen sede, servicios, profesional (o "cualquiera"), día y horario, y dejan sus datos. No tenés que cargar nada: el turno aparece solo en la **Agenda** y en **Recepción**, igual que uno que diste vos.
+
+### Varios servicios en una sola reserva
+
+Desde el 17/12/2026 la clienta puede sumar **hasta 5 servicios en una misma reserva** (por ejemplo, semipermanente, pies y cejas). En la web los busca con un buscador, elige quién la atiende en cada uno (o "cualquiera") y ve a qué hora empieza cada servicio y con quién. Paga **una sola seña** por el total.
+
+- Los servicios van **uno detrás del otro**, en el orden que los eligió. Los que se pueden hacer a la vez (por ejemplo, manos y pies con dos profesionales) el sistema los pone juntos si hay lugar.
+- En la **Agenda** se ve como un turno con varios servicios, cada uno en la fila de su profesional.
+- La web **no deja** que una clienta tenga dos turnos que se pisen (salvo que sean servicios que se hacen a la vez). Si lo intenta, le avisa con qué turno choca y le pide otro horario. En recepción sí podés dar turnos superpuestos a propósito.
+- Si cancela desde su cuenta, se cancela **la reserva entera**, con todos sus servicios.
+
+Desde **Nuevo turno** en recepción se siguen cargando hasta 3 servicios, como siempre.
+
+### La bandeja Reservas web
+
+En el menú, **Reservas web** muestra lo que las clientas reservaron, señaron o cancelaron desde la web en los últimos 7 días. El número rojo al lado del menú cuenta las **reservas** que nadie de la sede vio todavía.
+
+- Hay **una fila por reserva**, con todos sus servicios: la hora, el servicio, quién lo hace y, si corresponde, la etiqueta **Eligió cualquiera** y el botón **Cambiar profesional** de ese servicio.
+- Las filas se **agrupan por clienta y día**. Si una clienta hizo varias reservas para el mismo día, las ves juntas, con la marca "2 reservas ese día" (o las que sean). Así es fácil llamarla para ordenarle el día.
+- Si la clienta cancela, la **misma fila** pasa a decir **Cancelada por la clienta** y vuelve a quedar sin ver.
+- **Marcar visto** marca esa reserva; **Marcar todo visto** marca todas las de esa clienta ese día. Lo que marca una persona deja de figurar como pendiente para todo el equipo de la sede.
+- La pestaña **Sin ver** muestra los grupos que tienen algo pendiente (con las reservas ya vistas de ese día, para tener el contexto); **Todas**, todo lo de la semana.
+- **Ver en agenda** abre la agenda en el día del turno.
 
 ### Cómo reconocerlos
 
 - En la **Agenda**, la fila del turno dice **online** después del nombre de quien atiende.
 - En **Recepción → Tratamientos**, al tocar el turno el panel dice **Reservó online**.
 - En **Recepción → Manos y pies** se ven como cualquier otro turno en **Turnos por llegar**.
-- Si la clienta eligió **Cualquier profesional**, el turno lleva la etiqueta **Eligió cualquiera** en **Reservas web** y en la **Agenda**, y en la línea de tiempo tiene un borde de color a la izquierda. A quién se lo asignó el sistema se ve con la marca **(asignada)**.
+- Si la clienta eligió **Cualquier profesional**, el turno lleva la etiqueta **Eligió cualquiera** en **Reservas web** y en la **Agenda**, y en la línea de tiempo tiene un borde de color a la izquierda. La profesional que figura en el turno es la que le asignó el sistema. En una reserva con varios servicios, la etiqueta va en cada servicio que se reservó con «cualquiera».
 
 ![Agenda: turnos web confirmados y uno pendiente de seña](img/70-agenda-turnos-web.png)
 
@@ -489,7 +511,7 @@ Los turnos cancelados desaparecen de la agenda. Para verlos, marcá **Incluir ca
 
 ### Cuando la clienta cancela por la web
 
-Si la clienta tiene cuenta en la web, puede cancelar sola un turno confirmado hasta 24 horas antes (el plazo lo define la franquicia). Pasado ese plazo, la web le pide que se comunique con el local. Un turno cancelado por la clienta se ve igual que uno cancelado en recepción.
+Si la clienta tiene cuenta en la web, puede cancelar sola un turno confirmado hasta 24 horas antes (el plazo lo define la franquicia). Si la reserva tiene varios servicios, se cancela entera. Pasado ese plazo, la web le pide que se comunique con el local. Un turno cancelado por la clienta se ve igual que uno cancelado en recepción.
 
 ### La clienta no vino (Ausente)
 

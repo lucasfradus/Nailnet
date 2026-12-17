@@ -226,3 +226,19 @@ a.secundario{display:inline-flex;align-items:center;text-decoration:none}
 @media(prefers-reduced-motion:reduce){.whatsapp-flotante{transition:none}.whatsapp-flotante:hover{transform:none}}
 /* Que el botón no tape el final de la página. */
 main.con-whatsapp{padding-bottom:88px}
+/* Carrito de servicios (doc 45) */
+.visualmente-oculto{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.buscador{display:block;margin:0 0 12px}
+.buscador input{width:100%;font:inherit;font-size:16px;padding:12px 14px;border:1px solid var(--borde);border-radius:var(--radius-md);background:var(--superficie);color:var(--texto)}
+.buscador input:focus-visible{outline:2px solid var(--acento);outline-offset:1px}
+.carrito{border:1px solid var(--borde-fuerte);background:var(--teal-50);border-radius:var(--radius);padding:12px 16px;margin:0 0 16px;display:grid;gap:8px}
+.carrito-titulo{margin:0;display:flex;justify-content:space-between;align-items:baseline;gap:12px}.carrito-titulo small{color:var(--suave)}
+.carrito ul{list-style:none;margin:0;padding:0;display:grid;gap:4px}
+.carrito li{display:flex;justify-content:space-between;align-items:center;gap:12px;font-size:15px}.carrito li small{color:var(--suave)}
+.carrito .ayuda{margin:0;font-size:13px}
+.en-reserva{font-size:13px;font-weight:600;color:var(--acento)}
+.servicio:disabled:hover{border-color:var(--borde);box-shadow:none}
+.horario small{display:block;font-size:12px;font-weight:400;color:var(--suave)}.horario[aria-current=true] small{color:inherit}
+.preferencia legend .quitar{margin-left:8px;font-size:13px}
+.secuencia{display:grid;gap:2px}.secuencia ol,ol.secuencia{list-style:none;margin:0;padding:0;display:grid;gap:2px;font-size:14px}
+.secuencia strong{font-variant-numeric:tabular-nums}

@@ -14,5 +14,6 @@ jobs:
       - run: npm run check
       - run: npm run test:domain
       - run: npm run test:integrations
+      - run: npm run test:booking
       - run: npm run test:database
       - run: node scripts/smoke.mjs

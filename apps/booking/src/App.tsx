@@ -3,7 +3,7 @@ import type { TurnoCliente } from "@nailnet/contracts/publico";
 import { api, ErrorApi, useCarga } from "./api";
 import { Entrar, MiCuenta, guardarSesion, leerSesion, type Sesion } from "./cuenta";
 import { fechaEn } from "./formato";
-import { entradaHistorial, leerEntrada, NOMBRES, ORDEN, pasoVisible, rutaDeSede, slugDeRuta, type NombrePaso, type Seleccion } from "./navegacion";
+import { entradaHistorial, leerEntrada, NOMBRES, ORDEN, pasoVisible, quitarServicio, rutaDeSede, slugDeRuta, sumarServicio, type ItemCarrito, type NombrePaso, type Seleccion } from "./navegacion";
 import { PasoDatos, PasoHorario, PasoProfesional, PasoSede, PasoServicio, Resumen, type Contacto } from "./pasos";
 import { EstadoCompraGiftCard, Regalar } from "./regalar";
 import { EstadoReserva, guardarReserva, leerReservaGuardada, type ReservaGuardada } from "./reserva";
@@ -12,7 +12,10 @@ import { BotonWhatsapp, mensajeWhatsapp, whatsappDe } from "./whatsapp";
 const CONTACTO_VACIO: Contacto = { nombre: "", apellido: "", email: "", telefono: "", alergias: [], alergiasDetalle: "" };
 const TITULO = "Sicurella · Reservas";
 
-/** Recorrido P01: sede → servicio → profesional → horario → datos → estado de la reserva. */
+/**
+ * Recorrido P01: sede → servicio → profesional → horario → datos → estado de la reserva. Desde el doc 45 la
+ * reserva es un carrito de hasta 5 servicios: con uno solo el recorrido es el de siempre.
+ */
 export function App() {
   const [reserva, setReserva] = useState<ReservaGuardada | null>(leerReservaGuardada);
   const [inicial] = useState(() => leerEntrada(window.history.state));
@@ -111,20 +114,25 @@ export function App() {
   const verReserva = () => { setVista("reserva"); if (reserva) terminar({ ...reserva, oculta: false }); };
 
   /**
-   * «Reservar de nuevo» desde Mis turnos: misma sede, servicio y profesional, directo a elegir horario. Si el
-   * servicio ya no se ofrece online devuelve el aviso; si la profesional ya no lo hace, se elige otra.
+   * «Reservar de nuevo» desde Mis turnos: misma sede, servicios y profesionales, directo a elegir horario. Si
+   * algún servicio ya no se ofrece online devuelve el aviso; si alguna profesional ya no lo hace, se elige otra.
    */
   async function repetir(t: TurnoCliente): Promise<string | null> {
     const sede = sedes.datos?.find(s => s.id === t.sede.id);
     if (!sede) return `La sede ${t.sede.nombre} no tiene reservas online por ahora.`;
-    const item = t.items[0]!;
     try {
-      const servicio = (await api.servicios(sede.id)).find(s => s.id === item.servicioId);
-      if (!servicio) return `«${item.servicio}» ya no se reserva online en ${sede.nombre}. Elegí otro servicio desde «Reservar».`;
-      const profesional = (await api.profesionales(sede.id, servicio.id)).find(p => p.id === item.profesionalId);
+      const servicios = await api.servicios(sede.id);
+      const items: ItemCarrito[] = [];
+      for (const item of t.items) {
+        if (items.some(i => i.servicio.id === item.servicioId)) continue;
+        const servicio = servicios.find(s => s.id === item.servicioId);
+        if (!servicio) return `«${item.servicio}» ya no se reserva online en ${sede.nombre}. Elegí otro servicio desde «Reservar».`;
+        const profesional = (await api.profesionales(sede.id, servicio.id)).find(p => p.id === item.profesionalId);
+        items.push({ servicio, profesional });
+      }
       if (reserva && !reserva.oculta) terminar({ ...reserva, oculta: true });
       setSlugPedido(null); setVista("reserva");
-      irA(profesional ? "horario" : "profesional", { sede, sedeFija: sedes.datos?.length === 1, servicio, profesional, fecha: undefined, turno: undefined });
+      irA(items.every(i => i.profesional) ? "horario" : "profesional", { sede, sedeFija: sedes.datos?.length === 1, items, fecha: undefined, turno: undefined });
       return null;
     } catch (e) { return e instanceof Error ? e.message : "No pudimos armar la reserva. Probá de nuevo."; }
   }
@@ -136,7 +144,9 @@ export function App() {
   }
 
   // Repetir una elección ya hecha conserva lo elegido después; cambiarla lo descarta.
-  const { sede, servicio, profesional, turno } = sel;
+  const { sede, turno } = sel;
+  const items = sel.items ?? [];
+  const conProfesional = items.length > 0 && items.every(i => i.profesional !== undefined);
   let contenido;
   if (vista === "giftcard") {
     contenido = <EstadoCompraGiftCard onSalir={() => setVista("reserva")} />;
@@ -149,24 +159,28 @@ export function App() {
       onPerfil={p => setContacto({ nombre: p.nombre ?? "", apellido: p.apellido ?? "", email: p.email, telefono: p.telefono ?? "", alergias: p.alergias, alergiasDetalle: p.alergiasDetalle ?? "" })} />;
   } else if (reserva && viendoReserva) {
     // Tras una reserva vencida se puede volver a los horarios con la misma elección, si sigue en memoria.
-    const puedeVolver = !!(sede && servicio && profesional !== undefined);
+    const puedeVolver = !!sede && conProfesional;
     contenido = <EstadoReserva reserva={reserva} onNueva={reiniciar} onOtroHorario={puedeVolver ? () => { terminar(null); irA("horario", { ...sel, turno: undefined }); } : null} />;
   } else if (fijando) {
     contenido = <p className="cargando" role="status">Cargando…</p>;
   } else if (visible === "sede" || !sede) {
     contenido = <PasoSede carga={sedes} elegida={sede?.id} aviso={rutaDesconocida ? `No encontramos la sede «${slugPedido}». Elegí una de la lista.` : null}
       onElegir={s => { setSlugPedido(null); irA("servicio", s.id === sede?.id ? sel : { sede: s, sedeFija: false }); }} />;
-  } else if (visible === "servicio" || !servicio) {
-    contenido = <PasoServicio sede={sede} elegido={servicio?.id} onElegir={s => irA("profesional", s.id === servicio?.id ? sel : { ...sel, servicio: s, profesional: undefined, aLaVez: undefined, turno: undefined })} />;
-  } else if (visible === "profesional" || profesional === undefined) {
-    contenido = <PasoProfesional sede={sede} servicio={servicio} elegido={profesional} aLaVez={sel.aLaVez}
-      onElegir={(p, aLaVez) => {
-        // Misma elección: se conserva el horario; cualquier cambio (profesional o servicio a la vez) lo descarta.
-        const igual = profesional !== undefined && p?.id === profesional?.id && aLaVez?.servicio.id === sel.aLaVez?.servicio.id && aLaVez?.profesional?.id === sel.aLaVez?.profesional?.id;
-        irA("horario", igual ? sel : { ...sel, profesional: p, aLaVez, turno: undefined });
+  } else if (visible === "servicio" || !items.length) {
+    // Tocar un servicio lo suma (o, si ya estaba, lo deja) y sigue a elegir profesional: con uno solo, como siempre.
+    contenido = <PasoServicio sede={sede} items={items} onElegir={s => irA("profesional", sumarServicio(sel, s))}
+      onQuitar={id => setSel(quitarServicio(sel, id))} onContinuar={() => irA("profesional")} />;
+  } else if (visible === "profesional" || !conProfesional) {
+    contenido = <PasoProfesional sede={sede} items={items}
+      onSumar={s => setSel(sumarServicio(sel, s))} onQuitar={id => setSel(quitarServicio(sel, id))} onOtroServicio={() => irA("servicio")}
+      onCambiar={(id, p) => setSel({ ...sel, items: items.map(i => (i.servicio.id === id ? { ...i, profesional: p } : i)), turno: undefined })}
+      onElegir={nuevos => {
+        // Misma elección: se conserva el horario; cualquier cambio de profesional lo descarta.
+        const igual = conProfesional && nuevos.every((n, i) => items[i]?.profesional?.id === n.profesional?.id && (items[i]?.profesional === null) === (n.profesional === null));
+        irA("horario", igual ? sel : { ...sel, items: nuevos, turno: undefined });
       }} />;
   } else if (visible === "horario" || !turno) {
-    contenido = <PasoHorario sede={sede} servicio={servicio} profesional={profesional} aLaVez={sel.aLaVez} fecha={sel.fecha ?? fechaEn(sede.timezone)} fechaElegida={!!sel.fecha} elegido={turno} aviso={aviso}
+    contenido = <PasoHorario sede={sede} items={items} fecha={sel.fecha ?? fechaEn(sede.timezone)} fechaElegida={!!sel.fecha} elegido={turno} aviso={aviso}
       onFecha={fecha => setSel(s => ({ ...s, fecha }))} onElegir={t => irA("datos", { ...sel, turno: t })} />;
   } else if (acceso.cargando && !acceso.datos) {
     contenido = <p className="cargando" role="status">Cargando…</p>;
@@ -177,7 +191,8 @@ export function App() {
       ayuda="Te mandamos un código de 6 números para confirmar que el email es tuyo. Así cuidamos tu turno y queda creada tu cuenta, sin contraseñas."
       onEntrar={cambiarSesion} />;
   } else {
-    contenido = <PasoDatos sede={sede} servicio={servicio} profesional={profesional} aLaVez={sel.aLaVez} turno={turno} contacto={contacto} onContacto={setContacto}
+    contenido = <PasoDatos sede={sede} items={items} turno={turno} contacto={contacto} onContacto={setContacto}
+      onOtroHorario={() => irA("horario", { ...sel, turno: undefined })}
       sesion={sesion} onVerificar={() => cambiarSesion(null)}
       onReservada={r => {
         terminar({ token: r.token, timezone: sede.timezone });
@@ -216,11 +231,11 @@ export function App() {
       <img src="/portada.webp" alt="" width={1600} height={800} />
       <div><p className="etiqueta">{sede && sel.sedeFija ? `Sicurella ${sede.nombre}` : "Tu momento, a tu tiempo"}</p><p className="lema">Reservá tu turno en un minuto.</p></div>
     </div>}
-    {!enCuenta && !viendoReserva && <Resumen sede={antes("sede") ? sede : undefined} servicio={antes("servicio") ? servicio : undefined}
-      profesional={antes("profesional") ? profesional : undefined} aLaVez={antes("profesional") ? sel.aLaVez : undefined} turno={antes("horario") ? turno : undefined}
+    {!enCuenta && !viendoReserva && <Resumen sede={antes("sede") ? sede : undefined} items={antes("servicio") ? items : undefined}
+      conProfesional={antes("profesional") && conProfesional} turno={antes("horario") ? turno : undefined}
       cambiarSede={!sel.sedeFija} onCambiar={p => irA(p)} />}
     {contenido}
     <footer>Reservá online en pocos pasos. Los horarios se muestran en la hora de la sede.</footer>
-    {whatsapp && <BotonWhatsapp whatsapp={whatsapp} mensaje={mensajeWhatsapp(sede, servicio)} />}
+    {whatsapp && <BotonWhatsapp whatsapp={whatsapp} mensaje={mensajeWhatsapp(sede, items[0]?.servicio)} />}
   </main>;
 }

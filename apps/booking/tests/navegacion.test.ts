@@ -1,0 +1,68 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import type { ServicioPublico } from "@nailnet/contracts/publico";
+import { buscarServicios, conjuncionY, itemsDe, leerEntrada, ordenSecuencia, pasoVisible, quitarServicio, senaTotal, sumarServicio, type Seleccion } from "../src/navegacion.ts";
+
+// Carrito del portal (doc 45): lógica pura de la selección, sin React.
+
+const servicio = (id: string, nombre: string, categoria = "Manos", extra: Partial<ServicioPublico> = {}) =>
+  ({ id, nombre, categoria, descripcion: null, duracionMinutos: 60, precio: "20000", sena: "5000", imagenUrl: null, simultaneos: [], preguntas: [], ...extra }) as unknown as ServicioPublico;
+const manos = servicio("s1", "Semipermanente en manos", "Uñas", { descripcion: "Esmaltado que dura" });
+const pies = servicio("s2", "Pedicuría", "Pies", { sena: "3000" });
+const cejas = servicio("s3", "Perfilado de cejas", "Cejas");
+const sede = { id: "sede" } as Seleccion["sede"];
+
+test("buscador: sin tildes ni mayúsculas, por nombre, categoría o descripción, todas las palabras", () => {
+  const lista = [manos, pies, cejas];
+  assert.deepEqual(buscarServicios(lista, "  ").map(s => s.id), ["s1", "s2", "s3"], "sin consulta, todo");
+  assert.deepEqual(buscarServicios(lista, "UNAS").map(s => s.id), ["s1"], "categoría, sin tilde");
+  assert.deepEqual(buscarServicios(lista, "pedicuria").map(s => s.id), ["s2"]);
+  assert.deepEqual(buscarServicios(lista, "esmaltado dura").map(s => s.id), ["s1"], "descripción, todas las palabras");
+  assert.deepEqual(buscarServicios(lista, "cejas manos").map(s => s.id), [], "cada palabra tiene que estar");
+});
+
+test("sumar y quitar servicios: en orden, sin repetir, y el horario elegido se descarta", () => {
+  const turno = { inicio: "x", fin: "y", items: [] };
+  let sel: Seleccion = { sede, items: [{ servicio: manos, profesional: null }], turno };
+  sel = sumarServicio(sel, pies);
+  assert.deepEqual(sel.items!.map(i => i.servicio.id), ["s1", "s2"]);
+  assert.equal(sel.turno, undefined);
+  assert.equal(sel.items![1]!.profesional, undefined, "el nuevo todavía no tiene profesional");
+  assert.equal(sumarServicio(sel, pies), sel, "si ya está, no cambia nada");
+  assert.deepEqual(quitarServicio(sel, "s1").items!.map(i => i.servicio.id), ["s2"]);
+  assert.equal(senaTotal(sel.items!), "8000", "una sola seña por el total");
+});
+
+test("pasos: con un servicio sin profesional se queda en profesional; sin servicios, vuelve al de servicios", () => {
+  const sel: Seleccion = { sede, items: [{ servicio: manos, profesional: null }, { servicio: pies }] };
+  assert.equal(pasoVisible("horario", sel, "sede"), "profesional");
+  assert.equal(pasoVisible("horario", { ...sel, items: [] }, "sede"), "servicio");
+  assert.equal(pasoVisible("horario", { ...sel, items: sel.items!.map(i => ({ ...i, profesional: null })) }, "sede"), "horario");
+});
+
+test("pedido al servidor: en orden, sin conAnterior, «cualquiera» sin profesional", () => {
+  const ana = { id: "p1", nombre: "Ana", fotoUrl: null };
+  assert.deepEqual(itemsDe([{ servicio: manos, profesional: ana }, { servicio: pies, profesional: null }]), [
+    { servicioId: "s1", profesionalId: "p1" }, { servicioId: "s2", profesionalId: null },
+  ]);
+});
+
+test("secuencia: por hora de inicio, marcando lo que va a la vez", () => {
+  const items = [
+    { servicio: "Manos", inicio: "2099-11-17T13:00:00.000Z" },
+    { servicio: "Cejas", inicio: "2099-11-17T14:00:00.000Z" },
+    { servicio: "Pies", inicio: "2099-11-17T13:00:00.000Z" },
+  ];
+  assert.deepEqual(ordenSecuencia({ items }).map(i => [i.servicio, i.aLaVez]), [["Manos", true], ["Pies", true], ["Cejas", false]]);
+  assert.equal(conjuncionY(["Manos", "Cejas", "Pies"]), "Manos, Cejas y Pies");
+});
+
+test("historial: una entrada guardada antes del carrito se pasa a la forma nueva", () => {
+  const ana = { id: "p1", nombre: "Ana", fotoUrl: null };
+  const vieja = { "nailnet.paso": { paso: "horario", sel: { sede, servicio: manos, profesional: ana, aLaVez: { servicio: pies, profesional: null } } } };
+  const e = leerEntrada(vieja)!;
+  assert.equal(e.paso, "horario");
+  assert.deepEqual(e.sel.items!.map(i => [i.servicio.id, i.profesional?.id ?? null]), [["s1", "p1"], ["s2", null]]);
+  assert.equal("servicio" in e.sel, false);
+  assert.equal(leerEntrada({ "nailnet.paso": { paso: "nada", sel: {} } }), null);
+});

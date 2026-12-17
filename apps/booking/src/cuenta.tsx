@@ -3,6 +3,7 @@ import { CamposAlergias } from "./preferencias";
 import { validarPerfilCliente, type Alergia, type EstadoReservaPublico, type PerfilCliente, type TurnoCliente } from "@nailnet/contracts/publico";
 import { api, useCarga } from "./api";
 import { dinero, fechaLarga, hora } from "./formato";
+import { ordenSecuencia } from "./navegacion";
 import { Foto, Paso } from "./pasos";
 
 /**
@@ -137,6 +138,8 @@ function Turno({ turno: t, sesion, plazo, onCambio, onRepetir }: { turno: TurnoC
   const primero = t.items[0]!;
   const proximo = !onRepetir;
   const conSena = Number(t.sena) > 0 && (t.pago === "APROBADO" || t.estado === "CONFIRMADA");
+  // Carrito (doc 45): una reserva con varios servicios se ve con su secuencia y se cancela entera.
+  const varios = t.items.length > 1;
 
   async function cancelar() {
     setEstado({ enCurso: true });
@@ -154,17 +157,20 @@ function Turno({ turno: t, sesion, plazo, onCambio, onRepetir }: { turno: TurnoC
       <span className={`etiqueta-estado estado-${t.estado.toLowerCase()}`}>{ESTADO[t.estado]}</span>
       <strong>{t.items.map(i => i.servicio).join(" + ")}</strong>
       <span className="ticket-cuando">{fechaLarga(primero.inicio, tz)} · {hora(primero.inicio, tz)} h</span>
-      <span className="turno-detalle">con {[...new Set(t.items.map(i => i.profesional))].join(", ")} · Sicurella {t.sede.nombre}</span>
+      {varios
+        ? <ol className="secuencia">{ordenSecuencia(t).map(i => <li key={i.n}><strong>{hora(i.inicio, tz)}</strong> {i.servicio} con {i.profesional}{i.aLaVez && " (a la vez)"}</li>)}</ol>
+        : <span className="turno-detalle">con {primero.profesional}</span>}
+      <span className="turno-detalle">Sicurella {t.sede.nombre}</span>
       {proximo && Number(t.sena) > 0 && <span className="turno-detalle">Seña: {dinero(t.sena)}</span>}
       {estado.error && <p className="error" role="alert">{estado.error}</p>}
       {confirmando ? <div className="confirmar" role="group" aria-label="Confirmar cancelación">
-        <p>¿Cancelás este turno? El horario queda libre para otra persona.{conSena ? " Si pagaste seña, la sede se comunica con vos para devolverla." : ""}</p>
+        <p>{varios ? `¿Cancelás la reserva entera? Se cancelan los ${t.items.length} servicios y los horarios quedan libres para otra persona.` : "¿Cancelás este turno? El horario queda libre para otra persona."}{conSena ? " Si pagaste seña, la sede se comunica con vos para devolverla." : ""}</p>
         <div className="acciones">
-          <button type="button" className="peligro" onClick={cancelar} disabled={estado.enCurso}>{estado.enCurso ? "Cancelando…" : "Sí, cancelar"}</button>
+          <button type="button" className="peligro" onClick={cancelar} disabled={estado.enCurso}>{estado.enCurso ? "Cancelando…" : varios ? "Sí, cancelar todo" : "Sí, cancelar"}</button>
           <button type="button" className="secundario" onClick={() => setConfirmando(false)} disabled={estado.enCurso}>No, mantenerlo</button>
         </div>
       </div> : <div className="turno-acciones">
-        {t.puedeCancelar && <button type="button" className="secundario" onClick={() => setConfirmando(true)}>Cancelar turno</button>}
+        {t.puedeCancelar && <button type="button" className="secundario" onClick={() => setConfirmando(true)}>{varios ? "Cancelar reserva" : "Cancelar turno"}</button>}
         {proximo && !t.puedeCancelar && t.estado === "CONFIRMADA" && <small>Para cancelar con menos de {plazo} h de anticipación, comunicate con la sede.</small>}
         {t.estado === "PENDIENTE_PAGO" && <small>Si la seña no se acredita a tiempo, el horario se libera.</small>}
         {onRepetir && <button type="button" className="secundario" onClick={repetir} disabled={estado.enCurso}>{estado.enCurso ? "Buscando…" : "Reservar de nuevo"}</button>}

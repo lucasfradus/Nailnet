@@ -105,4 +105,4 @@ No hay rutas nuevas. Las dos que ya había aceptan el carrito.
 
 ## Manual
 
-En este PR no cambia nada visible para recepción: el portal sigue mandando un servicio, o un servicio y su par. El PR 4 actualiza el capítulo 5 del manual («Turnos que llegan por la web») cuando el carrito llegue al portal.
+En este PR no cambia nada visible para recepción: el portal sigue mandando un servicio, o un servicio y su par. El PR 4 (doc 45) lleva el carrito al portal, agrupa Reservas web y actualiza el capítulo 5 del manual («Turnos que llegan por la web»).

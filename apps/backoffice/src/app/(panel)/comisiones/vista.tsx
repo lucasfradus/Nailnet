@@ -106,9 +106,12 @@ export function VistaComisiones({ c, adelantos = 0n }: { c: Comisiones; adelanto
   return <>
     <div className="comision-total">
       <p>{c.propia ? "Vas a cobrar" : "A cobrar"}</p>
-      <strong>{formatoPesos(r.aCobrar.comision)}</strong>
-      <small>Por {plural(r.aCobrar.servicios, "servicio cobrado", "servicios cobrados")} del {fechaCorta(c.desde)} al {fechaCorta(c.hasta)}</small>
-      {adelantos > 0n && <small>{c.propia ? "Generaste" : "Generó"} {formatoPesos(r.aCobrar.comision)} · adelantos por descontar {formatoPesos(adelantos)} · {c.propia ? "vas a cobrar" : "cobraría"} {formatoPesos(r.aCobrar.comision > adelantos ? r.aCobrar.comision - adelantos : 0n)}</small>}
+      <strong>{formatoPesos(r.porCobrar.comision)}</strong>
+      <small>{r.pagado.servicios && !r.porCobrar.servicios
+        ? `Del ${fechaCorta(c.desde)} al ${fechaCorta(c.hasta)} no queda nada por cobrar`
+        : `Por ${plural(r.porCobrar.servicios, "servicio cobrado", "servicios cobrados")} del ${fechaCorta(c.desde)} al ${fechaCorta(c.hasta)}${r.pagado.servicios ? " que todavía no se pagaron" : ""}`}</small>
+      {r.pagado.servicios > 0 && <small>{c.propia ? "Ya cobraste" : "Ya cobró"} {formatoPesos(r.pagado.comision)} por {plural(r.pagado.servicios, "servicio", "servicios")} en liquidaciones pagadas</small>}
+      {adelantos > 0n && <small>{c.propia ? "Generaste" : "Generó"} {formatoPesos(r.porCobrar.comision)} · adelantos por descontar {formatoPesos(adelantos)} · {c.propia ? "vas a cobrar" : "cobraría"} {formatoPesos(r.porCobrar.comision > adelantos ? r.porCobrar.comision - adelantos : 0n)}</small>}
     </div>
     <div className="resumen indicadores comision-datos">
       <article className="fila"><p>Servicios realizados</p><strong>{r.realizados}</strong><small>En el período, sin las ventas anuladas</small></article>
@@ -133,6 +136,7 @@ export function VistaComisiones({ c, adelantos = 0n }: { c: Comisiones; adelanto
             <strong>{formatoPesos(s.comision)}</strong>
             {s.porcentaje !== null && s.base !== null && s.estado !== "BONIFICADO" && <small>{textoPorcentaje(s.porcentaje)} de {formatoPesos(s.base)}</small>}
             <span className={`tag ${ESTADO[s.estado].clase}`}>{ESTADO[s.estado].etiqueta}</span>
+            {s.estado === "A_COBRAR" && s.liquidacion && s.liquidacion !== "RECHAZADA" && <span className={`tag ${s.liquidacion === "PAGADA" ? "estado-completada" : "estado-pendiente"}`}>{s.liquidacion === "PAGADA" ? "Pagado en liquidación" : "En liquidación"}</span>}
           </div>
         </article>)}</div>
       </section>;

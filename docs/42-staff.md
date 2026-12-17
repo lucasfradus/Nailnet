@@ -144,5 +144,6 @@ El detalle de estados, permisos y pantallas está en el doc 33 («Liquidación»
   - **Respaldo en la base:** un trigger rechaza crear un item de turno, o pasarle uno, a quien no atiende turnos. No toca los items que ya tenía.
   - **Auditoría:** `profesional.actualizar` suma `atiendeTurnos` cuando cambia.
   - **Pruebas:** `packages/database/tests/staff-sin-turnos.test.ts` (turnos por delante, motor, portal, agenda, tablero con su entrada, trigger, y la vuelta atrás).
-  - **Mis turnos** queda vacío para quien no atiende turnos; no se esconde.
+  - **Mis turnos** no aparece (ni en el menú ni en el inicio; la página da 404) para quien está marcado así. Se resuelve en `contextoPanel` con la ficha vinculada al usuario. Ajuste del 2026-12-17.
+- **«Vas a cobrar» sin lo ya pagado** (ajuste del 2026-12-17): en «Mis comisiones» y en el detalle de comisiones de una persona, el total deja afuera los servicios cuya línea `COMISION` vigente está en una liquidación **pagada**, y aparte dice «Ya cobraste $… por N servicios en liquidaciones pagadas». Cada servicio muestra «Pagado en liquidación» o «En liquidación» (cargada o aprobada, todavía sin pagar). `comisionesProfesional` devuelve `resumen.pagado` y `resumen.porCobrar`; `aCobrar` sigue siendo todo lo cobrado a la clienta. La cuenta con los adelantos usa `porCobrar`. Pruebas en `liquidaciones.test.ts`.
 - **Límite:** el sistema registra lo que se paga. No reemplaza al recibo de sueldo ni calcula cargas sociales.

@@ -32,6 +32,10 @@ export type AvisoWeb = {
   inicio: Date | null;
   servicios: string[];
   profesionales: string[];
+  /** Doc 43: cada servicio con su profesional y si la clienta eligió «cualquier profesional». */
+  items: { itemId: string; servicio: string; profesional: string; eligioCualquiera: boolean }[];
+  /** Algún servicio se reservó con «cualquier profesional». */
+  eligioCualquiera: boolean;
   visto: { por: string; en: Date } | null;
 };
 
@@ -70,7 +74,7 @@ export async function listarAvisosWeb(db: Database, actorId: string, organizacio
       reserva: { select: {
         id: true, estado: true, clienteProvisional: true,
         cliente: { select: { nombre: true, apellido: true, telefono: true } },
-        items: { orderBy: { posicion: "asc" }, select: { inicio: true, servicio: { select: { nombre: true } }, profesional: { select: { nombre: true, apellido: true } } } },
+        items: { orderBy: { posicion: "asc" }, select: { id: true, inicio: true, eligioCualquiera: true, servicio: { select: { nombre: true } }, profesional: { select: { nombre: true, apellido: true } } } },
       } },
     },
   });
@@ -91,6 +95,8 @@ export async function listarAvisosWeb(db: Database, actorId: string, organizacio
       inicio: r.items[0]?.inicio ?? null,
       servicios: r.items.map(i => i.servicio.nombre),
       profesionales: [...new Set(r.items.map(i => nombre(i.profesional)))],
+      items: r.items.map(i => ({ itemId: i.id, servicio: i.servicio.nombre, profesional: nombre(i.profesional), eligioCualquiera: i.eligioCualquiera })),
+      eligioCualquiera: r.items.some(i => i.eligioCualquiera),
       visto: e.visto ? { por: nombres.get(e.visto.vistoPor) ?? "Otra persona", en: e.visto.vistoEn } : null,
     };
   });

@@ -14,10 +14,13 @@ import { requerirOrganizacion } from "@/lib/contexto";
 import { accionAtendida, accionAusente, accionCancelarReserva } from "../acciones";
 import { LineaDeTiempo } from "./linea-tiempo";
 import { FotoReferencia } from "@/components/foto-referencia";
+import { CambiarProfesional } from "@/components/cambiar-profesional";
 
 export const metadata: Metadata = { title: "Agenda · Sicurella" };
 type Params = { fecha?: string; vista?: string; profesional?: string; cerrados?: string; ok?: string };
 const ESTADOS: Record<string, string> = { PENDIENTE_PAGO: "Pendiente de seña", PAGO_EN_REVISION: "Pago en revisión", CONFIRMADA: "Confirmado", ATENDIDA: "Atendido", AUSENTE: "Ausente", CANCELADA: "Cancelado", EXPIRADA: "Vencido" };
+/** Doc 43: turnos reservados y sin empezar, a los que se les puede cambiar la profesional sin moverlos. */
+const CAMBIABLE = ["CONFIRMADA", "PENDIENTE_PAGO", "PAGO_EN_REVISION"];
 const sumar = (f: string, n: number) => new Date(Date.parse(`${f}T00:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
 
 export default async function Agenda({ searchParams }: { searchParams: Promise<Params> }) {
@@ -81,7 +84,9 @@ export default async function Agenda({ searchParams }: { searchParams: Promise<P
         <div className="fila-cabecera"><h2>{hora(i.inicio)} – {hora(i.fin)} · {i.servicio}</h2><span className={`tag estado-${i.estado.toLowerCase()}`}>{ESTADOS[i.estado]}</span></div>
         <p>{i.cliente ? <Link href={`/clientes/${i.cliente.id}`}>{i.cliente.nombre} {i.cliente.apellido}</Link> : <>{i.clienteProvisional ?? "Clienta"} <span className="tag sin-ficha">sin ficha</span></>}{i.cliente?.telefono ? ` · ${i.cliente.telefono}` : ""}
           {" · "}{i.profesional.nombre} {i.profesional.apellido}{i.recursos.length ? ` · ${i.recursos.join(", ")}` : ""}{i.canal === "ONLINE" ? " · online" : ""}{i.sinTurnoPrevio ? " · sin turno previo" : ""}
-          {i.estado === "PENDIENTE_PAGO" && i.expiraEn ? ` · vence ${hora(i.expiraEn)}` : ""}</p>
+          {i.estado === "PENDIENTE_PAGO" && i.expiraEn ? ` · vence ${hora(i.expiraEn)}` : ""}
+          {i.eligioCualquiera && <> <span className="tag cualquiera" title="La clienta reservó con «cualquier profesional»: se puede pasar a otra sin avisarle">Eligió cualquiera</span></>}</p>
+        {CAMBIABLE.includes(i.estado) && !i.iniciadaEn && <CambiarProfesional itemId={i.itemId} />}
         {i.avisos.map(a => <p key={a} className="aviso-turno">{a}</p>)}
         {i.fotoReferenciaId && <FotoReferencia imagenId={i.fotoReferenciaId} />}
         {i.notas && i.posicion === 0 && <p className="ayuda">{i.notas}</p>}

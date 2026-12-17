@@ -43,3 +43,7 @@ Sin websockets: con dos o tres recepcionistas por sede, una consulta liviana cad
 - `apps/backoffice/src/app/api/avisos-web/route.ts`: el resumen para el aviso en vivo.
 - `apps/backoffice/src/components/avisos-web.tsx`: consulta periódica, cartel, sonido, notificación y contador en vivo del lateral.
 - `apps/backoffice/src/app/(panel)/reservas-web/`: la bandeja.
+
+## Cualquier profesional (doc 43)
+
+Desde el 2026-12-17 cada aviso muestra si la clienta eligió «cualquier profesional» y permite pasar cada servicio a otra profesional en el mismo horario. Ver `docs/43-cambiar-profesional.md`.

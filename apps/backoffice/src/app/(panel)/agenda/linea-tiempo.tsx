@@ -1,5 +1,9 @@
+"use client";
+import { useState, useTransition } from "react";
+import { useRouter } from "next/navigation";
 import { aUtc } from "@nailnet/domain/agenda";
 import type { agendaDia } from "@nailnet/database/agenda-dia";
+import { accionCambiarProfesional } from "./acciones-profesional";
 
 type Dia = Awaited<ReturnType<typeof agendaDia>>;
 type Turno = Dia["turnos"][number];
@@ -7,6 +11,13 @@ type Turno = Dia["turnos"][number];
 // Agenda del día en línea de tiempo: una fila por profesional, las horas de izquierda a derecha y cada
 // servicio como un bloque del largo de su duración. Es para mirar el día de un vistazo; las acciones de
 // cada turno siguen en la lista de abajo (tocar un bloque lleva a su fila).
+//
+// Doc 43: un turno reservado y sin empezar se arrastra a la fila de otra profesional para pasárselo en el
+// mismo horario (como «Cambiar profesional»). Solo se resaltan las filas de quien hace ese servicio; el
+// servidor revalida que esté libre. En pantallas táctiles queda el botón de la lista.
+
+/** Se puede arrastrar: reservado (con o sin seña) y sin empezar. */
+const arrastrable = (t: Turno) => (t.estado === "CONFIRMADA" || t.estado === "PENDIENTE_PAGO") && !t.iniciadaEn;
 
 /** Clase y texto del bloque según el estado del servicio. */
 function estadoDe(t: Turno, ahora: number | null, fin: number) {
@@ -41,9 +52,29 @@ export function LineaDeTiempo({ dia, ahora, profesionalId }: { dia: Dia; ahora: 
     // Primero las que trabajan ese día; las que no tienen jornada ni turnos, al final.
     .sort((a, b) => Number(!a.jornada.length && !a.turnos.length) - Number(!b.jornada.length && !b.turnos.length));
 
+  const router = useRouter();
+  const [arrastrado, setArrastrado] = useState<Turno | null>(null);
+  const [destino, setDestino] = useState<string | null>(null);
+  const [resultado, setResultado] = useState<{ error?: string; ok?: string }>();
+  const [pendiente, iniciar] = useTransition();
+  const aceptaDestino = (p: { id: string; servicioIds: string[] }) => !!arrastrado && p.id !== arrastrado.profesionalId && p.servicioIds.includes(arrastrado.servicioId);
+  const soltar = (p: { id: string; nombre: string }) => {
+    const t = arrastrado;
+    setArrastrado(null); setDestino(null);
+    if (!t) return;
+    iniciar(async () => {
+      const r = await accionCambiarProfesional(t.itemId, p.id);
+      setResultado(r?.ok ? { ok: `${t.servicio} de ${t.cliente?.nombre ?? "la clienta"} pasó a ${p.nombre}.` } : r);
+      if (r?.ok) router.refresh();
+    });
+  };
+
   if (!profesionales.length) return null;
 
   return <div className="lt">
+    {pendiente && <p className="ayuda" role="status">Cambiando profesional…</p>}
+    {!pendiente && resultado?.error && <p className="alerta error" role="alert">{resultado.error}</p>}
+    {!pendiente && resultado?.ok && <p className="alerta ok" role="status">{resultado.ok}</p>}
     <div className="lt-scroll" role="region" aria-label="Agenda del día del staff" tabIndex={0}>
       <div className="lt-lienzo">
         <div className="lt-fila lt-cabecera" aria-hidden>
@@ -58,7 +89,12 @@ export function LineaDeTiempo({ dia, ahora, profesionalId }: { dia: Dia; ahora: 
           let cursor = D;
           for (const j of [...p.jornada].sort((a, b) => a.desde - b.desde)) { if (j.desde > cursor) fuera.push({ desde: cursor, hasta: j.desde }); cursor = Math.max(cursor, j.hasta); }
           if (cursor < F) fuera.push({ desde: cursor, hasta: F });
-          return <div key={p.id} className={`lt-fila${p.jornada.length || p.turnos.length ? "" : " lt-libre-dia"}`}>
+          const acepta = aceptaDestino(p);
+          const clases = ["lt-fila", p.jornada.length || p.turnos.length ? "" : "lt-libre-dia", arrastrado && !acepta && p.id !== arrastrado.profesionalId ? "lt-no-destino" : "", acepta && destino === p.id ? "lt-destino" : ""].filter(Boolean).join(" ");
+          return <div key={p.id} className={clases}
+            onDragOver={acepta ? e => { e.preventDefault(); e.dataTransfer.dropEffect = "move"; if (destino !== p.id) setDestino(p.id); } : undefined}
+            onDragLeave={acepta ? () => setDestino(d => (d === p.id ? null : d)) : undefined}
+            onDrop={acepta ? e => { e.preventDefault(); soltar(p); } : undefined}>
             <div className="lt-nombre"><strong>{p.nombre}</strong><small>{estado}</small></div>
             <div className="lt-pista">
               {horas.map(h => <span key={h} className="lt-linea" style={{ left: `${pct(h)}%` }} />)}
@@ -69,9 +105,13 @@ export function LineaDeTiempo({ dia, ahora, profesionalId }: { dia: Dia; ahora: 
                 const { clase, texto } = estadoDe(t, ahoraMin, fin);
                 const cliente = t.cliente ? [t.cliente.nombre, t.cliente.apellido].filter(Boolean).join(" ") : "Clienta sin ficha";
                 const demora = clase === "lt-curso" && ahoraMin !== null && ahoraMin > fin;
-                const titulo = `${reloj(ini)}–${reloj(fin)} · ${cliente} · ${t.servicio} · ${texto}${t.canal === "ONLINE" ? " · online" : ""}`;
+                const mover = arrastrable(t);
+                const titulo = `${reloj(ini)}–${reloj(fin)} · ${cliente} · ${t.servicio} · ${texto}${t.canal === "ONLINE" ? " · online" : ""}${t.eligioCualquiera ? " · eligió cualquier profesional" : ""}${mover ? " · arrastralo a otra profesional para pasárselo" : ""}`;
                 return [
-                  <a key={t.itemId} href={`#t-${t.itemId}`} className={`lt-bloque ${clase}`} style={tramo(ini, fin)} title={titulo} aria-label={titulo}>
+                  <a key={t.itemId} href={`#t-${t.itemId}`} className={["lt-bloque", clase, t.eligioCualquiera ? "lt-cualquiera" : "", mover ? "lt-arrastrable" : ""].filter(Boolean).join(" ")} style={tramo(ini, fin)} title={titulo} aria-label={titulo}
+                    draggable={mover || undefined}
+                    onDragStart={mover ? e => { e.dataTransfer.effectAllowed = "move"; e.dataTransfer.setData("text/plain", t.itemId); setArrastrado(t); setResultado(undefined); } : undefined}
+                    onDragEnd={mover ? () => { setArrastrado(null); setDestino(null); } : undefined}>
                     <b>{t.cliente?.nombre ?? "Sin ficha"}</b><span>{t.servicio}</span>
                   </a>,
                   demora && <span key={`${t.itemId}-demora`} className="lt-demora" style={tramo(fin, ahoraMin!)} title={`Demorada ${ahoraMin! - fin} min`} />,
@@ -91,6 +131,7 @@ export function LineaDeTiempo({ dia, ahora, profesionalId }: { dia: Dia; ahora: 
       <span><i className="lt-cobrar" />Terminó, por cobrar</span>
       <span><i className="lt-cobrada" />Cobrado</span>
       <span><i className="lt-fuera" />Fuera de su horario</span>
+      <span><i className="lt-reservado lt-cualquiera" />Eligió cualquier profesional</span>
     </div>
   </div>;
 }

@@ -5,4 +5,6 @@ interface ImportMetaEnv {
   readonly VITE_API_URL?: string;
   /** Slug público de la organización. Predeterminado: demo. */
   readonly VITE_ORGANIZACION?: string;
+  /** Id del pixel de Meta (doc 46). Sin él, el portal no carga el pixel. Es público por diseño: va en el HTML. */
+  readonly VITE_META_PIXEL_ID?: string;
 }

@@ -71,6 +71,7 @@ Las que no figuran las pone Railway (`PORT`, `RAILWAY_PUBLIC_DOMAIN`, etc.).
 |---|---|---|
 | `VITE_API_URL` | `${{backoffice.RAILWAY_PUBLIC_DOMAIN}}` | Se incrusta en el build: si cambia el dominio del backoffice, redesplegar el portal |
 | `VITE_ORGANIZACION` | `demo` en staging | Slug público de la organización |
+| `VITE_META_PIXEL_ID` | Id del pixel (solo dígitos), solo en producción | Pixel de Meta (doc 46). Sin la variable no se carga. Al cambiarla, redesplegar el portal |
 
 Las variables `VITE_` terminan en el bundle público: nunca poner secretos.
 

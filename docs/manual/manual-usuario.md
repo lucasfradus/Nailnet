@@ -295,6 +295,17 @@ Desde el 17/12/2026 la clienta puede sumar **hasta 5 servicios en una misma rese
 
 Desde **Nuevo turno** en recepción se siguen cargando hasta 3 servicios, como siempre.
 
+### Medición de las campañas (pixel de Meta)
+
+La web de reservas avisa a Meta (Facebook e Instagram) cada vez que alguien:
+
+- suma un servicio;
+- elige un horario;
+- reserva;
+- paga la seña o compra una gift card.
+
+Con eso, en el **Administrador de anuncios** se ve cuántas reservas y señas trajo cada campaña. A Meta no se le manda ningún dato de la clienta: ni nombre, ni email, ni teléfono. Desde recepción no hay que hacer nada; los turnos que cargás vos no se miden.
+
 ### La bandeja Reservas web
 
 En el menú, **Reservas web** muestra lo que las clientas reservaron, señaron o cancelaron desde la web en los últimos 7 días. El número rojo al lado del menú cuenta las **reservas** que nadie de la sede vio todavía.

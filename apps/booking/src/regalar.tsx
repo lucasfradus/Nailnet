@@ -3,6 +3,7 @@ import type { CompraGiftCardEstado, SedePublica } from "@nailnet/contracts/publi
 import { api, ErrorApi, useCarga, type Carga } from "./api";
 import { dinero, fechaLarga } from "./formato";
 import { Paso } from "./pasos";
+import { pixel } from "./pixel";
 
 /**
  * Gift card comprada online (doc 35, etapa 2). Regala uno o varios servicios de una sede; se paga con Mercado
@@ -152,6 +153,10 @@ export function EstadoCompraGiftCard({ onSalir }: { onSalir: () => void }) {
     ), vueltas ? 3000 : 0);
     return () => { clearTimeout(id); control.abort(); };
   }, [token, vueltas, compra?.estado]);
+
+  // Pixel de Meta (doc 46): la compra acreditada es una conversión, medida una sola vez por compra.
+  const pagada = compra?.estado === "PAGADA";
+  useEffect(() => { if (pagada && token && compra) pixel.comproGiftCard(token, compra.servicios, compra.total); }, [pagada, token]);
 
   const salir = () => { guardarToken(null); onSalir(); };
   if (!token) return <Paso titulo="Tu gift card"><p className="ayuda">No encontramos la compra en este navegador. Si pagaste, el código te llega por email.</p><button type="button" className="principal" onClick={salir}>Ir a reservar</button></Paso>;

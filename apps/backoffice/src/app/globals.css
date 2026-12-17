@@ -639,3 +639,8 @@ button.aviso-web-cerrar{flex:none;padding:0 6px;border:0;background:none;box-sha
 .preferencias-avisos{margin:0 0 16px}
 /* Mis turnos (doc 42): la hora y la clienta como título de cada tarjeta. */
 .mis-turnos .fila-cabecera h3{margin:0;font-size:16px}
+/* Asistente (Claude), doc 38 */
+.asistente-direccion{max-width:560px}.asistente-direccion input{font-family:var(--font-mono,ui-monospace,monospace);font-size:13px}
+.asistente-pasos,.asistente-lista{max-width:640px;margin:8px 0 10px;padding-left:20px;display:grid;gap:4px;font-size:14px}
+.asistente-rol{margin-top:12px}
+.asistente-ejemplos{list-style:none;padding:0;margin:0;display:grid;gap:6px;max-width:640px}.asistente-ejemplos li{background:var(--gris-50);border:1px solid var(--gris-200);border-radius:var(--radius-md);padding:8px 12px;font-size:14px}

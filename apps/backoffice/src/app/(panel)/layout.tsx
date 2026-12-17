@@ -45,7 +45,11 @@ export default async function Panel({ children }: { children: React.ReactNode })
       ...puede.administrarConsentimientos ? [{ href: "/consentimientos", etiqueta: "Consentimientos", icono: "consentimientos" } as const] : [],
     ] },
     // Incidencias (M04): null si el rol no accede; el número es lo que nadie revisó todavía.
-    { items: incidencias === null ? [] : [{ href: "/incidencias", etiqueta: "Incidencias", icono: "incidencias", aviso: incidencias }] },
+    { items: [
+      ...incidencias === null ? [] : [{ href: "/incidencias", etiqueta: "Incidencias", icono: "incidencias", aviso: incidencias } as const],
+      // Conector MCP (doc 38): cómo conectar Claude y qué puede hacer.
+      ...puede.usarAsistente ? [{ href: "/asistente", etiqueta: "Asistente (Claude)", icono: "asistente" } as const] : [],
+    ] },
   ];
   return <AvisosWebVivo sedeId={sede?.id ?? null} timezone={sede?.timezone ?? "America/Argentina/Buenos_Aires"}
     inicial={avisosWeb && { pendientes: avisosWeb.pendientes, ids: avisosWeb.recientes.map(a => a.id) }}><div className="app">

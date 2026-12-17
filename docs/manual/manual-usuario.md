@@ -2,7 +2,10 @@
 
 **Para:** la encargada del local y el equipo de recepción
 
-**Versión:** borrador 0.12 — 15 de diciembre de 2026. Completo: capítulos 1 a 16, referencia por pantalla y glosario.
+**Versión:** borrador 0.13 — 17 de diciembre de 2026. Completo: capítulos 1 a 16, referencia por pantalla y glosario.
+
+**Novedades de la 0.13:**
+- Nueva pantalla **Asistente (Claude)** en el menú, para la administración: la dirección para conectar Claude con el botón **Copiar**, los pasos, y qué puede y qué no puede hacer Claude con tu rol (capítulo 1, «Conectar Claude»).
 
 **Novedades de la 0.12:**
 - **Claude** ya responde con este manual, consulta la agenda, el catálogo, el staff y las clientas, y puede cambiar precios, francos, jornadas, feriados y datos de contacto, siempre con tu confirmación (capítulo 1, «Conectar Claude»).
@@ -91,7 +94,13 @@ Tocando tu nombre, abajo a la izquierda, entrás a **Mi cuenta**. Desde ahí pod
 
 #### Conectar Claude
 
-Si te habilitaron, podés usar el sistema desde Claude (en la web, la app de escritorio o el celular). En Claude agregás un conector personalizado con la dirección que figura en **Mi cuenta → Conexiones con Claude**. Claude te manda a la pantalla **Conectar con Claude** del sistema: ahí ves con qué usuario se conecta, elegís la organización si tenés más de una y tocás **Permitir**.
+Si te habilitaron, podés usar el sistema desde Claude (en la web, la app de escritorio o el celular). Si sos de la administración (master, franquiciado o administración de sede), la pantalla **Asistente (Claude)** del menú te lo explica con tu rol: la dirección del conector con el botón **Copiar**, los pasos, qué puede y qué no puede hacer Claude con tu usuario y preguntas para probar. La dirección también figura en **Mi cuenta → Conexiones con Claude**.
+
+1. En claude.ai andá a **Configuración › Conectores** y tocá **Agregar conector personalizado**.
+2. Poné de nombre **Sicurella**, pegá la dirección y tocá **Conectar**.
+3. Se abre la pantalla **Conectar con Claude** del sistema (si no tenés la sesión abierta, primero te pide ingresar): ahí ves con qué usuario se conecta, elegís la organización si tenés más de una y tocás **Permitir**.
+
+Queda conectado también en la app de escritorio y en el celular, con la misma cuenta de Claude.
 
 - Claude usa **tus mismos permisos**: no puede hacer nada que vos no puedas hacer desde el panel.
 - Nunca cobra, toca la caja ni mueve dinero. Tampoco da, mueve ni cancela turnos.
@@ -1377,6 +1386,20 @@ Ver capítulo 15.
 - Toda acción pide una nota, y las incidencias se cierran solas cuando el problema se normaliza.
 
 Ver capítulo 10.
+
+## Asistente (Claude)
+
+**Para qué:** conectar Claude al sistema y saber qué le podés pedir.
+**Quién:** master, franquiciado y administración de sede.
+
+- **Cómo conectarlo**: la dirección del conector con **Copiar** y los pasos en claude.ai.
+- **Qué puede hacer con tu rol** y **Qué no puede hacer**: salen de los permisos de tu usuario, así que siempre están al día.
+- **Preguntas para probar**.
+- **Ver o cortar la conexión**: lleva a **Mi cuenta → Conexiones con Claude**.
+
+Ver capítulo 1.
+
+---
 
 ## Mi cuenta
 

@@ -512,3 +512,55 @@ export async function mcpActualizarObservacionesClienta(db: Database, usuarioId:
   await actualizarObservaciones(db, usuarioId, organizacionId, entrada.clienteId, sede.id, texto);
   return { sede: sede.nombre, observaciones: libre(texto, 2000) };
 }
+
+// ── Página «Asistente (Claude)» del panel ────────────────────────────────────
+// Qué le puede pedir cada usuario a Claude sale de las mismas tools que se le listan: cada tool cae en un
+// grupo y el grupo se muestra si el usuario ve alguna de sus tools. Así la página no se desactualiza: una
+// tool nueva sin grupo hace fallar la prueba de mcp-lectura.test.ts.
+
+type ToolMcp = ToolLectura | ToolEscritura;
+/** `soloSiLoVe`: lo propio de un rol (las comisiones del staff); a los demás no se les lista como algo que no pueden. */
+type GrupoAsistente = { texto: string; ejemplo: string; escritura: boolean; tools: readonly ToolMcp[]; soloSiLoVe?: true };
+
+export const GRUPOS_ASISTENTE: readonly GrupoAsistente[] = [
+  { texto: "Explicarte cómo se hace algo en el sistema, con el manual y la sección donde está", ejemplo: "Llega una clienta sin turno y no hay nadie libre, ¿qué hago?", escritura: false, tools: [] },
+  { texto: "Consultar el catálogo y los precios de la sede, el staff con sus jornadas y francos, y los feriados", ejemplo: "¿Cuánto sale el kapping en la sede y cuánto dura?", escritura: false, tools: ["mis_sedes", "catalogo_sede", "listar_profesionales", "ver_profesional", "calendario_sede"] },
+  { texto: "Ver la agenda de un día", ejemplo: "¿Quién tiene lugar mañana a la tarde?", escritura: false, tools: ["agenda_dia"] },
+  { texto: "Buscar clientas y leer su ficha", ejemplo: "¿Qué observaciones tiene la ficha de Laura Gómez?", escritura: false, tools: ["buscar_clientas", "ver_clienta"] },
+  { texto: "Ver el reporte de la sede", ejemplo: "¿Cuánto vendimos en noviembre y qué servicio se pidió más?", escritura: false, tools: ["reporte_sede"] },
+  { texto: "Ver tus propias comisiones", ejemplo: "¿Cuánto llevo de comisiones este mes?", escritura: false, tools: ["mis_comisiones"], soloSiLoVe: true },
+  { texto: "Cambiar el precio, la duración o la seña de un servicio en la sede", ejemplo: "Pasá el esmaltado semipermanente a $ 18.000", escritura: true, tools: ["actualizar_servicio_en_sede"] },
+  { texto: "Aumentar varios precios juntos: primero te muestra la lista y después confirmás", ejemplo: "Subí 10 % todos los servicios de pies", escritura: true, tools: ["preparar_cambio_precios", "confirmar_cambio_precios"] },
+  { texto: "Crear y editar servicios del catálogo", ejemplo: "Creá un servicio «Retiro de kapping» de 30 minutos", escritura: true, tools: ["crear_servicio", "editar_servicio"] },
+  { texto: "Cargar francos, licencias y vacaciones del staff y cambiar sus jornadas", ejemplo: "Cargale vacaciones a Ana del 2 al 9 de enero", escritura: true, tools: ["bloquear_agenda", "quitar_bloqueo", "cambiar_jornada"] },
+  { texto: "Cargar y quitar feriados de la sede", ejemplo: "El 24 de diciembre cerramos a las 15", escritura: true, tools: ["cargar_feriado", "quitar_feriado"] },
+  { texto: "Corregir el teléfono o el email de una clienta y anotar en sus observaciones", ejemplo: "Anotá en la ficha de Laura Gómez que prefiere turnos a la mañana", escritura: true, tools: ["actualizar_contacto_clienta", "actualizar_observaciones_clienta"] },
+];
+
+/** Lo que queda afuera a propósito, para todos los roles (doc 38, «Fuera de alcance»). */
+export const FUERA_DEL_ASISTENTE: readonly string[] = [
+  "Cobrar, tocar la caja o mover dinero: ventas, señas, gift cards, facturas, gastos y comisiones",
+  "Dar, mover o cancelar turnos",
+  "Registrar movimientos de stock",
+  "Dar de alta usuarios ni cambiar roles",
+  "Cambiar alergias ni consentimientos de las clientas",
+];
+
+/**
+ * Qué puede hacer Claude con la conexión de este usuario en la organización y qué no: lo que su rol no
+ * alcanza y lo que no hace nadie. Lanza AccesoDenegado si la membresía ya no vale.
+ */
+export async function capacidadesAsistente(db: Database, usuarioId: string, organizacionId: string) {
+  const [lectura, escritura] = await Promise.all([toolsLecturaVisibles(db, usuarioId, organizacionId), toolsEscrituraVisibles(db, usuarioId, organizacionId)]);
+  const visibles = new Set<ToolMcp>([...lectura, ...escritura]);
+  const ve = (g: GrupoAsistente) => !g.tools.length || g.tools.some(t => visibles.has(t));
+  const puede = GRUPOS_ASISTENTE.filter(ve);
+  return {
+    puede: puede.map(g => g.texto),
+    // Hasta 6 preguntas: primero consultas, después cambios, para que haya de los dos.
+    ejemplos: [...puede.filter(g => !g.escritura).slice(0, 4), ...puede.filter(g => g.escritura).slice(0, 2)].map(g => g.ejemplo),
+    cambia: puede.some(g => g.escritura),
+    noPuedeTuRol: GRUPOS_ASISTENTE.filter(g => !ve(g) && !g.soloSiLoVe).map(g => g.texto),
+    noPuedeNadie: FUERA_DEL_ASISTENTE,
+  };
+}

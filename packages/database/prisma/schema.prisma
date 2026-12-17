@@ -245,6 +245,7 @@ model Sede {
   productosPropios        Producto[]
   gastos                  Gasto[]
   liquidaciones           LiquidacionComision[]
+  adelantos               Adelanto[]
   productos               ProductoSede[]
   stock                   StockSede[]
   movimientosStock        MovimientoStock[]
@@ -816,6 +817,7 @@ model Profesional {
   esperas        EsperaRecepcion[]
   reglasComision ReglaComision[]
   liquidaciones  LiquidacionComision[]
+  adelantos      Adelanto[]
 
   @@unique([organizacionId, id])
   @@unique([organizacionId, usuarioId])
@@ -857,6 +859,16 @@ enum EstadoLiquidacion {
 enum TipoLineaLiquidacion {
   COMISION
   AJUSTE
+  /// Descuento de un adelanto confirmado (doc 42, etapa 4).
+  ADELANTO
+}
+
+enum EstadoAdelanto {
+  /// Entregado, sin respuesta del staff.
+  PENDIENTE
+  CONFIRMADO
+  NO_RECIBIDO
+  ANULADO
 }
 
 model LiquidacionComision {
@@ -900,19 +912,57 @@ model LineaLiquidacion {
   id             String               @id @default(uuid()) @db.Uuid
   organizacionId String               @db.Uuid
   liquidacionId  String               @db.Uuid
-  ventaItemId    String               @db.Uuid
+  /// El servicio (COMISION y AJUSTE) o el adelanto (ADELANTO): uno de los dos (CHECK).
+  ventaItemId    String?              @db.Uuid
+  adelantoId     String?              @db.Uuid
   tipo           TipoLineaLiquidacion
   /// Base (precio en efectivo) y porcentaje congelados en la venta, y lo que suma (negativo en un AJUSTE).
+  /// En un ADELANTO: base = lo entregado, sin porcentaje, y monto = lo que se descuenta en esta liquidación.
   base           Decimal              @db.Decimal(12, 2)
-  porcentaje     Decimal              @db.Decimal(5, 2)
+  porcentaje     Decimal?             @db.Decimal(5, 2)
   monto          Decimal              @db.Decimal(12, 2)
   vigente        Boolean              @default(true)
   createdAt      DateTime             @default(now())
   liquidacion    LiquidacionComision  @relation(fields: [organizacionId, liquidacionId], references: [organizacionId, id], onDelete: Restrict)
-  ventaItem      VentaItem            @relation(fields: [ventaItemId], references: [id], onDelete: Restrict)
+  ventaItem      VentaItem?           @relation(fields: [ventaItemId], references: [id], onDelete: Restrict)
+  adelanto       Adelanto?            @relation(fields: [organizacionId, adelantoId], references: [organizacionId, id], onDelete: Restrict)
 
+  @@unique([liquidacionId, adelantoId])
   @@index([liquidacionId])
   @@index([ventaItemId])
+  @@index([adelantoId])
+}
+
+/// Adelanto a cuenta de las comisiones (doc 42, etapa 4). Lo registra la administración y sale en el momento, con su
+/// gasto «Comisiones» de la sede. El staff confirma que lo recibió (o avisa que no). Solo los confirmados se
+/// descuentan en la liquidación, en una o varias (líneas ADELANTO). Estados y datos: CHECK y trigger en la migración.
+model Adelanto {
+  id              String             @id @default(uuid()) @db.Uuid
+  organizacionId  String             @db.Uuid
+  sedeId          String             @db.Uuid
+  profesionalId   String             @db.Uuid
+  fecha           DateTime           @db.Date
+  monto           Decimal            @db.Decimal(12, 2)
+  medioPago       MedioPagoGasto
+  motivo          String?
+  estado          EstadoAdelanto     @default(PENDIENTE)
+  gastoId         String             @unique @db.Uuid
+  entregadoPorId  String             @db.Uuid
+  createdAt       DateTime           @default(now())
+  updatedAt       DateTime           @updatedAt
+  /// Cuándo confirmó o avisó que no lo recibió.
+  respondidoEn    DateTime?
+  anuladoEn       DateTime?
+  anuladoPorId    String?            @db.Uuid
+  motivoAnulacion String?
+  sede            Sede               @relation(fields: [organizacionId, sedeId], references: [organizacionId, id], onDelete: Restrict)
+  profesional     Profesional        @relation(fields: [organizacionId, profesionalId], references: [organizacionId, id], onDelete: Restrict)
+  gasto           Gasto              @relation(fields: [gastoId], references: [id], onDelete: Restrict)
+  lineas          LineaLiquidacion[]
+
+  @@unique([organizacionId, id])
+  @@index([profesionalId, sedeId, fecha])
+  @@index([sedeId, estado])
 }
 
 // Tablero de recepción (doc 29): la profesional está en el local. Recepción marca la entrada y la salida;
@@ -1515,6 +1565,7 @@ model Gasto {
   reverso         Gasto?               @relation("ReversoGasto")
   movimientoCaja  MovimientoCaja?
   liquidacion     LiquidacionComision?
+  adelanto        Adelanto?
 
   @@unique([organizacionId, id])
   // Un gasto tiene a lo sumo un reverso: dos anulaciones simultáneas no pasan las dos.

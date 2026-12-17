@@ -223,3 +223,32 @@ export function validarMotivoRechazoLiquidacion(texto: string | null | undefined
   const m = normalizarTexto(texto);
   return m.length >= 3 && m.length <= 200 ? { motivo: m } : { error: "Indicá el motivo del rechazo (de 3 a 200 caracteres)" };
 }
+
+// ─── Adelantos (doc 42, etapa 4; definido con el usuario el 2026-12-16) ─────────
+
+/** Un adelanto confirmado y lo que todavía falta descontar de él (saldo). */
+export type AdelantoDisponible = { adelantoId: string; monto: bigint; saldo: bigint };
+/** La parte de un adelanto que se descuenta en una liquidación: base = lo entregado, monto negativo. */
+export type DescuentoAdelanto = { adelantoId: string; base: bigint; monto: bigint };
+
+/**
+ * Descuenta los adelantos confirmados de lo que se le debe, del más viejo al más nuevo, hasta dejar el total en 0.
+ * Lo que no entra queda para la próxima liquidación (`quedan`). Un total en 0 o negativo no descuenta nada.
+ */
+export function descontarAdelantos(total: bigint, adelantos: readonly AdelantoDisponible[]): { lineas: DescuentoAdelanto[]; descontado: bigint; quedan: bigint } {
+  let resta = total > 0n ? total : 0n, descontado = 0n, quedan = 0n;
+  const lineas: DescuentoAdelanto[] = [];
+  for (const a of adelantos) {
+    if (a.saldo <= 0n) continue;
+    const parte = a.saldo < resta ? a.saldo : resta;
+    if (parte > 0n) { lineas.push({ adelantoId: a.adelantoId, base: a.monto, monto: -parte }); descontado += parte; resta -= parte; }
+    quedan += a.saldo - parte;
+  }
+  return { lineas, descontado, quedan };
+}
+
+/** Motivo de un adelanto (opcional, hasta 200 caracteres): «para el alquiler», «a cuenta de la quincena». */
+export function validarMotivoAdelanto(texto: string | null | undefined): { error: string } | { motivo: string | null } {
+  const m = normalizarTexto(texto);
+  return m.length <= 200 ? { motivo: m || null } : { error: "El motivo del adelanto tiene hasta 200 caracteres" };
+}

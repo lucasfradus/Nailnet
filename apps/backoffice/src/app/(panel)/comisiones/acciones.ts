@@ -8,6 +8,7 @@ import { CifradoNoConfigurado, type Llavero } from "@nailnet/domain/secretos";
 import { recuperacionPorEmail } from "@/lib/emails";
 import { urlBackoffice } from "@/lib/red";
 import { aprobarLiquidacion, cargarLiquidacion, pagarLiquidacion, rechazarLiquidacion } from "@nailnet/database/liquidaciones";
+import { anularAdelanto, registrarAdelanto, responderAdelanto } from "@nailnet/database/adelantos";
 import { redirect } from "next/navigation";
 import { db } from "@/lib/db";
 import { requerirOrganizacion } from "@/lib/contexto";
@@ -70,6 +71,28 @@ export async function accionAprobarLiquidacion(_: Estado, form: FormData): Promi
 
 export async function accionRechazarLiquidacion(_: Estado, form: FormData): Promise<Estado> {
   return ejecutar((actor, org) => rechazarLiquidacion(db(), actor, org, texto(form, "liquidacionId"), texto(form, "motivo")), "Liquidación rechazada: sus servicios se pueden volver a liquidar", texto(form, "profesionalId"));
+}
+
+// ─── Adelantos (doc 42, etapa 4) ───────────────────────────────────────────────
+
+/** La administración registra un adelanto entregado hoy (sale con su gasto; en efectivo, de la caja). */
+export async function accionRegistrarAdelanto(_: Estado, form: FormData): Promise<Estado> {
+  const profesionalId = texto(form, "profesionalId"), medioPago = texto(form, "medioPago");
+  return ejecutar((actor, org) => registrarAdelanto(db(), actor, org, {
+    sedeId: texto(form, "sedeId"), profesionalId, monto: texto(form, "monto"), medioPago, motivo: texto(form, "motivo"),
+    desdeCaja: medioPago === "EFECTIVO" ? form.get("desdeCaja") === "si" : undefined,
+  }), "Adelanto registrado: falta que lo confirme desde su usuario", profesionalId);
+}
+
+export async function accionAnularAdelanto(_: Estado, form: FormData): Promise<Estado> {
+  return ejecutar((actor, org) => anularAdelanto(db(), actor, org, texto(form, "adelantoId"), texto(form, "motivo")), "Adelanto anulado, con su gasto", texto(form, "profesionalId"));
+}
+
+/** El staff confirma que recibió el adelanto, o avisa que no. */
+export async function accionResponderAdelanto(_: Estado, form: FormData): Promise<Estado> {
+  const recibido = texto(form, "recibido") === "si";
+  return ejecutar((actor, org) => responderAdelanto(db(), actor, org, texto(form, "adelantoId"), recibido),
+    recibido ? "Listo: se descuenta en tu próxima liquidación" : "Avisamos a la administración que no lo recibiste", "");
 }
 
 /**

@@ -8,9 +8,12 @@ import { formatoPesos } from "@nailnet/domain/ventas";
 import { DatosInvalidos } from "@nailnet/database/access";
 import { comisionesProfesional, resumenComisionesSede } from "@nailnet/database/comisiones";
 import { listarLiquidaciones } from "@nailnet/database/liquidaciones";
+import { misAdelantos } from "@nailnet/database/adelantos";
+import { Formulario } from "@/components/formulario";
+import { accionResponderAdelanto } from "./acciones";
 import { db } from "@/lib/db";
 import { requerirOrganizacion } from "@/lib/contexto";
-import { ListaLiquidaciones, SelectorPeriodo, VistaComisiones, fechaCorta } from "./vista";
+import { FilaAdelanto, ListaLiquidaciones, SelectorPeriodo, VistaComisiones, fechaCorta } from "./vista";
 
 export const metadata: Metadata = { title: "Comisiones · Sicurella" };
 type Params = { desde?: string; hasta?: string };
@@ -43,13 +46,29 @@ export default async function Comisiones({ searchParams }: { searchParams: Promi
       if (e instanceof AccesoDenegado) return null;
       throw e;
     });
+    const adelantos = consulta ? await misAdelantos(db(), actorId, organizacion.id) : null;
     return <section className="panel comisiones">
       <p className="eyebrow">MIS COMISIONES</p>
       <h1>{consulta ? `Hola, ${consulta.r.profesional.nombre.split(" ")[0]}` : "Mis comisiones"}</h1>
       {!consulta ? <p className="alerta aviso">Tu usuario todavía no está vinculado a tu ficha del staff. Pedíselo a la administración del local.</p> : <>
         <SelectorPeriodo ruta="/comisiones" hoy={hoy} desde={consulta.r.desde} hasta={consulta.r.hasta} />
         {consulta.error && <p className="alerta error" role="alert">{consulta.error}. Se muestra el mes en curso.</p>}
-        <VistaComisiones c={consulta.r} />
+        {!!adelantos?.porConfirmar && <p className="alerta aviso" role="status">{adelantos.porConfirmar === 1 ? "Tenés un adelanto para confirmar" : `Tenés ${adelantos.porConfirmar} adelantos para confirmar`}: más abajo, en «Mis adelantos».</p>}
+        <VistaComisiones c={consulta.r} adelantos={adelantos?.porDescontar ?? 0n} />
+        {!!adelantos?.lista.length && <>
+          <h2 className="subtitulo" id="adelantos">Mis adelantos</h2>
+          <div className="tabla">{adelantos.lista.map(a => <FilaAdelanto key={a.id} a={a} propia mostrarSede>
+            {a.estado !== "CONFIRMADO" && <div className="acciones">
+              <Formulario accion={accionResponderAdelanto} boton={a.estado === "NO_RECIBIDO" ? "Sí, lo recibí" : "Lo recibí"} className="en-linea">
+                <input type="hidden" name="adelantoId" value={a.id} /><input type="hidden" name="recibido" value="si" />
+              </Formulario>
+              {a.estado === "PENDIENTE" && <Formulario accion={accionResponderAdelanto} boton="No lo recibí" secundario className="en-linea" confirmar="¿Avisar a la administración que no recibiste este adelanto?">
+                <input type="hidden" name="adelantoId" value={a.id} /><input type="hidden" name="recibido" value="no" />
+              </Formulario>}
+            </div>}
+          </FilaAdelanto>)}</div>
+          <p className="ayuda pie-tabla">Los adelantos que confirmaste se descuentan de tu próxima liquidación, hasta dejarla en 0; lo que no entra queda para la siguiente.</p>
+        </>}
         <h2 className="subtitulo">Mis liquidaciones</h2>
         <ListaLiquidaciones liquidaciones={await listarLiquidaciones(db(), actorId, organizacion.id)} mostrar="sede" />
       </>}

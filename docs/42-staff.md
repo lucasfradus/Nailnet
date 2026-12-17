@@ -24,7 +24,7 @@ Este doc junta el planteo, lo que definió el usuario y el orden de las etapas. 
 1. **Rótulo «Staff»** (hecho, PR #99): ver más abajo.
 2. **Próximos turnos** (hecho, PR #100): ver más abajo.
 3. **Aprobación de liquidaciones** (hecho), sobre las de comisión que ya existen: ver más abajo.
-4. **Adelantos**.
+4. **Adelantos** (hecho): ver más abajo.
 5. **Sueldo mensual y por hora**.
 
 ## 1 · Rótulo «Staff» · 2026-12-16
@@ -86,7 +86,7 @@ El detalle de estados, permisos y pantallas está en el doc 33 («Liquidación»
   - carga la administración de la sede;
   - aprueba, rechaza y paga el **dueño**: el franquiciado en sus sedes y el master en todas (cada sede tiene franquiciado; el master, como dueño de la organización, también puede);
   - el franquiciado puede aprobar una liquidación que cargó él mismo.
-- **Corregir:** no se edita una liquidación cargada. El dueño la rechaza con motivo y la administración la vuelve a cargar. Los servicios (y, con la etapa 4, los adelantos) quedan libres. «Rechazar» reemplazó a «Anular». También se rechaza una aprobada sin pagar, si el dueño ve el error después de aprobarla.
+- **Corregir:** no se edita una liquidación cargada. El dueño la rechaza con motivo y la administración la vuelve a cargar. Los servicios y los adelantos descontados quedan libres. «Rechazar» reemplazó a «Anular». También se rechaza una aprobada sin pagar, si el dueño ve el error después de aprobarla.
 - **Pagar:** solo una aprobada, igual que antes:
   - se elige el medio y se registra el gasto «Comisiones» de la sede;
   - en efectivo, con «sale de la caja», sale de la caja abierta; si no, queda solo el gasto (el dueño pudo pagar por fuera de la caja).
@@ -96,28 +96,35 @@ El detalle de estados, permisos y pantallas está en el doc 33 («Liquidación»
 - **Permisos nuevos:** `liquidacion:cargar` (master, franquiciado y administración de sede), `liquidacion:aprobar` y `liquidacion:pagar` (master y franquiciado), siempre con la sede en su alcance. Los triggers de transición se actualizaron.
 - **Auditoría:** `comision.liquidacion.cargar`, `.aprobar`, `.rechazar` y `.pagar`.
 
-## 4 · Adelantos (planteo, pendiente)
+## 4 · Adelantos · 2026-12-16
 
-- **Registro:** tabla `Adelanto` con staff, **sede**, fecha, monto, medio, motivo y quién lo entregó.
-  - Lo registra la administración.
-  - Sale en el momento, con su gasto, y en efectivo de la caja abierta.
-- **Confirmación:** el staff ve «Recibiste $X el …» en su panel, con dos opciones:
-  - **Confirmar**;
-  - **No lo recibí**, que avisa a la administración y al dueño.
-- **Descuento:** solo los adelantos confirmados se descuentan, con una línea `ADELANTO` en la liquidación.
-  - `LineaLiquidacion.ventaItemId` pasa a ser opcional, con `adelantoId` y un CHECK de que tenga uno de los dos.
-  - Uno sin confirmar queda en espera, a la vista del dueño al aprobar.
-- **Total negativo:** se descuenta hasta llegar a 0 y el saldo del adelanto queda para la próxima.
-- **Anular:**
-  - un adelanto sin descontar se anula con motivo, y con él su gasto;
-  - uno ya descontado no se anula: se corrige con un ajuste.
-- **Qué ve el staff:** «Generaste $X · adelantos $Y · vas a cobrar $Z», y sus adelantos con lo que queda por descontar.
+- **Registro** (`registrarAdelanto`, `packages/database/src/adelantos.ts`): tabla `Adelanto` con staff, **sede**, fecha, monto, medio, motivo y quién lo entregó.
+  - Lo registra quien carga liquidaciones en la sede (`liquidacion:cargar`), desde **Comisiones › persona › Adelantos**. La persona tiene que trabajar en esa sede.
+  - Se entrega hoy (fecha local de la sede) y en la misma transacción se registra su gasto «Comisiones» («Adelanto a … · motivo»). En efectivo, con «sale de la caja», exige la caja abierta y genera el egreso.
+  - El gasto de un adelanto vigente no se anula desde Gastos: se anula el adelanto.
+- **Confirmación** (`responderAdelanto`): el staff lo ve en **Mis comisiones › Mis adelantos** y en el inicio («Tenés un adelanto para confirmar»), con dos opciones:
+  - **Lo recibí** → `CONFIRMADO`;
+  - **No lo recibí** → `NO_RECIBIDO`: aparece en el inicio de la administración y del dueño («Adelantos que dicen no haber recibido»). Si después lo recibe, lo confirma.
+  - Solo la persona dueña de la ficha responde; uno confirmado ya no cambia.
+- **Descuento:** al calcular la liquidación entran los adelantos **confirmados** de esa persona en la sede, entregados hasta el fin del período y con saldo, del más viejo al más nuevo (`descontarAdelantos`, dominio).
+  - Cada uno es una línea `ADELANTO` (base = lo entregado, monto negativo = lo que se descuenta, sin porcentaje). El total guardado es lo que se paga.
+  - Se descuenta hasta dejar el total en 0; el saldo queda para la próxima. El saldo de un adelanto es lo entregado menos sus líneas vigentes.
+  - Los que no se confirmaron (o «no lo recibí») no se descuentan: se muestran al liquidar y al dueño en el detalle de una pendiente.
+- **Anular** (`anularAdelanto`, con motivo de 5 a 500 caracteres): solo si no se descontó en ninguna liquidación vigente. Se anula su gasto en la misma transacción (en efectivo, vuelve a la caja abierta). Toma el mismo lock que la carga de liquidaciones, así que no se cruza con un descuento.
+  - Uno ya descontado no se anula: el dueño rechaza esa liquidación (si no está pagada), se anula el adelanto y se vuelve a cargar. Si ya está pagada, la corrección va con el ajuste manual de la etapa 5.
+- **Qué ve el staff:** «Generaste $X · adelantos por descontar $Y · vas a cobrar $Z» y sus adelantos con su estado («Confirmá que lo recibiste», «Por descontar», «Faltan $…»).
+- **Base:**
+  - enum `EstadoAdelanto` (`PENDIENTE`, `CONFIRMADO`, `NO_RECIBIDO`, `ANULADO`) y `TipoLineaLiquidacion` con `ADELANTO`;
+  - `LineaLiquidacion.ventaItemId` y `porcentaje` pasan a opcionales, con `adelantoId`. Un `CHECK` exige servicio y porcentaje en comisiones y ajustes, y en un adelanto: `adelantoId`, monto negativo y no más que lo entregado;
+  - un trigger impide borrar un adelanto, cambiar sus datos o volver atrás (`PENDIENTE` → `CONFIRMADO` | `NO_RECIBIDO` | `ANULADO`; `NO_RECIBIDO` → `CONFIRMADO` | `ANULADO`; `CONFIRMADO` → `ANULADO`).
+- **Auditoría:** `comision.adelanto.registrar`, `.confirmar`, `.no_recibido` y `.anular`.
+- **Pruebas:** dominio (`descontarAdelantos`, motivo) e integración (`tests/adelantos.test.ts`): permisos, gasto y caja, confirmación y avisos, descuento parcial con saldo a la próxima, rechazo que libera el saldo, anulación con devolución a la caja, pago neto, y triggers y `CHECK` de la base.
 
 ## 5 · Sueldo mensual y por hora (planteo, pendiente)
 
 - **Modalidad de pago** por persona del staff y sede, con vigencia: comisión, sueldo mensual, por hora, o sueldo + comisión.
   - La tarifa se congela en cada línea de la liquidación.
-- **Líneas nuevas:** `SUELDO`, `HORAS`, `ADELANTO` y `AJUSTE_MANUAL` (premio o descuento, con motivo).
+- **Líneas nuevas:** `SUELDO`, `HORAS` y `AJUSTE_MANUAL` (premio o descuento, con motivo).
 - **Por hora:** horas en el local según las **presencias** (entrada y salida que marca recepción, doc 29) × la tarifa.
   - Al lado se muestra lo que decía la jornada, y las diferencias quedan marcadas.
   - Una presencia sin salida bloquea la carga hasta que se corrija.

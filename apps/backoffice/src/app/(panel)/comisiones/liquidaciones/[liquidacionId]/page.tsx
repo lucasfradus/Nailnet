@@ -23,7 +23,7 @@ export default async function Liquidacion({ params }: { params: Promise<{ liquid
   if (!puede.verComisiones && !puede.misComisiones) notFound();
   const l = await obtenerLiquidacion(db(), sesion.usuario.id, organizacion.id, liquidacionId).catch(e => { if (e instanceof AccesoDenegado) notFound(); throw e; });
   const e = ESTADO_LIQUIDACION[l.estado];
-  const comisiones = l.lineas.filter(x => x.tipo === "COMISION"), ajustes = l.lineas.filter(x => x.tipo === "AJUSTE");
+  const comisiones = l.lineas.filter(x => x.tipo === "COMISION"), ajustes = l.lineas.filter(x => x.tipo === "AJUSTE"), adelantos = l.lineas.filter(x => x.tipo === "ADELANTO");
   const medio = l.medioPago ? MEDIOS[l.medioPago as keyof typeof MEDIOS] ?? l.medioPago : null;
   const dia = (d: Date) => d.toLocaleDateString("es-AR", { timeZone: "America/Argentina/Buenos_Aires" });
   const por = (nombre: string | null) => nombre ? ` por ${nombre}` : "";
@@ -43,13 +43,13 @@ export default async function Liquidacion({ params }: { params: Promise<{ liquid
     <div className="comision-total">
       <p>{l.estado === "PAGADA" ? "Pagado" : "A pagar"}</p>
       <strong>{formatoPesos(l.total)}</strong>
-      <small>{comisiones.length} {comisiones.length === 1 ? "servicio" : "servicios"} por {formatoPesos(l.comisiones)}{ajustes.length ? ` · ajustes ${formatoPesos(l.ajustes)}` : ""}</small>
+      <small>{comisiones.length} {comisiones.length === 1 ? "servicio" : "servicios"} por {formatoPesos(l.comisiones)}{ajustes.length ? ` · ajustes ${formatoPesos(l.ajustes)}` : ""}{adelantos.length ? ` · adelantos ${formatoPesos(l.adelantos)}` : ""}</small>
     </div>
 
     <h2 className="subtitulo">Servicios</h2>
     <div className="tabla">{comisiones.map((x, i) => <article key={i} className="fila comision-servicio">
       <div><h2>{x.ventaId ? <Link href={`/ventas/${x.ventaId}`}>{x.servicio}</Link> : x.servicio}</h2><p>{fechaCorta(x.fecha)} · {x.clienta}{x.ventaAnulada ? " · venta anulada después (se descuenta en la próxima)" : ""}</p></div>
-      <div className="comision-importe"><strong>{formatoPesos(x.monto)}</strong><small>{textoPorcentaje(x.porcentaje)} de {formatoPesos(x.base)}</small></div>
+      <div className="comision-importe"><strong>{formatoPesos(x.monto)}</strong>{x.porcentaje !== null && <small>{textoPorcentaje(x.porcentaje)} de {formatoPesos(x.base)}</small>}</div>
     </article>)}</div>
     {ajustes.length > 0 && <>
       <h2 className="subtitulo">Ajustes por ventas anuladas</h2>
@@ -58,6 +58,14 @@ export default async function Liquidacion({ params }: { params: Promise<{ liquid
         <div className="comision-importe"><strong>{formatoPesos(x.monto)}</strong></div>
       </article>)}</div>
     </>}
+    {adelantos.length > 0 && <>
+      <h2 className="subtitulo">Adelantos descontados</h2>
+      <div className="tabla">{adelantos.map((x, i) => <article key={i} className="fila comision-servicio apagada">
+        <div><h2>Adelanto del {fechaCorta(x.fecha)}</h2><p>{x.clienta || "Sin motivo"}{-x.monto < x.base ? ` · de ${formatoPesos(x.base)} (el resto, en la próxima)` : ""}</p></div>
+        <div className="comision-importe"><strong>{formatoPesos(x.monto)}</strong></div>
+      </article>)}</div>
+    </>}
+    {l.adelantosEnEspera.length > 0 && <p className="alerta aviso no-imprimir">Sin descontar: {l.adelantosEnEspera.map(a => `${formatoPesos(a.saldo)} del ${fechaCorta(a.fecha)} (${a.estado === "NO_RECIBIDO" ? "avisó que no lo recibió" : "sin confirmar"})`).join(", ")}. Se descuentan cuando los confirme.</p>}
     {l.gastoId && <p className="ayuda pie-tabla">El pago quedó registrado como gasto «Comisiones» de la sede (Gastos).</p>}
 
     {l.puede.aprobar && <div className="acciones no-imprimir">

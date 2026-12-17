@@ -1073,6 +1073,23 @@ Qué pasa en los casos especiales:
 
 Cada persona del staff ve lo mismo desde su usuario, en **Mis comisiones**: lo que va a cobrar, el detalle por día y sus liquidaciones ya aprobadas o pagadas.
 
+### Adelantos
+
+Cuando alguien del staff pide plata a cuenta (en persona o por WhatsApp), la encargada lo registra:
+
+1. En **Comisiones**, tocá el nombre de esa persona y bajá hasta **Adelantos**.
+2. Abrí **Registrar un adelanto**: monto, medio y, si querés, el motivo. En efectivo, dejá marcado **sale de la caja** (la caja tiene que estar abierta).
+3. Tocá **Registrar adelanto**. Queda como gasto «Comisiones» de la sede, con fecha de hoy.
+
+La persona tiene que **confirmar que lo recibió** desde su usuario: le aparece en el Inicio y en **Mis comisiones → Mis adelantos**, con **Lo recibí** y **No lo recibí**. Si toca **No lo recibí**, la encargada y el dueño lo ven en el Inicio («Adelantos que dicen no haber recibido»).
+
+- Solo los adelantos **confirmados** se descuentan, en la próxima liquidación de esa sede. Si el adelanto es más grande que lo que se le debe, la liquidación queda en $0 y el resto se descuenta en la siguiente.
+- Los que todavía no confirmó no se descuentan: al liquidar y al aprobar se ven aparte.
+- Un adelanto cargado por error se **anula** desde la misma lista (con motivo), mientras no se haya descontado. Se anula también su gasto y, si salió de la caja, el efectivo vuelve a la caja abierta.
+- Uno ya descontado no se anula: el dueño rechaza esa liquidación (si no está pagada), se anula el adelanto y se vuelve a cargar.
+
+En **Mis comisiones**, cada persona ve «Generaste $… · adelantos por descontar $… · vas a cobrar $…».
+
 ---
 
 # Parte 4 — Referencia por pantalla
@@ -1088,6 +1105,8 @@ Una ficha corta por pantalla, en el orden del menú: para qué sirve, quién la 
 - **Accesos directos** a cada sección que podés usar.
 - Solo la encargada: el aviso "Hay N incidencias sin revisar".
 - Solo el dueño (franquiciado o master): **Liquidaciones para aprobar** y **Liquidaciones aprobadas sin pagar** de sus sedes.
+- La encargada y el dueño: **Adelantos que dicen no haber recibido**.
+- El staff: el aviso "Tenés un adelanto para confirmar".
 
 Ver capítulo 2.
 
@@ -1233,7 +1252,7 @@ Ver capítulo 16.
 
 - Período: **Esta semana**, **Esta quincena**, **Este mes**, **Mes anterior** y **Otras fechas**.
 - **A pagar**, **Pendiente de cobro** y **Bonificados**.
-- **Por persona del staff**: una fila por persona, con **Liquidar**.
+- **Por persona del staff**: una fila por persona, con **Liquidar**. Tocando el nombre, sus **Adelantos**: registrar, ver lo que falta descontar y anular.
 - **Liquidaciones de la sede**: cada liquidación con su estado (**Para aprobar**, **A pagar**, **Pagada** o **Rechazada**). En el detalle, el dueño tiene **Aprobar**, **Marcar pagada** y **Rechazar**; todos, **Imprimir** y **Descargar CSV**.
 
 Ver capítulo 16.

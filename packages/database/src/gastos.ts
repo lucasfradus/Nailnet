@@ -184,32 +184,40 @@ export async function anularGasto(db: Database, actorId: string, organizacionId:
   if ("error" in m) throw new DatosInvalidos(m.error);
   try {
     return await conReintento(() => db.$transaction(async tx => {
-      const original = await tx.gasto.findFirst({ where: { id: gastoId, organizacionId, tipo: "GASTO" }, include: { reverso: { select: { id: true } }, movimientoCaja: { select: { id: true } } } });
-      if (!original) throw new AccesoDenegado();
-      await exigirSede(tx, actorId, organizacionId, original.sedeId, "gasto:anular");
-      if (original.reverso) throw new DatosInvalidos("El gasto ya fue anulado");
-      const reverso = await tx.gasto.create({
-        data: {
-          organizacionId, sedeId: original.sedeId, categoriaId: original.categoriaId, tipo: "REVERSO", fecha: original.fecha,
-          monto: original.monto.neg(), medioPago: original.medioPago, descripcion: original.descripcion, comprobante: original.comprobante,
-          registradoPorId: actorId, revierteId: original.id, motivoAnulacion: m.motivo,
-        },
-        select: { id: true },
-      });
-      // Si el gasto salió de la caja, el efectivo vuelve a la caja abierta al momento de anular
-      // (una caja cerrada no se reescribe).
-      if (original.movimientoCaja) {
-        const caja = await cajaAbiertaBloqueada(tx, organizacionId, original.sedeId);
-        if (!caja) throw new DatosInvalidos(`${SIN_CAJA}: el gasto salió de la caja y su anulación devuelve el efectivo`);
-        await asentarMovimiento(tx, organizacionId, original.sedeId, actorId, caja, { tipo: "REVERSO", monto: centavos(original.monto), motivo: m.motivo, gastoId: reverso.id, revierteId: original.movimientoCaja.id });
-      }
-      await auditar(tx, organizacionId, actorId, "gasto.anular", "Gasto", original.id, { reversoId: reverso.id, motivo: m.motivo });
-      return reverso;
+      // El gasto de un adelanto vigente se anula desde el adelanto (doc 42): si no, el adelanto seguiría descontándose.
+      const adelanto = await tx.adelanto.findFirst({ where: { gastoId, organizacionId }, select: { estado: true } });
+      if (adelanto && adelanto.estado !== "ANULADO") throw new DatosInvalidos("Es el gasto de un adelanto: anulalo desde el adelanto, en Comisiones");
+      return anularGastoEn(tx, actorId, organizacionId, gastoId, m.motivo);
     }));
   } catch (e) {
     if (esUnico(e)) throw new DatosInvalidos("El gasto ya fue anulado");
     throw e;
   }
+}
+
+/** Lo mismo que `anularGasto`, dentro de la transacción de quien llama (anular un adelanto, doc 42). El motivo ya validado. */
+export async function anularGastoEn(tx: Prisma.TransactionClient, actorId: string, organizacionId: string, gastoId: string, motivo: string) {
+  const original = await tx.gasto.findFirst({ where: { id: gastoId, organizacionId, tipo: "GASTO" }, include: { reverso: { select: { id: true } }, movimientoCaja: { select: { id: true } } } });
+  if (!original) throw new AccesoDenegado();
+  await exigirSede(tx, actorId, organizacionId, original.sedeId, "gasto:anular");
+  if (original.reverso) throw new DatosInvalidos("El gasto ya fue anulado");
+  const reverso = await tx.gasto.create({
+    data: {
+      organizacionId, sedeId: original.sedeId, categoriaId: original.categoriaId, tipo: "REVERSO", fecha: original.fecha,
+      monto: original.monto.neg(), medioPago: original.medioPago, descripcion: original.descripcion, comprobante: original.comprobante,
+      registradoPorId: actorId, revierteId: original.id, motivoAnulacion: motivo,
+    },
+    select: { id: true },
+  });
+  // Si el gasto salió de la caja, el efectivo vuelve a la caja abierta al momento de anular
+  // (una caja cerrada no se reescribe).
+  if (original.movimientoCaja) {
+    const caja = await cajaAbiertaBloqueada(tx, organizacionId, original.sedeId);
+    if (!caja) throw new DatosInvalidos(`${SIN_CAJA}: el gasto salió de la caja y su anulación devuelve el efectivo`);
+    await asentarMovimiento(tx, organizacionId, original.sedeId, actorId, caja, { tipo: "REVERSO", monto: centavos(original.monto), motivo: motivo, gastoId: reverso.id, revierteId: original.movimientoCaja.id });
+  }
+  await auditar(tx, organizacionId, actorId, "gasto.anular", "Gasto", original.id, { reversoId: reverso.id, motivo: motivo });
+  return reverso;
 }
 
 const MAX_FILAS = 2000;

@@ -246,6 +246,7 @@ model Sede {
   gastos                  Gasto[]
   liquidaciones           LiquidacionComision[]
   adelantos               Adelanto[]
+  modalidadesPago         ModalidadPagoStaff[]
   productos               ProductoSede[]
   stock                   StockSede[]
   movimientosStock        MovimientoStock[]
@@ -792,32 +793,33 @@ model ServicioSedePrecioMedio {
 
 // Profesional de la organización; puede trabajar en varias sedes. Usuario opcional (agenda propia, más adelante).
 model Profesional {
-  id             String                 @id @default(uuid()) @db.Uuid
-  organizacionId String                 @db.Uuid
-  nombre         String
-  apellido       String?
-  usuarioId      String?                @db.Uuid
+  id              String                 @id @default(uuid()) @db.Uuid
+  organizacionId  String                 @db.Uuid
+  nombre          String
+  apellido        String?
+  usuarioId       String?                @db.Uuid
   // Foto pública (portal). Reemplazarla crea otra Imagen y borra la anterior.
-  fotoId         String?                @db.Uuid
-  activo         Boolean                @default(true)
-  createdAt      DateTime               @default(now())
-  updatedAt      DateTime               @updatedAt
-  organizacion   Organizacion           @relation(fields: [organizacionId], references: [id], onDelete: Restrict)
-  foto           Imagen?                @relation(fields: [organizacionId, fotoId], references: [organizacionId, id], onDelete: Restrict)
-  sedes          ProfesionalSede[]
-  skills         ProfesionalSkill[]
-  servicios      ProfesionalServicio[]
-  horarios       HorarioProfesional[]
-  bloqueos       BloqueoAgenda[]
-  reservaItems   ReservaItem[]
-  ventaItems     VentaItem[]            @relation("VentaItemProfesional")
+  fotoId          String?                @db.Uuid
+  activo          Boolean                @default(true)
+  createdAt       DateTime               @default(now())
+  updatedAt       DateTime               @updatedAt
+  organizacion    Organizacion           @relation(fields: [organizacionId], references: [id], onDelete: Restrict)
+  foto            Imagen?                @relation(fields: [organizacionId, fotoId], references: [organizacionId, id], onDelete: Restrict)
+  sedes           ProfesionalSede[]
+  skills          ProfesionalSkill[]
+  servicios       ProfesionalServicio[]
+  horarios        HorarioProfesional[]
+  bloqueos        BloqueoAgenda[]
+  reservaItems    ReservaItem[]
+  ventaItems      VentaItem[]            @relation("VentaItemProfesional")
   // Servicios que otra profesional rehízo sin cargo por un trabajo suyo (bonificados, doc 33).
-  bonificados    VentaItem[]            @relation("VentaItemBonifica")
-  presencias     PresenciaProfesional[]
-  esperas        EsperaRecepcion[]
-  reglasComision ReglaComision[]
-  liquidaciones  LiquidacionComision[]
-  adelantos      Adelanto[]
+  bonificados     VentaItem[]            @relation("VentaItemBonifica")
+  presencias      PresenciaProfesional[]
+  esperas         EsperaRecepcion[]
+  reglasComision  ReglaComision[]
+  liquidaciones   LiquidacionComision[]
+  adelantos       Adelanto[]
+  modalidadesPago ModalidadPagoStaff[]
 
   @@unique([organizacionId, id])
   @@unique([organizacionId, usuarioId])
@@ -861,6 +863,41 @@ enum TipoLineaLiquidacion {
   AJUSTE
   /// Descuento de un adelanto confirmado (doc 42, etapa 4).
   ADELANTO
+  /// Sueldo mensual de un tramo del período (doc 42, etapa 5): base = sueldo, cantidad = días.
+  SUELDO
+  /// Horas en el local de un día (presencias): base = tarifa por hora, cantidad = minutos.
+  HORAS
+  /// Premio o descuento con motivo, al cargar la liquidación.
+  AJUSTE_MANUAL
+}
+
+/// Cómo cobra una persona del staff en una sede (doc 42, etapa 5).
+enum TipoModalidadPago {
+  COMISION
+  SUELDO
+  HORA
+  SUELDO_COMISION
+}
+
+/// Modalidad de pago de una persona del staff en una sede desde una fecha (local), hasta que empieza otra. Sin
+/// ninguna cargada, cobra por comisión. No se edita ni se borra (trigger): un cambio es otra fila. Importe según el
+/// tipo: CHECK en la migración.
+model ModalidadPagoStaff {
+  id             String            @id @default(uuid()) @db.Uuid
+  organizacionId String            @db.Uuid
+  sedeId         String            @db.Uuid
+  profesionalId  String            @db.Uuid
+  tipo           TipoModalidadPago
+  sueldoMensual  Decimal?          @db.Decimal(12, 2)
+  tarifaHora     Decimal?          @db.Decimal(12, 2)
+  desde          DateTime          @db.Date
+  creadaPorId    String            @db.Uuid
+  createdAt      DateTime          @default(now())
+  sede           Sede              @relation(fields: [organizacionId, sedeId], references: [organizacionId, id], onDelete: Restrict)
+  profesional    Profesional       @relation(fields: [organizacionId, profesionalId], references: [organizacionId, id], onDelete: Restrict)
+
+  @@unique([organizacionId, id])
+  @@index([profesionalId, sedeId, desde])
 }
 
 enum EstadoAdelanto {
@@ -872,33 +909,33 @@ enum EstadoAdelanto {
 }
 
 model LiquidacionComision {
-  id              String             @id @default(uuid()) @db.Uuid
-  organizacionId  String             @db.Uuid
-  sedeId          String             @db.Uuid
-  profesionalId   String             @db.Uuid
-  desde           DateTime           @db.Date
-  hasta           DateTime           @db.Date
+  id             String             @id @default(uuid()) @db.Uuid
+  organizacionId String             @db.Uuid
+  sedeId         String             @db.Uuid
+  profesionalId  String             @db.Uuid
+  desde          DateTime           @db.Date
+  hasta          DateTime           @db.Date
   /// Carga la administración (PENDIENTE); el dueño aprueba, rechaza y paga (doc 42).
-  estado          EstadoLiquidacion  @default(PENDIENTE)
+  estado         EstadoLiquidacion  @default(PENDIENTE)
   /// Lo que se paga: comisiones menos ajustes. Nunca negativo (CHECK).
-  total           Decimal            @db.Decimal(12, 2)
-  cargadaPorId    String             @db.Uuid
-  createdAt       DateTime           @default(now())
-  updatedAt       DateTime           @updatedAt
-  aprobadaEn      DateTime?
-  aprobadaPorId   String?            @db.Uuid
-  pagadaEn        DateTime?
-  pagadaPorId     String?            @db.Uuid
-  medioPago       MedioPagoGasto?
+  total          Decimal            @db.Decimal(12, 2)
+  cargadaPorId   String             @db.Uuid
+  createdAt      DateTime           @default(now())
+  updatedAt      DateTime           @updatedAt
+  aprobadaEn     DateTime?
+  aprobadaPorId  String?            @db.Uuid
+  pagadaEn       DateTime?
+  pagadaPorId    String?            @db.Uuid
+  medioPago      MedioPagoGasto?
   /// El gasto «Comisiones» que registró el pago (sin gasto si el total era 0).
-  gastoId         String?            @unique @db.Uuid
-  rechazadaEn     DateTime?
-  rechazadaPorId  String?            @db.Uuid
-  motivoRechazo   String?
-  sede            Sede               @relation(fields: [organizacionId, sedeId], references: [organizacionId, id], onDelete: Restrict)
-  profesional     Profesional        @relation(fields: [organizacionId, profesionalId], references: [organizacionId, id], onDelete: Restrict)
-  gasto           Gasto?             @relation(fields: [gastoId], references: [id], onDelete: Restrict)
-  lineas          LineaLiquidacion[]
+  gastoId        String?            @unique @db.Uuid
+  rechazadaEn    DateTime?
+  rechazadaPorId String?            @db.Uuid
+  motivoRechazo  String?
+  sede           Sede               @relation(fields: [organizacionId, sedeId], references: [organizacionId, id], onDelete: Restrict)
+  profesional    Profesional        @relation(fields: [organizacionId, profesionalId], references: [organizacionId, id], onDelete: Restrict)
+  gasto          Gasto?             @relation(fields: [gastoId], references: [id], onDelete: Restrict)
+  lineas         LineaLiquidacion[]
 
   @@unique([organizacionId, id])
   @@index([profesionalId, sedeId, hasta])
@@ -921,6 +958,12 @@ model LineaLiquidacion {
   base           Decimal              @db.Decimal(12, 2)
   porcentaje     Decimal?             @db.Decimal(5, 2)
   monto          Decimal              @db.Decimal(12, 2)
+  /// SUELDO: el tramo (dentro de un mes); HORAS: el día (desde = hasta). Cantidad: días (SUELDO) o minutos (HORAS).
+  desde          DateTime?            @db.Date
+  hasta          DateTime?            @db.Date
+  cantidad       Int?
+  /// AJUSTE_MANUAL: el motivo del premio o descuento.
+  motivo         String?
   vigente        Boolean              @default(true)
   createdAt      DateTime             @default(now())
   liquidacion    LiquidacionComision  @relation(fields: [organizacionId, liquidacionId], references: [organizacionId, id], onDelete: Restrict)
@@ -1247,17 +1290,17 @@ model ReservaItemRecurso {
 
 // Historial inmutable de la reserva: cada cambio de estado o de horario es un evento nuevo.
 model ReservaEvento {
-  id             String            @id @default(uuid()) @db.Uuid
-  organizacionId String            @db.Uuid
-  reservaId      String            @db.Uuid
+  id             String             @id @default(uuid()) @db.Uuid
+  organizacionId String             @db.Uuid
+  reservaId      String             @db.Uuid
   tipo           TipoEventoReserva
   estadoAnterior EstadoReserva?
   estadoNuevo    EstadoReserva
-  actorId        String?           @db.Uuid
+  actorId        String?            @db.Uuid
   detalle        Json?
-  orden          Int               @default(autoincrement())
-  createdAt      DateTime          @default(now())
-  reserva        Reserva           @relation(fields: [organizacionId, reservaId], references: [organizacionId, id], onDelete: Restrict)
+  orden          Int                @default(autoincrement())
+  createdAt      DateTime           @default(now())
+  reserva        Reserva            @relation(fields: [organizacionId, reservaId], references: [organizacionId, id], onDelete: Restrict)
   visto          AvisoReservaVisto?
 
   @@index([reservaId, orden])
@@ -1352,16 +1395,16 @@ model EventoPublico {
 // Imagen subida desde el backoffice, ya procesada (WebP, sin metadatos EXIF). Es pública: se sirve
 // solo mientras la referencia un servicio o profesional. Inmutable: el id sirve de clave de caché.
 model Imagen {
-  id             String        @id @default(uuid()) @db.Uuid
-  organizacionId String        @db.Uuid
+  id             String         @id @default(uuid()) @db.Uuid
+  organizacionId String         @db.Uuid
   mime           String
   ancho          Int
   alto           Int
   datos          Bytes
-  sha256         String        @db.Char(64)
-  creadoPor      String?       @db.Uuid
-  createdAt      DateTime      @default(now())
-  organizacion   Organizacion  @relation(fields: [organizacionId], references: [id], onDelete: Restrict)
+  sha256         String         @db.Char(64)
+  creadoPor      String?        @db.Uuid
+  createdAt      DateTime       @default(now())
+  organizacion   Organizacion   @relation(fields: [organizacionId], references: [id], onDelete: Restrict)
   servicios      Servicio[]
   serviciosSede  ServicioSede[]
   profesionales  Profesional[]

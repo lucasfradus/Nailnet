@@ -283,13 +283,13 @@ export async function resumenComisionesSede(db: Database, actorId: string, organ
   if (!actor.some(a => tienePermiso(a, "comision:leer") && cubreSede(a, filtro.sedeId, franquiciadoDe))) throw new AccesoDenegado();
   const [items, conReglas] = await Promise.all([
     itemsDelPeriodo(db, organizacionId, { sedes: new Set([filtro.sedeId]), desde, hasta }),
-    // Las profesionales de la sede que van a comisión aparecen aunque no hayan hecho servicios en el período.
-    db.profesional.findMany({ where: { organizacionId, activo: true, sedes: { some: { sedeId: filtro.sedeId, activo: true } }, reglasComision: { some: {} } }, select: { id: true } }),
+    // Quienes van a comisión o tienen modalidad de pago en la sede (doc 42) aparecen aunque no hayan hecho servicios.
+    db.profesional.findMany({ where: { organizacionId, activo: true, sedes: { some: { sedeId: filtro.sedeId, activo: true } }, OR: [{ reglasComision: { some: {} } }, { modalidadesPago: { some: { sedeId: filtro.sedeId } } }] }, select: { id: true } }),
   ]);
   const ids = [...new Set([...items.map(i => i.profesionalId!), ...conReglas.map(p => p.id)])];
-  const profesionales = await db.profesional.findMany({ where: { organizacionId, id: { in: ids } }, select: { id: true, nombre: true, apellido: true, usuarioId: true, _count: { select: { reglasComision: true } } } });
+  const profesionales = await db.profesional.findMany({ where: { organizacionId, id: { in: ids } }, select: { id: true, nombre: true, apellido: true, usuarioId: true, _count: { select: { reglasComision: true, modalidadesPago: { where: { sedeId: filtro.sedeId } } } } } });
   const filas = profesionales.map(p => ({
-    id: p.id, nombre: nombreCompleto(p), conUsuario: !!p.usuarioId, reglas: p._count.reglasComision,
+    id: p.id, nombre: nombreCompleto(p), conUsuario: !!p.usuarioId, reglas: p._count.reglasComision, conModalidad: p._count.modalidadesPago > 0,
     resumen: resumirComisiones(items.filter(i => i.profesionalId === p.id).map(comoRealizado)),
   })).sort((x, y) => x.resumen.aCobrar.comision === y.resumen.aCobrar.comision ? x.nombre.localeCompare(y.nombre, "es") : y.resumen.aCobrar.comision > x.resumen.aCobrar.comision ? 1 : -1);
   const total = filas.reduce((s, f) => ({ aCobrar: s.aCobrar + f.resumen.aCobrar.comision, pendiente: s.pendiente + f.resumen.pendientes.comision, bonificados: s.bonificados + f.resumen.bonificados }), { aCobrar: 0n, pendiente: 0n, bonificados: 0 });

@@ -146,6 +146,7 @@ No hay otras transiciones: lo controla un trigger, y un `CHECK` exige los datos 
   - la categoría se crea la primera vez, a nivel de organización; si alguien la desactivó, se avisa;
   - en efectivo, con «sale de la caja» marcado, exige la caja abierta y genera el egreso. Si la caja está cerrada, no se paga nada;
   - con total 0 no hay gasto.
+- **Sueldo y horas** (doc 42, etapa 5): según la modalidad de pago de cada día, entran líneas `SUELDO` y `HORAS`, y los días a sueldo o por hora no suman comisión. Al cargar se puede sumar un `AJUSTE_MANUAL` (premio o descuento con motivo).
 - **Adelantos** (doc 42, etapa 4): los confirmados se descuentan con líneas `ADELANTO` hasta dejar el total en 0. El total que se carga y se paga es el neto.
 - **Rechazar** una pendiente o una aprobada sin pagar, con motivo (3 a 200 caracteres). Sus líneas dejan de estar vigentes y los servicios quedan libres: la administración la vuelve a cargar corregida. Lo cargado no se edita. Una pagada no se rechaza: se anula su gasto y la corrección va en la próxima.
 - **Nada se borra:** de una liquidación solo cambian el estado y sus datos; de una línea, solo `vigente` (de verdadero a falso). Lo controlan triggers.

@@ -9,6 +9,7 @@ import { recuperacionPorEmail } from "@/lib/emails";
 import { urlBackoffice } from "@/lib/red";
 import { aprobarLiquidacion, cargarLiquidacion, pagarLiquidacion, rechazarLiquidacion } from "@nailnet/database/liquidaciones";
 import { anularAdelanto, registrarAdelanto, responderAdelanto } from "@nailnet/database/adelantos";
+import { corregirSalida, guardarModalidad } from "@nailnet/database/sueldos";
 import { redirect } from "next/navigation";
 import { db } from "@/lib/db";
 import { requerirOrganizacion } from "@/lib/contexto";
@@ -54,7 +55,7 @@ export async function accionVincularUsuario(_: Estado, form: FormData): Promise<
 export async function accionCargarLiquidacion(_: Estado, form: FormData): Promise<Estado> {
   const profesionalId = texto(form, "profesionalId");
   let id = "";
-  const r = await ejecutar(async (actor, org) => { id = (await cargarLiquidacion(db(), actor, org, { sedeId: texto(form, "sedeId"), profesionalId, desde: texto(form, "desde"), hasta: texto(form, "hasta") })).id; }, "Liquidación cargada", profesionalId);
+  const r = await ejecutar(async (actor, org) => { id = (await cargarLiquidacion(db(), actor, org, { sedeId: texto(form, "sedeId"), profesionalId, desde: texto(form, "desde"), hasta: texto(form, "hasta"), ajusteMonto: texto(form, "ajuste"), ajusteMotivo: texto(form, "motivo") })).id; }, "Liquidación cargada", profesionalId);
   if (r?.error) return r;
   redirect(`/comisiones/liquidaciones/${id}`);
 }
@@ -71,6 +72,21 @@ export async function accionAprobarLiquidacion(_: Estado, form: FormData): Promi
 
 export async function accionRechazarLiquidacion(_: Estado, form: FormData): Promise<Estado> {
   return ejecutar((actor, org) => rechazarLiquidacion(db(), actor, org, texto(form, "liquidacionId"), texto(form, "motivo")), "Liquidación rechazada: sus servicios se pueden volver a liquidar", texto(form, "profesionalId"));
+}
+
+// ─── Sueldo y horas (doc 42, etapa 5) ──────────────────────────────────────────
+
+/** El dueño define la modalidad de pago de la persona en la sede desde una fecha. */
+export async function accionGuardarModalidad(_: Estado, form: FormData): Promise<Estado> {
+  const profesionalId = texto(form, "profesionalId");
+  return ejecutar((actor, org) => guardarModalidad(db(), actor, org, {
+    sedeId: texto(form, "sedeId"), profesionalId, tipo: texto(form, "tipo"), sueldoMensual: texto(form, "sueldoMensual"), tarifaHora: texto(form, "tarifaHora"), desde: texto(form, "desde"),
+  }), "Modalidad de pago guardada", profesionalId);
+}
+
+/** Corrige la salida de una presencia que quedó sin marcar (o mal marcada) para poder liquidar las horas. */
+export async function accionCorregirSalida(_: Estado, form: FormData): Promise<Estado> {
+  return ejecutar((actor, org) => corregirSalida(db(), actor, org, texto(form, "presenciaId"), texto(form, "hora")), "Salida corregida", texto(form, "profesionalId"));
 }
 
 // ─── Adelantos (doc 42, etapa 4) ───────────────────────────────────────────────

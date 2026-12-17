@@ -106,14 +106,14 @@ export default async function Comisiones({ searchParams }: { searchParams: Promi
       <tbody>{r.profesionales.map(p => <tr key={p.id}>
         <th scope="row">
           <Link href={`/comisiones/${p.id}?${periodo}`}>{p.nombre}</Link>
-          {!p.reglas && <> <Link className="tag sin-comision" href={`/profesionales/${p.id}#comisiones`}>Sin reglas</Link></>}
+          {!p.reglas && !p.conModalidad && <> <Link className="tag sin-comision" href={`/profesionales/${p.id}#comisiones`}>Sin reglas</Link></>}
           {p.reglas > 0 && !p.conUsuario && <> <span className="tag" title="No tiene usuario para ver sus comisiones">Sin acceso</span></>}
         </th>
         <td className="num">{p.resumen.realizados}</td>
         <td className="num"><strong>{formatoPesos(p.resumen.aCobrar.comision)}</strong></td>
         <td className="num">{formatoPesos(p.resumen.pendientes.comision)}</td>
         <td className="num">{p.resumen.bonificados}</td>
-        <td>{p.reglas > 0 && <Link className="boton secundario" href={`/comisiones/${p.id}/liquidar`}>Liquidar</Link>}</td>
+        <td>{(p.reglas > 0 || p.conModalidad) && <Link className="boton secundario" href={`/comisiones/${p.id}/liquidar`}>Liquidar</Link>}</td>
       </tr>)}</tbody>
     </table></div> : <p className="intro">Nadie hizo servicios en el período y nadie del staff de la sede tiene reglas de comisión. Configuralas desde la ficha de cada persona del staff.</p>}
 

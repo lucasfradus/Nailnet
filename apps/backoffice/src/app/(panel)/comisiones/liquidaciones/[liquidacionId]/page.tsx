@@ -3,6 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { AccesoDenegado } from "@nailnet/domain";
 import { textoPorcentaje } from "@nailnet/domain/comisiones";
+import { textoMinutos } from "@nailnet/domain/sueldos";
 import { MEDIOS_PAGO_GASTO } from "@nailnet/domain/gastos";
 import { formatoPesos } from "@nailnet/domain/ventas";
 import { obtenerLiquidacion } from "@nailnet/database/liquidaciones";
@@ -24,6 +25,7 @@ export default async function Liquidacion({ params }: { params: Promise<{ liquid
   const l = await obtenerLiquidacion(db(), sesion.usuario.id, organizacion.id, liquidacionId).catch(e => { if (e instanceof AccesoDenegado) notFound(); throw e; });
   const e = ESTADO_LIQUIDACION[l.estado];
   const comisiones = l.lineas.filter(x => x.tipo === "COMISION"), ajustes = l.lineas.filter(x => x.tipo === "AJUSTE"), adelantos = l.lineas.filter(x => x.tipo === "ADELANTO");
+  const sueldo = l.lineas.filter(x => x.tipo === "SUELDO"), horas = l.lineas.filter(x => x.tipo === "HORAS"), manuales = l.lineas.filter(x => x.tipo === "AJUSTE_MANUAL");
   const medio = l.medioPago ? MEDIOS[l.medioPago as keyof typeof MEDIOS] ?? l.medioPago : null;
   const dia = (d: Date) => d.toLocaleDateString("es-AR", { timeZone: "America/Argentina/Buenos_Aires" });
   const por = (nombre: string | null) => nombre ? ` por ${nombre}` : "";
@@ -43,10 +45,32 @@ export default async function Liquidacion({ params }: { params: Promise<{ liquid
     <div className="comision-total">
       <p>{l.estado === "PAGADA" ? "Pagado" : "A pagar"}</p>
       <strong>{formatoPesos(l.total)}</strong>
-      <small>{comisiones.length} {comisiones.length === 1 ? "servicio" : "servicios"} por {formatoPesos(l.comisiones)}{ajustes.length ? ` · ajustes ${formatoPesos(l.ajustes)}` : ""}{adelantos.length ? ` · adelantos ${formatoPesos(l.adelantos)}` : ""}</small>
+      <small>{sueldo.length ? `Sueldo ${formatoPesos(l.sueldo)} · ` : ""}{horas.length ? `horas ${formatoPesos(l.horas)} · ` : ""}{comisiones.length || (!sueldo.length && !horas.length) ? `${comisiones.length} ${comisiones.length === 1 ? "servicio" : "servicios"} por ${formatoPesos(l.comisiones)}` : "sin servicios a comisión"}{manuales.length ? ` · ajuste manual ${formatoPesos(l.ajusteManual)}` : ""}{ajustes.length ? ` · ajustes ${formatoPesos(l.ajustes)}` : ""}{adelantos.length ? ` · adelantos ${formatoPesos(l.adelantos)}` : ""}</small>
     </div>
 
-    <h2 className="subtitulo">Servicios</h2>
+    {sueldo.length > 0 && <>
+      <h2 className="subtitulo">Sueldo</h2>
+      <div className="tabla">{sueldo.map((x, i) => <article key={i} className="fila comision-servicio">
+        <div><h2>Del {fechaCorta(x.fecha)} al {fechaCorta(x.hasta!)}</h2><p>{x.cantidad} {x.cantidad === 1 ? "día" : "días"}</p></div>
+        <div className="comision-importe"><strong>{formatoPesos(x.monto)}</strong><small>sueldo de {formatoPesos(x.base)}</small></div>
+      </article>)}</div>
+    </>}
+    {horas.length > 0 && <>
+      <h2 className="subtitulo">Horas en el local</h2>
+      <div className="tabla">{horas.map((x, i) => <article key={i} className="fila comision-servicio">
+        <div><h2>{fechaCorta(x.fecha)}</h2><p>{textoMinutos(x.cantidad ?? 0)}</p></div>
+        <div className="comision-importe"><strong>{formatoPesos(x.monto)}</strong><small>{formatoPesos(x.base)} la hora</small></div>
+      </article>)}</div>
+    </>}
+    {manuales.length > 0 && <>
+      <h2 className="subtitulo">Ajuste manual</h2>
+      <div className="tabla">{manuales.map((x, i) => <article key={i} className="fila comision-servicio">
+        <div><h2>{x.servicio}</h2><p>{x.clienta}</p></div>
+        <div className="comision-importe"><strong>{formatoPesos(x.monto)}</strong></div>
+      </article>)}</div>
+    </>}
+
+    {(comisiones.length > 0 || (!sueldo.length && !horas.length)) && <h2 className="subtitulo">Servicios</h2>}
     <div className="tabla">{comisiones.map((x, i) => <article key={i} className="fila comision-servicio">
       <div><h2>{x.ventaId ? <Link href={`/ventas/${x.ventaId}`}>{x.servicio}</Link> : x.servicio}</h2><p>{fechaCorta(x.fecha)} · {x.clienta}{x.ventaAnulada ? " · venta anulada después (se descuenta en la próxima)" : ""}</p></div>
       <div className="comision-importe"><strong>{formatoPesos(x.monto)}</strong>{x.porcentaje !== null && <small>{textoPorcentaje(x.porcentaje)} de {formatoPesos(x.base)}</small>}</div>

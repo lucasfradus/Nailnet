@@ -25,7 +25,7 @@ Este doc junta el planteo, lo que definió el usuario y el orden de las etapas. 
 2. **Próximos turnos** (hecho, PR #100): ver más abajo.
 3. **Aprobación de liquidaciones** (hecho), sobre las de comisión que ya existen: ver más abajo.
 4. **Adelantos** (hecho): ver más abajo.
-5. **Sueldo mensual y por hora**.
+5. **Sueldo mensual y por hora** (hecho, salvo «no atiende turnos»): ver más abajo.
 
 ## 1 · Rótulo «Staff» · 2026-12-16
 
@@ -120,14 +120,22 @@ El detalle de estados, permisos y pantallas está en el doc 33 («Liquidación»
 - **Auditoría:** `comision.adelanto.registrar`, `.confirmar`, `.no_recibido` y `.anular`.
 - **Pruebas:** dominio (`descontarAdelantos`, motivo) e integración (`tests/adelantos.test.ts`): permisos, gasto y caja, confirmación y avisos, descuento parcial con saldo a la próxima, rechazo que libera el saldo, anulación con devolución a la caja, pago neto, y triggers y `CHECK` de la base.
 
-## 5 · Sueldo mensual y por hora (planteo, pendiente)
+## 5 · Sueldo mensual y por hora · 2026-12-16
 
-- **Modalidad de pago** por persona del staff y sede, con vigencia: comisión, sueldo mensual, por hora, o sueldo + comisión.
-  - La tarifa se congela en cada línea de la liquidación.
-- **Líneas nuevas:** `SUELDO`, `HORAS` y `AJUSTE_MANUAL` (premio o descuento, con motivo).
-- **Por hora:** horas en el local según las **presencias** (entrada y salida que marca recepción, doc 29) × la tarifa.
-  - Al lado se muestra lo que decía la jornada, y las diferencias quedan marcadas.
-  - Una presencia sin salida bloquea la carga hasta que se corrija.
-- **Sueldo mensual:** proporcional a los días si el período no es un mes completo.
-- **Administrativos:** ficha de staff marcada «no atiende turnos», para que no aparezcan en la agenda, la grilla ni el portal.
+- **Modalidad de pago** (`ModalidadPagoStaff`, `packages/database/src/sueldos.ts`): por persona del staff y sede, desde una fecha hasta que empieza otra. Tipos: comisión, sueldo mensual, por hora, o sueldo + comisión. **Sin ninguna cargada, cobra por comisión**, como hasta ahora.
+  - La define el **dueño** (`liquidacion:aprobar`) en **Comisiones › persona › Modalidad de pago**; la administración la ve. Decisión tomada al implementar: el importe es decisión de quien paga.
+  - No se edita ni se borra (trigger): un cambio es otra fila con su fecha. Dos el mismo día: vale la última cargada.
+  - No puede empezar en un período ya liquidado (una liquidación no rechazada), para que lo cargado no se recalcule.
+- **Comisión:** solo los días con comisión o sueldo + comisión suman servicios; a sueldo o por hora, no.
+- **Sueldo mensual** (línea `SUELDO`): un tramo por mes y modalidad, con los días que rigió. Mes completo, el sueldo entero; parcial, sueldo × días / días del mes (al centavo).
+- **Por hora** (línea `HORAS`, una por día): minutos entre entrada y salida que marca recepción (doc 29) × la tarifa. El día es el de la entrada, en la hora local de la sede.
+  - Al liquidar se muestra la jornada de ese día (horario del staff en la sede) y se marcan las diferencias de 15 minutos o más, o los días sin jornada.
+  - Una presencia **sin salida** en un día por hora frena la carga. Se corrige desde la misma pantalla con la hora de salida (`corregirSalida`, quien carga liquidaciones): mismo día de la entrada, después de ella, no en el futuro, sin pisar otra entrada. Queda auditado con lo que había.
+- **Ajuste manual** (línea `AJUSTE_MANUAL`): premio (positivo) o descuento (con «-»), con motivo de 3 a 200 caracteres, al cargar la liquidación. Sirve también para corregir en la próxima un error de una liquidación ya pagada.
+- **Total:** comisiones + ajustes por ventas anuladas + sueldo + horas + ajuste manual; después se descuentan los adelantos. Si da negativo, no se carga.
+- **Resumen de Comisiones:** también aparece, con **Liquidar**, quien tiene modalidad de pago en la sede aunque no tenga reglas de comisión.
+- **Base:** `TipoLineaLiquidacion` suma `SUELDO`, `HORAS` y `AJUSTE_MANUAL`; `LineaLiquidacion` suma `desde`, `hasta`, `cantidad` (días o minutos) y `motivo`, con un `CHECK` por tipo (un tramo de sueldo es de un solo mes y no paga más que el sueldo; las horas son de un día; el ajuste manual lleva motivo).
+- **Auditoría:** `staff.modalidad.guardar` y `staff.presencia.corregir_salida`; la carga suma sueldo, horas y ajuste manual.
+- **Pruebas:** dominio (`tests/sueldos.test.ts`: modalidad, prorrateo, horas, ajuste) e integración (`packages/database/tests/sueldos.test.ts`: permisos, sueldo proporcional sin comisión, ajuste, horas con presencia sin salida y su corrección, rechazo, triggers y `CHECK`).
+- **Pendiente:** **administrativos**, una ficha de staff marcada «no atiende turnos» para que no aparezca en la agenda, la grilla ni el portal. Hasta entonces, una persona administrativa se puede liquidar con una ficha de staff sin servicios ni horarios.
 - **Límite:** el sistema registra lo que se paga. No reemplaza al recibo de sueldo ni calcula cargas sociales.

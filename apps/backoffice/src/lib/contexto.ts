@@ -8,6 +8,7 @@ import { requerirSesion } from "./sesion";
 
 export const COOKIE_ORGANIZACION = "nailnet_organizacion";
 export const COOKIE_SEDE = "nailnet_sede";
+const ROLES_ASISTENTE = new Set<string>(["MASTER_FRANQUICIADOR", "FRANQUICIADO", "ADMIN_SEDE"]);
 
 /**
  * Contexto del panel. Organización y sede elegidas son solo filtros visuales: se validan contra el
@@ -51,12 +52,14 @@ export const contextoPanel = cache(async () => {
     misComisiones: actor.some(a => tienePermiso(a, "comision:propia")),
     // Doc 42: el staff ve sus próximos turnos.
     misTurnos: conAgendaPropia,
+    // Página «Asistente (Claude)» (doc 38): solo la administración; recepción y staff pueden conectarlo desde Mi cuenta.
+    usarAsistente: actor.some(a => ROLES_ASISTENTE.has(a.rol)),
     crearSedeEn: (franquiciadoId: string) => puedeCrearSede(actor, franquiciadoId),
   };
   return { sesion, organizaciones: membresias.map(m => m.organizacion), organizacion, sedes, sede, puede, asignaciones: membresias.find(m => m.organizacion.id === organizacion.id)?.asignaciones ?? [] };
 });
 
-const sinPermisos = { verSedes: false, editarSedes: false, crearSedes: false, administrarFranquiciados: false, verUsuarios: false, administrarUsuarios: false, verClientes: false, editarClientes: false, administrarConsentimientos: false, administrarCatalogo: false, verGastos: false, verStock: false, verVentas: false, verCaja: false, verReportes: false, verComisiones: false, misComisiones: false, misTurnos: false, crearSedeEn: () => false };
+const sinPermisos = { verSedes: false, editarSedes: false, crearSedes: false, administrarFranquiciados: false, verUsuarios: false, administrarUsuarios: false, verClientes: false, editarClientes: false, administrarConsentimientos: false, administrarCatalogo: false, verGastos: false, verStock: false, verVentas: false, verCaja: false, verReportes: false, verComisiones: false, misComisiones: false, misTurnos: false, usarAsistente: false, crearSedeEn: () => false };
 
 export async function requerirOrganizacion() {
   const ctx = await contextoPanel();

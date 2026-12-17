@@ -226,6 +226,17 @@ La matriz no agrega permisos: es lo que ya da `access.ts`, recortado a las tools
 - **Manual 0.12:** «Conectar Claude» (capítulo 1) dice qué se le puede pedir según el rol, que confirma antes de cambiar algo y qué queda afuera.
 - **Pruebas:** en `mcp-lectura.test.ts`: tools visibles por rol (`reporte_sede` para master, franquiciado y admin; `mis_comisiones` solo para la profesional), reporte de sede ajena y de recepción denegados, comisiones solo propias.
 
+### Página «Asistente (Claude)» (2026-12-17)
+
+Para que la administración conecte Claude sin ayuda y sepa qué le puede pedir. Decisiones del usuario: ítem **«Asistente (Claude)»** en el menú para master, franquiciado y administración de sede; página lo más simple posible; sin pantalla para administrar accesos (alcanza con «Mi cuenta → Conexiones con Claude»).
+
+- **Ruta y menú.** `/asistente`, último ítem del menú (después de Incidencias). `contextoPanel().puede.usarAsistente` mira el rol (`MASTER_FRANQUICIADOR`, `FRANQUICIADO`, `ADMIN_SEDE`), no un permiso; para el resto la página da 404. Recepción y staff igual pueden conectarlo con la dirección de «Mi cuenta».
+- **Dirección.** `urlMcp()` (`BACKOFFICE_URL` o el dominio de Railway), la misma que publica la metadata OAuth: en producción `https://admin.sicurella57.ar/api/mcp`. Botón **Copiar** con el portapapeles; si el navegador no da permiso, selecciona el texto y pide Ctrl+C.
+- **Qué puede y qué no.** `capacidadesAsistente` en `mcp.ts` arma la lista con las mismas tools que se le listan al usuario (`toolsLecturaVisibles` + `toolsEscrituraVisibles`). `GRUPOS_ASISTENTE` agrupa las tools en frases del manual con una pregunta de ejemplo; un grupo se muestra si el usuario ve alguna de sus tools (el del manual, siempre). «Qué no puede» junta `FUERA_DEL_ASISTENTE` (dinero, turnos, stock, usuarios y roles, alergias y consentimientos: lo de «Fuera de alcance») y los grupos que el rol no alcanza; las comisiones propias no se le listan a quien no es staff. Si ve alguna escritura, aclara que Claude confirma antes de cambiar.
+- **Ejemplos.** Hasta 6 preguntas de los grupos que ve: 4 consultas y 2 cambios.
+- **Que no se desactualice.** Una prueba en `mcp-lectura.test.ts` exige que cada tool de `TOOLS_LECTURA` y `TOOLS_ESCRITURA` esté en exactamente un grupo: una tool nueva sin frase hace fallar la prueba. También revisa lo que ven master, recepción y staff.
+- **Manual 0.13:** «Conectar Claude» (capítulo 1) con los pasos y la pantalla nueva en la Parte 4.
+
 Salida:
 
 - **Staging:** se prueba con la organización demo.

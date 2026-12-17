@@ -20,7 +20,7 @@ export default async function Profesionales() {
     <div className="tabla">
       {lista.map(p => <article key={p.id} className={p.activo ? "fila" : "fila inactiva"}>
         <div className="fila-cabecera"><h2><Link href={`/profesionales/${p.id}`}>{p.nombre} {p.apellido}</Link></h2><span className="tag">{p.activo ? p.sedes.map(s => s.nombre).join(" · ") : "Inactivo"}</span></div>
-        <p>{p.skills.join(" · ") || "Sin habilidades cargadas"}</p>
+        <p>{p.atiendeTurnos ? p.skills.join(" · ") || "Sin habilidades cargadas" : "No atiende turnos"}</p>
       </article>)}
       {!lista.length && <p>No hay nadie del staff en tu alcance.</p>}
     </div>

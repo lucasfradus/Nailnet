@@ -641,8 +641,9 @@ export async function prepararVenta(db: Database, actorId: string, organizacionI
     select: { id: true, nombre: true, duracionMinutos: true, categoria: { select: { nombre: true } }, sedes: { where: { sedeId }, select: { precio: true, preciosMedio: { select: { medioPagoId: true, precio: true } } } } },
     orderBy: [{ categoria: { orden: "asc" } }, { categoria: { nombre: "asc" } }, { nombre: "asc" }],
   }) : [];
+  // Sin el staff que no atiende turnos (doc 42), salvo que ya figure en el turno.
   const profesionales = turno ? await db.profesional.findMany({
-    where: { organizacionId, activo: true, sedes: { some: { sedeId, activo: true } } },
+    where: { organizacionId, activo: true, sedes: { some: { sedeId, activo: true } }, OR: [{ atiendeTurnos: true }, { id: { in: turno.items.map(i => i.profesionalId) } }] },
     select: { id: true, nombre: true, apellido: true }, orderBy: [{ nombre: "asc" }, { apellido: "asc" }],
   }) : [];
   return {

@@ -209,7 +209,8 @@ async function ocupacion(db: Database, base: Base, desde: string, hasta: string,
   for (let d = desde; d <= hasta; d = sumarDias(d, 1)) dias.push(d);
   const ventana = { gte: new Date(aUtc(desde, 0, tz).getTime() - MARGEN), lt: new Date(aUtc(sumarDias(hasta, 1), 0, tz).getTime() + MARGEN) };
   // Con universo: sus profesionales, con toda su jornada disponible, y solo los minutos de sus servicios.
-  const profesionales = (await db.profesional.findMany({ where: { organizacionId: base.organizacionId, sedes: { some: { sedeId: base.sedeId } } }, select: { id: true, nombre: true, apellido: true } }))
+  // Sin el staff que no atiende turnos (doc 42): su jornada no es lugar para turnos.
+  const profesionales = (await db.profesional.findMany({ where: { organizacionId: base.organizacionId, atiendeTurnos: true, sedes: { some: { sedeId: base.sedeId } } }, select: { id: true, nombre: true, apellido: true } }))
     .filter(p => !alcance.fuera.has(p.id));
   const profIds = profesionales.map(p => p.id);
   const [horarios, items, bloqueos, horarioSede, excepciones] = await Promise.all([

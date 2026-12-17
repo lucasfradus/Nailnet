@@ -37,6 +37,7 @@ export default async function Profesional({ params }: { params: Promise<{ profes
     <p className="eyebrow"><Link href="/profesionales">STAFF</Link></p>
     <h1>{p.nombre} {p.apellido}</h1>
     {!p.activo && <p className="alerta error">Inactivo: no aparece en la agenda.</p>}
+    {p.activo && !p.atiendeTurnos && <p className="ayuda"><span className="tag">No atiende turnos</span> No aparece en la agenda, la grilla, el tablero ni el portal. Recepción le marca la entrada y la salida, y su jornada sirve para comparar las horas.</p>}
     {p.otrasSedes > 0 && <p className="ayuda">También trabaja en {p.otrasSedes} {p.otrasSedes === 1 ? "sede" : "sedes"} fuera de tu alcance; su jornada allí bloquea esos horarios.</p>}
 
     {p.editable ? <EditorImagen accion={accionFotoProfesional} ocultos={{ profesionalId: p.id }} imagenId={p.fotoId} titulo={`Foto de ${p.nombre}`} retrato />
@@ -49,7 +50,9 @@ export default async function Profesional({ params }: { params: Promise<{ profes
         <input name="nombre" defaultValue={p.nombre} required maxLength={80} aria-label="Nombre" />
         <input name="apellido" defaultValue={p.apellido ?? ""} maxLength={80} aria-label="Apellido" />
         <label className="check"><input type="checkbox" name="activo" defaultChecked={p.activo} />Activo</label>
+        <label className="check"><input type="checkbox" name="atiendeTurnos" defaultChecked={p.atiendeTurnos} />Atiende turnos</label>
       </Formulario>
+      <p className="ayuda">Sin «Atiende turnos» (administración, por ejemplo) no se le ofrecen ni asignan turnos. Si tiene turnos por delante, pasalos antes a otra persona.</p>
     </details>}
 
     <h2 className="subtitulo">Jornada por sede</h2>

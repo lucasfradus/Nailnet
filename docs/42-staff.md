@@ -25,7 +25,7 @@ Este doc junta el planteo, lo que definió el usuario y el orden de las etapas. 
 2. **Próximos turnos** (hecho, PR #100): ver más abajo.
 3. **Aprobación de liquidaciones** (hecho), sobre las de comisión que ya existen: ver más abajo.
 4. **Adelantos** (hecho): ver más abajo.
-5. **Sueldo mensual y por hora** (hecho, salvo «no atiende turnos»): ver más abajo.
+5. **Sueldo mensual y por hora** (hecho), con el staff que **no atiende turnos**: ver más abajo.
 
 ## 1 · Rótulo «Staff» · 2026-12-16
 
@@ -137,5 +137,12 @@ El detalle de estados, permisos y pantallas está en el doc 33 («Liquidación»
 - **Base:** `TipoLineaLiquidacion` suma `SUELDO`, `HORAS` y `AJUSTE_MANUAL`; `LineaLiquidacion` suma `desde`, `hasta`, `cantidad` (días o minutos) y `motivo`, con un `CHECK` por tipo (un tramo de sueldo es de un solo mes y no paga más que el sueldo; las horas son de un día; el ajuste manual lleva motivo).
 - **Auditoría:** `staff.modalidad.guardar` y `staff.presencia.corregir_salida`; la carga suma sueldo, horas y ajuste manual.
 - **Pruebas:** dominio (`tests/sueldos.test.ts`: modalidad, prorrateo, horas, ajuste) e integración (`packages/database/tests/sueldos.test.ts`: permisos, sueldo proporcional sin comisión, ajuste, horas con presencia sin salida y su corrección, rechazo, triggers y `CHECK`).
-- **Pendiente:** **administrativos**, una ficha de staff marcada «no atiende turnos» para que no aparezca en la agenda, la grilla ni el portal. Hasta entonces, una persona administrativa se puede liquidar con una ficha de staff sin servicios ni horarios.
+- **Staff que no atiende turnos** (`Profesional.atiendeTurnos`, migración `202612230010_staff_sin_turnos`): para administración y otro personal que no atiende clientas. Se marca en la ficha (**Editar datos › Atiende turnos**), con `profesional:administrar`.
+  - **Dónde no aparece:** el motor de disponibilidad (y con él, toda forma de dar o mover un turno), la agenda del día y su grilla, el tablero de atención, «Disponibles ahora», la ocupación del día en Agenda, el portal y el reporte de ocupación (su jornada no cuenta como lugar para turnos). En el cobro de un turno no se ofrece, salvo que ya figure en él.
+  - **Dónde sí:** el tablero tiene una lista aparte, **Staff sin turnos**, con **Entrada** y **Salida**, porque sus presencias cuentan para las horas. La lista de Staff dice «No atiende turnos». Su jornada se sigue cargando: es la que se compara con las horas.
+  - **Con turnos por delante no se marca** (`Tiene N turnos por delante…`): primero se pasan a otra persona. El chequeo toma el lock de fila del profesional, el mismo que los turnos. Una columna de la grilla con un turno de antes de la marca se sigue viendo, para no esconderlo.
+  - **Respaldo en la base:** un trigger rechaza crear un item de turno, o pasarle uno, a quien no atiende turnos. No toca los items que ya tenía.
+  - **Auditoría:** `profesional.actualizar` suma `atiendeTurnos` cuando cambia.
+  - **Pruebas:** `packages/database/tests/staff-sin-turnos.test.ts` (turnos por delante, motor, portal, agenda, tablero con su entrada, trigger, y la vuelta atrás).
+  - **Mis turnos** queda vacío para quien no atiende turnos; no se esconde.
 - **Límite:** el sistema registra lo que se paga. No reemplaza al recibo de sueldo ni calcula cargas sociales.

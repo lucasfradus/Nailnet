@@ -93,10 +93,11 @@ export async function agendaDia(db: Database, actorId: string, organizacionId: s
     };
   });
 
-  // Profesionales: activas de la sede del universo, más las que tienen un turno en la grilla.
+  // Profesionales: activas de la sede del universo, más las que tienen un turno en la grilla. Quien no
+  // atiende turnos (doc 42) no tiene columna.
   const conTurno = [...new Set(turnos.map(t => t.profesionalId))];
   const candidatas = await db.profesional.findMany({
-    where: { organizacionId, OR: [{ activo: true, sedes: { some: { sedeId, activo: true } } }, { id: { in: conTurno } }] },
+    where: { organizacionId, OR: [{ activo: true, atiendeTurnos: true, sedes: { some: { sedeId, activo: true } } }, { id: { in: conTurno } }] },
     select: { id: true, nombre: true, apellido: true, activo: true, sedes: { where: { sedeId, activo: true }, select: { sedeId: true } }, servicios: { select: { servicioId: true } }, skills: { select: { skillId: true } } },
     orderBy: [{ nombre: "asc" }, { apellido: "asc" }],
   });

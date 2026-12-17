@@ -328,6 +328,8 @@ Solo aparece como disponible el staff que marcaste como presente. A la mañana (
 
 **Consejo:** Si alguien del staff figura "en Norte" (u otra sede), tiene la entrada abierta allá. Primero hay que marcarle la salida en esa sede.
 
+El staff que no atiende turnos (por ejemplo, administración) no aparece en **Libres** ni en **No llegaron**: tiene su propia lista, **Staff sin turnos**, debajo de **No llegaron**, con **Entrada** y **Salida**. Marcalas igual: si cobra por hora, de ahí salen sus horas.
+
 ### Clienta sin turno (Manos y pies)
 
 1. En **Llegó sin turno** escribí el nombre de la clienta (el teléfono es opcional). Mientras escribís, el sistema busca si ya tiene ficha: si aparece, elegila. Si dice "Ninguna ficha coincide: se anota sin ficha", seguí igual; la ficha se completa al cobrar.
@@ -824,6 +826,17 @@ En la misma tabla se cargan los porcentajes de **comisión** (ver capítulo 16).
 
 ⚠️ **Atención:** Ni desvincular ni desactivar revisan los turnos que ya tiene dados. Antes, pasá sus turnos a otra persona o cancelalos (ver capítulo 7).
 
+### Staff que no atiende turnos
+
+Para alguien del staff que no atiende clientas (administración, por ejemplo): en su ficha, abrí **Editar datos**, desmarcá **Atiende turnos** y tocá **Guardar**.
+
+- Deja de aparecer en la agenda, la grilla, el tablero de atención y el portal de reservas, y no se le pueden dar turnos.
+- Recepción le sigue marcando la **Entrada** y la **Salida** (en **Staff sin turnos**, en el tablero).
+- Su jornada se sigue cargando igual: sirve para comparar las horas si cobra por hora.
+- Se liquida como cualquiera, con su modalidad de pago (ver capítulo 16).
+
+Si tiene turnos por delante no te deja marcarlo: pasalos antes a otra persona (ver capítulo 7). Para que vuelva a atender, marcá **Atiende turnos** de nuevo.
+
 ### El horario de la sede y los feriados
 
 En **Configuración → Sedes → Configurar**, pestaña **Horarios**:
@@ -1142,6 +1155,7 @@ Arriba: **Atender ahora**, **Agenda**, **Vender productos** y las dos pestañas.
 - **Atendiendo**: quién atiende a quién, con **Terminó**, **Pasar** y **+ servicio**.
 - **Por cobrar**: comandas terminadas sin cobrar.
 - **No llegaron**: el staff con horario hoy que todavía no marcaron **Entrada**.
+- **Staff sin turnos**: quien no atiende clientas, con **Entrada** y **Salida**.
 
 **Pestaña Tratamientos**
 - La grilla del día **Por persona del staff** o **Por cabina**, con **← Anterior**, **Hoy** y **Siguiente →**.
@@ -1330,7 +1344,7 @@ Ver capítulo 15.
 - **Sumar al staff**.
 - **Ficha**:
   - foto;
-  - **Editar datos** (con **Activo**);
+  - **Editar datos** (con **Activo** y **Atiende turnos**);
   - **Jornada por sede**, con **Editar jornada** y **Desvincular de la sede**;
   - **Habilidades y servicios**, con las comisiones;
   - **Acceso a «Mis comisiones»**;

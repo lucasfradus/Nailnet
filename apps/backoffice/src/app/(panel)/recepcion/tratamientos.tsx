@@ -59,7 +59,7 @@ export function TableroTratamientos({ tablero, ahora, sedeId, q, verVentas }: { 
     <PorCobrar tablero={tablero} hora={hora} verVentas={verVentas} />
     {seccionEspera}
     <EnElLocal profesionales={presentes} timezone={tz} />
-    <NoLlegaron ausentes={ausentes} enOtraSede={enOtraSede} sedeId={sedeId} />
+    <NoLlegaron ausentes={ausentes} enOtraSede={enOtraSede} sinTurnos={tablero.sinTurnos} sedeId={sedeId} />
   </>;
 }
 

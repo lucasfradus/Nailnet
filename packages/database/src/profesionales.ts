@@ -71,7 +71,7 @@ export async function listarProfesionales(db: Database, actorId: string, organiz
   });
   const nombres = new Map(sedes.map(s => [s.id, s.nombre]));
   return profesionales.map(p => ({
-    id: p.id, nombre: p.nombre, apellido: p.apellido, activo: p.activo,
+    id: p.id, nombre: p.nombre, apellido: p.apellido, activo: p.activo, atiendeTurnos: p.atiendeTurnos,
     sedes: p.sedes.map(s => ({ nombre: nombres.get(s.sedeId)!, activo: s.activo })),
     skills: p.skills.map(s => s.skill.nombre),
   }));
@@ -102,7 +102,7 @@ export async function obtenerProfesional(db: Database, actorId: string, organiza
   const nombres = new Map(sedes.map(s => [s.id, s.nombre]));
   const editable = visibles.some(v => admin.ids.has(v.sedeId)) || admin.organizacional;
   return {
-    id: prof.id, nombre: prof.nombre, apellido: prof.apellido, activo: prof.activo, fotoId: prof.fotoId, editable,
+    id: prof.id, nombre: prof.nombre, apellido: prof.apellido, activo: prof.activo, atiendeTurnos: prof.atiendeTurnos, fotoId: prof.fotoId, editable,
     // Las sedes de otros alcances no se nombran: solo se informa que existen.
     otrasSedes: prof.sedes.length - visibles.length,
     sedes: visibles.map(v => {
@@ -118,12 +118,24 @@ export async function obtenerProfesional(db: Database, actorId: string, organiza
   };
 }
 
-export async function actualizarProfesional(db: Database, actorId: string, organizacionId: string, profesionalId: string, datos: { nombre: string; apellido?: string | null; activo: boolean }) {
+/**
+ * `atiendeTurnos: false` (doc 42): staff que no atiende clientas, como la administración. Sale de la agenda,
+ * la grilla, el tablero y el portal, y el motor no le ofrece turnos. No se marca con turnos por delante:
+ * primero se pasan a otra persona. Sin el dato, queda como está.
+ */
+export async function actualizarProfesional(db: Database, actorId: string, organizacionId: string, profesionalId: string, datos: { nombre: string; apellido?: string | null; activo: boolean; atiendeTurnos?: boolean }, ahora = new Date()) {
   const n = nombre(datos.nombre), a = datos.apellido?.trim() ? nombre(datos.apellido, "Apellido") : null;
   await db.$transaction(async tx => {
-    await contextoProfesional(tx, actorId, organizacionId, profesionalId, "profesional:administrar");
-    await tx.profesional.update({ where: { id: profesionalId }, data: { nombre: n, apellido: a, activo: datos.activo } });
-    await auditar(tx, organizacionId, actorId, "profesional.actualizar", "Profesional", profesionalId, { activo: datos.activo });
+    const { prof } = await contextoProfesional(tx, actorId, organizacionId, profesionalId, "profesional:administrar");
+    const atiende = datos.atiendeTurnos ?? prof.atiendeTurnos;
+    if (!atiende && prof.atiendeTurnos) {
+      // Mismo lock que toman los turnos: nadie le reserva uno mientras se marca.
+      await bloquearProfesional(tx, profesionalId);
+      const pendientes = await tx.reservaItem.count({ where: { organizacionId, profesionalId, terminadoEn: null, ocupaHasta: { gt: ahora }, reserva: { AND: [reservaActiva(ahora), { estado: { notIn: ["ATENDIDA", "AUSENTE"] } }] } } });
+      if (pendientes) throw new DatosInvalidos(`Tiene ${pendientes === 1 ? "un turno" : `${pendientes} turnos`} por delante: pasalos a otra persona del staff antes de marcar que no atiende turnos`);
+    }
+    await tx.profesional.update({ where: { id: profesionalId }, data: { nombre: n, apellido: a, activo: datos.activo, atiendeTurnos: atiende } });
+    await auditar(tx, organizacionId, actorId, "profesional.actualizar", "Profesional", profesionalId, { activo: datos.activo, ...(atiende !== prof.atiendeTurnos ? { atiendeTurnos: atiende } : {}) });
   });
 }
 

@@ -358,7 +358,7 @@ export async function accionCrearProfesional(_: Estado, form: FormData) {
 }
 export async function accionActualizarProfesional(_: Estado, form: FormData) {
   const id = texto(form, "profesionalId");
-  return ejecutar(`/profesionales/${id}`, (actor, org) => actualizarProfesional(db(), actor, org, id, { nombre: texto(form, "nombre"), apellido: texto(form, "apellido"), activo: marcado(form, "activo") }), "Datos guardados");
+  return ejecutar(`/profesionales/${id}`, (actor, org) => actualizarProfesional(db(), actor, org, id, { nombre: texto(form, "nombre"), apellido: texto(form, "apellido"), activo: marcado(form, "activo"), atiendeTurnos: marcado(form, "atiendeTurnos") }), "Datos guardados");
 }
 export async function accionFotoProfesional(_: Estado, form: FormData) {
   const id = texto(form, "profesionalId"), quitar = texto(form, "quitar") === "1";

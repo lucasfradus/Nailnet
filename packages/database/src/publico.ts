@@ -85,7 +85,7 @@ export async function profesionalesPublicos(db: Database, sedeId: string, servic
   exigirIds(servicioId);
   const requeridas = servicioId ? (await db.servicioSkill.findMany({ where: { servicioId }, select: { skillId: true } })).map(s => s.skillId) : [];
   const pros = await db.profesional.findMany({
-    where: { organizacionId: sede.organizacionId, activo: true, sedes: { some: { sedeId, activo: true } }, ...(servicioId ? { servicios: { some: { servicioId } } } : {}) },
+    where: { organizacionId: sede.organizacionId, activo: true, atiendeTurnos: true, sedes: { some: { sedeId, activo: true } }, ...(servicioId ? { servicios: { some: { servicioId } } } : {}) },
     include: { skills: { select: { skillId: true } } }, orderBy: { nombre: "asc" },
   });
   return pros.filter(p => requeridas.every(r => p.skills.some(s => s.skillId === r))).map(p => ({ id: p.id, nombre: p.apellido ? `${p.nombre} ${p.apellido[0]}.` : p.nombre, fotoUrl: rutaImagen(p.fotoId) }));

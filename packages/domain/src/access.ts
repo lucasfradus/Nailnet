@@ -29,11 +29,11 @@ const permisos: Record<Rol, readonly Permiso[]> = {
   RECEPCIONISTA: ["sede:leer", "cliente:leer", "cliente:editar", "reserva:gestionar", "stock:leer", "stock:consumir"],
   PROFESIONAL: [],
 };
-// Incidencias (M04, doc 28): master, franquiciado y administración de sede, cada uno en su alcance.
-// Recepción y profesional no: es revisión de dinero y de la cola, no operación del día. Va aparte de
+// Incidencias (M04, doc 28): master, franquiciado, administración de sede y recepción, cada uno en su alcance.
+// Recepción, solo las de sus sedes (decisión de Lucas, 2026-12-17: la operan recepción y administración). Va aparte de
 // la tabla principal para que sumar permisos de otros módulos no la toque.
 const permisosIncidencias: Partial<Record<Rol, readonly Permiso[]>> = {
-  MASTER_FRANQUICIADOR: ["incidencia:gestionar"], FRANQUICIADO: ["incidencia:gestionar"], ADMIN_SEDE: ["incidencia:gestionar"],
+  MASTER_FRANQUICIADOR: ["incidencia:gestionar"], FRANQUICIADO: ["incidencia:gestionar"], ADMIN_SEDE: ["incidencia:gestionar"], RECEPCIONISTA: ["incidencia:gestionar"],
 };
 /**
  * O04 · Gastos de sede. Tabla propia para no mezclar el módulo con los permisos de estructura.

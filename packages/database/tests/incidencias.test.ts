@@ -20,6 +20,9 @@ test("bandeja de incidencias (M04)", async (t) => {
     // ─── Fuentes sintéticas ─────────────────────────────────────────────────
     const reserva = (sedeId: string, estado: "CONFIRMADA" | "CANCELADA", org = O) => db.reserva.create({ data: { organizacionId: org, sedeId, canal: "ONLINE", estado }, select: { id: true } }).then(r => r.id);
     const rCentro = await reserva(a.centro.id, "CANCELADA");
+    // La clienta del turno: la bandeja la nombra y «Corregir email» lleva a su ficha.
+    const clienta = await db.cliente.create({ data: { organizacionId: O, nombre: "Ana", apellido: "Rebote", email: "ana@gmial.com" }, select: { id: true } });
+    await db.reserva.update({ where: { id: rCentro }, data: { clienteId: clienta.id } });
     const rNorte = await reserva(a.norte.id, "CONFIRMADA");
     const rSur = await reserva(a.sur.id, "CONFIRMADA");
     // Rango propio: ventas.test.ts usa 7_000_000 y los archivos corren en paralelo sobre la misma base.
@@ -64,7 +67,7 @@ test("bandeja de incidencias (M04)", async (t) => {
     const ids = async (actorId: string, filtros: Parameters<typeof listarIncidencias>[3] = {}, org = O) => new Set((await listarIncidencias(db, actorId, org, filtros)).incidencias.map(i => i.id));
     const nota = "Revisado con la sede";
 
-    await t.test("alcance de la bandeja: master todo, franquiciado y admin solo sus sedes", async () => {
+    await t.test("alcance de la bandeja: master todo, franquiciado, admin y recepción solo sus sedes", async () => {
       const master = await ids(a.master.id);
       for (const id of [pDevolver, pSinImputar, pAmbiguo, pSur, jEmailCentro.id, jPagoSur.id, jSistema.id, jOrgSinSede.id, jAtrasado.id, jPayloadAjeno.id, eRebote, eQuejaSur, eRecuperacion]) assert.ok(master.has(id), id);
       for (const id of [pReciente, pReembolsoEsperado, jAjeno.id, eDuplicado]) assert.ok(!master.has(id), id);
@@ -73,11 +76,17 @@ test("bandeja de incidencias (M04)", async (t) => {
       assert.deepEqual([...fran].sort(), [pDevolver, pSinImputar, pAmbiguo, jEmailCentro.id, jAtrasado.id, eRebote].sort());
       const admin = await ids(a.admin.id);
       assert.deepEqual([...admin].sort(), [pDevolver, pSinImputar, jEmailCentro.id, eRebote].sort());
+      // Recepción (Centro y Norte en el fixture): las de sus sedes, nunca las sin sede ni las de Sur.
+      const recepcion = await ids(a.recepcion.id);
+      assert.deepEqual([...recepcion].sort(), [pDevolver, pSinImputar, pAmbiguo, jEmailCentro.id, jAtrasado.id, eRebote].sort());
+      assert.equal((await listarIncidencias(db, a.recepcion.id, O)).organizacional, false);
+      await assert.rejects(listarIncidencias(db, a.recepcion.id, O, { sedeId: "sin-sede" }), AccesoDenegado);
+      await assert.rejects(listarIncidencias(db, a.recepcion.id, O, { sedeId: a.sur.id }), AccesoDenegado);
       // El otro master no ve nada de esta organización.
       for (const id of await ids(b.master.id, {}, b.org.id)) assert.ok(![pDevolver, jEmailCentro.id, eRebote].includes(id));
       assert.ok((await ids(b.master.id, {}, b.org.id)).has(jAjeno.id));
 
-      for (const u of [a.recepcion, a.profesional, a.sinRol]) {
+      for (const u of [a.profesional, a.sinRol]) {
         await assert.rejects(listarIncidencias(db, u.id, O), AccesoDenegado, u.nombre);
         assert.equal(await contarIncidenciasAbiertas(db, u.id, O), null);
       }
@@ -93,6 +102,9 @@ test("bandeja de incidencias (M04)", async (t) => {
       assert.deepEqual(de(jEmailCentro.id).acciones, ["REVISADA", "RESUELTA", "REINTENTADA"]);
       assert.deepEqual(de(pDevolver).acciones, ["REVISADA", "RESUELTA", "DEVOLUCION_GESTIONADA"]);
       assert.equal(de(pDevolver).pago!.monto, "9000.00");
+      assert.deepEqual(de(eRebote).cliente, { id: clienta.id, nombre: "Ana Rebote", email: "ana@gmial.com" }, "la clienta del turno");
+      assert.deepEqual([de(pDevolver).cliente?.id, de(jEmailCentro.id).cliente?.id, de(pAmbiguo).cliente], [clienta.id, clienta.id, null]);
+      assert.equal(await contarIncidenciasAbiertas(db, a.recepcion.id, O), 6, "el contador del menú de recepción");
       assert.ok(lista.every(i => i.estado === "ABIERTA"));
       assert.equal(await contarIncidenciasAbiertas(db, a.franquiciado.id, O), 6);
       assert.equal(await contarIncidenciasAbiertas(db, a.admin.id, O), 4);
@@ -117,7 +129,8 @@ test("bandeja de incidencias (M04)", async (t) => {
       const casos: [actor: string, fuente: string, id: string, org?: string][] = [
         [a.admin.id, "TRABAJO", jPagoSur.id], [a.admin.id, "PAGO", pAmbiguo], [a.franquiciado.id, "PAGO", pSur], [a.franquiciado.id, "EMAIL", eQuejaSur],
         [a.franquiciado.id, "TRABAJO", jSistema.id], [a.franquiciado.id, "TRABAJO", jOrgSinSede.id], [a.franquiciado.id, "EMAIL", eRecuperacion],
-        [a.recepcion.id, "PAGO", pDevolver], [a.profesional.id, "TRABAJO", jEmailCentro.id],
+        [a.recepcion.id, "PAGO", pSur], [a.recepcion.id, "EMAIL", eQuejaSur], [a.recepcion.id, "TRABAJO", jSistema.id], [a.recepcion.id, "EMAIL", eRecuperacion],
+        [a.profesional.id, "TRABAJO", jEmailCentro.id],
         [b.master.id, "PAGO", pDevolver, b.org.id], [b.master.id, "TRABAJO", jEmailCentro.id, b.org.id], [a.master.id, "TRABAJO", jAjeno.id],
         // El id existe, pero la fuente indicada es otra.
         [a.master.id, "PAGO", jEmailCentro.id], [a.master.id, "COMPROBANTE", pDevolver], [a.master.id, "PAGO", "no-es-un-id"],
@@ -164,6 +177,17 @@ test("bandeja de incidencias (M04)", async (t) => {
 
       const audit = await db.auditLog.findMany({ where: { organizacionId: O, entidad: "Pago", entidadId: pDevolver }, orderBy: { createdAt: "asc" } });
       assert.deepEqual(audit.map(x => x.accion), ["incidencia.revisada", "incidencia.devolucion_gestionada", "incidencia.resuelta", "incidencia.reabierta"]);
+    });
+
+    await t.test("nota opcional fuera de pagos: recepción resuelve el rebote con un clic", async () => {
+      await assert.rejects(registrarAccionIncidencia(db, a.recepcion.id, O, { fuente: "EMAIL", id: eRebote, accion: "RESUELTA", nota: "ok" }), DatosInvalidos, "corta pero no vacía");
+      await registrarAccionIncidencia(db, a.recepcion.id, O, { fuente: "EMAIL", id: eRebote, accion: "RESUELTA", nota: "   " });
+      const d = await detalleIncidencia(db, a.recepcion.id, O, "EMAIL", eRebote);
+      assert.deepEqual([d.incidencia.estado, d.historial.map(h => [h.accion, h.actor, h.nota])], ["RESUELTA", [["RESUELTA", "recepcion", "Marcada como resuelta (sin nota)"]]]);
+      await registrarAccionIncidencia(db, a.recepcion.id, O, { fuente: "EMAIL", id: eRebote, accion: "REABIERTA", nota: "La clienta pasó otro email" });
+      assert.equal((await detalleIncidencia(db, a.recepcion.id, O, "EMAIL", eRebote)).historial.at(-1)!.nota, "La clienta pasó otro email");
+      // En pagos la nota sigue siendo obligatoria, también para recepción.
+      await assert.rejects(registrarAccionIncidencia(db, a.recepcion.id, O, { fuente: "PAGO", id: pSinImputar, accion: "RESUELTA", nota: "" }), (e: unknown) => e instanceof DatosInvalidos && /obligatoria/.test(e.message));
     });
 
     await t.test("reintentar un trabajo fallido: mismo trabajo, una sola vez, y reaparece si vuelve a fallar", async () => {

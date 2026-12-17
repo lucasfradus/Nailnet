@@ -25,6 +25,7 @@
     "./gift-cards": "./src/gift-cards.ts",
     "./caja": "./src/caja.ts",
     "./incidencias": "./src/incidencias.ts",
+    "./incidencias-textos": "./src/incidencias-textos.ts",
     "./reportes": "./src/reportes.ts",
     "./sedes": "./src/sedes.ts",
     "./fiscal": "./src/fiscal.ts",

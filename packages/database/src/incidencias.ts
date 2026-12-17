@@ -1,7 +1,7 @@
 import { AccesoDenegado, tienePermiso } from "@nailnet/domain";
 import {
   ACCIONES, FUENTES, POLITICA_INCIDENCIAS, accionesPermitidas, alcanzaIncidencia, clasificarComprobante, clasificarEmail, clasificarPago, clasificarTrabajo,
-  estadoIncidencia, normalizarNota, referenciasTrabajo, validarNota,
+  estadoIncidencia, notaFinal, notaObligatoria, referenciasTrabajo, validarNota,
   type EstadoIncidencia, type FuenteIncidencia, type TipoAccion, type TipoIncidencia,
 } from "@nailnet/domain/incidencias";
 import type { Database } from "./client.ts";
@@ -31,8 +31,10 @@ export type Incidencia = {
   /** Último cambio de la fuente: marca la ocurrencia actual. */
   desde: Date; creado: Date;
   estadoFuente: string;
-  /** Error resumido o motivo. Nunca payloads ni secretos. */
+  /** Error resumido o motivo. Nunca payloads ni secretos. La pantalla lo traduce (incidencias-textos). */
   detalle: string | null;
+  /** La clienta del turno (o del pago), si tiene ficha: para la bandeja y para «Corregir email». */
+  cliente: ClienteIncidencia | null;
   trabajo?: { tipo: string; clave: string; intentos: number; maxIntentos: number; proximoIntento: Date; reservaId: string | null };
   pago?: {
     monto: string; moneda: string; externoId: string; estadoExterno: string; detalleExterno: string | null;
@@ -68,16 +70,21 @@ type Alcance = Awaited<ReturnType<typeof alcance>>;
 // ─── Carga de fuentes ──────────────────────────────────────────────────────────
 
 type Fila = Omit<Incidencia, "estado" | "acciones">;
+export type ClienteIncidencia = { id: string; nombre: string; email: string | null };
+const CLIENTE = { select: { id: true, nombre: true, apellido: true, email: true } } as const;
+const clienteDe = (c: { id: string; nombre: string; apellido: string | null; email: string | null } | null | undefined): ClienteIncidencia | null =>
+  c ? { id: c.id, nombre: [c.nombre, c.apellido].filter(Boolean).join(" "), email: c.email } : null;
 type Carga = { fuente?: FuenteIncidencia; ids?: string[] };
 
 /** Trabajos de la organización (y del sistema, sin organización, solo para el alcance de organización). */
 const deLaOrganizacion = (ctx: Alcance) => ctx.organizacional ? { OR: [{ organizacionId: ctx.organizacionId }, { organizacionId: null }] } : { organizacionId: ctx.organizacionId };
 
-async function sedesDeReservas(db: Cliente, organizacionId: string, ids: (string | null)[]) {
+/** Sede y clienta de cada reserva (de esta organización). */
+async function datosDeReservas(db: Cliente, organizacionId: string, ids: (string | null)[]) {
   const unicos = [...new Set(ids.filter((x): x is string => !!x))];
-  if (!unicos.length) return new Map<string, string>();
-  const reservas = await db.reserva.findMany({ where: { organizacionId, id: { in: unicos } }, select: { id: true, sedeId: true } });
-  return new Map(reservas.map(r => [r.id, r.sedeId]));
+  if (!unicos.length) return new Map<string, { sedeId: string; cliente: ClienteIncidencia | null }>();
+  const reservas = await db.reserva.findMany({ where: { organizacionId, id: { in: unicos } }, select: { id: true, sedeId: true, cliente: CLIENTE } });
+  return new Map(reservas.map(r => [r.id, { sedeId: r.sedeId, cliente: clienteDe(r.cliente) }]));
 }
 
 async function cargarTrabajos(db: Cliente, ctx: Alcance, c: Carga, ahora: Date) {
@@ -93,16 +100,17 @@ async function cargarTrabajos(db: Cliente, ctx: Alcance, c: Carga, ahora: Date) 
     orderBy: [{ updatedAt: "desc" }, { id: "asc" }], take: LIMITE,
   });
   const refs = new Map(jobs.map(j => [j.id, referenciasTrabajo(j.payload)]));
-  const reservas = await sedesDeReservas(db, ctx.organizacionId, jobs.filter(j => j.organizacionId === ctx.organizacionId).map(j => refs.get(j.id)!.reservaId));
+  const reservas = await datosDeReservas(db, ctx.organizacionId, jobs.filter(j => j.organizacionId === ctx.organizacionId).map(j => refs.get(j.id)!.reservaId));
   const filas = jobs.map((j): Fila => {
     const r = refs.get(j.id)!;
     // La sede sale del payload (pagos) o de la reserva (emails), siempre de esta organización. Un
     // trabajo del sistema (sin organización) nunca se atribuye a una sede.
     const sedeId = j.organizacionId !== ctx.organizacionId ? null
-      : r.sedeId && ctx.mapa.has(r.sedeId) ? r.sedeId : (r.reservaId && reservas.get(r.reservaId)) || null;
+      : r.sedeId && ctx.mapa.has(r.sedeId) ? r.sedeId : (r.reservaId && reservas.get(r.reservaId)?.sedeId) || null;
+    const reserva = j.organizacionId === ctx.organizacionId && r.reservaId ? reservas.get(r.reservaId) : undefined;
     return {
       fuente: "TRABAJO", id: j.id, tipo: clasificarTrabajo(j, ahora), organizacionId: j.organizacionId, sedeId, sede: sedeId ? ctx.mapa.get(sedeId)?.nombre ?? null : null,
-      desde: j.updatedAt, creado: j.createdAt, estadoFuente: j.estado, detalle: j.ultimoError,
+      desde: j.updatedAt, creado: j.createdAt, estadoFuente: j.estado, detalle: j.ultimoError, cliente: reserva?.cliente ?? null,
       trabajo: { tipo: j.tipo, clave: j.clave, intentos: j.intentos, maxIntentos: j.maxIntentos, proximoIntento: j.proximoIntento, reservaId: j.organizacionId === ctx.organizacionId ? r.reservaId : null },
     };
   });
@@ -122,7 +130,7 @@ async function cargarPagos(db: Cliente, ctx: Alcance, c: Carga, ahora: Date) {
     where: { AND: [{ organizacionId: ctx.organizacionId }, c.ids ? { id: { in: c.ids } } : problema] },
     select: {
       id: true, organizacionId: true, sedeId: true, reservaId: true, estado: true, motivo: true, monto: true, moneda: true, externoId: true, estadoExterno: true, detalleExterno: true, createdAt: true, updatedAt: true,
-      reserva: { select: { estado: true, reemplazadaPor: { select: { id: true } }, pagos: { where: { estado: "APROBADO" }, select: { id: true } } } },
+      reserva: { select: { estado: true, cliente: CLIENTE, reemplazadaPor: { select: { id: true } }, pagos: { where: { estado: "APROBADO" }, select: { id: true } } } },
       compraGiftCard: { select: { giftCard: { select: { codigo: true, ventaId: true, anuladaEn: true } } } },
     },
     orderBy: [{ updatedAt: "desc" }, { id: "asc" }], take: LIMITE,
@@ -133,7 +141,7 @@ async function cargarPagos(db: Cliente, ctx: Alcance, c: Carga, ahora: Date) {
       fuente: "PAGO", id: p.id,
       tipo: clasificarPago({ estado: p.estado, motivo: p.motivo, actualizado: p.updatedAt, reserva: p.reserva, otroAprobado: !!p.reserva?.pagos.some(o => o.id !== p.id), giftCardVigente: !!tarjeta && !tarjeta.anuladaEn }, ahora),
       organizacionId: p.organizacionId, sedeId: p.sedeId, sede: ctx.mapa.get(p.sedeId)?.nombre ?? null,
-      desde: p.updatedAt, creado: p.createdAt, estadoFuente: p.estado, detalle: p.motivo,
+      desde: p.updatedAt, creado: p.createdAt, estadoFuente: p.estado, detalle: p.motivo, cliente: clienteDe(p.reserva?.cliente),
       pago: {
         monto: p.monto.toFixed(2), moneda: p.moneda, externoId: p.externoId, estadoExterno: p.estadoExterno, detalleExterno: p.detalleExterno,
         reservaId: p.reservaId, estadoReserva: p.reserva?.estado ?? null, reprogramadaA: p.reserva?.reemplazadaPor?.id ?? null,
@@ -154,12 +162,13 @@ async function cargarEmails(db: Cliente, ctx: Alcance, c: Carga) {
   // la que se puede reintentar (en su ficha se ve el envío). Si el trabajo ya se rearmó y está en la
   // cola, el envío tampoco cuenta: se está reintentando.
   const duplicados = c.ids ? new Set<string>() : new Set((await db.job.findMany({ where: { estado: { in: ["FALLIDO", "PENDIENTE", "EN_PROCESO"] }, clave: { in: envios.filter(e => e.estado === "FALLIDO").map(e => e.clave) } }, select: { clave: true } })).map(j => j.clave));
-  const reservas = await sedesDeReservas(db, ctx.organizacionId, envios.filter(e => e.organizacionId === ctx.organizacionId).map(e => e.reservaId));
+  const reservas = await datosDeReservas(db, ctx.organizacionId, envios.filter(e => e.organizacionId === ctx.organizacionId).map(e => e.reservaId));
   const filas = envios.filter(e => !duplicados.has(e.clave)).map((e): Fila => {
-    const sedeId = e.organizacionId === ctx.organizacionId && e.reservaId ? reservas.get(e.reservaId) ?? null : null;
+    const reserva = e.organizacionId === ctx.organizacionId && e.reservaId ? reservas.get(e.reservaId) : undefined;
+    const sedeId = reserva?.sedeId ?? null;
     return {
       fuente: "EMAIL", id: e.id, tipo: clasificarEmail(e.estado), organizacionId: e.organizacionId, sedeId, sede: sedeId ? ctx.mapa.get(sedeId)?.nombre ?? null : null,
-      desde: e.updatedAt, creado: e.createdAt, estadoFuente: e.estado, detalle: e.ultimoError ?? e.motivo,
+      desde: e.updatedAt, creado: e.createdAt, estadoFuente: e.estado, detalle: e.ultimoError ?? e.motivo, cliente: reserva?.cliente ?? null,
       email: { tipo: e.tipo, clave: e.clave, destinatario: e.destinatario, asunto: e.asunto, reservaId: sedeId ? e.reservaId : null, intentos: e.intentos },
     };
   });
@@ -175,14 +184,14 @@ async function cargarComprobantes(db: Cliente, ctx: Alcance, c: Carga, ahora: Da
     where: { AND: [{ organizacionId: ctx.organizacionId }, c.ids ? { id: { in: c.ids } } : problema] },
     select: {
       id: true, organizacionId: true, sedeId: true, clase: true, origen: true, ambiente: true, estado: true, monto: true, descripcion: true, numeroCompleto: true,
-      codigoExterno: true, intentos: true, error: true, ventaId: true, createdAt: true, updatedAt: true, pago: { select: { reservaId: true } },
+      codigoExterno: true, intentos: true, error: true, ventaId: true, createdAt: true, updatedAt: true, pago: { select: { reservaId: true, reserva: { select: { cliente: CLIENTE } } } },
     },
     orderBy: [{ updatedAt: "desc" }, { id: "asc" }], take: LIMITE,
   });
   const filas = lista.map((x): Fila => ({
     fuente: "COMPROBANTE", id: x.id, tipo: clasificarComprobante({ estado: x.estado, actualizado: x.updatedAt }, ahora),
     organizacionId: x.organizacionId, sedeId: x.sedeId, sede: ctx.mapa.get(x.sedeId)?.nombre ?? null,
-    desde: x.updatedAt, creado: x.createdAt, estadoFuente: x.estado, detalle: x.error,
+    desde: x.updatedAt, creado: x.createdAt, estadoFuente: x.estado, detalle: x.error, cliente: clienteDe(x.pago?.reserva?.cliente),
     comprobante: {
       clase: x.clase, origen: x.origen, ambiente: x.ambiente, monto: x.monto.toFixed(2), descripcion: x.descripcion, numeroCompleto: x.numeroCompleto,
       codigoExterno: x.codigoExterno, intentos: x.intentos, ventaId: x.ventaId, reservaId: x.pago?.reservaId ?? null,
@@ -290,7 +299,8 @@ const MENSAJE: Record<TipoAccion, string> = {
 };
 
 /**
- * Registra una acción con nota obligatoria. Bloquea la fila de la fuente para serializar con otra
+ * Registra una acción. La nota es obligatoria solo en pagos y devoluciones (`notaObligatoria`); en el
+ * resto, vacía guarda una nota automática. Bloquea la fila de la fuente para serializar con otra
  * acción simultánea (y con el worker, que la saltea mientras tanto). Reintentar rearma el mismo
  * trabajo: mismo id y clave, intentos en cero; el manejador es idempotente (doc 21). Nunca borra.
  */
@@ -298,9 +308,10 @@ export async function registrarAccionIncidencia(db: Database, actorId: string, o
   if (!FUENTES.includes(datos.fuente as FuenteIncidencia)) throw new AccesoDenegado();
   exigirIds(datos.id);
   if (!ACCIONES.includes(datos.accion as TipoAccion)) throw new DatosInvalidos("Acción inválida");
-  const error = validarNota(datos.nota);
+  const fuente = datos.fuente as FuenteIncidencia, accion = datos.accion as TipoAccion;
+  const error = validarNota(datos.nota, notaObligatoria(fuente, accion));
   if (error) throw new DatosInvalidos(error);
-  const fuente = datos.fuente as FuenteIncidencia, accion = datos.accion as TipoAccion, nota = normalizarNota(datos.nota);
+  const nota = notaFinal(fuente, accion, datos.nota);
   return db.$transaction(async tx => {
     await tx.$queryRaw`SELECT id FROM ${Prisma.raw(`"${ENTIDAD[fuente]}"`)} WHERE id = ${datos.id}::uuid FOR UPDATE`;
     const ctx = await alcance(tx, actorId, organizacionId);

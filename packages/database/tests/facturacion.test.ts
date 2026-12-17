@@ -145,8 +145,8 @@ test("facturación con Facturante y recibos (doc 36)", async (t) => {
       const inc = incidencias.find(i => i.id === f!.id)!;
       assert.deepEqual([inc.tipo, inc.sede, inc.comprobante?.ventaId, inc.comprobante?.codigoExterno], ["COMPROBANTE_ERROR", a.centro.nombre, v, `NN-F-${f!.id}`]);
       assert.ok(inc.acciones.includes("REINTENTADA"));
-      // Recepción no tiene la bandeja.
-      await assert.rejects(listarIncidencias(db, R, O, { fuente: "COMPROBANTE" }), AccesoDenegado);
+      // Recepción también la ve: es de su sede (doc 28, 2026-12-17).
+      assert.ok((await listarIncidencias(db, R, O, { fuente: "COMPROBANTE" })).incidencias.some(i => i.id === f!.id));
       await registrarAccionIncidencia(db, M, O, { fuente: "COMPROBANTE", id: f!.id, accion: "REINTENTADA", nota: "Se corrigió el documento" });
       const g = await db.comprobanteFiscal.findUniqueOrThrow({ where: { id: f!.id } });
       assert.equal(g.estado, "PENDIENTE");

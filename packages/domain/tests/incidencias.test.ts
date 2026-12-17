@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { tienePermiso, type Asignacion } from "../src/access.ts";
-import { accionesPermitidas, alcanzaIncidencia, clasificarComprobante, clasificarEmail, clasificarPago, clasificarTrabajo, estadoIncidencia, referenciasTrabajo, reintentable, validarNota } from "../src/incidencias.ts";
+import { NOTA_AUTOMATICA, accionesPermitidas, alcanzaIncidencia, clasificarComprobante, clasificarEmail, clasificarPago, clasificarTrabajo, estadoIncidencia, notaFinal, notaObligatoria, referenciasTrabajo, reintentable, validarNota } from "../src/incidencias.ts";
 
 const ahora = new Date("2026-10-14T12:00:00Z");
 const hace = (min: number) => new Date(ahora.getTime() - min * 60_000);
@@ -93,7 +93,20 @@ test("nota obligatoria y acotada", () => {
   assert.match(validarNota("x".repeat(1001))!, /hasta 1000/);
 });
 
-test("alcance: master todo; franquiciado y admin solo sus sedes; sin sede u organización solo el master", () => {
+test("nota: obligatoria solo donde se mueve plata; si no, vacía guarda una automática", () => {
+  assert.deepEqual([notaObligatoria("PAGO", "RESUELTA"), notaObligatoria("PAGO", "REVISADA"), notaObligatoria("PAGO", "DEVOLUCION_GESTIONADA")], [true, true, true]);
+  assert.deepEqual([notaObligatoria("EMAIL", "RESUELTA"), notaObligatoria("TRABAJO", "REINTENTADA"), notaObligatoria("COMPROBANTE", "REINTENTADA")], [false, false, false]);
+  assert.equal(validarNota("", false), null);
+  assert.equal(validarNota("   ", false), null);
+  assert.match(validarNota("ok", false)!, /al menos 5/, "corta pero no vacía: se avisa");
+  assert.match(validarNota("x".repeat(1001), false)!, /hasta 1000/);
+  assert.equal(notaFinal("EMAIL", "RESUELTA", "  "), NOTA_AUTOMATICA.RESUELTA);
+  assert.equal(notaFinal("EMAIL", "RESUELTA", " Le  escribí por WhatsApp "), "Le escribí por WhatsApp");
+  assert.equal(notaFinal("PAGO", "RESUELTA", ""), "", "en pagos no se inventa: la valida validarNota");
+  for (const n of Object.values(NOTA_AUTOMATICA)) assert.equal(validarNota(n), null, "la automática cumple el CHECK de la base");
+});
+
+test("alcance: master todo; franquiciado, admin y recepción solo sus sedes; sin sede u organización solo el master", () => {
   const sedes: Record<string, string> = { centro: "franA", norte: "franA", sur: "franB" };
   const de = (id: string) => sedes[id];
   const master: Asignacion = { rol: "MASTER_FRANQUICIADOR", alcance: "ORGANIZACION", franquiciadoId: null, sedeId: null };
@@ -102,13 +115,15 @@ test("alcance: master todo; franquiciado y admin solo sus sedes; sin sede u orga
   const recepcion: Asignacion = { rol: "RECEPCIONISTA", alcance: "SEDE", franquiciadoId: null, sedeId: "centro" };
   const profesional: Asignacion = { rol: "PROFESIONAL", alcance: "PROPIO", franquiciadoId: null, sedeId: null };
   const en = (sedeId: string | null, organizacionId: string | null = "org") => ({ organizacionId, sedeId });
-  assert.deepEqual([master, fran, admin, recepcion, profesional].map(a => tienePermiso(a, "incidencia:gestionar")), [true, true, true, false, false]);
+  assert.deepEqual([master, fran, admin, recepcion, profesional].map(a => tienePermiso(a, "incidencia:gestionar")), [true, true, true, true, false]);
   assert.equal(alcanzaIncidencia([master], en("sur"), de), true);
   assert.equal(alcanzaIncidencia([fran], en("norte"), de), true);
   assert.equal(alcanzaIncidencia([fran], en("sur"), de), false);
   assert.equal(alcanzaIncidencia([admin], en("centro"), de), true);
   assert.equal(alcanzaIncidencia([admin], en("norte"), de), false);
-  assert.equal(alcanzaIncidencia([recepcion], en("centro"), de), false);
+  assert.equal(alcanzaIncidencia([recepcion], en("centro"), de), true, "recepción, en su sede");
+  assert.equal(alcanzaIncidencia([recepcion], en("norte"), de), false, "recepción, no en otra sede");
+  assert.equal(alcanzaIncidencia([recepcion], en(null), de), false, "recepción, no lo que no tiene sede");
   assert.equal(alcanzaIncidencia([profesional], en("centro"), de), false);
   assert.equal(alcanzaIncidencia([fran, admin], en(null), de), false, "trabajo de la organización sin sede");
   assert.equal(alcanzaIncidencia([master], en(null), de), true);

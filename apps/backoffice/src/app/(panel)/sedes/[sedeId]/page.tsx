@@ -10,7 +10,6 @@ import { listarSedes } from "@nailnet/database/access";
 import { configuracionFiscal, listarCredenciales, obtenerConfiguracion } from "@nailnet/database/configuracion";
 import { ambientePagos } from "@nailnet/database/pagos";
 import { estadoFacturacionSede } from "@nailnet/database/facturacion";
-import { aHora } from "@nailnet/domain/agenda";
 import { listarCatalogo } from "@nailnet/database/catalogo";
 import { calendarioSede } from "@nailnet/database/profesionales";
 import { listarMediosPago } from "@nailnet/database/medios-pago";
@@ -21,7 +20,7 @@ import { db } from "@/lib/db";
 import { requerirOrganizacion } from "@/lib/contexto";
 import { aplicacionMercadoPago } from "@/lib/mercadopago";
 import { urlPortal } from "@/lib/publico";
-import { accionActualizarSede, accionConectarMercadoPago, accionContactoSede, accionConfiguracionOrganizacion, accionConfiguracionSede, accionCrearExcepcion, accionCrearRecurso, accionEliminarCredencial, accionEliminarExcepcion, accionEliminarFiscal, accionEstadoRecurso, accionEstadoSede, accionGuardarCredencial, accionGuardarFiscal, accionHorarioSede, accionSenaRecepcion, accionSlugSede, accionCancelacionOnline, accionFacturaAutomatica, accionProbarFacturante } from "../../acciones";
+import { accionActualizarSede, accionConectarMercadoPago, accionContactoSede, accionConfiguracionOrganizacion, accionConfiguracionSede, accionCrearRecurso, accionEliminarCredencial, accionEliminarFiscal, accionEstadoRecurso, accionEstadoSede, accionGuardarCredencial, accionGuardarFiscal, accionHorarioSede, accionSenaRecepcion, accionSlugSede, accionCancelacionOnline, accionFacturaAutomatica, accionProbarFacturante } from "../../acciones";
 
 export const metadata: Metadata = { title: "Configuración de sede · Sicurella" };
 const AMBIENTES = { PRUEBA: "Prueba", PRODUCCION: "Producción" } as const;
@@ -184,23 +183,9 @@ export default async function ConfiguracionSede({ params, searchParams }: { para
       </article>
 
       <article>
-        <h2>Feriados y fechas especiales</h2>
-        <p className="ayuda">Si la sede tiene un horario propio para una fecha, reemplaza al feriado de la organización (por ejemplo, abrir medio día).</p>
-        <ul className="lista">{cal.excepciones.map(e => <li key={e.id}>{e.fecha} · {e.cerrado ? "Cerrado" : `${aHora(e.inicio!)}-${aHora(e.fin!)}`}{e.motivo ? ` · ${e.motivo}` : ""}{e.deOrganizacion ? " · toda la organización" : ""}
-          {((e.deOrganizacion && cal.editarFeriados) || (!e.deOrganizacion && cal.editable)) && <Formulario accion={accionEliminarExcepcion} boton="Quitar" className="en-linea" secundario>
-            <input type="hidden" name="sedeId" value={sede.id} /><input type="hidden" name="excepcionId" value={e.id} />
-          </Formulario>}</li>)}
-          {!cal.excepciones.length && <li>Sin fechas especiales próximas.</li>}</ul>
-        {cal.editable && <details><summary>Agregar fecha</summary>
-          <Formulario accion={accionCrearExcepcion} boton="Agregar fecha" className="en-linea">
-            <input type="hidden" name="sedeId" value={sede.id} />
-            <input type="date" name="fecha" required aria-label="Fecha" />
-            <label className="check"><input type="checkbox" name="cerrado" defaultChecked />Cerrado</label>
-            <input name="desde" placeholder="Desde HH:MM" size={8} aria-label="Desde" /><input name="hasta" placeholder="Hasta HH:MM" size={8} aria-label="Hasta" />
-            <input name="motivo" placeholder="Motivo" maxLength={120} aria-label="Motivo" />
-            {cal.editarFeriados && <label className="check"><input type="checkbox" name="toda" />Para toda la organización</label>}
-          </Formulario>
-        </details>}
+        <h2>Feriados</h2>
+        {/* Doc 15: los feriados de la sede se cargan en Configuración › Feriados (elegir la sede arriba). */}
+        <p className="ayuda">Los días en que la sede cierra todo el día o una parte se cargan en <Link href="/feriados">Configuración › Feriados</Link>, con esta sede elegida arriba.</p>
       </article>
     </>}</div>}
 

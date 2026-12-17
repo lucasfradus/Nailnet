@@ -1,6 +1,7 @@
 import { AccesoDenegado, cubreSede, tienePermiso, type Permiso, type PermisoComision, type PermisoGasto, type PermisoReporte, type PermisoVenta, type Rol } from "@nailnet/domain";
 import type { Database } from "./client.ts";
 import { aHora, aLocal, aMinutos, aUtc, formatearRangos, parsearRangos, validarFecha, type Rango } from "@nailnet/domain/agenda";
+import { describirExcepcion } from "@nailnet/domain/disponibilidad";
 import { aCentavos, importe, type Sena, type TipoSena, type Universo } from "@nailnet/domain/catalogo";
 import type { DatosCliente } from "@nailnet/domain/clientes";
 import { AJUSTE_MAX, AJUSTE_MIN, aAjuste, precioConAjuste, textoAjuste } from "@nailnet/domain/medios-pago";
@@ -167,7 +168,7 @@ export async function mcpCalendarioSede(db: Database, usuarioId: string, organiz
     horario: semanaTexto(c.semana),
     feriadosYFechasEspeciales: c.excepciones.map(e => ({
       excepcionId: e.id, fecha: e.fecha, deToda: e.deOrganizacion ? "la organización" : "la sede",
-      horario: e.cerrado ? "cerrado" : `${aHora(e.inicio!)}-${aHora(e.fin!)}`, motivo: libre(e.motivo, 120),
+      horario: e.cerrado ? "cerrado" : e.cierreParcial ? describirExcepcion(e) : `${aHora(e.inicio!)}-${aHora(e.fin!)}`, motivo: libre(e.motivo, 120),
     })),
     recursos: c.recursos.filter(r => r.activo).map(r => ({ nombre: r.nombre, tipo: r.tipo })),
   };
@@ -463,17 +464,30 @@ export async function mcpCambiarJornada(db: Database, usuarioId: string, organiz
 }
 const normalizarDia = (d: string) => d.trim().toLowerCase().replace("miercoles", "miércoles").replace("sabado", "sábado");
 
-export async function mcpCargarFeriado(db: Database, usuarioId: string, organizacionId: string, entrada: { sedeId?: string | null; fecha: string; horario?: string | null; motivo?: string | null }) {
+/**
+ * Feriado de una sede. Cerrado todo el día (sin horario), parcial (`cerradoDesde` y/o `cerradoHasta`:
+ * tramo cerrado que se resta del horario normal, doc 15) o con un horario especial de apertura.
+ */
+export async function mcpCargarFeriado(db: Database, usuarioId: string, organizacionId: string, entrada: { sedeId?: string | null; fecha: string; horario?: string | null; cerradoDesde?: string | null; cerradoHasta?: string | null; motivo?: string | null }) {
   const sede = await sedeDeLaTool(db, usuarioId, organizacionId, "sede:administrar", entrada.sedeId);
+  const desde = entrada.cerradoDesde?.trim(), hasta = entrada.cerradoHasta?.trim();
+  const conHorario = !!entrada.horario?.trim() && !/^cerrad[oa]$/i.test(entrada.horario.trim());
   let rango: Rango | null = null;
-  if (entrada.horario?.trim() && !/^cerrad[oa]$/i.test(entrada.horario.trim())) {
-    const r = parsearRangos(entrada.horario);
+  let cierreParcial = false;
+  if (desde || hasta) {
+    if (conHorario) throw new DatosInvalidos("Indicá un horario especial o un cierre parcial, no los dos");
+    const inicio = desde ? aMinutos(desde) : 0, fin = hasta ? aMinutos(hasta) : 1440;
+    if (inicio === null || fin === null) throw new DatosInvalidos("Hora inválida: usá HH:MM");
+    rango = { inicio, fin };
+    cierreParcial = true;
+  } else if (conHorario) {
+    const r = parsearRangos(entrada.horario!);
     if ("error" in r) throw new DatosInvalidos(r.error);
     if (r.rangos.length !== 1) throw new DatosInvalidos("Un solo horario de apertura para la fecha especial (por ejemplo 10:00-14:00)");
     rango = r.rangos[0]!;
   }
-  const e = await crearExcepcion(db, usuarioId, organizacionId, { sedeId: sede.id, fecha: entrada.fecha, rango, motivo: entrada.motivo });
-  return { excepcionId: e.id, sede: sede.nombre, fecha: entrada.fecha, horario: rango ? formatearRangos([rango]) : "cerrado" };
+  const e = await crearExcepcion(db, usuarioId, organizacionId, { sedeId: sede.id, fecha: entrada.fecha, rango, cierreParcial, motivo: entrada.motivo });
+  return { excepcionId: e.id, sede: sede.nombre, fecha: entrada.fecha, horario: cierreParcial ? describirExcepcion({ cerrado: false, inicio: rango!.inicio, fin: rango!.fin, cierreParcial }) : rango ? formatearRangos([rango]) : "cerrado" };
 }
 
 export async function mcpQuitarFeriado(db: Database, usuarioId: string, organizacionId: string, excepcionId: string) {

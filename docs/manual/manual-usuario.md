@@ -862,10 +862,19 @@ Si tiene turnos por delante no te deja marcarlo: pasalos antes a otra persona (v
 
 ### El horario de la sede y los feriados
 
-En **Configuración → Sedes → Configurar**, pestaña **Horarios**:
+En **Configuración → Sedes → Configurar**, pestaña **Horarios**, está el **Horario de atención**: los días y horas en que abre el local. Nadie del staff puede tener turnos fuera de este horario.
 
-- **Horario de atención**: los días y horas en que abre el local. Nadie del staff puede tener turnos fuera de este horario.
-- **Feriados y fechas especiales**: con **Agregar fecha** se marca un día cerrado o con horario especial. Igual que con las jornadas, si hay turnos que quedan afuera, no se guarda hasta moverlos.
+Los feriados se cargan en **Configuración → Feriados**, para la sede elegida arriba. La usan la encargada de la sede, el franquiciado y la central, cada uno para las sedes que tiene a cargo.
+
+- **+ Cargar feriado**: elegí la fecha, el tipo y un motivo (por ejemplo, «Navidad»):
+  - **Cerrado todo el día**: la sede no abre.
+  - **Cerrado desde las…**: abre con su horario de siempre y cierra a esa hora (por ejemplo, Nochebuena desde las 13:00).
+  - **Cerrado hasta las…**: abre a esa hora y cierra con su horario de siempre.
+- El feriado **manda sobre los horarios del staff**: aunque alguien tenga jornada hasta las 20, si la sede cierra a las 13 no se ofrecen turnos después, ni en el portal ni desde recepción, y la agenda no cuenta esas horas como disponibles.
+- Si cambiás el horario de atención de la sede, los feriados parciales se acomodan solos: «cerrado desde las 13» sigue cerrando a las 13.
+- **Si ya hay turnos** en el tramo cerrado, el feriado no se carga: aparece la lista de esos turnos (fecha, hora, clienta y quién atiende) con **Reprogramar** al lado de cada uno. Movelos o cancelalos y volvé a tocar **Cargar feriado**: lo que habías completado sigue ahí.
+- **Quitar** borra el feriado y la sede vuelve a su horario normal ese día.
+- Los feriados de toda la organización que cargue la central no aparecen en esta lista, pero rigen igual.
 
 ## 13. Catálogo y precios
 
@@ -1323,7 +1332,7 @@ Ver capítulo 16.
   - nombre;
   - **Link de reservas** para compartir con las clientas;
   - contacto para clientas (dirección y WhatsApp), que se muestra en la confirmación del turno.
-- **Horarios**: **Horario de atención** y **Feriados y fechas especiales**.
+- **Horarios**: **Horario de atención** (los feriados se cargan en **Configuración → Feriados**).
 - **Reservas**:
   - reglas de la reserva online (cuántos días adelante, anticipación mínima, cada cuántos minutos empiezan los turnos y cuánto se retiene un turno pendiente de seña);
   - **Seña en reservas de recepción**;
@@ -1349,6 +1358,16 @@ Ver capítulos 12 y 13.
   - **Habilitado** y **Reservable online**.
 
 Ver capítulo 13.
+
+## Configuración → Feriados
+
+**Para qué:** los días en que la sede cierra todo el día o una parte.
+**Quién:** la encargada de la sede, el franquiciado y la central, para las sedes que tienen a cargo. Recepción no la ve.
+
+- La lista de feriados desde hoy, con el tipo («Cerrado todo el día», «Cerrado desde las 13:00», «Cerrado hasta las 11:00») y el motivo. **Quitar** en cada uno.
+- **+ Cargar feriado**: fecha, tipo, hora (si es parcial) y motivo. Si pisa turnos tomados, los lista con **Reprogramar**.
+
+Ver capítulo 12, «El horario de la sede y los feriados».
 
 ## Mis turnos
 

@@ -1,5 +1,5 @@
 import { AccesoDenegado, tienePermiso, type Permiso } from "@nailnet/domain";
-import { aLocal, diaSemana, fueraDe, parsearRangos, solapan, validarFecha, vigenciasSeCruzan, type Rango } from "@nailnet/domain/agenda";
+import { aHora, aLocal, diaSemana, fueraDe, parsearRangos, solapan, validarFecha, vigenciasSeCruzan, type Rango } from "@nailnet/domain/agenda";
 import type { Database } from "./client.ts";
 import { Prisma } from "../generated/client/client.ts";
 import { DatosInvalidos, asignacionesActor, auditar, exigirIds, sedesConPermiso } from "./access.ts";
@@ -268,7 +268,7 @@ export async function calendarioSede(db: Database, actorId: string, organizacion
   return {
     editable, editarFeriados: actor.some(a => tienePermiso(a, "organizacion:configurar")),
     semana: agruparSemana(horarios),
-    excepciones: excepciones.map(e => ({ id: e.id, fecha: fechaTexto(e.fecha)!, deOrganizacion: e.sedeId === null, cerrado: e.cerrado, inicio: e.inicioMinutos, fin: e.finMinutos, motivo: e.motivo })),
+    excepciones: excepciones.map(e => ({ id: e.id, fecha: fechaTexto(e.fecha)!, deOrganizacion: e.sedeId === null, cerrado: e.cerrado, cierreParcial: e.cierreParcial, inicio: e.inicioMinutos, fin: e.finMinutos, motivo: e.motivo })),
     recursos: recursos.map(r => ({ id: r.id, nombre: r.nombre, tipo: r.tipoRecurso.nombre, activo: r.activo })),
   };
 }
@@ -284,9 +284,28 @@ export async function guardarHorarioSede(db: Database, actorId: string, organiza
   });
 }
 
-/** sedeId null = feriado o fecha especial de toda la organización (solo master). */
-export async function crearExcepcion(db: Database, actorId: string, organizacionId: string, datos: { sedeId: string | null; fecha: string; rango: Rango | null; motivo?: string | null }) {
+/**
+ * Feriados de una sede para Configuración › Feriados (doc 15): solo las fechas de la sede, desde hoy.
+ * Las de toda la organización no se muestran ahí (siguen rigiendo). Pide administrar la sede.
+ */
+export async function feriadosSede(db: Database, actorId: string, organizacionId: string, sedeId: string) {
+  await exigirSede(db, actorId, organizacionId, sedeId, "sede:administrar");
+  const sede = await db.sede.findFirstOrThrow({ where: { id: sedeId }, select: { timezone: true } });
+  const hoy = aLocal(new Date(), sede.timezone).fecha;
+  const filas = await db.excepcionHorario.findMany({ where: { organizacionId, sedeId, fecha: { gte: fechaDb(hoy)! } }, orderBy: [{ fecha: "asc" }, { inicioMinutos: "asc" }], take: 200 });
+  return filas.map(e => ({ id: e.id, fecha: fechaTexto(e.fecha)!, cerrado: e.cerrado, cierreParcial: e.cierreParcial, inicio: e.inicioMinutos, fin: e.finMinutos, motivo: e.motivo }));
+}
+
+/**
+ * sedeId null = feriado o fecha especial de toda la organización (solo master). `cierreParcial`: el
+ * rango es el tramo CERRADO (feriado «desde/hasta las HH:MM», doc 15), que se resta del horario normal.
+ */
+export async function crearExcepcion(db: Database, actorId: string, organizacionId: string, datos: { sedeId: string | null; fecha: string; rango: Rango | null; cierreParcial?: boolean; motivo?: string | null }) {
   if (!validarFecha(datos.fecha)) throw new DatosInvalidos("Fecha inválida");
+  const parcial = !!datos.cierreParcial;
+  if (parcial && !datos.rango) throw new DatosInvalidos("Indicá desde o hasta qué hora cierra");
+  if (datos.rango && (!Number.isInteger(datos.rango.inicio) || !Number.isInteger(datos.rango.fin) || datos.rango.inicio < 0 || datos.rango.fin > 1440
+    || datos.rango.inicio >= datos.rango.fin || datos.rango.inicio % 5 || datos.rango.fin % 5)) throw new DatosInvalidos("Horario inválido (en múltiplos de 5 minutos)");
   return db.$transaction(async tx => {
     if (datos.sedeId) await exigirSede(tx, actorId, organizacionId, datos.sedeId, "sede:administrar");
     else if (!(await asignacionesActor(tx, actorId, organizacionId)).some(a => tienePermiso(a, "organizacion:configurar"))) throw new AccesoDenegado();
@@ -295,17 +314,19 @@ export async function crearExcepcion(db: Database, actorId: string, organizacion
     // Idempotente por contenido (doc 38): la misma fecha especial otra vez devuelve la que ya existe.
     const igual = await tx.excepcionHorario.findFirst({ where: {
       organizacionId, sedeId: datos.sedeId, fecha: fechaDb(datos.fecha)!, cerrado: datos.rango === null,
-      inicioMinutos: datos.rango?.inicio ?? null, finMinutos: datos.rango?.fin ?? null,
+      inicioMinutos: datos.rango?.inicio ?? null, finMinutos: datos.rango?.fin ?? null, cierreParcial: parcial,
     }, select: { id: true } });
     if (igual) return igual;
     const rango = datos.rango;
+    // Todo el día: cualquier turno de la fecha. Horario especial: lo que quede fuera del rango.
+    // Cierre parcial: lo que pise el tramo cerrado (el servicio, como valida el motor).
     await exigirSinTurnosAfectados(tx, { reserva: { sedeId: { in: sedes } } }, i => aLocal(i.inicio, i.tz).fecha === datos.fecha
-      && (rango === null || !dentroDeSemana({ [diaSemana(datos.fecha)]: [rango] } as Semana, i.inicio, i.fin, i.tz)));
+      && (rango === null || (parcial ? pisaTramo(rango, i.inicio, i.fin, i.tz) : !dentroDeSemana({ [diaSemana(datos.fecha)]: [rango] } as Semana, i.inicio, i.fin, i.tz))));
     const e = await tx.excepcionHorario.create({ data: {
-      organizacionId, sedeId: datos.sedeId, fecha: fechaDb(datos.fecha)!, cerrado: datos.rango === null,
+      organizacionId, sedeId: datos.sedeId, fecha: fechaDb(datos.fecha)!, cerrado: datos.rango === null, cierreParcial: parcial,
       inicioMinutos: datos.rango?.inicio ?? null, finMinutos: datos.rango?.fin ?? null, motivo: datos.motivo?.trim().slice(0, 120) || null,
     }, select: { id: true } });
-    await auditar(tx, organizacionId, actorId, "calendario.excepcion.crear", datos.sedeId ? "Sede" : "Organizacion", datos.sedeId ?? organizacionId, { fecha: datos.fecha, cerrado: datos.rango === null });
+    await auditar(tx, organizacionId, actorId, "calendario.excepcion.crear", datos.sedeId ? "Sede" : "Organizacion", datos.sedeId ?? organizacionId, { fecha: datos.fecha, cerrado: datos.rango === null, ...(parcial ? { cierreParcial: true, inicio: rango!.inicio, fin: rango!.fin } : {}) });
     return e;
   });
 }
@@ -361,15 +382,44 @@ async function exigirSinTurnosAfectados(tx: Tx, filtro: Prisma.ReservaItemWhereI
   const items = await tx.reservaItem.findMany({
     // AND explícito: un spread con otra clave `reserva` pisaría el filtro de sede del llamador.
     where: { AND: [filtro, { fin: { gt: ahora }, reserva: reservaActiva(ahora) }] },
-    select: { inicio: true, fin: true, ocupaDesde: true, ocupaHasta: true, reserva: { select: { sede: { select: { timezone: true } } } } },
+    select: {
+      inicio: true, fin: true, ocupaDesde: true, ocupaHasta: true, reservaId: true,
+      profesional: { select: { nombre: true, apellido: true } },
+      reserva: { select: { clienteProvisional: true, cliente: { select: { nombre: true, apellido: true } }, sede: { select: { timezone: true } } } },
+    },
     orderBy: { inicio: "asc" },
   });
   const afectados = items.map(i => ({ ...i, tz: i.reserva.sede.timezone })).filter(queda_afuera);
   if (afectados.length) {
-    const primero = afectados[0]!;
-    const cuando = primero.inicio.toLocaleString("es-AR", { timeZone: primero.tz, dateStyle: "short", timeStyle: "short", hourCycle: "h23" });
-    throw new DatosInvalidos(`El cambio deja afuera ${afectados.length} ${afectados.length === 1 ? "turno" : "turnos"} (el primero, ${cuando}). Reprogramalos o cancelalos antes.`);
+    // Uno por reserva (un turno con dos servicios se reprograma entero), con lo que recepción necesita para ubicarlo.
+    const porReserva = new Map<string, TurnoAfectado>();
+    for (const i of afectados) if (!porReserva.has(i.reservaId)) {
+      const l = aLocal(i.inicio, i.tz);
+      const c = i.reserva.cliente;
+      porReserva.set(i.reservaId, {
+        reservaId: i.reservaId, fecha: l.fecha, hora: aHora(l.minutos),
+        clienta: c ? [c.nombre, c.apellido].filter(Boolean).join(" ") : i.reserva.clienteProvisional ?? "Sin nombre",
+        profesional: [i.profesional.nombre, i.profesional.apellido].filter(Boolean).join(" "),
+      });
+    }
+    throw new TurnosAfectados([...porReserva.values()]);
   }
+}
+export type TurnoAfectado = { reservaId: string; fecha: string; hora: string; clienta: string; profesional: string };
+/** El cambio de calendario pisa turnos tomados: el mensaje los nombra y `turnos` los lista para reprogramarlos (doc 15). */
+export class TurnosAfectados extends DatosInvalidos {
+  constructor(public turnos: TurnoAfectado[]) {
+    const n = turnos.length;
+    const lista = turnos.slice(0, 5).map(t => `${t.fecha.slice(8, 10)}/${t.fecha.slice(5, 7)} ${t.hora} ${t.clienta} con ${t.profesional}`).join("; ");
+    super(`El cambio deja afuera ${n} ${n === 1 ? "turno" : "turnos"}: ${lista}${n > 5 ? `, y ${n - 5} más` : ""}. Reprogramalos o cancelalos antes.`);
+    this.name = "TurnosAfectados";
+  }
+}
+/** ¿El servicio [desde, hasta) pisa el tramo cerrado del día local? */
+function pisaTramo(tramo: Rango, desde: Date, hasta: Date, tz: string) {
+  const a = aLocal(desde, tz), b = aLocal(hasta, tz);
+  const finMin = b.fecha === a.fecha ? b.minutos : 1440;
+  return a.minutos < tramo.fin && tramo.inicio < finMin;
 }
 /** ¿El intervalo [desde, hasta) cae dentro de algún rango del día local en la semana dada? */
 function dentroDeSemana(semana: Semana, desde: Date, hasta: Date, tz: string) {

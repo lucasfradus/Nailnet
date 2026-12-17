@@ -4,7 +4,7 @@ import { db } from "@/lib/db";
 import { errorOAuth, leerJson, preflight, respuestaJson } from "@/lib/oauth";
 import { ipDesdeCabeceras } from "@/lib/red";
 
-// Registro dinámico (RFC 7591), solo para las redirect URIs de Claude.
+// Registro dinámico (RFC 7591), solo para las redirect URIs de Claude y de ChatGPT.
 export async function POST(req: Request) {
   const metadatos = await leerJson(req);
   if (!metadatos) return errorOAuth("invalid_client_metadata", "Se espera un objeto JSON");

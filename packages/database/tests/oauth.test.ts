@@ -10,13 +10,14 @@ import { actualizarSede } from "../src/access.ts";
 import { DemasiadosIntentos, establecerPassword } from "../src/auth.ts";
 import { cambiarMiPassword } from "../src/cuenta.ts";
 import { misPermisos } from "../src/mcp.ts";
-import { ErrorOAuth, POLITICA_OAUTH, REDIRECTS_CLAUDE, canjearCodigo, conexionesClaude, emitirCodigo, registrarCliente, renovarToken, revisarSolicitud, revocarConexion, revocarToken, validarTokenAcceso } from "../src/oauth.ts";
+import { ErrorOAuth, POLITICA_OAUTH, REDIRECTS_CLAUDE, REDIRECT_CHATGPT, asistenteDeRedirect, canjearCodigo, conexionesClaude, emitirCodigo, registrarCliente, renovarToken, revisarSolicitud, revocarConexion, revocarToken, validarTokenAcceso } from "../src/oauth.ts";
 import { conOrigen } from "../src/origen.ts";
 
 // Criterio de aceptación de la etapa 1 del conector MCP (D24, doc 38).
 
 const CLAVE = "clave de prueba suficientemente larga";
 const REDIRECT = REDIRECTS_CLAUDE[0]!;
+const EMISOR = "https://admin.example.test";
 const pkce = () => {
   const verifier = randomBytes(32).toString("base64url");
   return { verifier, challenge: createHash("sha256").update(verifier).digest("base64url") };
@@ -33,7 +34,7 @@ test("conector MCP: OAuth, revocación y origen de la auditoría", async (t) => 
     const cliente = await registrarCliente(db, { metadatos: { client_name: "Claude", redirect_uris: [REDIRECT], token_endpoint_auth_method: "client_secret_basic" }, ip: "192.0.2.1" });
 
     const solicitud = async (challenge: string) => {
-      const r = await revisarSolicitud(db, { client_id: cliente.client_id, redirect_uri: REDIRECT, response_type: "code", code_challenge: challenge, code_challenge_method: "S256", state: "xyz" });
+      const r = await revisarSolicitud(db, { client_id: cliente.client_id, redirect_uri: REDIRECT, response_type: "code", code_challenge: challenge, code_challenge_method: "S256", state: "xyz" }, EMISOR);
       assert.ok(r.ok);
       return r.solicitud;
     };
@@ -56,22 +57,44 @@ test("conector MCP: OAuth, revocación y origen de la auditoría", async (t) => 
       assert.equal(await db.intentoAcceso.count({ where: { tipo: "OAUTH_REGISTRO", ip: "192.0.2.2", exitoso: false } }), 5);
     });
 
+    await t.test("registro: ChatGPT entra con su URI fija o la de su conector, y nada más de chatgpt.com", async () => {
+      const fija = await registrarCliente(db, { metadatos: { redirect_uris: [REDIRECT_CHATGPT] }, ip: "192.0.2.20" });
+      assert.equal(fija.client_name, "ChatGPT", "sin client_name, el nombre sale de la redirect URI");
+      const porConector = "https://chatgpt.com/connector/oauth/abc_123-XYZ";
+      const ambas = await registrarCliente(db, { metadatos: { client_name: "ChatGPT", redirect_uris: [REDIRECT_CHATGPT, porConector] }, ip: "192.0.2.20" });
+      assert.deepEqual(ambas.redirect_uris, [REDIRECT_CHATGPT, porConector]);
+      assert.equal((await registrarCliente(db, { metadatos: { redirect_uris: [REDIRECT] }, ip: "192.0.2.20" })).client_name, "Claude");
+      for (const uri of [
+        "https://chatgpt.com/otra/ruta", "https://chatgpt.com/connector/oauth/", "https://chatgpt.com/connector/oauth/a/b",
+        "https://chatgpt.com/connector/oauth/a?x=1", "http://chatgpt.com/connector_platform_oauth_redirect",
+        "https://chatgpt.com.example/connector_platform_oauth_redirect", `${REDIRECT_CHATGPT}/`,
+      ]) {
+        await assert.rejects(registrarCliente(db, { metadatos: { redirect_uris: [uri] }, ip: "192.0.2.21" }), oauth("invalid_redirect_uri"), uri);
+      }
+      // Una solicitud de ChatGPT pasa la revisión y la pantalla la presenta como ChatGPT.
+      const r = await revisarSolicitud(db, { client_id: fija.client_id, redirect_uri: REDIRECT_CHATGPT, response_type: "code", code_challenge: pkce().challenge, code_challenge_method: "S256" }, EMISOR);
+      assert.ok(r.ok);
+      assert.equal(asistenteDeRedirect(r.solicitud.redirectUri), "ChatGPT");
+      assert.equal(asistenteDeRedirect(REDIRECT), "Claude");
+    });
+
     await t.test("autorización: cliente o redirect ajenos no redirigen; sin PKCE S256 vuelve con error", async () => {
       const { challenge } = pkce();
       const base = { client_id: cliente.client_id, redirect_uri: REDIRECT, response_type: "code", code_challenge: challenge, code_challenge_method: "S256" };
-      const ajena = await revisarSolicitud(db, { ...base, redirect_uri: "https://otro.example/callback" });
+      const ajena = await revisarSolicitud(db, { ...base, redirect_uri: "https://otro.example/callback" }, EMISOR);
       assert.ok(!ajena.ok && !ajena.redirigir);
-      const otraDeClaude = await revisarSolicitud(db, { ...base, redirect_uri: REDIRECTS_CLAUDE[1] });
+      const otraDeClaude = await revisarSolicitud(db, { ...base, redirect_uri: REDIRECTS_CLAUDE[1] }, EMISOR);
       assert.ok(!otraDeClaude.ok && !otraDeClaude.redirigir, "una URI de Claude que el cliente no registró tampoco vale");
-      const desconocido = await revisarSolicitud(db, { ...base, client_id: randomUUID() });
+      const desconocido = await revisarSolicitud(db, { ...base, client_id: randomUUID() }, EMISOR);
       assert.ok(!desconocido.ok && !desconocido.redirigir);
-      const plano = await revisarSolicitud(db, { ...base, code_challenge_method: "plain", state: "abc" });
+      const plano = await revisarSolicitud(db, { ...base, code_challenge_method: "plain", state: "abc" }, EMISOR);
       assert.ok(!plano.ok && plano.redirigir);
       const url = new URL(plano.redirigir);
       assert.equal(url.origin + url.pathname, REDIRECT);
       assert.equal(url.searchParams.get("error"), "invalid_request");
       assert.equal(url.searchParams.get("state"), "abc");
-      const sinChallenge = await revisarSolicitud(db, { ...base, code_challenge: undefined });
+      assert.equal(url.searchParams.get("iss"), EMISOR, "RFC 9207: los errores también llevan iss");
+      const sinChallenge = await revisarSolicitud(db, { ...base, code_challenge: undefined }, EMISOR);
       assert.ok(!sinChallenge.ok && sinChallenge.redirigir);
     });
 

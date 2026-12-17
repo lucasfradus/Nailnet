@@ -2,7 +2,10 @@
 
 **Para:** la encargada del local y el equipo de recepción
 
-**Versión:** borrador 0.13 — 17 de diciembre de 2026. Completo: capítulos 1 a 16, referencia por pantalla y glosario.
+**Versión:** borrador 0.14 — 17 de diciembre de 2026. Completo: capítulos 1 a 16, referencia por pantalla y glosario.
+
+**Novedades de la 0.14:**
+- El asistente también se puede conectar desde **ChatGPT**, además de Claude. La pantalla pasa a llamarse **Asistente** y la sección de Mi cuenta, **Conexiones con asistentes** (capítulo 1, «Conectar Claude o ChatGPT»).
 
 **Novedades de la 0.13:**
 - Nueva pantalla **Asistente (Claude)** en el menú, para la administración: la dirección para conectar Claude con el botón **Copiar**, los pasos, y qué puede y qué no puede hacer Claude con tu rol (capítulo 1, «Conectar Claude»).
@@ -88,22 +91,32 @@ Al guardar la contraseña nueva **se cierran todas tus sesiones abiertas**, en c
 Tocando tu nombre, abajo a la izquierda, entrás a **Mi cuenta**. Desde ahí podés:
 
 - Corregir tu **nombre y apellido** (es el que aparece en los cobros y cierres de caja).
-- **Cambiar la contraseña**, poniendo primero la actual. Se cierran tus sesiones en otros dispositivos y se desconecta Claude.
+- **Cambiar la contraseña**, poniendo primero la actual. Se cierran tus sesiones en otros dispositivos y se desconectan Claude y ChatGPT.
 - **Cambiar el email de ingreso**, confirmando con tu contraseña.
 - **Cerrar las demás sesiones**, si dejaste la cuenta abierta en otra compu o en un celular.
-- Ver tus **Conexiones con Claude** y **Desconectar** cualquiera de ellas.
+- Ver tus **Conexiones con asistentes** (Claude o ChatGPT) y **Desconectar** cualquiera de ellas.
 
-#### Conectar Claude
+#### Conectar Claude o ChatGPT
 
-Si te habilitaron, podés usar el sistema desde Claude (en la web, la app de escritorio o el celular). Si sos de la administración (master, franquiciado o administración de sede), la pantalla **Asistente (Claude)** del menú te lo explica con tu rol: la dirección del conector con el botón **Copiar**, los pasos, qué puede y qué no puede hacer Claude con tu usuario y preguntas para probar. La dirección también figura en **Mi cuenta → Conexiones con Claude**.
+Si te habilitaron, podés usar el sistema desde Claude o desde ChatGPT (en la web, la app de escritorio o el celular). Si sos de la administración (master, franquiciado o administración de sede), la pantalla **Asistente** del menú te lo explica con tu rol: la dirección del conector con el botón **Copiar**, los pasos, qué puede y qué no puede hacer el asistente con tu usuario y preguntas para probar. La dirección también figura en **Mi cuenta → Conexiones con asistentes**.
+
+Desde **Claude**:
 
 1. En claude.ai andá a **Configuración › Conectores** y tocá **Agregar conector personalizado**.
 2. Poné de nombre **Sicurella**, pegá la dirección y tocá **Conectar**.
 3. Se abre la pantalla **Conectar con Claude** del sistema (si no tenés la sesión abierta, primero te pide ingresar): ahí ves con qué usuario se conecta, elegís la organización si tenés más de una y tocás **Permitir**.
 
-Queda conectado también en la app de escritorio y en el celular, con la misma cuenta de Claude.
+Desde **ChatGPT**:
 
-- Claude usa **tus mismos permisos**: no puede hacer nada que vos no puedas hacer desde el panel.
+1. En chatgpt.com andá a **Configuración › Apps y conectores › Configuración avanzada** y activá el **modo desarrollador**.
+2. Volvé a **Apps y conectores**, tocá **Crear**, poné de nombre **Sicurella**, pegá la dirección y elegí autenticación **OAuth**.
+3. Se abre la pantalla **Conectar con ChatGPT** del sistema: revisás el usuario, elegís la organización y tocás **Permitir**.
+
+En ChatGPT los conectores propios dependen del plan: si no ves la opción, en los planes de empresa la habilita quien administra la cuenta.
+
+Queda conectado también en la app de escritorio y en el celular, con la misma cuenta. Lo que sigue vale igual para los dos.
+
+- El asistente usa **tus mismos permisos**: no puede hacer nada que vos no puedas hacer desde el panel.
 - Nunca cobra, toca la caja ni mueve dinero. Tampoco da, mueve ni cancela turnos.
 - **Qué podés pedirle**, según tu rol:
   - Cómo se hace algo en el sistema: responde con este manual y te dice en qué sección está.
@@ -111,9 +124,9 @@ Queda conectado también en la app de escritorio y en el celular, con la misma c
   - Administración: cambiar el precio, la duración o la seña de un servicio en la sede, aumentar varios precios juntos (primero te muestra la lista y después confirmás), crear servicios propios, cargar francos, licencias y vacaciones, cambiar jornadas y cargar feriados. También ver el reporte de la sede.
   - Recepción: corregir el teléfono o el email de una clienta y anotar en sus observaciones.
   - Staff: ver sus propias comisiones.
-- **Antes de cambiar algo, Claude te pregunta.** Leé lo que va a hacer antes de aceptar. Si un cambio pisa turnos tomados (por ejemplo un franco el día que esa persona tiene clientas), el sistema no lo hace y Claude te dice cuáles son.
-- Alergias, consentimientos, usuarios y roles no se cambian desde Claude: se hacen en el panel.
-- Para cortarlo, **Mi cuenta → Conexiones con Claude → Desconectar**. Deja de funcionar en el momento.
+- **Antes de cambiar algo, el asistente te pregunta.** Leé lo que va a hacer antes de aceptar. Si un cambio pisa turnos tomados (por ejemplo un franco el día que esa persona tiene clientas), el sistema no lo hace y el asistente te dice cuáles son.
+- Alergias, consentimientos, usuarios y roles no se cambian desde el asistente: se hacen en el panel.
+- Para cortarlo, **Mi cuenta → Conexiones con asistentes → Desconectar**. Deja de funcionar en el momento.
 
 ![Mi cuenta](img/07-mi-cuenta.png)
 
@@ -1435,15 +1448,15 @@ Ver capítulo 15.
 
 Ver capítulo 10.
 
-## Asistente (Claude)
+## Asistente
 
-**Para qué:** conectar Claude al sistema y saber qué le podés pedir.
+**Para qué:** conectar Claude o ChatGPT al sistema y saber qué le podés pedir.
 **Quién:** master, franquiciado y administración de sede.
 
-- **Cómo conectarlo**: la dirección del conector con **Copiar** y los pasos en claude.ai.
+- **Cómo conectarlo**: la dirección del conector con **Copiar** y los pasos en claude.ai y en chatgpt.com.
 - **Qué puede hacer con tu rol** y **Qué no puede hacer**: salen de los permisos de tu usuario, así que siempre están al día.
 - **Preguntas para probar**.
-- **Ver o cortar la conexión**: lleva a **Mi cuenta → Conexiones con Claude**.
+- **Ver o cortar la conexión**: lleva a **Mi cuenta → Conexiones con asistentes**.
 
 Ver capítulo 1.
 
@@ -1458,7 +1471,7 @@ Ver capítulo 1.
 - **Contraseña**.
 - **Email de ingreso**.
 - **Sesiones**: **Cerrar las demás sesiones**.
-- **Conexiones con Claude**: cada conexión con la fecha y el último uso; **Desconectar** la corta en el momento.
+- **Conexiones con asistentes**: cada conexión (Claude o ChatGPT) con la fecha y el último uso; **Desconectar** la corta en el momento.
 
 Ver capítulo 1.
 

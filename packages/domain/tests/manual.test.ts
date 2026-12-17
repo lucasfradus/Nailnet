@@ -23,7 +23,7 @@ test("leer una sección por número, slug o título", () => {
   assert.equal(leerSeccion(manual, "6")?.titulo, "6. Llega una clienta");
   assert.equal(leerSeccion(manual, "capítulo 13")?.titulo, "13. Catálogo y precios");
   assert.match(leerSeccion(manual, "3-abrir-el-dia/abrir-la-caja")?.titulo ?? "", /Abrir la caja/);
-  assert.match(leerSeccion(manual, "nailnet://manual/pantalla-mi-cuenta")?.texto ?? "", /Conexiones con Claude/);
+  assert.match(leerSeccion(manual, "nailnet://manual/pantalla-mi-cuenta")?.texto ?? "", /Conexiones con asistentes/);
   assert.match(leerSeccion(manual, "Gift cards")?.titulo ?? "", /8\. Cobrar › Gift cards/);
   assert.equal(leerSeccion(manual, "una sección que no existe"), null);
 });

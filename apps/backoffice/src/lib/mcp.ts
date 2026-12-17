@@ -16,7 +16,7 @@ import { z } from "zod";
 import { db } from "./db";
 import { manual } from "./manual";
 
-// Conector MCP para Claude (D24, doc 38). Un servidor por request (transporte sin estado), armado con el
+// Conector MCP para Claude y ChatGPT (D24, doc 38). Un servidor por request (transporte sin estado), armado con el
 // usuario y la organización de la conexión. Las tools llaman a @nailnet/database con ese actor: los
 // permisos los decide el repositorio, igual que desde el panel.
 
@@ -202,7 +202,7 @@ const sena = z.object({
 });
 const importeTexto = z.string().regex(/^\d{1,10}([.,]\d{1,2})?$/).describe("Pesos, sin signo ni separador de miles (por ejemplo 15500)");
 
-/** Tools de escritura (etapa 4): solo las que el usuario puede usar. Claude pide confirmación antes de cada una. */
+/** Tools de escritura (etapa 4): solo las que el usuario puede usar. El cliente pide confirmación antes de cada una (readOnlyHint: false). */
 async function registrarEscritura(server: McpServer, acceso: AccesoMcp) {
   const visibles = new Set(await toolsEscrituraVisibles(db(), acceso.usuarioId, acceso.organizacionId));
   const { usuarioId: u, organizacionId: o } = acceso;

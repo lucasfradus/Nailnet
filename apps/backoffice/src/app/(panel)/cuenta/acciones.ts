@@ -50,7 +50,7 @@ export async function accionMiPassword(_: Estado, form: FormData) {
 export async function accionDesconectarClaude(_: Estado, form: FormData) {
   return ejecutar(async u => {
     const n = await revocarConexion(db(), u, texto(form, "familia"));
-    return n ? "Claude quedó desconectado. Para volver a usarlo, conectalo de nuevo desde Claude." : "Esa conexión ya no estaba activa.";
+    return n ? "La conexión quedó cortada. Para volver a usarla, conectala de nuevo desde Claude o ChatGPT." : "Esa conexión ya no estaba activa.";
   });
 }
 

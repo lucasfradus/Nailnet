@@ -5,11 +5,11 @@ import { db } from "@/lib/db";
 import { servidorMcp } from "@/lib/mcp";
 import { urlMetadataRecurso } from "@/lib/oauth";
 
-// Conector MCP para Claude (D24, doc 38): Streamable HTTP sin estado. Cada request se autentica sola
+// Conector MCP para Claude y ChatGPT (D24, doc 38): Streamable HTTP sin estado. Cada request se autentica sola
 // contra la base (token, usuario y membresía vigentes) y se resuelve sin sesión de transporte.
 export const dynamic = "force-dynamic";
 
-/** RFC 9728 §5.1: el 401 indica dónde está la metadata para que Claude inicie el OAuth. */
+/** RFC 9728 §5.1: el 401 indica dónde está la metadata para que el cliente (Claude o ChatGPT) inicie el OAuth. */
 function noAutorizado(error?: "invalid_token") {
   const desafio = `Bearer resource_metadata="${urlMetadataRecurso()}"${error ? `, error="${error}"` : ""}`;
   return Response.json({ error: error ?? "invalid_request", error_description: "Falta un token de acceso válido" }, { status: 401, headers: { "WWW-Authenticate": desafio, "Cache-Control": "no-store" } });

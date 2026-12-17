@@ -32,7 +32,7 @@ export async function requerirSesion() {
 }
 
 /**
- * Adónde volver después de ingresar. Solo la pantalla de conexión con Claude (D24): cualquier otro valor
+ * Adónde volver después de ingresar. Solo la pantalla de conexión con el asistente (D24): cualquier otro valor
  * se descarta, así el parámetro no sirve para mandar a nadie a una URL externa.
  */
 export function destinoTrasIngreso(valor: string | null | undefined): string | null {

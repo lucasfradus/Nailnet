@@ -291,8 +291,14 @@ async function registrarEscritura(server: McpServer, acceso: AccesoMcp) {
 
   if (visibles.has("cargar_feriado")) server.registerTool("cargar_feriado", {
     title: "Cargar un feriado o fecha especial",
-    description: "Marca una fecha de la sede como cerrada o con un horario distinto (por ejemplo «10:00-14:00»). Si hay turnos tomados que quedan afuera, no se carga.",
-    inputSchema: { sedeId: sedeOpcional, fecha: z.string().regex(/^\d{4}-\d{2}-\d{2}$/), horario: z.string().max(20).optional().describe("Vacío = cerrado"), motivo: z.string().max(120).optional() },
+    description: "Marca una fecha de la sede como cerrada todo el día, cerrada desde o hasta una hora (feriado parcial: se resta del horario normal de la sede y manda sobre la jornada del staff), o con un horario de apertura distinto (por ejemplo «10:00-14:00»). Si hay turnos tomados que quedan afuera, no se carga y la respuesta los lista para reprogramarlos.",
+    inputSchema: {
+      sedeId: sedeOpcional, fecha: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+      horario: z.string().max(20).optional().describe("Horario especial de apertura («10:00-14:00»). Vacío y sin cerradoDesde/cerradoHasta = cerrado todo el día"),
+      cerradoDesde: z.string().regex(/^\d{1,2}:\d{2}$/).optional().describe("Feriado parcial: cierra desde esta hora (HH:MM) hasta el final del día"),
+      cerradoHasta: z.string().regex(/^\d{1,2}:\d{2}$/).optional().describe("Feriado parcial: cerrado desde el inicio del día hasta esta hora (HH:MM). Con cerradoDesde, cierra solo ese tramo"),
+      motivo: z.string().max(120).optional(),
+    },
     annotations: ESCRITURA,
   }, a => ejecutar(async () => hecho("Fecha cargada.", await mcpCargarFeriado(db(), u, o, a))));
 

@@ -37,6 +37,8 @@ export default async function Panel({ children }: { children: React.ReactNode })
         { href: "/sedes", etiqueta: "Sedes", icono: "sedes" } as const,
         { href: "/catalogo", etiqueta: "Catálogo", icono: "catalogo" } as const,
       ] : [],
+      // Doc 15: administración de sede, franquiciado y master (sede:administrar).
+      ...puede.editarSedes ? [{ href: "/feriados", etiqueta: "Feriados", icono: "agenda" } as const] : [],
       ...puede.verStock ? [{ href: "/productos", etiqueta: "Productos", icono: "productos" } as const] : [],
       ...puede.verSedes ? [
         { href: "/profesionales", etiqueta: "Staff", icono: "profesionales" } as const,

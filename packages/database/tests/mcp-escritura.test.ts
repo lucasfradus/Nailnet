@@ -134,6 +134,13 @@ test("conector MCP: tools de escritura", async (t) => {
       const corto = await mcpCargarFeriado(db, f.admin.id, o, { fecha: "2027-02-16", horario: "10:00-14:00" });
       assert.equal(corto.horario, "10:00-14:00");
       await mcpQuitarFeriado(db, f.admin.id, o, corto.excepcionId);
+      // Feriado parcial (doc 15): tramo cerrado sobre el horario normal.
+      const desde = await mcpCargarFeriado(db, f.admin.id, o, { fecha: "2027-02-18", cerradoDesde: "13:00", motivo: "Medio día" });
+      assert.equal(desde.horario, "Cerrado desde las 13:00");
+      assert.equal((await mcpCargarFeriado(db, f.admin.id, o, { fecha: "2027-02-19", cerradoHasta: "11:30" })).horario, "Cerrado hasta las 11:30");
+      const fila = await db.excepcionHorario.findUniqueOrThrow({ where: { id: desde.excepcionId } });
+      assert.deepEqual([fila.cerrado, fila.cierreParcial, fila.inicioMinutos, fila.finMinutos], [false, true, 780, 1440]);
+      await assert.rejects(mcpCargarFeriado(db, f.admin.id, o, { fecha: "2027-02-20", horario: "10:00-14:00", cerradoDesde: "13:00" }), DatosInvalidos);
       const deLaOrg = await crearExcepcion(db, f.master.id, o, { sedeId: null, fecha: "2027-03-24", rango: null });
       await assert.rejects(mcpQuitarFeriado(db, f.master.id, o, deLaOrg.id), DatosInvalidos);
       await assert.rejects(mcpCargarFeriado(db, f.recepcion.id, o, { sedeId: f.centro.id, fecha: "2027-02-17" }), AccesoDenegado);

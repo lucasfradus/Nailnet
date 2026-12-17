@@ -26,6 +26,36 @@ test("apertura: fecha especial de sede > feriado de organización > semanal", ()
   assert.deepEqual(aIntervalos([{ inicio: 540, fin: 600 }], FECHA, TZ), [iv("09:00", "10:00")]);
 });
 
+test("feriado parcial: tramo cerrado sobre el horario normal (doc 15)", () => {
+  const semanal = [{ diaSemana: 2, inicioMinutos: 540, finMinutos: 1200, vigenteDesde: null, vigenteHasta: null }];
+  const desde12 = { cerrado: false, inicioMinutos: 720, finMinutos: 1440, cierreParcial: true };
+  const hasta12 = { cerrado: false, inicioMinutos: 0, finMinutos: 720, cierreParcial: true };
+  assert.deepEqual(aperturaDelDia(semanal, [desde12], [], FECHA), [{ inicio: 540, fin: 720 }], "cerrado desde las 12");
+  assert.deepEqual(aperturaDelDia(semanal, [hasta12], [], FECHA), [{ inicio: 720, fin: 1200 }], "cerrado hasta las 12");
+  assert.deepEqual(aperturaDelDia(semanal, [{ cerrado: true, inicioMinutos: null, finMinutos: null }], [], FECHA), [], "todo el día");
+  // Sigue el horario semanal: si la sede pasa a abrir 10-21, el mismo feriado deja 10-12.
+  assert.deepEqual(aperturaDelDia([{ ...semanal[0]!, inicioMinutos: 600, finMinutos: 1260 }], [desde12], [], FECHA), [{ inicio: 600, fin: 720 }]);
+  // No reemplaza al feriado de la organización: se suma encima (y no lo «abre»).
+  assert.deepEqual(aperturaDelDia(semanal, [desde12], [{ cerrado: true, inicioMinutos: null, finMinutos: null }], FECHA), []);
+  // Encima de un horario especial de la sede, también se resta.
+  assert.deepEqual(aperturaDelDia(semanal, [{ cerrado: false, inicioMinutos: 600, finMinutos: 900 }, desde12], [], FECHA), [{ inicio: 600, fin: 720 }]);
+  // Un tramo en el medio parte el día en dos.
+  assert.deepEqual(aperturaDelDia(semanal, [{ cerrado: false, inicioMinutos: 780, finMinutos: 840, cierreParcial: true }], [], FECHA), [{ inicio: 540, fin: 780 }, { inicio: 840, fin: 1200 }]);
+});
+
+test("feriado parcial manda sobre la jornada del staff", () => {
+  // La profesional trabaja 9-20 pero la sede cierra desde las 12: no hay turnos desde las 12.
+  const semanal = [{ diaSemana: 2, inicioMinutos: 540, finMinutos: 1200, vigenteDesde: null, vigenteHasta: null }];
+  const cerradoDesde12 = aIntervalos(aperturaDelDia(semanal, [{ cerrado: false, inicioMinutos: 720, finMinutos: 1440, cierreParcial: true }], [], FECHA), FECHA, TZ);
+  const hasta20 = new Map([["ana", pro({ jornada: [iv("09:00", "20:00")] })]]);
+  assert.deepEqual(inicios(consulta({ apertura: cerradoDesde12, profesionales: hasta20 })), ["09:00", "10:00", "11:00"]);
+  const cerradoHasta12 = aIntervalos(aperturaDelDia(semanal, [{ cerrado: false, inicioMinutos: 0, finMinutos: 720, cierreParcial: true }], [], FECHA), FECHA, TZ);
+  assert.deepEqual(inicios(consulta({ apertura: cerradoHasta12, profesionales: hasta20 })), ["12:00", "13:00", "14:00", "15:00", "16:00", "17:00", "18:00", "19:00"]);
+  const todoElDia = aIntervalos(aperturaDelDia(semanal, [{ cerrado: true, inicioMinutos: null, finMinutos: null }], [], FECHA), FECHA, TZ);
+  assert.deepEqual(inicios(consulta({ apertura: todoElDia, profesionales: hasta20 })), []);
+  assert.equal(ocupacionDelDia({ apertura: cerradoDesde12, jornada: [iv("09:00", "20:00")], bloqueos: [], turnos: [] }).disponibleMinutos, 180, "la ocupación cuenta solo hasta las 12");
+});
+
 test("grilla configurable y servicio dentro de jornada y apertura", () => {
   assert.deepEqual(inicios(consulta()), ["09:00", "10:00", "11:00", "12:00"]);
   assert.deepEqual(inicios(consulta({ pasoMinutos: 30 })), ["09:00", "09:30", "10:00", "10:30", "11:00", "11:30", "12:00"]);

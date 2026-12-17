@@ -119,7 +119,7 @@ Claude puede reintentar una llamada. En lugar de pedirle una clave de idempotenc
 | `preparar_cambio_precios` / `confirmar_cambio_precios` | Función nueva `guardarPreciosSede` | `catalogo:precios` |
 | `bloquear_agenda` / `quitar_bloqueo` | `crearBloqueo` / `eliminarBloqueo` (francos, licencias, vacaciones) | `profesional:administrar` |
 | `cambiar_jornada` | `guardarHorarioProfesional` | `profesional:administrar` |
-| `cargar_feriado` / `quitar_feriado` | `crearExcepcion` / `eliminarExcepcion`, solo con sede | `sede:administrar` |
+| `cargar_feriado` / `quitar_feriado` | `crearExcepcion` / `eliminarExcepcion`, solo con sede. `cargar_feriado` acepta `cerradoDesde` / `cerradoHasta` (HH:MM) para el feriado parcial (doc 15, 2026-12-17) | `sede:administrar` |
 | `actualizar_contacto_clienta` | `actualizarCliente` | `cliente:editar` |
 | `actualizar_observaciones_clienta` | `actualizarObservaciones` | `cliente:editar` |
 
@@ -130,7 +130,7 @@ Detalles:
   - `preparar_cambio_precios` recibe la sede, un filtro (categoría, universo o lista de servicios) y un ajuste (porcentaje o monto). Devuelve el precio actual y el nuevo de cada servicio, más un token de confirmación válido por 10 minutos. El token guarda el resultado de la vista previa.
   - `confirmar_cambio_precios(token)` aplica exactamente esa vista previa, en una sola transacción con `guardarPreciosSede`. Si algún precio cambió desde la vista previa, no aplica nada.
   - Hoy cada `guardarServicioSede` abre su propia transacción, así que encadenarlos dejaría cambios a medias si uno falla.
-- **Bloqueos, jornadas y feriados** ya rechazan el cambio si pisa turnos tomados (`exigirSinTurnosAfectados`). Claude recibe ese error y lo explica.
+- **Bloqueos, jornadas y feriados** ya rechazan el cambio si pisa turnos tomados (`exigirSinTurnosAfectados`). Claude recibe ese error y lo explica; desde 2026-12-17 el mensaje nombra los turnos (fecha, hora, clienta y profesional) para que pueda ofrecer reprogramarlos.
 - **Las fechas y horas que vienen de Claude** se interpretan en la zona horaria de la sede, como en el panel.
 
 ### Fuera de alcance

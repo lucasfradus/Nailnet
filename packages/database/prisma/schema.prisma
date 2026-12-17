@@ -1130,7 +1130,9 @@ model HorarioProfesional {
 }
 
 // Fecha especial: sedeId null = toda la organización (feriado). Si la sede tiene filas para la fecha,
-// reemplazan a las de la organización. Cerrado, o rango especial de apertura.
+// reemplazan a las de la organización. Cerrado, o rango especial de apertura. Con `cierreParcial`, el
+// rango es un tramo CERRADO que se resta del horario normal (feriado «desde/hasta las HH:MM», doc 15):
+// no reemplaza nada y se aplica encima de lo que corresponda ese día.
 model ExcepcionHorario {
   id             String       @id @default(uuid()) @db.Uuid
   organizacionId String       @db.Uuid
@@ -1139,6 +1141,7 @@ model ExcepcionHorario {
   cerrado        Boolean
   inicioMinutos  Int?
   finMinutos     Int?
+  cierreParcial  Boolean      @default(false)
   motivo         String?
   organizacion   Organizacion @relation(fields: [organizacionId], references: [id], onDelete: Restrict)
   sede           Sede?        @relation(fields: [organizacionId, sedeId], references: [organizacionId, id], onDelete: Restrict)

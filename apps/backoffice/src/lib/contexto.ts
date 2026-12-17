@@ -28,6 +28,9 @@ export const contextoPanel = cache(async () => {
   const actor = await asignacionesActor(db(), usuarioId, organizacion.id);
   const sedes = await listarSedes(db(), usuarioId, organizacion.id).catch(e => { if (e instanceof AccesoDenegado) return []; throw e; });
   const sede = sedes.find(s => s.id === almacen.get(COOKIE_SEDE)?.value) ?? sedes[0] ?? null;
+  // Doc 42: a quien está marcado como «no atiende turnos» no se le muestra «Mis turnos» (siempre estaría vacío).
+  const conAgendaPropia = actor.some(a => tienePermiso(a, "agenda:propia"))
+    && (await db().profesional.findFirst({ where: { organizacionId: organizacion.id, usuarioId }, select: { atiendeTurnos: true } }))?.atiendeTurnos !== false;
   const puede = {
     verSedes: actor.some(a => tienePermiso(a, "sede:leer")),
     editarSedes: actor.some(a => tienePermiso(a, "sede:administrar")),
@@ -48,7 +51,7 @@ export const contextoPanel = cache(async () => {
     verComisiones: actor.some(a => tienePermiso(a, "comision:leer")),
     misComisiones: actor.some(a => tienePermiso(a, "comision:propia")),
     // Doc 42: el staff ve sus próximos turnos.
-    misTurnos: actor.some(a => tienePermiso(a, "agenda:propia")),
+    misTurnos: conAgendaPropia,
     // Página «Asistente (Claude)» (doc 38): solo la administración; recepción y staff pueden conectarlo desde Mi cuenta.
     usarAsistente: actor.some(a => ROLES_ASISTENTE.has(a.rol)),
     crearSedeEn: (franquiciadoId: string) => puedeCrearSede(actor, franquiciadoId),

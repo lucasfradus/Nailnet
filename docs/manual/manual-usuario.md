@@ -1095,6 +1095,8 @@ Qué pasa en los casos especiales:
 
 Cada persona del staff ve lo mismo desde su usuario, en **Mis comisiones**: lo que va a cobrar, el detalle por día y sus liquidaciones ya aprobadas o pagadas.
 
+**Vas a cobrar** cuenta solo lo que todavía no se le pagó. Lo que ya entró en una liquidación pagada aparece aparte, como «Ya cobraste $… en liquidaciones pagadas», y en el detalle cada servicio dice **Pagado en liquidación** o **En liquidación** (cargada o aprobada, todavía sin pagar).
+
 ### Sueldo y horas
 
 No todo el staff cobra por comisión. El dueño define cómo cobra cada persona en su sede, en **Comisiones → nombre → Modalidad de pago → Cambiar la modalidad**:
@@ -1337,7 +1339,7 @@ Ver capítulo 13.
 ## Mis turnos
 
 **Para qué:** los turnos de la próxima semana de quien entra con el rol Staff.
-**Quién:** cada persona del staff, solo los suyos.
+**Quién:** cada persona del staff, solo los suyos. A quien está marcado como «no atiende turnos» no le aparece.
 
 - Agrupados por día, con hora, nombre de pila de la clienta, servicio, avisos (alergias, conversación, presión, ocasión), foto de referencia y **Seña pendiente**.
 - Sin datos de contacto ni notas del turno.

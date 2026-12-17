@@ -255,13 +255,27 @@ export async function comisionesProfesional(db: Database, actorId: string, organ
   const a = await alcanceProfesional(db, actorId, organizacionId, filtro.profesionalId ?? null, "comision:leer");
   const items = await itemsDelPeriodo(db, organizacionId, { profesionalIds: [a.profesional.id], sedes: a.sedes, desde, hasta });
   const realizados = items.map(comoRealizado);
+  // Doc 42: la liquidación vigente de cada servicio. Lo que ya se pagó en una liquidación no se vuelve a «cobrar».
+  const lineas = items.length ? await db.lineaLiquidacion.findMany({
+    where: { organizacionId, tipo: "COMISION", vigente: true, ventaItemId: { in: items.map(i => i.id) } },
+    select: { ventaItemId: true, liquidacion: { select: { estado: true } } },
+  }) : [];
+  const liquidacionDe = new Map(lineas.map(l => [l.ventaItemId!, l.liquidacion.estado]));
+  const resumen = resumirComisiones(realizados);
+  const pagado = { servicios: 0, comision: 0n };
+  items.forEach((i, n) => {
+    const r = realizados[n]!;
+    if (liquidacionDe.get(i.id) === "PAGADA" && estadoComision(r) === "A_COBRAR") { pagado.servicios++; pagado.comision += comisionServicio(r); }
+  });
   return {
     profesional: { id: a.profesional.id, nombre: nombreCompleto(a.profesional) },
     propia: a.propia, desde, hasta,
-    resumen: resumirComisiones(realizados),
+    // `porCobrar`: lo ya cobrado a la clienta que todavía no se le pagó a la persona (sin liquidar o en una liquidación sin pagar).
+    resumen: { ...resumen, pagado, porCobrar: { servicios: resumen.aCobrar.servicios - pagado.servicios, comision: resumen.aCobrar.comision - pagado.comision } },
     servicios: items.map((i, n) => {
       const r = realizados[n]!;
       return {
+        liquidacion: liquidacionDe.get(i.id) ?? null,
         id: i.id,
         // El detalle de la venta es de la administración; la profesional no lo abre.
         ventaId: a.propia ? null : i.venta.id,

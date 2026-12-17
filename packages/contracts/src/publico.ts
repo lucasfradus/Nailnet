@@ -94,6 +94,17 @@ export function validarRespuestas(v: unknown): { ok: true; valor: RespuestasServ
 export type PreferenciasReserva ={ conversacion: Conversacion | null; alergias: Alergia[]; alergiasDetalle: string | null };
 
 /**
+ * Carrito (doc 44): hasta 5 servicios en una reserva. Mismo valor que `MAXIMO_SERVICIOS_RESERVA` del motor
+ * (`@nailnet/domain/disponibilidad`); el contrato no depende del dominio, un test de base controla que coincidan.
+ */
+export const MAXIMO_SERVICIOS_RESERVA = 5;
+
+/**
+ * Varios ítems sin ningún `conAnterior` (carrito, doc 44): el servidor los arma solo, uno detrás del otro en
+ * este orden y a la vez donde dos forman par simultáneo (cada uno con el primero posterior suelto con el que
+ * combina). Si en un horario el par no entra a la vez, prueba en fila. Las posiciones de la reserva siguen
+ * este orden aunque el par se haga junto. Con algún `conAnterior` explícito, se respeta tal cual (portal viejo).
+ *
  * `conAnterior`: empieza junto con el servicio anterior, con otra profesional (solo pares de `simultaneos`).
  * `respuestas`: a las preguntas del servicio (doc 40); el backend guarda solo las que el servicio pregunta.
  * La foto de referencia no va acá: se sube después con el token de la reserva.
@@ -137,7 +148,7 @@ export function validarReservaPublica(cuerpo: unknown): { ok: true; valor: Reser
   if (typeof c.sedeId !== "string" || !UUID.test(c.sedeId)) return { ok: false, mensaje: "sedeId inválido" };
   if (typeof c.fecha !== "string" || !FECHA.test(c.fecha)) return { ok: false, mensaje: "fecha inválida (AAAA-MM-DD)" };
   if (typeof c.inicio !== "string" || Number.isNaN(Date.parse(c.inicio))) return { ok: false, mensaje: "inicio inválido (ISO 8601)" };
-  if (!Array.isArray(c.items) || c.items.length < 1 || c.items.length > 4) return { ok: false, mensaje: "Entre 1 y 4 servicios" };
+  if (!Array.isArray(c.items) || c.items.length < 1 || c.items.length > MAXIMO_SERVICIOS_RESERVA) return { ok: false, mensaje: `Elegí entre 1 y ${MAXIMO_SERVICIOS_RESERVA} servicios` };
   for (const i of c.items as Record<string, unknown>[]) {
     if (!i || typeof i.servicioId !== "string" || !UUID.test(i.servicioId)) return { ok: false, mensaje: "servicioId inválido" };
     if (i.profesionalId != null && (typeof i.profesionalId !== "string" || !UUID.test(i.profesionalId))) return { ok: false, mensaje: "profesionalId inválido" };

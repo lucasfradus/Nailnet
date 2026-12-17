@@ -15,6 +15,7 @@ import { paresSimultaneos } from "./simultaneos.ts";
 import { imagenEnSede, imagenesPropias } from "./imagen-sede.ts";
 import { TurnoNoDisponible, tomarTurno, type Tx } from "./reservas.ts";
 import { borrarFotosReferenciaViejas, guardarRespuestas } from "./respuestas.ts";
+import { exigirSinSuperposicion } from "./superposicion.ts";
 
 /** Valores técnicos anti-abuso (propuesta; ajustables cuando haya tráfico real). */
 export const POLITICA_PUBLICA = {
@@ -155,6 +156,7 @@ export async function crearReservaPublica(db: Database, entrada: { solicitud: Re
 
     const p = s.preferencias;
     const alergias = p ? { alergias: p.alergias, alergiasDetalle: p.alergiasDetalle } : {};
+    let clienteId: string | null = null;
     const turno = await tomarTurno(db, null, org, { sedeId: s.sedeId, fecha: s.fecha, canal: "ONLINE", items: s.items, inicio: new Date(s.inicio), conversacion: p?.conversacion ?? null }, ahora, {
       // 3. Dentro de la transacción del turno: cliente invitado, términos y límite por contacto.
       antes: async tx => {
@@ -169,10 +171,15 @@ export async function crearReservaPublica(db: Database, entrada: { solicitud: Re
         if (pendientes >= POLITICA_PUBLICA.pendientesPorContacto) throw new LimiteExcedido("Ya tenés turnos pendientes de pago. Completá o esperá a que venzan antes de reservar otro.");
         const terminos = await tx.consentimientoVersion.findMany({ where: { organizacionId: org, tipo: "TERMINOS" }, orderBy: [{ clave: "asc" }, { version: "desc" }], distinct: ["clave"] });
         for (const v of terminos) await tx.clienteConsentimiento.create({ data: { organizacionId: org, clienteId: cliente.id, versionId: v.id, sedeId: s.sedeId, accion: "ACEPTA", canal: "PORTAL", evidencia: { ip: entrada.ip ? sha(`ip:${entrada.ip}`) : null, idempotencia: entrada.claveIdempotencia } } });
+        clienteId = cliente.id;
         return { clienteId: cliente.id };
       },
-      // Respuestas a las preguntas de cada servicio (doc 40), en la misma transacción que el turno.
-      despues: (tx, t) => guardarRespuestas(tx, org, t.reservaId, s.items),
+      despues: async (tx, t) => {
+        // Doc 44: la clienta no puede quedar en dos servicios a la vez que no son par simultáneo.
+        await exigirSinSuperposicion(tx, org, clienteId!, t.reservaId, ahora);
+        // Respuestas a las preguntas de cada servicio (doc 40), en la misma transacción que el turno.
+        await guardarRespuestas(tx, org, t.reservaId, s.items);
+      },
     });
 
     const sena = turno.items.reduce((t, i) => t + (aCentavos(i.sena ?? "0") ?? 0n), 0n);

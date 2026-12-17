@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { aUtc } from "../src/agenda.ts";
-import { aIntervalos, aperturaDelDia, asignarEn, buscarTurnos, estadoAhora, jornadaDelDia, ocupacionDelDia, type Consulta, type DatosProfesional, type ItemPedido } from "../src/disponibilidad.ts";
+import { aIntervalos, aperturaDelDia, armadosCarrito, asignarEn, buscarTurnos, estadoAhora, MAXIMO_SERVICIOS_RESERVA, superposicionesCliente, jornadaDelDia, ocupacionDelDia, type Consulta, type DatosProfesional, type ItemPedido } from "../src/disponibilidad.ts";
 
 const TZ = "America/Argentina/Buenos_Aires";
 const FECHA = "2099-10-13"; // martes
@@ -186,4 +186,74 @@ test("estado ahora (Atender ahora): libre hasta lo próximo, ocupada hasta que t
   assert.deepEqual(estadoAhora(apertura, p, h("12:40")), { estado: "libre", hasta: h("13:00") }, "sin más turnos: hasta el fin de la jornada");
   assert.deepEqual(estadoAhora(apertura, p, h("13:00")), { estado: "fuera" });
   assert.deepEqual(estadoAhora([iv("10:00", "20:00")], p, h("09:15")), { estado: "fuera" }, "sede todavía cerrada");
+});
+
+// ─── Carrito (doc 44) ─────────────────────────────────────────────────────────
+
+const PARES = new Set(["manos|pies", "pies|manos", "cejas|pestanas", "pestanas|cejas"]);
+const esPar = (a: string, b: string) => PARES.has(`${a}|${b}`);
+
+test("carrito: armados en fila y a la vez donde hay par, del más paralelo al todo en fila", () => {
+  assert.equal(MAXIMO_SERVICIOS_RESERVA, 5);
+  assert.deepEqual(armadosCarrito(["manos"], esPar), [{ orden: [0], conAnterior: [false] }], "un solo servicio: tal cual");
+  assert.deepEqual(armadosCarrito(["manos", "cejas"], esPar), [{ orden: [0, 1], conAnterior: [false, false] }], "sin par: en fila");
+  // Manos y pies no son vecinos en el carrito: pies se acerca a manos para ir a la vez; cejas sigue después.
+  assert.deepEqual(armadosCarrito(["manos", "cejas", "pies"], esPar), [
+    { orden: [0, 2, 1], conAnterior: [false, true, false] },
+    { orden: [0, 1, 2], conAnterior: [false, false, false] },
+  ]);
+  // Dos pares: ambos, solo el primero, solo el segundo, ninguno. Nunca tres a la vez.
+  const dos = armadosCarrito(["manos", "pies", "cejas", "pestanas", "manos"], esPar);
+  assert.deepEqual(dos.map(a => a.conAnterior), [
+    [false, true, false, true, false], [false, true, false, false, false], [false, false, false, true, false], [false, false, false, false, false],
+  ]);
+  assert.ok(dos.every(a => a.orden.length === 5 && new Set(a.orden).size === 5));
+});
+
+test("carrito: secuencial con profesionales distintas y ítems devueltos en el orden pedido", () => {
+  const manos = item({ servicioId: "manos", duracionMinutos: 60, candidatos: ["ana"] });
+  const cejas = item({ servicioId: "cejas", duracionMinutos: 30, candidatos: ["bea"] });
+  const pies = item({ servicioId: "pies", duracionMinutos: 45, candidatos: ["bea"] });
+  const profesionales = new Map([["ana", pro()], ["bea", pro()]]);
+  const c = consulta({ items: [manos, cejas, pies], profesionales, armados: armadosCarrito(["manos", "cejas", "pies"], esPar) });
+  const t = asignarEn(c, h("09:00"))!;
+  // Manos y pies a la vez (9-10 y 9-9:45); cejas cuando terminó todo lo anterior (10-10:30). Orden: el pedido.
+  assert.deepEqual(t.items.map(i => [i.servicioId, i.profesionalId, hora(i.inicio), hora(i.fin)]), [
+    ["manos", "ana", "09:00", "10:00"], ["cejas", "bea", "10:00", "10:30"], ["pies", "bea", "09:00", "09:45"],
+  ]);
+  assert.equal(hora(t.fin), "10:30");
+  // Sin pares, todo en fila: 9-10, 10-10:30, 10:30-11:15.
+  const fila = asignarEn(consulta({ items: [manos, cejas, pies], profesionales, armados: armadosCarrito(["manos", "cejas", "pies"], () => false) }), h("09:00"))!;
+  assert.deepEqual(fila.items.map(i => hora(i.inicio)), ["09:00", "10:00", "10:30"]);
+});
+
+test("carrito: si el par no entra a la vez (una sola profesional), va en fila", () => {
+  const manos = item({ servicioId: "manos", duracionMinutos: 60, candidatos: ["ana"] });
+  const pies = item({ servicioId: "pies", duracionMinutos: 60, candidatos: ["ana"] });
+  const t = asignarEn(consulta({ items: [manos, pies], armados: armadosCarrito(["manos", "pies"], esPar) }), h("09:00"))!;
+  assert.deepEqual(t.items.map(i => hora(i.inicio)), ["09:00", "10:00"]);
+  // Con dos profesionales, a la vez.
+  const ambas = asignarEn(consulta({ items: [manos, { ...pies, candidatos: ["ana", "bea"] }], profesionales: new Map([["ana", pro()], ["bea", pro()]]), armados: armadosCarrito(["manos", "pies"], esPar) }), h("09:00"))!;
+  assert.deepEqual(ambas.items.map(i => [i.profesionalId, hora(i.inicio)]), [["ana", "09:00"], ["bea", "09:00"]]);
+});
+
+test("carrito: «cualquiera» sigue eligiendo a la de menor carga en cada ítem", () => {
+  const profesionales = new Map([["ana", pro({ cargaMinutos: 120 })], ["bea", pro({ cargaMinutos: 0 })], ["caro", pro({ cargaMinutos: 30 })]]);
+  const items = ["s1", "s2", "s3"].map(s => item({ servicioId: s, duracionMinutos: 30, candidatos: ["ana", "bea", "caro"] }));
+  const t = asignarEn(consulta({ items, profesionales, armados: armadosCarrito(["s1", "s2", "s3"], () => false) }), h("09:00"))!;
+  assert.deepEqual(t.items.map(i => i.profesionalId), ["bea", "bea", "bea"]);
+});
+
+test("carrito: superposición de la clienta solo con su par simultáneo, y de a dos", () => {
+  const s = (servicioId: string, desde: string, hasta: string) => ({ servicioId, inicio: h(desde), fin: h(hasta) });
+  // Otra reserva suya de manos 10-11: cejas 10:30 choca; pies 10:30 es par, se permite.
+  assert.deepEqual(superposicionesCliente([s("cejas", "10:30", "11:00")], [s("manos", "10:00", "11:00")], esPar).map(c => c.choca.servicioId), ["manos"]);
+  assert.deepEqual(superposicionesCliente([s("pies", "10:30", "11:30")], [s("manos", "10:00", "11:00")], esPar), []);
+  // Pegados no se superponen.
+  assert.deepEqual(superposicionesCliente([s("cejas", "11:00", "11:30")], [s("manos", "10:00", "11:00")], esPar), []);
+  // Dentro de la misma reserva: manos y pies a la vez está bien; manos y cejas a la vez, no.
+  assert.deepEqual(superposicionesCliente([s("manos", "09:00", "10:00"), s("pies", "09:00", "09:45")], [], esPar), []);
+  assert.equal(superposicionesCliente([s("manos", "09:00", "10:00"), s("cejas", "09:30", "10:00")], [], esPar).length, 2);
+  // Nunca en tres servicios a la vez, aunque cada uno sea par del nuevo.
+  assert.equal(superposicionesCliente([s("pies", "09:00", "10:00")], [s("manos", "09:00", "10:00"), s("manos", "09:30", "10:30")], esPar).length, 1);
 });

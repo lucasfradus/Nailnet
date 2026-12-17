@@ -1,7 +1,7 @@
 import { AccesoDenegado } from "@nailnet/domain";
 import { aLocal, aUtc, validarFecha } from "@nailnet/domain/agenda";
 import { servicioEfectivo, type Sena } from "@nailnet/domain/catalogo";
-import { aIntervalos, aperturaDelDia, asignarEn, buscarTurnos, estadoAhora, jornadaDelDia, ocupacionDelDia, type Consulta, type DatosProfesional, type EstadoAhora, type Intervalo, type Turno } from "@nailnet/domain/disponibilidad";
+import { aIntervalos, aperturaDelDia, armadosCarrito, asignarEn, buscarTurnos, MAXIMO_SERVICIOS_RESERVA, estadoAhora, jornadaDelDia, ocupacionDelDia, type Consulta, type DatosProfesional, type EstadoAhora, type Intervalo, type Turno } from "@nailnet/domain/disponibilidad";
 import type { Database } from "./client.ts";
 import type { Prisma } from "../generated/client/client.ts";
 import { DatosInvalidos, exigirIds, sedesConPermiso } from "./access.ts";
@@ -52,7 +52,7 @@ export const semanal = <T extends { diaSemana: number; inicioMinutos: number; fi
 export async function cargarConsulta(db: Db, organizacionId: string, pedido: Pedido, ahora: Date, bloqueados?: { profesionales: ReadonlySet<string>; recursos: ReadonlySet<string> }, opciones: OpcionesConsulta = {}) {
   const { sedeId, canal } = pedido;
   if (!validarFecha(pedido.fecha)) throw new DatosInvalidos("Fecha inválida");
-  if (!pedido.items.length || pedido.items.length > 4) throw new DatosInvalidos("Elegí entre 1 y 4 servicios");
+  if (!pedido.items.length || pedido.items.length > MAXIMO_SERVICIOS_RESERVA) throw new DatosInvalidos(`Elegí entre 1 y ${MAXIMO_SERVICIOS_RESERVA} servicios`);
   if (pedido.items[0]?.conAnterior) throw new DatosInvalidos("El primer servicio no puede ir «a la vez» con uno anterior");
   // El portal no elige cabina: el motor asigna cualquiera libre (doc 31, etapa 4).
   if (canal === "ONLINE" && pedido.items.some(i => i.recursoIds?.length)) throw new DatosInvalidos("La cabina se elige en recepción");
@@ -66,6 +66,11 @@ export async function cargarConsulta(db: Db, organizacionId: string, pedido: Ped
     const pares = await paresSimultaneos(db, organizacionId);
     if (pedido.items.some((it, i) => it.conAnterior && !pares.get(pedido.items[i - 1]!.servicioId)?.has(it.servicioId))) throw new DatosInvalidos("Esos servicios no se pueden reservar a la vez");
   }
+  // Carrito (doc 44): desde el portal, varios servicios sin ningún «a la vez» explícito los arma el motor, en
+  // fila y a la vez donde hay par simultáneo. El portal de un solo servicio (o con su par explícito) no cambia.
+  const armados = canal === "ONLINE" && pedido.items.length > 1 && !pedido.items.some(i => i.conAnterior)
+    ? await paresSimultaneos(db, organizacionId).then(pares => armadosCarrito(pedido.items.map(i => i.servicioId), (a, b) => !!pares.get(a)?.has(b)))
+    : undefined;
   const tz = sede.timezone;
 
   const config = await configuracionEfectiva(db, organizacionId, sedeId);
@@ -165,6 +170,7 @@ export async function cargarConsulta(db: Db, organizacionId: string, pedido: Ped
     profesionales: datos,
     recursos: recursos.map(r => ({ id: r.id, tipoRecursoId: r.tipoRecursoId, ocupado: [...r.ocupaciones.map(o => ({ desde: o.ocupaDesde.getTime(), hasta: o.ocupaHasta.getTime() })), ...r.bloqueos.map(b => ({ desde: b.inicio.getTime(), hasta: b.fin.getTime() }))] })),
     desdeMs, hastaMs: fueraDeHorizonte ? -1 : null,
+    ...(armados ? { armados } : {}),
   };
   return { consulta, efectivos, tipos, nombres: new Map(profesionales.map(p => [p.id, [p.nombre, p.apellido].filter(Boolean).join(" ")])) };
 }

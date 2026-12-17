@@ -102,6 +102,12 @@ export type ItemPedido = {
    */
   recursoIds?: string[];
 };
+/**
+ * Carrito (doc 44): una forma de encadenar los servicios pedidos. `orden` son índices de `Consulta.items`;
+ * `conAnterior[k]` dice si el k-ésimo del orden empieza junto con el anterior. El turno resultante devuelve
+ * los ítems en el orden original de `items`, así las posiciones de la reserva siguen el pedido de la clienta.
+ */
+export type Armado = { orden: number[]; conAnterior: boolean[] };
 export type DatosProfesional = { jornada: Intervalo[]; ocupado: Intervalo[]; cargaMinutos: number };
 export type DatosRecurso = { id: string; tipoRecursoId: string; ocupado: Intervalo[] };
 export type Consulta = {
@@ -112,6 +118,11 @@ export type Consulta = {
   recursos: readonly DatosRecurso[];
   /** Primer instante admitido (ahora + anticipación) y último inicio admitido (horizonte). */
   desdeMs: number; hastaMs: number | null;
+  /**
+   * Carrito (doc 44): armados a probar en cada inicio, en orden de preferencia (`armadosCarrito`). Se queda
+   * con el primero que entra. Sin esto, los ítems van tal cual vienen, con su propio `conAnterior`.
+   */
+  armados?: readonly Armado[];
 };
 export type ItemAsignado = { servicioId: string; profesionalId: string; inicio: number; fin: number; ocupaDesde: number; ocupaHasta: number; recursoIds: string[] };
 export type Turno = { inicio: number; fin: number; items: ItemAsignado[] };
@@ -185,6 +196,74 @@ function asignar(c: Consulta, inicio: number): ItemAsignado[] | null {
 const finDe = (items: ItemAsignado[]) => Math.max(...items.map(i => i.fin));
 
 /**
+ * Asigna en `inicio` probando los armados del carrito en orden (doc 44); sin armados, los ítems tal cual.
+ * Devuelve los ítems en el orden de `c.items`.
+ */
+function asignarTurno(c: Consulta, inicio: number): ItemAsignado[] | null {
+  if (!c.armados?.length) return asignar(c, inicio);
+  for (const a of c.armados) {
+    const items = asignar({ ...c, items: a.orden.map((i, k) => ({ ...c.items[i]!, conAnterior: k > 0 && !!a.conAnterior[k] })) }, inicio);
+    if (!items) continue;
+    const enOrden: ItemAsignado[] = new Array(items.length);
+    a.orden.forEach((i, k) => { enOrden[i] = items[k]!; });
+    return enOrden;
+  }
+  return null;
+}
+
+/** Tope de servicios por reserva (decisión de Lucas, 2026-12-17: carrito de hasta 5). */
+export const MAXIMO_SERVICIOS_RESERVA = 5;
+
+/**
+ * Armados del carrito (doc 44), en orden de preferencia. Los servicios van uno detrás del otro en el orden
+ * pedido; cada uno se junta, a la vez, con el primer servicio posterior todavía suelto con el que forma par
+ * simultáneo (`esPar`), que pasa a ir enseguida de él. Primero el armado con todos los pares a la vez y
+ * después los que van soltando pares (primero los últimos), hasta todo en fila: si un par no entra a la vez
+ * en ese horario (por ejemplo, hay una sola profesional libre), se prueba en fila. Nunca tres a la vez.
+ */
+export function armadosCarrito(servicioIds: readonly string[], esPar: (a: string, b: string) => boolean): Armado[] {
+  const pareja = new Map<number, number>();
+  const usados = new Set<number>();
+  servicioIds.forEach((a, i) => {
+    if (usados.has(i)) return;
+    const j = servicioIds.findIndex((b, k) => k > i && !usados.has(k) && esPar(a, b));
+    if (j < 0) return;
+    pareja.set(i, j); usados.add(i); usados.add(j);
+  });
+  const pares = [...pareja.keys()];
+  const armados: Armado[] = [];
+  // Máscaras de mayor a menor; el bit más alto es el primer par: con 2 pares, ambos, solo el primero, solo el segundo, ninguno.
+  for (let mascara = (1 << pares.length) - 1; mascara >= 0; mascara--) {
+    const activos = new Set(pares.filter((_, b) => mascara & (1 << (pares.length - 1 - b))));
+    const segundos = new Set([...activos].map(i => pareja.get(i)!));
+    const orden: number[] = [], conAnterior: boolean[] = [];
+    servicioIds.forEach((_, i) => {
+      if (segundos.has(i)) return;
+      orden.push(i); conAnterior.push(false);
+      if (activos.has(i)) { orden.push(pareja.get(i)!); conAnterior.push(true); }
+    });
+    armados.push({ orden, conAnterior });
+  }
+  return armados;
+}
+
+/** Un servicio de una clienta, en el tiempo del servicio en sí (sin preparación). */
+export type ServicioDeClienta = { servicioId: string; inicio: number; fin: number };
+/**
+ * Doc 44, bloqueo de superposición: una clienta no puede estar en dos servicios a la vez salvo que formen par
+ * simultáneo, y nunca en más de dos. Para cada servicio nuevo mira los que se le cruzan (los demás nuevos y
+ * los de sus otras reservas vigentes) y devuelve los choques: el nuevo y con cuál choca. Vacío si está bien.
+ */
+export function superposicionesCliente(nuevos: readonly ServicioDeClienta[], existentes: readonly ServicioDeClienta[], esPar: (a: string, b: string) => boolean): { nuevo: ServicioDeClienta; choca: ServicioDeClienta }[] {
+  const cruzan = (a: ServicioDeClienta, b: ServicioDeClienta) => a.inicio < b.fin && b.inicio < a.fin;
+  return nuevos.flatMap((n, i) => {
+    const otros = [...nuevos.filter((_, k) => k !== i), ...existentes].filter(o => cruzan(n, o));
+    const choca = otros.find(o => !esPar(n.servicioId, o.servicioId)) ?? otros[1];
+    return choca ? [{ nuevo: n, choca }] : [];
+  });
+}
+
+/**
  * Turnos disponibles en la fecha. Los inicios caen en múltiplos de `pasoMinutos` desde la medianoche
  * local (D17 sigue pendiente: el paso es configuración de la sede, sin valor por defecto).
  */
@@ -194,7 +273,7 @@ export function buscarTurnos(c: Consulta): Turno[] {
   for (let minuto = 0; minuto < 1440; minuto += c.pasoMinutos) {
     const inicio = aUtc(c.fecha, minuto, c.tz).getTime();
     if (inicio < c.desdeMs || (c.hastaMs !== null && inicio > c.hastaMs)) continue;
-    const items = asignar(c, inicio);
+    const items = asignarTurno(c, inicio);
     if (items) turnos.push({ inicio, fin: finDe(items), items });
   }
   return turnos;
@@ -212,7 +291,7 @@ export function puedeOcupar(p: DatosProfesional, ocupa: Intervalo): boolean {
 /** Útil para validar una solicitud concreta (retención): ¿sigue libre exactamente este inicio? */
 export function asignarEn(c: Consulta, inicio: number): Turno | null {
   if (inicio < c.desdeMs || (c.hastaMs !== null && inicio > c.hastaMs)) return null;
-  const items = asignar(c, inicio);
+  const items = asignarTurno(c, inicio);
   return items ? { inicio, fin: finDe(items), items } : null;
 }
 

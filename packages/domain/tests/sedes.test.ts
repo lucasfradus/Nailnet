@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { enlaceWhatsapp, normalizarWhatsapp, problemaSlug, slugDesdeNombre, slugLibre, whatsappLegible } from "../src/sedes.ts";
+import { enlaceWhatsapp, normalizarWhatsapp, problemaSlug, slugDesdeNombre, slugLibre, whatsappDeTelefono, whatsappLegible } from "../src/sedes.ts";
 
 test("WhatsApp de la sede: formato internacional para wa.me", () => {
   assert.deepEqual(normalizarWhatsapp("+54 9 11 1234-5678"), { numero: "5491112345678" });
@@ -14,6 +14,23 @@ test("WhatsApp de la sede: formato internacional para wa.me", () => {
   assert.equal(enlaceWhatsapp("5491112345678"), "https://wa.me/5491112345678");
   assert.equal(whatsappLegible("5491112345678"), "+54 9 11 1234-5678");
   assert.equal(whatsappLegible("5493515551234"), "+5493515551234");
+  assert.equal(enlaceWhatsapp("5491112345678", "Hola Ana! Tu turno"), "https://wa.me/5491112345678?text=Hola%20Ana!%20Tu%20turno");
+});
+
+test("WhatsApp de una clienta: entiende el teléfono como se carga en Argentina", () => {
+  assert.equal(whatsappDeTelefono("1144445555"), "5491144445555");
+  assert.equal(whatsappDeTelefono("(11) 4444-5555"), "5491144445555");
+  assert.equal(whatsappDeTelefono("+54 9 11 4444-5555"), "5491144445555");
+  assert.equal(whatsappDeTelefono("54 11 4444 5555"), "5491144445555", "sin el 9 del celular");
+  assert.equal(whatsappDeTelefono("011 15 4444-5555"), "5491144445555", "0 y 15");
+  assert.equal(whatsappDeTelefono("11 15 4444 5555"), "5491144445555", "solo el 15");
+  assert.equal(whatsappDeTelefono("0351 15 555-1234"), "5493515551234", "característica de 3");
+  assert.equal(whatsappDeTelefono("02966 15 55-1234"), "5492966551234", "característica de 4");
+  assert.equal(whatsappDeTelefono("0054 9 351 555 1234"), "5493515551234");
+  assert.equal(whatsappDeTelefono("4444-5555"), null, "sin característica no se sabe de dónde es");
+  assert.equal(whatsappDeTelefono("123"), null);
+  assert.equal(whatsappDeTelefono(""), null);
+  assert.equal(whatsappDeTelefono(null), null);
 });
 
 test("el slug sale del nombre sin acentos ni símbolos", () => {

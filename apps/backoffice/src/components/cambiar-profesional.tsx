@@ -8,7 +8,11 @@ import { accionCambiarProfesional, accionOpcionesCambio, type OpcionesCambio } f
  * pide quién lo puede tomar (primero las libres); las ocupadas se ven pero no se eligen. Cambiar el horario
  * sigue siendo «Reprogramar».
  */
-export function CambiarProfesional({ itemId, servicio }: { itemId: string; servicio?: string }) {
+export function CambiarProfesional({ itemId, servicio, alCambiar }: {
+  itemId: string; servicio?: string;
+  /** Doc 48: algo más que hacer después de cambiarla (en Reservas web, dar el aviso por visto). */
+  alCambiar?: () => Promise<void>;
+}) {
   const router = useRouter();
   const [datos, setDatos] = useState<OpcionesCambio | null>(null);
   const [elegida, setElegida] = useState("");
@@ -29,12 +33,13 @@ export function CambiarProfesional({ itemId, servicio }: { itemId: string; servi
     iniciar(async () => {
       const r = await accionCambiarProfesional(itemId, elegida);
       setResultado(r);
-      if (r?.ok) { setDatos(null); router.refresh(); }
+      if (r?.ok) { setDatos(null); await alCambiar?.(); router.refresh(); }
     });
   };
   const libres = datos?.opciones?.filter(o => o.libre) ?? [];
 
-  return <details className="cambiar-profesional" onToggle={e => abrir(e.currentTarget.open)}>
+  // data-pausa-refresco: mientras está abierto, el refresco automático de la pantalla espera (doc 48).
+  return <details className="cambiar-profesional" data-pausa-refresco onToggle={e => abrir(e.currentTarget.open)}>
     <summary>Cambiar profesional{servicio ? ` · ${servicio}` : ""}</summary>
     {pendiente && !datos && <p className="ayuda">Buscando quién está libre…</p>}
     {datos?.error && <p className="alerta error" role="alert">{datos.error}</p>}

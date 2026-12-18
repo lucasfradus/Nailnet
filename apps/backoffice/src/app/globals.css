@@ -670,6 +670,21 @@ button.aviso-web-cerrar{flex:none;padding:0 6px;border:0;background:none;box-sha
 .grupo-web-cabecera h2{margin:0;font-size:15px;font-weight:600}.grupo-web-cabecera p{margin:2px 0 0;font-size:13px;display:flex;gap:8px;align-items:center;flex-wrap:wrap}.grupo-web-cabecera .en-linea{margin:0}
 .servicios-web{list-style:none;padding:0;margin:6px 0 0;display:grid;gap:2px;font-size:13px}.servicios-web li>span{display:inline-flex;gap:6px;align-items:center;flex-wrap:wrap}
 .servicios-web .cambiar-profesional{margin:2px 0 6px}
+/* Reservas web, doc 48: lo urgente arriba, filtros, montos, horario liberado, WhatsApp y otras sedes. */
+.grupo-web-cabecera h2{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.grupo-web-cabecera h2 .ayuda{font-weight:400}
+.tag.urgente{background:var(--fondo-error);border-color:#FECDCA;color:var(--texto-error);font-weight:600}
+.tag.pronto{background:var(--fondo-aviso);border-color:#FEDF89;color:var(--texto-aviso)}
+.tag.primera-vez{background:var(--teal-50);border-color:var(--teal-200);color:var(--teal-800);font-size:11px;padding:0 6px}
+.seccion-web{margin:20px 0 10px;font-size:13px;text-transform:uppercase;letter-spacing:.04em;color:var(--color-muted-foreground)}
+.filtros-web{display:flex;gap:6px;flex-wrap:wrap;margin:-8px 0 12px}
+.filtros-web .chip{padding:3px 10px;border:1px solid var(--gris-200);border-radius:999px;font-size:12.5px;color:var(--color-secondary-foreground);text-decoration:none;background:var(--color-background)}
+.filtros-web .chip:hover{background:var(--gris-50)}.filtros-web .chip.activo{background:var(--teal-50);border-color:var(--teal-200);color:var(--color-primary);font-weight:500}
+.aviso-fila-cuerpo{flex:1 1 420px;min-width:0}.aviso-fila-cuerpo .aviso-turno{max-width:560px}
+.montos-web{margin:6px 0 0}
+.liberado{margin:6px 0 0;padding:6px 10px;border-radius:var(--radius-md);background:var(--color-success-soft);border:1px solid #BFE3CF;color:var(--color-success);font-size:13px;max-width:560px}.liberado a{font-weight:500}
+.boton.whatsapp{color:#128C4A;border-color:#BFE3CF}.boton.whatsapp:hover{background:var(--color-success-soft)}
+.otras-sedes{display:flex;flex-wrap:wrap;gap:4px;align-items:center;margin:0 0 12px}.otras-sedes form{display:inline}.otras-sedes button.enlace{padding:2px 6px;font-weight:600}
+.ayuda-pagina{margin:0 0 10px;max-width:760px}.ayuda-pagina p{margin:4px 0 0;font-size:13px;color:var(--color-muted-foreground)}
 /* Consentimiento del staff (doc 47): pantalla de firma fuera del panel, recuadro para firmar y vista imprimible. */
 .acceso.acceso-ancho{max-width:680px;padding-top:6vh;padding-bottom:6vh}
 .texto-consentimiento{max-height:45vh;overflow:auto;margin:0 0 10px}

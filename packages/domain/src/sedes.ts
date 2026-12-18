@@ -58,8 +58,32 @@ export function normalizarWhatsapp(numero: string): { numero: string } | { error
   return { numero: completo };
 }
 
-/** Enlace para abrir un chat con la sede. */
-export const enlaceWhatsapp = (numero: string) => `https://wa.me/${numero}`;
+/** Enlace para abrir un chat con ese número (wa.me), con un mensaje ya escrito si se pasa `texto`. */
+export const enlaceWhatsapp = (numero: string, texto?: string) => `https://wa.me/${numero}${texto ? `?text=${encodeURIComponent(texto)}` : ""}`;
+
+/**
+ * El teléfono de una clienta, como lo cargó ella o recepción (texto libre), en el formato de wa.me. Más
+ * tolerante que `normalizarWhatsapp`: acá no se le puede pedir que lo corrija, así que se intenta entender el
+ * 0 de larga distancia y el 15 del celular (011 15 1234-5678, 0351 15 123-4567). null si no se puede saber
+ * a qué número corresponde (por ejemplo, 8 dígitos sin característica): mejor sin enlace que a otra persona.
+ */
+export function whatsappDeTelefono(telefono: string | null | undefined): string | null {
+  let d = (telefono ?? "").replace(/\D/g, "");
+  if (d.startsWith("00")) d = d.slice(2);
+  if (d.startsWith("54")) {
+    const resto = d.slice(2).replace(/^9/, "").replace(/^0/, "");
+    return resto.length === 10 ? `549${resto}` : null;
+  }
+  if (d.startsWith("0")) d = d.slice(1);
+  if (d.length === 12) {
+    // Característica de 2 (solo 11, AMBA), 3 o 4 dígitos, y el 15 detrás: se lo saca.
+    const corte = d.startsWith("11") ? [2] : [3, 4];
+    const area = corte.find(n => d.slice(n, n + 2) === "15");
+    if (area === undefined) return null;
+    d = d.slice(0, area) + d.slice(area + 2);
+  }
+  return d.length === 10 ? `549${d}` : null;
+}
 
 /** «5491112345678» → «+54 9 11 1234-5678» para mostrar. Otros números: con + y sin separar (el corte del área varía). */
 export function whatsappLegible(numero: string): string {

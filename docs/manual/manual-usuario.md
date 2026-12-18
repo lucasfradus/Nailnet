@@ -330,9 +330,17 @@ En el menú, **Reservas web** muestra lo que las clientas reservaron, señaron o
 - Hay **una fila por reserva**, con todos sus servicios: la hora, el servicio, quién lo hace y, si corresponde, la etiqueta **Eligió cualquiera** y el botón **Cambiar profesional** de ese servicio.
 - Las filas se **agrupan por clienta y día**. Si una clienta hizo varias reservas para el mismo día, las ves juntas, con la marca "2 reservas ese día" (o las que sean). Así es fácil llamarla para ordenarle el día.
 - Si la clienta cancela, la **misma fila** pasa a decir **Cancelada por la clienta** y vuelve a quedar sin ver.
+- Los turnos de **hoy y mañana van primero**, en «Para hoy y mañana», con una etiqueta roja **Hoy** o amarilla **Mañana**. Lo demás queda abajo, en «Más adelante».
 - **Marcar visto** marca esa reserva; **Marcar todo visto** marca todas las de esa clienta ese día. Lo que marca una persona deja de figurar como pendiente para todo el equipo de la sede.
-- La pestaña **Sin ver** muestra los grupos que tienen algo pendiente (con las reservas ya vistas de ese día, para tener el contexto); **Todas**, todo lo de la semana.
-- **Ver en agenda** abre la agenda en el día del turno.
+- **WhatsApp** abre un chat con la clienta con el mensaje ya escrito: el saludo y el día, la hora y los servicios del turno. Si canceló, el mensaje le ofrece otro horario. Revisalo antes de mandarlo. Tocar WhatsApp también marca la reserva como vista. Si el teléfono está mal cargado (por ejemplo, sin característica), el botón no aparece: corregilo en la ficha.
+- El **nombre de la clienta** abre su ficha. **Primera vez** quiere decir que todavía no tiene ningún turno atendido: conviene confirmarle el turno.
+- Cada reserva muestra el **total** y, si pagó seña, cuánto pagó y cuánto **resta**. El total es el de lista: el medio de pago puede cambiarlo al cobrar. Si la clienta cargó **alergias** o algo para avisar, aparece en amarillo, junto con la nota del turno.
+- **Ver en agenda** abre la agenda en ese turno, resaltado.
+- Si la clienta **canceló** un turno que todavía no pasó, la fila dice qué horario se liberó y con quién. **Dar ese horario a otra clienta** abre **Nuevo turno** con el servicio, la profesional, el día y la hora ya elegidos: solo falta la clienta.
+- **Cambiar profesional** también marca la reserva como vista. Mientras ese desplegable está abierto, la pantalla no se actualiza sola, así no se te cierra.
+- Las pestañas: **Sin ver** muestra los grupos que tienen algo pendiente (con las reservas ya vistas de ese día, para tener el contexto); **Todas**, todo lo de la semana; **Señas sin pagar**, los turnos que una clienta sacó y todavía no pagó. Esas no suenan ni suman al número del menú, porque si no se pagan vencen solas, pero muestran hasta cuándo se puede pagar y tienen un WhatsApp para ofrecerle ayuda con el pago.
+- Debajo de las pestañas podés mostrar solo **Para hoy y mañana**, **Canceladas** o **Asignar profesional** (las que eligieron «cualquiera»).
+- Si trabajás en más de una sede y en otra hay reservas sin ver, arriba aparece un cartel con esa sede. Tocala para pasarte a ella.
 
 ### Cómo reconocerlos
 

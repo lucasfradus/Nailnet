@@ -159,6 +159,17 @@ Es la primera pantalla después de ingresar. Muestra:
 
 ![Inicio con el usuario de recepción](img/05-inicio-recepcion.png)
 
+#### El resumen del local (encargada)
+
+La encargada (administración de sede) ve arriba de todo, en Inicio, cómo va la sede elegida. Tocá cualquier número para ir a la pantalla donde se trabaja ese dato.
+
+- **Ahora**: cuántas personas del staff están en el local y cuántas atienden o están libres, cuántas clientas esperan (y hace cuánto espera la que más), cuántos turnos atendidos falta cobrar y si la caja está abierta, con el efectivo que debería haber.
+- **Hoy**: los turnos del día (atendidos, por atender y ausentes), lo vendido con el reparto por medio de pago, la ocupación del staff y las reservas web sin ver.
+- **El mes**: ventas, ticket promedio, atendidos, ocupación, ausentismo y clientas nuevas del mes, cada uno comparado con **los mismos días del mes anterior** (el 18 de diciembre se compara con el 1 al 18 de noviembre). En verde lo que mejoró y en rojo lo que empeoró. Abajo, la línea de ventas por día: la llena es este mes y la punteada, el anterior.
+- **Para resolver**: cierres de caja de la última semana con faltante o sobrante, y gift cards que vencen en los próximos 15 días con servicios sin usar.
+
+Si la sede tiene Manos y pies y Tratamientos, arriba podés elegir ver uno solo. Con un universo elegido no se muestran el ticket promedio ni el reparto por medio de pago, porque son de la venta completa (igual que en Reportes, capítulo 16).
+
 ### El menú
 
 A la izquierda está el menú. Cada persona ve solo las secciones que le corresponden a su rol. En el celular o la tablet, el menú se esconde detrás del botón de arriba a la izquierda y se cierra solo al elegir una sección.

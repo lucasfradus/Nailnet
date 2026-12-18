@@ -36,6 +36,7 @@
     "./caja": "./src/caja.ts",
     "./incidencias": "./src/incidencias.ts",
     "./reportes": "./src/reportes.ts",
+    "./dashboard": "./src/dashboard.ts",
     "./tablero": "./src/tablero.ts",
     "./agenda-dia": "./src/agenda-dia.ts",
     "./avisos-web": "./src/avisos-web.ts",

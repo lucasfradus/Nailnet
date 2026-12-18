@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { tienePermiso, type Asignacion } from "../src/access.ts";
-import { aCsv, celdaCsv, minutosEnVentana, porcentaje, promedio, prorratearDescuento } from "../src/reportes.ts";
+import { aCsv, celdaCsv, diferenciaPuntos, minutosEnVentana, mismoTramoMesAnterior, porcentaje, promedio, prorratearDescuento, variacion } from "../src/reportes.ts";
 
 test("descuento prorrateado por línea: proporcional y la suma da exacta", () => {
   assert.deepEqual(prorratearDescuento([3000000n, 1000000n], 400000n), [300000n, 100000n], "$30.000 + $10.000 con $4.000 de descuento");
@@ -49,4 +49,24 @@ test("reportes: master, franquiciado y admin de sede; recepción y profesional n
   assert.ok(tienePermiso(a("ADMIN_SEDE", "SEDE", { sedeId: "s" }), "reporte:leer"));
   assert.ok(!tienePermiso(a("RECEPCIONISTA", "SEDE", { sedeId: "s" }), "reporte:leer"));
   assert.ok(!tienePermiso(a("PROFESIONAL", "PROPIO"), "reporte:leer"));
+});
+
+test("dashboard: el mismo tramo del mes anterior, sin pasarse de su último día", () => {
+  assert.deepEqual(mismoTramoMesAnterior("2026-12-18"), { desde: "2026-11-01", hasta: "2026-11-18" });
+  assert.deepEqual(mismoTramoMesAnterior("2027-01-05"), { desde: "2026-12-01", hasta: "2026-12-05" }, "enero contra diciembre del año anterior");
+  assert.deepEqual(mismoTramoMesAnterior("2027-03-31"), { desde: "2027-02-01", hasta: "2027-02-28" }, "el 31 de marzo contra todo febrero");
+  assert.deepEqual(mismoTramoMesAnterior("2028-03-30"), { desde: "2028-02-01", hasta: "2028-02-29" }, "bisiesto");
+  assert.deepEqual(mismoTramoMesAnterior("2026-12-01"), { desde: "2026-11-01", hasta: "2026-11-01" });
+});
+
+test("dashboard: variación en % y diferencia en puntos, «—» sin base", () => {
+  assert.equal(variacion(1140n, 1000n), 14);
+  assert.equal(variacion(97, 100), -3);
+  assert.equal(variacion(1, 3), -66.7, "un decimal");
+  assert.equal(variacion(5n, 0n), null, "sin ventas el mes anterior no hay porcentaje");
+  assert.equal(variacion(null, 10n), null);
+  assert.equal(variacion(0, 0), null);
+  assert.equal(diferenciaPuntos(74, 77), -3);
+  assert.equal(diferenciaPuntos(5.1, 3.9), 1.2);
+  assert.equal(diferenciaPuntos(null, 3), null);
 });

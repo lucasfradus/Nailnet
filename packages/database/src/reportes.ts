@@ -144,6 +144,10 @@ async function ventas(db: Database, base: Base, desde: string, hasta: string, un
     porProfesional.set(item.profesionalId!, { ...p, servicios: p.servicios + 1, neto: p.neto + neto });
   }
   const totalCompletadas = total(completadas);
+  // Desglose por día (doc 48, dashboard): vendido neto de las vigentes por fecha de la venta. Con universo,
+  // solo sus líneas, igual que el total. Los días sin ventas no figuran.
+  const dia = new Map<string, bigint>();
+  for (const v of vigentes) sumar(dia, v.fecha.toISOString().slice(0, 10), total([v]));
   const porNeto = <T extends { neto: bigint }>(a: T, b: T) => (a.neto === b.neto ? 0 : a.neto > b.neto ? -1 : 1);
   return {
     cantidad: vigentes.length, completadas: completadas.length, pendientes: vigentes.length - completadas.length,
@@ -154,6 +158,7 @@ async function ventas(db: Database, base: Base, desde: string, hasta: string, un
     anuladas: { cantidad: anuladas.length, total: total(anuladas) },
     porServicio: [...porServicio.values()].sort(porNeto),
     porProfesional: [...porProfesional.values()].sort(porNeto),
+    porDia: [...dia].map(([fecha, total]) => ({ fecha, total })).sort((a, b) => a.fecha.localeCompare(b.fecha)),
   };
 }
 

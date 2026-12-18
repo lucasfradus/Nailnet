@@ -2,7 +2,10 @@
 
 **Para:** la encargada del local y el equipo de recepción
 
-**Versión:** borrador 0.15 — 18 de diciembre de 2026. Completo: capítulos 1 a 16, referencia por pantalla y glosario.
+**Versión:** borrador 0.16 — 18 de diciembre de 2026. Completo: capítulos 1 a 16, referencia por pantalla y glosario.
+
+**Novedades de la 0.16:**
+- **Asistente**: todo lo que se pide desde Claude o ChatGPT queda registrado, también las consultas, con quién lo pidió y desde qué conexión (capítulo 1, «Conectar Claude o ChatGPT»).
 
 **Novedades de la 0.15:**
 - **Consentimiento del staff**: quien entra con el rol Staff firma con el dedo un texto antes de usar el sistema, y otra vez cuando la central lo cambia. La central lo publica en **Configuración → Consentimientos**; la encargada ve quién firmó en la ficha de cada persona (capítulo 1, «Tu primer ingreso», y capítulo 15, «El consentimiento del staff»).
@@ -130,6 +133,7 @@ Queda conectado también en la app de escritorio y en el celular, con la misma c
   - Staff: ver sus propias comisiones.
 - **Antes de cambiar algo, el asistente te pregunta.** Leé lo que va a hacer antes de aceptar. Si un cambio pisa turnos tomados (por ejemplo un franco el día que esa persona tiene clientas), el sistema no lo hace y el asistente te dice cuáles son.
 - Alergias, consentimientos, usuarios y roles no se cambian desde el asistente: se hacen en el panel.
+- **Todo queda registrado.** Cada pedido al asistente (consultas incluidas) queda anotado con tu usuario, la conexión y si salió bien o no; los cambios quedan además con lo que había antes y lo que quedó, igual que los hechos desde el panel. De las clientas se anota a quién se consultó o corrigió, no sus datos.
 - Para cortarlo, **Mi cuenta → Conexiones con asistentes → Desconectar**. Deja de funcionar en el momento.
 
 ![Mi cuenta](img/07-mi-cuenta.png)

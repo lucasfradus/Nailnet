@@ -1,8 +1,8 @@
 import { AccesoDenegado, tienePermiso, type Permiso } from "@nailnet/domain";
-import { aHora, aLocal, diaSemana, fueraDe, parsearRangos, solapan, validarFecha, vigenciasSeCruzan, type Rango } from "@nailnet/domain/agenda";
+import { aHora, aLocal, diaSemana, formatearRangos, fueraDe, parsearRangos, solapan, validarFecha, vigenciasSeCruzan, type Rango } from "@nailnet/domain/agenda";
 import type { Database } from "./client.ts";
 import { Prisma } from "../generated/client/client.ts";
-import { DatosInvalidos, asignacionesActor, auditar, exigirIds, sedesConPermiso } from "./access.ts";
+import { DatosInvalidos, asignacionesActor, auditar, diferencias, exigirIds, sedesConPermiso } from "./access.ts";
 import { reservaActiva } from "./disponibilidad.ts";
 import { borrarImagenHuerfana, insertarImagen, procesarImagen } from "./imagenes.ts";
 
@@ -35,6 +35,12 @@ function agruparSemana(filas: { diaSemana: number; inicioMinutos: number; finMin
   for (const f of filas) (s[f.diaSemana as 0] ??= []).push({ inicio: f.inicioMinutos, fin: f.finMinutos });
   for (const d of DIAS) s[d]?.sort((a, b) => a.inicio - b.inicio);
   return s;
+}
+const NOMBRE_DIA = ["domingo", "lunes", "martes", "miércoles", "jueves", "viernes", "sábado"] as const;
+/** La semana legible para la auditoría: los 7 días, «no trabaja» si no hay tramos. */
+function jornadaTexto(semana: Semana): Record<string, string> {
+  const ordenada = agruparSemana(filasSemana(semana));
+  return Object.fromEntries([1, 2, 3, 4, 5, 6, 0].map(d => [NOMBRE_DIA[d]!, ordenada[d as 0]?.length ? formatearRangos(ordenada[d as 0]!) : "no trabaja"]));
 }
 
 // Serializa cambios de agenda de un profesional con el mismo lock de fila que usan las retenciones
@@ -211,9 +217,10 @@ export async function guardarHorarioProfesional(db: Database, actorId: string, o
       if (choque) throw new DatosInvalidos(`Se superpone con su jornada en ${ids.has(choque.sedeId) ? choque.sede.nombre : "otra sede"}`);
     }
     await exigirSinTurnosAfectados(tx, { profesionalId, reserva: { sedeId } }, i => !dentroDeSemana(semana, i.ocupaDesde, i.ocupaHasta, i.tz));
+    const previas = await tx.horarioProfesional.findMany({ where: { profesionalId, sedeId, vigenteDesde: null, vigenteHasta: null }, select: { diaSemana: true, inicioMinutos: true, finMinutos: true } });
     await tx.horarioProfesional.deleteMany({ where: { profesionalId, sedeId, vigenteDesde: null, vigenteHasta: null } });
     await tx.horarioProfesional.createMany({ data: filasSemana(semana).map(f => ({ organizacionId, profesionalId, sedeId, ...f })) });
-    await auditar(tx, organizacionId, actorId, "profesional.horario", "Profesional", profesionalId, { sedeId });
+    await auditar(tx, organizacionId, actorId, "profesional.horario", "Profesional", profesionalId, { sedeId, cambios: diferencias(jornadaTexto(agruparSemana(previas)), jornadaTexto(semana)) });
   });
 }
 
@@ -230,7 +237,7 @@ export async function crearBloqueo(db: Database, actorId: string, organizacionId
     if (igual) return igual;
     await exigirSinTurnosAfectados(tx, { profesionalId, ocupaDesde: { lt: datos.fin }, ocupaHasta: { gt: datos.inicio } }, () => true);
     const b = await tx.bloqueoAgenda.create({ data: { organizacionId, profesionalId, inicio: datos.inicio, fin: datos.fin, motivo: datos.motivo?.trim().slice(0, 200) || null, creadoPor: actorId }, select: { id: true } });
-    await auditar(tx, organizacionId, actorId, "profesional.bloqueo.crear", "Profesional", profesionalId, { bloqueoId: b.id });
+    await auditar(tx, organizacionId, actorId, "profesional.bloqueo.crear", "Profesional", profesionalId, { bloqueoId: b.id, inicio: datos.inicio.toISOString(), fin: datos.fin.toISOString() });
     return b;
   });
 }
@@ -242,7 +249,7 @@ export async function eliminarBloqueo(db: Database, actorId: string, organizacio
     await bloquearProfesional(tx, b.profesionalId);
     await contextoProfesional(tx, actorId, organizacionId, b.profesionalId, "profesional:administrar");
     await tx.bloqueoAgenda.delete({ where: { id: b.id } });
-    await auditar(tx, organizacionId, actorId, "profesional.bloqueo.eliminar", "Profesional", b.profesionalId, { bloqueoId });
+    await auditar(tx, organizacionId, actorId, "profesional.bloqueo.eliminar", "Profesional", b.profesionalId, { bloqueoId, inicio: b.inicio.toISOString(), fin: b.fin.toISOString() });
   });
 }
 
@@ -326,7 +333,7 @@ export async function crearExcepcion(db: Database, actorId: string, organizacion
       organizacionId, sedeId: datos.sedeId, fecha: fechaDb(datos.fecha)!, cerrado: datos.rango === null, cierreParcial: parcial,
       inicioMinutos: datos.rango?.inicio ?? null, finMinutos: datos.rango?.fin ?? null, motivo: datos.motivo?.trim().slice(0, 120) || null,
     }, select: { id: true } });
-    await auditar(tx, organizacionId, actorId, "calendario.excepcion.crear", datos.sedeId ? "Sede" : "Organizacion", datos.sedeId ?? organizacionId, { fecha: datos.fecha, cerrado: datos.rango === null, ...(parcial ? { cierreParcial: true, inicio: rango!.inicio, fin: rango!.fin } : {}) });
+    await auditar(tx, organizacionId, actorId, "calendario.excepcion.crear", datos.sedeId ? "Sede" : "Organizacion", datos.sedeId ?? organizacionId, { fecha: datos.fecha, cerrado: datos.rango === null, motivo: datos.motivo?.trim().slice(0, 120) || null, ...(rango ? { cierreParcial: parcial, inicio: rango.inicio, fin: rango.fin } : {}) });
     return e;
   });
 }
@@ -338,7 +345,10 @@ export async function eliminarExcepcion(db: Database, actorId: string, organizac
     if (e.sedeId) await exigirSede(tx, actorId, organizacionId, e.sedeId, "sede:administrar");
     else if (!(await asignacionesActor(tx, actorId, organizacionId)).some(a => tienePermiso(a, "organizacion:configurar"))) throw new AccesoDenegado();
     await tx.excepcionHorario.delete({ where: { id: e.id } });
-    await auditar(tx, organizacionId, actorId, "calendario.excepcion.eliminar", e.sedeId ? "Sede" : "Organizacion", e.sedeId ?? organizacionId, { fecha: fechaTexto(e.fecha) });
+    await auditar(tx, organizacionId, actorId, "calendario.excepcion.eliminar", e.sedeId ? "Sede" : "Organizacion", e.sedeId ?? organizacionId, {
+      fecha: fechaTexto(e.fecha), cerrado: e.cerrado, motivo: e.motivo,
+      ...(e.inicioMinutos !== null && e.finMinutos !== null ? { cierreParcial: e.cierreParcial, inicio: e.inicioMinutos, fin: e.finMinutos } : {}),
+    });
   });
 }
 

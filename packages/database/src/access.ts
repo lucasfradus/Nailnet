@@ -57,6 +57,32 @@ export async function auditar(tx: Prisma.TransactionClient, organizacionId: stri
   await tx.auditLog.create({ data: { organizacionId, actorId, accion, entidad, entidadId, datos: datos === undefined ? undefined : redactar(datos), origen: origenActual() } });
 }
 
+/** Valor comparable y serializable: importes a 2 decimales, fechas ISO, objetos y listas por su JSON. */
+function normalizar(v: unknown): Prisma.InputJsonValue | null {
+  if (v === undefined || v === null) return null;
+  // Antes de serializar: JSON.stringify llamaría al toJSON del Decimal y «10000.00» quedaría «10000».
+  if (Prisma.Decimal.isDecimal(v)) return new Prisma.Decimal(v as Prisma.Decimal).toFixed(2);
+  if (v instanceof Date) return v.toISOString();
+  if (Array.isArray(v)) return v.map(x => normalizar(x));
+  if (typeof v === "object") return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, normalizar(x)]));
+  return v as Prisma.InputJsonValue;
+}
+
+export type Diferencias = Record<string, { antes: Prisma.InputJsonValue | null; despues: Prisma.InputJsonValue | null }>;
+
+/**
+ * Qué cambió, para la auditoría: `{ campo: { antes, despues } }` solo con los campos de `despues` cuyo valor difiere.
+ * Con el valor anterior a la vista, la auditoría responde «qué había y qué quedó», no solo «alguien tocó esto».
+ */
+export function diferencias(antes: Record<string, unknown> | null | undefined, despues: Record<string, unknown>): Diferencias {
+  const r: Diferencias = {};
+  for (const [k, v] of Object.entries(despues)) {
+    const a = normalizar(antes?.[k]), d = normalizar(v);
+    if (JSON.stringify(a) !== JSON.stringify(d)) r[k] = { antes: a, despues: d };
+  }
+  return r;
+}
+
 // usuarioId debe provenir de una sesión validada en servidor, nunca del body del navegador.
 // No se cachean membresías ni roles: revocaciones se reflejan en la siguiente operación.
 async function filtroAutorizado(db: Database, usuarioId: string, organizacionId: string, permiso: Permiso, incluirInactivas = false): Promise<Prisma.SedeWhereInput> {

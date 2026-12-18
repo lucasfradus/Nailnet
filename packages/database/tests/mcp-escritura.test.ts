@@ -55,6 +55,8 @@ test("conector MCP: tools de escritura", async (t) => {
       assert.deepEqual(s.skills.map(x => x.skillId), [skill.id]);
       assert.deepEqual(s.recursos.map(x => [x.tipoRecursoId, x.cantidad]), [[cabina.id, 1]]);
       assert.deepEqual(s.consentimientos.map(x => x.clave), ["semi-mcp"]);
+      const editado = await db.auditLog.findFirstOrThrow({ where: { organizacionId: o, accion: "catalogo.servicio.editar", entidadId: semi }, orderBy: { createdAt: "desc" } });
+      assert.deepEqual((editado.datos as { cambios: unknown }).cambios, { duracionMinutos: { antes: 45, despues: 60 } }, "la auditoría guarda solo lo que cambió, con el valor anterior");
       // El admin de sede no edita un servicio global.
       await assert.rejects(mcpEditarServicio(db, f.admin.id, o, semi, { duracionMinutos: 30 }), AccesoDenegado);
     });
@@ -66,6 +68,8 @@ test("conector MCP: tools de escritura", async (t) => {
       const r = await mcpActualizarServicioEnSede(db, f.admin.id, o, { servicioId: nuevo.servicioId, precio: "21000" });
       assert.equal(r.ahora.precio, "21000");
       assert.equal(r.ahora.habilitado, true, "cambiar el precio no deshabilita");
+      const enSede = await db.auditLog.findFirstOrThrow({ where: { organizacionId: o, accion: "catalogo.sede", entidadId: nuevo.servicioId }, orderBy: { createdAt: "desc" } });
+      assert.deepEqual((enSede.datos as { cambios: unknown }).cambios, { precio: { antes: "20000.00", despues: "21000.00" } });
       const kap = await mcpActualizarServicioEnSede(db, f.admin.id, o, { servicioId: kapping, duracionMinutos: 50 });
       assert.equal(kap.ahora.precio, "6000.00");
       assert.equal(kap.ahora.sena, "$ 5000.00", "la seña de la sede se conserva");
@@ -82,9 +86,13 @@ test("conector MCP: tools de escritura", async (t) => {
       assert.equal(despues.documento, "30123456");
       assert.equal(despues.tipoDocumento, "DNI");
       assert.equal(despues.email, "ana.mcp@example.com");
+      const contacto = await db.auditLog.findFirstOrThrow({ where: { organizacionId: o, accion: "cliente.actualizar", entidadId: c.id } });
+      assert.deepEqual(contacto.datos, { campos: ["telefono"] }, "qué cambió, sin los valores: la auditoría de clientas no guarda datos personales");
       const obs = await mcpActualizarObservacionesClienta(db, f.recepcion.id, o, { clienteId: c.id, sedeId: f.centro.id, texto: "Alérgica al látex", modo: "AGREGAR" });
       assert.equal(obs.observaciones, "«Prefiere tonos nude Alérgica al látex»");
       assert.equal((await db.clienteSede.findFirstOrThrow({ where: { clienteId: c.id } })).observaciones, "Prefiere tonos nude\nAlérgica al látex");
+      const nota = await db.auditLog.findFirstOrThrow({ where: { organizacionId: o, accion: "cliente.observaciones", entidadId: c.id } });
+      assert.deepEqual(nota.datos, { sedeId: f.centro.id, campos: ["observaciones"] });
     });
 
     await t.test("cambio masivo: vista previa, todo o nada, una sola vez y 10 minutos", async () => {
@@ -128,6 +136,7 @@ test("conector MCP: tools de escritura", async (t) => {
       assert.equal(await db.bloqueoAgenda.count({ where: { profesionalId: prof.id } }), 1);
       const log = await db.auditLog.findFirstOrThrow({ where: { organizacionId: o, accion: "profesional.bloqueo.crear" }, orderBy: { createdAt: "desc" } });
       assert.equal(log.origen, "MCP");
+      assert.deepEqual(log.datos, { bloqueoId: a.bloqueoId, inicio: "2027-01-10T03:00:00.000Z", fin: "2027-01-13T03:00:00.000Z" }, "sin el motivo: puede ser de salud");
 
       const fer = await mcpCargarFeriado(db, f.admin.id, o, { fecha: "2027-02-15", motivo: "Carnaval" });
       assert.equal((await mcpCargarFeriado(db, f.admin.id, o, { fecha: "2027-02-15" })).excepcionId, fer.excepcionId);
@@ -151,6 +160,11 @@ test("conector MCP: tools de escritura", async (t) => {
       await mcpCambiarJornada(db, f.admin.id, o, { profesionalId: prof.id, dias: { lunes: "10:00-19:00", martes: "10:00-14:00, 15:00-19:00" } });
       const r = await mcpCambiarJornada(db, f.admin.id, o, { profesionalId: prof.id, dias: { martes: "no trabaja", sabado: "09:00-13:00" } });
       assert.deepEqual(r.jornada, { lunes: "10:00-19:00", sábado: "09:00-13:00" });
+      const jornada = await db.auditLog.findFirstOrThrow({ where: { organizacionId: o, accion: "profesional.horario", entidadId: prof.id }, orderBy: { createdAt: "desc" } });
+      const cambios = (jornada.datos as { cambios: Record<string, { antes: string; despues: string }> }).cambios;
+      assert.deepEqual(Object.keys(cambios).sort(), ["martes", "sábado"], "solo los días que cambiaron");
+      assert.equal(cambios.martes!.despues, "no trabaja");
+      assert.deepEqual(cambios.sábado, { antes: "no trabaja", despues: "09:00-13:00" });
     });
   } finally {
     await db.$disconnect();

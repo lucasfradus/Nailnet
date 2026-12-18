@@ -1,3 +1,5 @@
+// Primero Sentry, para que un error al arrancar (configuración, base) también llegue.
+import { Sentry } from "./sentry.ts";
 import { createServer } from "node:http";
 import { hostname } from "node:os";
 import { randomUUID } from "node:crypto";
@@ -48,7 +50,10 @@ function ciclo(nombre: string, cadaMs: number, tarea: () => Promise<void>) {
   let corriendo: Promise<void> | null = null, temporizador: NodeJS.Timeout | undefined, detenido = false;
   const vuelta = () => {
     // Un fallo no detiene el worker: se reintenta en la próxima vuelta.
-    corriendo = tarea().catch(e => console.error(`Error en ${nombre}`, resumenError(e))).finally(() => {
+    corriendo = tarea().catch(e => {
+      Sentry.captureException(e, { tags: { ciclo: nombre } });
+      console.error(`Error en ${nombre}`, resumenError(e));
+    }).finally(() => {
       corriendo = null;
       if (!detenido) temporizador = setTimeout(vuelta, cadaMs);
     });
@@ -75,7 +80,11 @@ server.listen(port, process.env.HOST ?? "127.0.0.1", () => {
     await encolarJob(db, { tipo: TIPO_JOB_CONCILIACION_FACTURAS, clave: claveConciliacionFacturas(ahora), payload: {} });
   }));
   detener.push(ciclo("trabajos", intervaloJobsMs, async () => {
-    const r = await procesarJobs(db, { workerId, manejadores: tipos });
+    const r = await procesarJobs(db, {
+      workerId, manejadores: tipos,
+      // Solo los que agotaron los intentos: un reintento suele ser un proveedor caído un rato y queda en los logs.
+      alFallar: (job, e) => Sentry.captureException(e, { tags: { "job.tipo": job.tipo }, extra: { jobId: job.id, intentos: job.intentos } }),
+    });
     if (r.tomados) console.info(`Trabajos: ${r.completados} completados, ${r.reintentos} a reintentar, ${r.fallidos} fallidos, ${r.perdidos} con lease perdido.`);
   }));
 });
@@ -86,5 +95,7 @@ for (const signal of ["SIGINT", "SIGTERM"] as const) process.on(signal, async ()
   server.close(); server.closeAllConnections();
   await Promise.all(detener.map(d => d()));
   await db?.$disconnect();
+  // Lo que quedó en cola de Sentry sale antes de cerrar (como mucho 2 s).
+  await Sentry.flush(2000);
   process.exit(0);
 });

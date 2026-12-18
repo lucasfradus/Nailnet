@@ -64,6 +64,8 @@ Las que no figuran las pone Railway (`PORT`, `RAILWAY_PUBLIC_DOMAIN`, etc.).
 | `RESEND_WEBHOOK_SECRET` | `whsec_…` del webhook de Resend | **Secreto: cargar a mano.** Eventos de entrega de emails (doc 24) |
 | `RECUPERACION_POR_EMAIL` | `true` | Ofrece «Recuperar acceso». Activar recién con Resend configurado en el worker y el dominio verificado (doc 24) |
 | `CUENTA_CLIENTE_POR_EMAIL` | `true` | Ofrece «Entrar» en el portal (cuenta de cliente, doc 33). Activar con el mismo criterio que la anterior: si no salen emails, nadie recibe el código |
+| `NEXT_PUBLIC_SENTRY_DSN` | DSN de `nailnet-backoffice` | Lo fija el IaC. Público por diseño. Sin él no se reporta nada a Sentry (doc 47) |
+| `SENTRY_AUTH_TOKEN` | Token de organización de Sentry | **Secreto: cargar a mano.** Sube los source maps en el build del backoffice y del portal. Sin él, el build anda igual pero los stacks del navegador quedan minificados (doc 47) |
 
 ### booking
 
@@ -72,6 +74,8 @@ Las que no figuran las pone Railway (`PORT`, `RAILWAY_PUBLIC_DOMAIN`, etc.).
 | `VITE_API_URL` | `${{backoffice.RAILWAY_PUBLIC_DOMAIN}}` | Se incrusta en el build: si cambia el dominio del backoffice, redesplegar el portal |
 | `VITE_ORGANIZACION` | `demo` en staging | Slug público de la organización |
 | `VITE_META_PIXEL_ID` | Id del pixel (solo dígitos), solo en producción | Pixel de Meta (doc 46). Sin la variable no se carga. Al cambiarla, redesplegar el portal |
+| `VITE_SENTRY_DSN`, `VITE_SENTRY_ENVIRONMENT` | DSN de `nailnet-booking`; `staging` / `production` | Los fija el IaC. Sentry del portal (doc 47) |
+| `SENTRY_AUTH_TOKEN` | `${{backoffice.SENTRY_AUTH_TOKEN}}` | Referencia: sube los source maps del portal en el build. Se borran de `dist/` antes de servirlo |
 
 Las variables `VITE_` terminan en el bundle público: nunca poner secretos.
 
@@ -88,6 +92,8 @@ Las variables `VITE_` terminan en el bundle público: nunca poner secretos.
 | `RESEND_FROM` | Remitente con dominio verificado en Resend, p. ej. `Sicurella <turnos@sicurella.com.ar>`. Obligatoria con la API key |
 | `RESEND_REPLY_TO` | Opcional. Adónde llegan las respuestas del cliente; útil mientras el remitente es de un subdominio de Clic (doc 24) |
 | `EMAIL_SIMULADO` | `true` solo en `staging` (lo fija el IaC): emails simulados mientras no haya API key |
+| `NAILNET_AMBIENTE` | `staging` / `produccion` (lo fija el IaC). El worker la usa para el ambiente de Sentry |
+| `SENTRY_DSN` | DSN de `nailnet-worker` (lo fija el IaC). Errores de ciclos y trabajos FALLIDOS (doc 47) |
 
 ## IP del cliente
 

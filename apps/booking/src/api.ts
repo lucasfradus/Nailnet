@@ -3,7 +3,7 @@ import type { AccesoClienteDisponible, CompraGiftCardEstado, CompraGiftCardRespu
 
 // Origen completo o solo el dominio (la referencia de Railway a RAILWAY_PUBLIC_DOMAIN no trae esquema).
 const crudo = (import.meta.env.VITE_API_URL ?? "http://localhost:3000").trim().replace(/\/+$/, "");
-const ORIGEN_API = /^https?:\/\//.test(crudo) ? crudo : `https://${crudo}`;
+export const ORIGEN_API = /^https?:\/\//.test(crudo) ? crudo : `https://${crudo}`;
 const BASE = `${ORIGEN_API}/api/public/v1`;
 /** Las imágenes llegan como rutas relativas al origen de la API. */
 /** `ancho` pide una versión reducida (96, 320 o 640 px): ninguna foto del portal se muestra a 1200 px. */

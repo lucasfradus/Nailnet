@@ -1,3 +1,4 @@
+import * as Sentry from "@sentry/nextjs";
 import { NextResponse } from "next/server";
 import { AccesoDenegado } from "@nailnet/domain";
 import { DatosInvalidos } from "@nailnet/database/access";
@@ -37,6 +38,7 @@ export async function GET(request: Request) {
     if (e instanceof DatosInvalidos && e.message.includes("otra sede")) return volver(pendiente.sedeId, "duplicada");
     if (e instanceof AccesoDenegado) return volver(pendiente.sedeId, "sin-permiso");
     // Solo el mensaje: los errores de integrations nunca incluyen tokens ni el code.
+    Sentry.captureException(e);
     console.error("Vinculación de Mercado Pago", e instanceof Error ? e.message : e);
     return volver(pendiente.sedeId, "error");
   }

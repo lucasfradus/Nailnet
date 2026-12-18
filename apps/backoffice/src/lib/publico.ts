@@ -1,3 +1,4 @@
+import * as Sentry from "@sentry/nextjs";
 import { NextResponse } from "next/server";
 import { AccesoDenegado } from "@nailnet/domain";
 import { DatosInvalidos } from "@nailnet/database/access";
@@ -20,7 +21,8 @@ export function cabeceras(request: Request, extra: Record<string, string> = {}):
     ...(origen && origen === ORIGEN_PORTAL ? {
       "Access-Control-Allow-Origin": origen,
       "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
-      "Access-Control-Allow-Headers": "Content-Type, Idempotency-Key, Authorization",
+      // sentry-trace y baggage: el portal une su traza con la del backoffice (doc 47).
+      "Access-Control-Allow-Headers": "Content-Type, Idempotency-Key, Authorization, sentry-trace, baggage",
       "Access-Control-Max-Age": "600",
     } : {}),
     ...extra,
@@ -43,6 +45,7 @@ export function responderError(request: Request, e: unknown) {
   if (e instanceof ConflictoIdempotencia) return error(request, 409, "CONFLICTO_IDEMPOTENCIA", e.message);
   if (e instanceof DatosInvalidos || e instanceof ConfiguracionIncompleta || e instanceof CodigoInvalido) return error(request, 422, "INVALIDO", e.message);
   if (e instanceof LimiteExcedido) return error(request, 429, "LIMITE", e.message, { "Retry-After": "600" });
+  Sentry.captureException(e);
   console.error("Error en API pública", e instanceof Error ? e.message : e);
   return error(request, 500, "INTERNO", "Error interno. Probá de nuevo en unos minutos.");
 }

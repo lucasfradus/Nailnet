@@ -14,6 +14,15 @@ const COMUNES = ["/package.json", "/package-lock.json", "/.nvmrc", "/.npmrc"];
 
 export default defineRailway((ctx) => {
   const staging = ctx.isEnvironment("staging");
+  const ambiente = staging ? "staging" : "produccion";
+  // Sentry (doc 47): un proyecto por app en la organización `nailnet`; staging y producción se separan por ambiente.
+  // Los DSN son públicos por diseño (solo sirven para enviar eventos). El token, que sube los source maps en el
+  // build, sí es secreto: se carga a mano en Railway y preserve() lo mantiene.
+  const SENTRY_DSN = {
+    backoffice: "https://5c9ede2704fcb961a4fdb527494f0b0c@o4512623094136832.ingest.us.sentry.io/4512623110651904",
+    booking: "https://9963e4cf14163e8d466e342631276b02@o4512623094136832.ingest.us.sentry.io/4512623110848512",
+    worker: "https://5a31c227d1105c2f6e3c04eede370b23@o4512623094136832.ingest.us.sentry.io/4512623111110656",
+  };
   // Staging sigue a `main`; producción despliega desde `production`, que el workflow `publicar.yml` adelanta a main cuando pasa el CI
   // cuando se quiere publicar. Así mergear un PR no llega directo a Sicurella.
   const fuente = github(REPO, { branch: staging ? "main" : "production" });
@@ -35,7 +44,9 @@ export default defineRailway((ctx) => {
     healthcheck: "/api/health",
     env: {
       DATABASE_URL: db.env.DATABASE_URL,
-      NAILNET_AMBIENTE: staging ? "staging" : "produccion",
+      NAILNET_AMBIENTE: ambiente,
+      NEXT_PUBLIC_SENTRY_DSN: SENTRY_DSN.backoffice,
+      SENTRY_AUTH_TOKEN: preserve(),
       // Llavero de cifrado de credenciales por sede (doc 11). Se genera una vez y se carga en Railway;
       // nunca en el repo. preserve() mantiene el valor que ya está cargado.
       NAILNET_CLAVES_CIFRADO: preserve(),
@@ -73,6 +84,10 @@ export default defineRailway((ctx) => {
       // Variables públicas: Vite las incrusta en el bundle durante el build. Nunca secretos.
       VITE_API_URL: dominio("backoffice"),
       VITE_ORGANIZACION: staging ? "demo" : preserve(),
+      VITE_SENTRY_DSN: SENTRY_DSN.booking,
+      VITE_SENTRY_ENVIRONMENT: staging ? "staging" : "production",
+      // Mismo token que el backoffice, por referencia.
+      SENTRY_AUTH_TOKEN: "${{backoffice.SENTRY_AUTH_TOKEN}}",
     },
   });
 
@@ -104,6 +119,8 @@ export default defineRailway((ctx) => {
       RESEND_FROM: preserve(),
       RESEND_REPLY_TO: preserve(),
       ...(staging ? { EMAIL_SIMULADO: "true" } : {}),
+      NAILNET_AMBIENTE: ambiente,
+      SENTRY_DSN: SENTRY_DSN.worker,
     },
   });
 

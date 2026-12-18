@@ -360,7 +360,8 @@ En el menú, **Reservas web** muestra lo que las clientas reservaron, señaron o
 - Si la clienta **canceló** un turno que todavía no pasó, la fila dice qué horario se liberó y con quién. **Dar ese horario a otra clienta** abre **Nuevo turno** con el servicio, la profesional, el día y la hora ya elegidos: solo falta la clienta.
 - **Cambiar profesional** también marca la reserva como vista. Mientras ese desplegable está abierto, la pantalla no se actualiza sola, así no se te cierra.
 - Las pestañas: **Sin ver** muestra los grupos que tienen algo pendiente (con las reservas ya vistas de ese día, para tener el contexto); **Todas**, todo lo de la semana; **Señas sin pagar**, los turnos que una clienta sacó y todavía no pagó. Esas no suenan ni suman al número del menú, porque si no se pagan vencen solas, pero muestran hasta cuándo se puede pagar y tienen un WhatsApp para ofrecerle ayuda con el pago.
-- Debajo de las pestañas podés mostrar solo **Para hoy y mañana**, **Canceladas** o **Asignar profesional** (las que eligieron «cualquiera»).
+- Debajo de las pestañas podés mostrar solo **Para hoy y mañana**, **Entraron hoy**, **Canceladas** o **Asignar profesional** (las que eligieron «cualquiera»).
+- **Entraron hoy** muestra lo que llegó hoy por la web, sea para cuando sea el turno: reservas nuevas, señas pagadas y cancelaciones, también de turnos que se habían sacado otro día. El número al lado dice cuántas son.
 - Si trabajás en más de una sede y en otra hay reservas sin ver, arriba aparece un cartel con esa sede. Tocala para pasarte a ella.
 
 ### Cómo reconocerlos

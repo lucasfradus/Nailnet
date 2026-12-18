@@ -79,7 +79,9 @@ export default async function ReservasWeb({ searchParams }: { searchParams: Prom
 
   const hoy = aLocal(ahora, sede.timezone).fecha;
   const manana = new Date(Date.parse(`${hoy}T12:00:00Z`) + 86_400_000).toISOString().slice(0, 10);
-  const grupos = filtro ? filtrarReservasWeb(todosLosGrupos, filtro, hoy, manana) : todosLosGrupos;
+  const grupos = filtro ? filtrarReservasWeb(todosLosGrupos, filtro, hoy, manana, sede.timezone) : todosLosGrupos;
+  // Doc 48: cuántas reservas tuvieron novedad hoy (en la pestaña actual), para el chip «Entraron hoy».
+  const entraronHoy = filtrarReservasWeb(todosLosGrupos, "hoy", hoy, manana, sede.timezone).reduce((n, g) => n + g.reservas.length, 0);
   const { proximas, resto } = separarProximas(grupos, hoy, manana);
   const pendientes = todosLosGrupos.some(g => g.pendientes.length);
   const local = sede.nombre.toLowerCase().includes(organizacion.nombre.toLowerCase()) ? sede.nombre : `${organizacion.nombre} ${sede.nombre}`;
@@ -111,7 +113,7 @@ export default async function ReservasWeb({ searchParams }: { searchParams: Prom
 
     <details className="ayuda-pagina">
       <summary>¿Cómo funciona esta pantalla?</summary>
-      <p>Turnos que las clientas sacaron, señaron o cancelaron desde la web en los últimos {VENTANA_AVISOS_DIAS} días, una fila por reserva y agrupados por clienta y día. Los turnos de hoy y mañana van primero. Cuando alguien de la sede marca una reserva como vista (o le escribe por WhatsApp, o le cambia la profesional), deja de figurar como pendiente para todo el equipo. Las reservas con seña aparecen acá recién cuando la seña se acredita; mientras tanto están en «Señas sin pagar», que no suena.</p>
+      <p>Turnos que las clientas sacaron, señaron o cancelaron desde la web en los últimos {VENTANA_AVISOS_DIAS} días, una fila por reserva y agrupados por clienta y día. Los turnos de hoy y mañana van primero. «Entraron hoy» muestra lo que llegó hoy por la web, sea para cuando sea el turno: reservas nuevas, señas acreditadas y cancelaciones. Cuando alguien de la sede marca una reserva como vista (o le escribe por WhatsApp, o le cambia la profesional), deja de figurar como pendiente para todo el equipo. Las reservas con seña aparecen acá recién cuando la seña se acredita; mientras tanto están en «Señas sin pagar», que no suena.</p>
     </details>
     <PreferenciasAvisos />
 
@@ -125,7 +127,7 @@ export default async function ReservasWeb({ searchParams }: { searchParams: Prom
       <nav className="filtros-web" aria-label="Mostrar">
         <Link className={filtro ? "chip" : "chip activo"} href={enlace({ filtro: undefined })}>Todo</Link>
         {Object.entries(FILTROS_RESERVAS_WEB).map(([clave, texto]) =>
-          <Link key={clave} className={filtro === clave ? "chip activo" : "chip"} href={enlace({ filtro: clave })}>{texto}</Link>)}
+          <Link key={clave} className={filtro === clave ? "chip activo" : "chip"} href={enlace({ filtro: clave })}>{texto}{clave === "hoy" && entraronHoy ? ` (${entraronHoy})` : ""}</Link>)}
       </nav>
 
       {proximas.length > 0 && <>

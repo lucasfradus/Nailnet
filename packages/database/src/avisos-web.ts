@@ -254,6 +254,7 @@ export function agruparReservasWeb(avisos: AvisoWeb[], timezone: string): GrupoR
 /** Doc 48: filtros de la bandeja, además de «Sin ver» / «Todas». */
 export const FILTROS_RESERVAS_WEB = {
   proximas: "Para hoy y mañana",
+  hoy: "Entraron hoy",
   canceladas: "Canceladas",
   cualquiera: "Asignar profesional",
 } as const;
@@ -263,10 +264,14 @@ export const esFiltroReservasWeb = (x: unknown): x is FiltroReservasWeb => typeo
 /**
  * Aplica un filtro de la bandeja. «Para hoy y mañana» deja grupos enteros; los demás miran cada reserva y el grupo
  * queda solo con las que cumplen (y sus pendientes). `hoy` y `manana`: AAAA-MM-DD en la zona de la sede. Pura.
+ * Doc 48: «Entraron hoy» mira cuándo llegó la última novedad de la reserva (no cuándo es el turno): la que se
+ * sacó o se señó hoy, y también la reserva vieja que la clienta canceló hoy.
  */
-export function filtrarReservasWeb(grupos: GrupoReservasWeb[], filtro: FiltroReservasWeb, hoy: string, manana: string): GrupoReservasWeb[] {
+export function filtrarReservasWeb(grupos: GrupoReservasWeb[], filtro: FiltroReservasWeb, hoy: string, manana: string, timezone: string): GrupoReservasWeb[] {
   if (filtro === "proximas") return grupos.filter(g => g.dia === hoy || g.dia === manana);
-  const cumple = filtro === "canceladas" ? (r: ReservaWeb) => r.cancelada : (r: ReservaWeb) => r.eligioCualquiera && !r.cancelada;
+  const cumple = filtro === "hoy" ? (r: ReservaWeb) => aLocal(r.ultimo, timezone).fecha === hoy
+    : filtro === "canceladas" ? (r: ReservaWeb) => r.cancelada
+    : (r: ReservaWeb) => r.eligioCualquiera && !r.cancelada;
   return grupos.flatMap(g => {
     const reservas = g.reservas.filter(cumple);
     return reservas.length ? [{ ...g, reservas, pendientes: reservas.flatMap(r => r.pendientes) }] : [];

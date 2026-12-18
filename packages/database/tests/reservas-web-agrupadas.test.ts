@@ -83,18 +83,39 @@ test("filtros de la bandeja y lo urgente primero (doc 48)", () => {
   ], TZ);
   const nombres = (gs: typeof grupos) => gs.map(g => `${g.cliente}:${g.reservas.map(r => r.reservaId).join("+")}`);
 
-  assert.deepEqual(nombres(filtrarReservasWeb(grupos, "proximas", DIA, OTRO_DIA)), ["Lucía Gómez:r2+r1", "Marta:r3"]);
-  const canceladas = filtrarReservasWeb(grupos, "canceladas", DIA, OTRO_DIA);
+  assert.deepEqual(nombres(filtrarReservasWeb(grupos, "proximas", DIA, OTRO_DIA, TZ)), ["Lucía Gómez:r2+r1", "Marta:r3"]);
+  const canceladas = filtrarReservasWeb(grupos, "canceladas", DIA, OTRO_DIA, TZ);
   assert.deepEqual(nombres(canceladas), ["Lucía Gómez:r1"], "el grupo queda solo con las reservas que cumplen");
   assert.deepEqual(canceladas[0]!.pendientes, ["e1"], "y con sus pendientes");
-  assert.deepEqual(nombres(filtrarReservasWeb(grupos, "cualquiera", DIA, OTRO_DIA)), ["Lucía Gómez:r2"], "las canceladas no se asignan");
+  assert.deepEqual(nombres(filtrarReservasWeb(grupos, "cualquiera", DIA, OTRO_DIA, TZ)), ["Lucía Gómez:r2"], "las canceladas no se asignan");
 
   const { proximas, resto } = separarProximas(grupos, DIA, OTRO_DIA);
   assert.deepEqual(nombres(proximas), ["Lucía Gómez:r2+r1", "Marta:r3"], "hoy y mañana, por horario");
   assert.deepEqual(nombres(resto), ["Sofía:r4"]);
+  assert.ok(esFiltroReservasWeb("hoy"));
   assert.ok(esFiltroReservasWeb("canceladas"));
   assert.ok(!esFiltroReservasWeb("toString"), "solo las claves propias");
   assert.ok(!esFiltroReservasWeb(undefined));
+});
+
+test("filtro «Entraron hoy»: por cuándo llegó la novedad, no por el día del turno (doc 48)", () => {
+  const HOY = "2099-11-10";
+  const grupos = agruparReservasWeb([
+    // r1: entró hoy a la mañana, el turno es la semana que viene.
+    aviso({ id: "e1", reservaId: "r1", creado: en(HOY, "09:15"), inicio: en("2099-11-17", "10:00") }),
+    // r2: entró ayer y la clienta la canceló hoy: también es novedad de hoy.
+    aviso({ id: "e2", reservaId: "r2", creado: en("2099-11-09", "18:00"), inicio: en("2099-11-12", "10:00"), visto: { por: "Bea", en: en("2099-11-09", "18:05") } }),
+    aviso({ id: "e3", reservaId: "r2", creado: en(HOY, "08:00"), inicio: en("2099-11-12", "10:00"), tipo: "CANCELADA", estadoReserva: "CANCELADA" }),
+    // r3: entró ayer, el turno es hoy: no entró hoy (eso es «Para hoy y mañana»).
+    aviso({ id: "e4", reservaId: "r3", creado: en("2099-11-09", "12:00"), inicio: en(HOY, "16:00"), clienteId: "cli-2", cliente: "Marta" }),
+    // r4: ayer 23:50 en la sede (ya hoy en UTC): sigue siendo de ayer.
+    aviso({ id: "e5", reservaId: "r4", creado: en("2099-11-09", "23:50"), inicio: en("2099-11-20", "10:00"), clienteId: "cli-3", cliente: "Sofía" }),
+    // r5: hoy 00:10 en la sede (todavía ayer en UTC): es de hoy.
+    aviso({ id: "e6", reservaId: "r5", creado: en(HOY, "00:10"), inicio: en("2099-11-21", "10:00"), clienteId: "cli-4", cliente: "Paula" }),
+  ], TZ);
+  const hoy = filtrarReservasWeb(grupos, "hoy", HOY, "2099-11-11", TZ);
+  assert.deepEqual(hoy.flatMap(g => g.reservas.map(r => r.reservaId)).sort(), ["r1", "r2", "r5"]);
+  assert.deepEqual(hoy.flatMap(g => g.pendientes).sort(), ["e1", "e3", "e6"], "con sus pendientes");
 });
 
 test("Reservas web agrupadas contra la base (doc 45)", async (t) => {

@@ -184,6 +184,7 @@ model Organizacion {
   configuracion   ConfiguracionOrganizacion?
   clientes        Cliente[]
   consentimientos ConsentimientoVersion[]
+  consentimientosStaff ConsentimientoStaffVersion[]
   categorias      CategoriaServicio[]
   servicios       Servicio[]
   skills          Skill[]
@@ -283,6 +284,7 @@ model Usuario {
   codigosOAuth          CodigoOAuth[]
   tokensOAuth           TokenOAuth[]
   cambiosPreciosMcp     CambioPreciosMcp[]
+  firmasConsentimiento  ConsentimientoStaffFirma[]
 }
 
 // Solo se persiste el hash SHA-256 del token; el valor viaja una vez al navegador o al email.
@@ -618,6 +620,44 @@ model ClienteConsentimiento {
   sede           Sede?                 @relation(fields: [organizacionId, sedeId], references: [organizacionId, id], onDelete: Restrict)
 
   @@index([organizacionId, clienteId, createdAt])
+}
+
+// Consentimiento del staff (doc 47, D29): un texto por organización que publica el master. Lo firma con el dedo quien
+// tiene el rol Staff, al entrar al backoffice y otra vez con cada versión nueva. Va separado de los consentimientos de
+// clientas para que no aparezca en la ficha, el portal ni los servicios. Textos y firmas son de solo inserción.
+model ConsentimientoStaffVersion {
+  id             String                     @id @default(uuid()) @db.Uuid
+  organizacionId String                     @db.Uuid
+  version        Int
+  titulo         String
+  texto          String
+  creadoPor      String?                    @db.Uuid
+  createdAt      DateTime                   @default(now())
+  organizacion   Organizacion               @relation(fields: [organizacionId], references: [id], onDelete: Restrict)
+  firmas         ConsentimientoStaffFirma[]
+
+  @@unique([organizacionId, version])
+  @@unique([organizacionId, id])
+}
+
+// Una firma por persona y versión. `firma` es el PNG del trazo. Nombre y email se copian del usuario al firmar: si
+// después cambian, la firma sigue diciendo quién firmó.
+model ConsentimientoStaffFirma {
+  id             String                     @id @default(uuid()) @db.Uuid
+  organizacionId String                     @db.Uuid
+  versionId      String                     @db.Uuid
+  usuarioId      String                     @db.Uuid
+  nombre         String
+  email          String
+  firma          Bytes
+  ip             String?
+  userAgent      String?
+  createdAt      DateTime                   @default(now())
+  version        ConsentimientoStaffVersion @relation(fields: [organizacionId, versionId], references: [organizacionId, id], onDelete: Restrict)
+  usuario        Usuario                    @relation(fields: [usuarioId], references: [id], onDelete: Restrict)
+
+  @@unique([versionId, usuarioId])
+  @@index([organizacionId, usuarioId])
 }
 
 // Catálogo global de la organización (propuesta D12); precio y habilitación son por sede.

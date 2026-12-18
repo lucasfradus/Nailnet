@@ -1,5 +1,8 @@
 import type { Metadata } from "next";
+import Link from "next/link";
+import { misFirmasStaff } from "@nailnet/database/consentimiento-staff";
 import { datosCuenta } from "@nailnet/database/cuenta";
+import { organizacionElegida } from "@/lib/contexto";
 import { conexionesClaude } from "@nailnet/database/oauth";
 import { Formulario } from "@/components/formulario";
 import { db } from "@/lib/db";
@@ -13,6 +16,9 @@ export const metadata: Metadata = { title: "Mi cuenta · Sicurella", referrer: "
 export default async function MiCuenta() {
   const sesion = await requerirSesion();
   const [cuenta, conexiones] = await Promise.all([datosCuenta(db(), sesion.usuario.id, sesion.sesionId), conexionesClaude(db(), sesion.usuario.id)]);
+  // Doc 47: el consentimiento del staff que firmó, para releerlo o imprimirlo.
+  const organizacion = await organizacionElegida(sesion.usuario.id);
+  const firmas = organizacion ? (await misFirmasStaff(db(), sesion.usuario.id, organizacion.id)).firmas : [];
 
   return <section className="panel ficha-form">
     <p className="eyebrow">CONFIGURACIÓN</p><h1>Mi cuenta</h1>
@@ -44,6 +50,13 @@ export default async function MiCuenta() {
     <p className="ayuda">{cuenta.otrasSesiones ? `Tenés ${cuenta.otrasSesiones === 1 ? "1 sesión abierta" : `${cuenta.otrasSesiones} sesiones abiertas`} en otros dispositivos.` : "Solo tenés abierta esta sesión."} Si dejaste la cuenta abierta en una compu compartida, cerralas desde acá.</p>
     {cuenta.otrasSesiones > 0 && <Formulario accion={accionCerrarOtrasSesiones} boton="Cerrar las demás sesiones" className="en-linea" secundario
       confirmar="¿Cerrar tus sesiones en todos los demás dispositivos? Esta sigue abierta." />}
+
+    {firmas.length > 0 && <>
+      <h2 className="subtitulo">Consentimiento firmado</h2>
+      <ul className="lista-simple">{firmas.map(f => <li key={f.id}>
+        {f.titulo} · versión {f.version} · {fechaHora(f.fecha)} · <Link href={`/firmas-staff/${f.id}`}>ver o imprimir</Link>
+      </li>)}</ul>
+    </>}
 
     {/* D24, doc 38: conector MCP. Cada conexión es una autorización dada desde la pantalla /conectar (Claude o ChatGPT). */}
     <h2 className="subtitulo">Conexiones con asistentes</h2>

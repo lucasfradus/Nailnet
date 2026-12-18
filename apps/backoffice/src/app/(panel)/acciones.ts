@@ -16,6 +16,7 @@ import { CifradoNoConfigurado } from "@nailnet/domain/secretos";
 import { PARAMETROS, type Parametro } from "@nailnet/domain/configuracion";
 import type { DatosCliente, TipoConsentimiento } from "@nailnet/domain/clientes";
 import { actualizarAlergias, actualizarCliente, actualizarObservaciones, crearCliente, publicarConsentimiento, registrarConsentimiento, vincularCliente } from "@nailnet/database/clientes";
+import { publicarConsentimientoStaff } from "@nailnet/database/consentimiento-staff";
 import type { Sena, TipoSena, Universo } from "@nailnet/domain/catalogo";
 import { guardarCategoria, guardarSkill, guardarTipoRecurso, guardarImagenServicio, guardarImagenServicioSede, guardarServicio, guardarServicioSede, guardarSimultaneos, renombrarServicio } from "@nailnet/database/catalogo";
 import { aMinutos, aUtc, validarFecha } from "@nailnet/domain/agenda";
@@ -249,6 +250,13 @@ export async function accionConsentimiento(_: Estado, form: FormData) {
   const clienteId = texto(form, "clienteId");
   const accion = texto(form, "accion") === "REVOCA" ? "REVOCA" : "ACEPTA";
   return ejecutar(`/clientes/${clienteId}`, (actor, org) => registrarConsentimiento(db(), actor, org, { clienteId, versionId: texto(form, "versionId"), sedeId: texto(form, "sedeId"), accion }), accion === "ACEPTA" ? "Aceptación registrada" : "Revocación registrada");
+}
+/** Doc 47: nueva versión del consentimiento del staff (solo el master). Todo el staff la firma en su próximo ingreso. */
+export async function accionPublicarConsentimientoStaff(_: Estado, form: FormData) {
+  return ejecutar("/consentimientos", async (actor, org) => {
+    const v = await publicarConsentimientoStaff(db(), actor, org, { titulo: texto(form, "titulo"), texto: texto(form, "texto") });
+    return v.version === 1 ? "Publicado. El staff lo va a firmar la próxima vez que entre." : `Publicada la versión ${v.version}. El staff la va a firmar la próxima vez que entre.`;
+  }, "");
 }
 export async function accionPublicarConsentimiento(_: Estado, form: FormData) {
   return ejecutar("/consentimientos", async (actor, org) => {

@@ -1,13 +1,23 @@
 import { cache } from "react";
 import { cookies } from "next/headers";
+import { redirect } from "next/navigation";
 import { AccesoDenegado, puedeCrearSede, tienePermiso } from "@nailnet/domain";
 import { asignacionesActor, listarSedes } from "@nailnet/database/access";
 import { resumenAcceso } from "@nailnet/database/auth";
+import { consentimientoStaffPendiente } from "@nailnet/database/consentimiento-staff";
 import { db } from "./db";
 import { requerirSesion } from "./sesion";
 
 export const COOKIE_ORGANIZACION = "nailnet_organizacion";
 export const COOKIE_SEDE = "nailnet_sede";
+export const RUTA_FIRMAR_CONSENTIMIENTO = "/firmar-consentimiento";
+
+/** La organización elegida (cookie) o la primera, sin pasar por el resto del contexto. Para pantallas fuera del panel. */
+export async function organizacionElegida(usuarioId: string) {
+  const membresias = await resumenAcceso(db(), usuarioId);
+  const pedida = (await cookies()).get(COOKIE_ORGANIZACION)?.value;
+  return (membresias.find(m => m.organizacion.id === pedida) ?? membresias[0])?.organizacion ?? null;
+}
 const ROLES_ASISTENTE = new Set<string>(["MASTER_FRANQUICIADOR", "FRANQUICIADO", "ADMIN_SEDE"]);
 
 /**
@@ -24,6 +34,9 @@ export const contextoPanel = cache(async () => {
   const pedida = almacen.get(COOKIE_ORGANIZACION)?.value;
   const organizacion = (membresias.find(m => m.organizacion.id === pedida) ?? membresias[0])?.organizacion;
   if (!organizacion) return { sesion, organizaciones: [], organizacion: null, sedes: [], sede: null, puede: sinPermisos };
+  // Doc 47: el staff no usa el panel hasta firmar el consentimiento vigente. Va acá y no solo en el layout porque
+  // pantallas y Server Actions pasan todas por este contexto: un POST directo a una acción también queda frenado.
+  if (await consentimientoStaffPendiente(db(), usuarioId, organizacion.id)) redirect(RUTA_FIRMAR_CONSENTIMIENTO);
 
   const actor = await asignacionesActor(db(), usuarioId, organizacion.id);
   const sedes = await listarSedes(db(), usuarioId, organizacion.id).catch(e => { if (e instanceof AccesoDenegado) return []; throw e; });

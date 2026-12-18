@@ -4,7 +4,7 @@ import { PreguntasServicio, RESPUESTA_VACIA, conRespuestas, reducirFoto, type Re
 import { MAXIMO_SERVICIOS_RESERVA, validarReservaPublica, type Alergia, type Conversacion, type ProfesionalPublico, type ReservaPublicaRespuesta, type SedePublica, type ServicioPublico, type TurnoPublico } from "@nailnet/contracts/publico";
 import { api, ErrorApi, urlImagen, useCarga, type Carga } from "./api";
 import { conjuncion, dinero, duracion, fechaEn, fechaLarga, hora, partesDia, sumarDias } from "./formato";
-import { buscarServicios, conjuncionY, itemsDe, ordenSecuencia, precioTotal, senaTotal, type ItemCarrito, type NombrePaso } from "./navegacion";
+import { buscarServicios, conFiltro, conjuncionY, filtrosRapidos, itemsDe, mejorPrecio, ordenSecuencia, precioTotal, senaTotal, type ItemCarrito, type NombrePaso } from "./navegacion";
 
 /** Días que ofrece el selector. El horizonte real lo aplica el backend por sede: un día fuera de él viene sin turnos. */
 const DIAS_VISIBLES = 14;
@@ -30,9 +30,10 @@ function Cargado<T>({ carga, vacio, children }: { carga: Carga<T[]>; vacio: stri
  */
 export function Foto({ ruta, nombre, className }: { ruta: string | null; nombre: string; className: string }) {
   const [fallo, setFallo] = useState(false);
-  // Avatares chicos a 96 px; tarjetas de servicio a 640 (dos columnas en escritorio, pantallas densas); el resto a 320.
+  // Avatares chicos y la miniatura del resumen a 96 px; el resto (filas de servicio de 64 px, en pantallas densas) a 320.
   const clases = className.split(" ");
-  const src = urlImagen(ruta, clases.includes("avatar") && !clases.includes("grande") ? 96 : clases.includes("servicio-foto") ? 640 : 320);
+  const chica = (clases.includes("avatar") && !clases.includes("grande")) || clases.includes("resumen-foto");
+  const src = urlImagen(ruta, chica ? 96 : 320);
   if (!src || fallo) return <span className={`${className} sin-foto`} aria-hidden="true">{nombre.trim()[0]?.toUpperCase()}</span>;
   return <img src={src} alt="" className={className} loading="lazy" decoding="async" onError={() => setFallo(true)} />;
 }
@@ -63,23 +64,39 @@ export function PasoServicio({ sede, items, onElegir, onQuitar, onContinuar }: {
 }) {
   const carga = useCarga(s => api.servicios(sede.id, s), [sede.id]);
   const [consulta, setConsulta] = useState("");
+  // Filtro rápido elegido en cada categoría larga (null: todos).
+  const [filtros, setFiltros] = useState<Record<string, string | null>>({});
   const elegidos = new Set(items.map(i => i.servicio.id));
   const lleno = items.length >= MAXIMO_SERVICIOS_RESERVA;
-  const tarjeta = (s: ServicioPublico) => <li key={s.id}>
-    <button type="button" className="servicio" aria-current={marcada(elegidos.has(s.id))} disabled={lleno && !elegidos.has(s.id)} onClick={() => onElegir(s)}>
-      <Foto ruta={s.imagenUrl} nombre={s.nombre} className="servicio-foto" />
-      <span className="servicio-cuerpo">
-        <strong>{s.nombre}</strong>
-        {elegidos.has(s.id) && <span className="en-reserva">✓ En tu reserva</span>}
-        {s.descripcion && <span className="servicio-descripcion">{s.descripcion}</span>}
-        <span className="servicio-datos"><span>{duracion(s.duracionMinutos)}</span><span className="precio">{dinero(s.precio)}</span></span>
-        {(s.preciosMedio ?? []).map(p => <span key={p.precio} className="precio-medio">{dinero(p.precio)} con {conjuncion(p.medios)}</span>)}
-        <small>Seña {dinero(s.sena)}</small>
-      </span>
-    </button>
-  </li>;
+  /**
+   * Fila compacta: foto chica, nombre y duración, y a la derecha el precio más bajo (el del medio con descuento, si
+   * lo hay). La seña se nombra solo si el servicio la pide: con seña cero no hay nada que avisar.
+   */
+  const tarjeta = (s: ServicioPublico) => {
+    const mejor = mejorPrecio(s);
+    return <li key={s.id}>
+      <button type="button" className="servicio" aria-current={marcada(elegidos.has(s.id))} disabled={lleno && !elegidos.has(s.id)} onClick={() => onElegir(s)}>
+        <Foto ruta={s.imagenUrl} nombre={s.nombre} className="servicio-foto" />
+        <span className="servicio-cuerpo">
+          <strong>{s.nombre}</strong>
+          {elegidos.has(s.id) && <span className="en-reserva">✓ En tu reserva</span>}
+          {s.descripcion && <span className="servicio-descripcion">{s.descripcion}</span>}
+          <span className="servicio-datos">{duracion(s.duracionMinutos)}{mejor && <> · {dinero(s.precio)}</>}{Number(s.sena) > 0 && <> · Seña {dinero(s.sena)}</>}</span>
+        </span>
+        <span className="servicio-precio">
+          <strong className="precio">{dinero(mejor?.precio ?? s.precio)}</strong>
+          {mejor && <small>{conjuncion(mejor.medios).toLowerCase()}</small>}
+        </span>
+      </button>
+    </li>;
+  };
+  // La explicación de la seña solo si algún servicio de la sede la pide.
+  const conSena = (carga.datos ?? []).filter(s => Number(s.sena) > 0).length;
+  const ayudaSena = !conSena ? undefined : conSena === carga.datos?.length
+    ? "La seña se descuenta del precio y se abona al reservar."
+    : "Los servicios con seña la indican: se descuenta del precio y se abona al reservar.";
   return <Paso titulo={items.length ? "Sumá otro servicio" : "Elegí el servicio"}
-    ayuda={items.length ? `Tocá otro servicio para sumarlo a la misma reserva (hasta ${MAXIMO_SERVICIOS_RESERVA}).` : "La seña se descuenta del precio y se abona al reservar."}>
+    ayuda={items.length ? `Tocá otro servicio para sumarlo a la misma reserva (hasta ${MAXIMO_SERVICIOS_RESERVA}).` : ayudaSena}>
     {items.length > 0 && <Carrito items={items} lleno={lleno} onQuitar={onQuitar} onContinuar={onContinuar} />}
     <Cargado carga={carga} vacio="Esta sede todavía no tiene servicios para reservar online.">
       {lista => {
@@ -96,10 +113,17 @@ export function PasoServicio({ sede, items, onElegir, onQuitar, onContinuar }: {
               : <p className="vacio">No encontramos «{consulta.trim()}». Probá con otra palabra o mirá las categorías.</p>
             : [...new Set(lista.map(s => s.categoria))].map(categoria => {
               const deCategoria = lista.filter(s => s.categoria === categoria);
+              const opciones = filtrosRapidos(deCategoria);
+              const filtro = opciones.find(f => f === filtros[categoria]) ?? null;
+              const elegir = (f: string | null) => setFiltros(fs => ({ ...fs, [categoria]: f }));
               return <details key={categoria} className="categoria" open={categoria === abierta}>
                 {/* Desplegable por categoría: todas cerradas al entrar; si se vuelve con servicios elegidos, abierta la del último. `open` se lee solo al montar. */}
                 <summary><span>{categoria}</span><small>{deCategoria.length} {deCategoria.length === 1 ? "servicio" : "servicios"}</small></summary>
-                <ul className="servicios">{deCategoria.map(tarjeta)}</ul>
+                {opciones.length > 0 && <div className="chips filtros" role="group" aria-label={`Filtrar ${categoria}`}>
+                  <button type="button" className="chip" aria-pressed={filtro === null} onClick={() => elegir(null)}>Todos</button>
+                  {opciones.map(f => <button type="button" key={f} className="chip" aria-pressed={filtro === f} onClick={() => elegir(filtro === f ? null : f)}>{f}</button>)}
+                </div>}
+                <ul className="servicios">{(filtro ? conFiltro(deCategoria, filtro) : deCategoria).map(tarjeta)}</ul>
               </details>;
             })}
         </>;
@@ -144,20 +168,22 @@ export function PasoProfesional({ sede, items, onElegir, onCambiar, onSumar, onQ
   const sugeridos = (combinables.datos ?? []).filter(s => pares.has(s.id) && !ids.has(s.id));
   const lleno = items.length >= MAXIMO_SERVICIOS_RESERVA;
 
+  // Sumar algo más va al final: primero la decisión del paso (con quién), después la oferta.
+  const sumarMas = !lleno && <fieldset className="preferencia a-la-vez">
+    <legend>¿Sumás algo más?</legend>
+    <p className="ayuda">{sugeridos.length ? "Lo marcado «a la vez» lo hace otra profesional al mismo tiempo, y terminás antes. Lo demás va a continuación." : "Va en la misma reserva, a continuación."}</p>
+    <div className="chips">
+      {sugeridos.map(s => <button type="button" key={s.id} className="chip" onClick={() => onSumar(s)}>+ {s.nombre} · a la vez · {dinero(s.precio)}</button>)}
+      <button type="button" className="chip" onClick={onOtroServicio}>+ Otro servicio</button>
+    </div>
+  </fieldset>;
   return <Paso titulo="¿Con quién?" ayuda={varios ? "Elegí quién te atiende en cada servicio, o dejá «cualquiera» para ver más horarios." : "Si te da lo mismo, te mostramos todos los horarios disponibles."}>
-    {!lleno && <fieldset className="preferencia a-la-vez">
-      <legend>¿Sumás algo más?</legend>
-      <p className="ayuda">{sugeridos.length ? "Lo marcado «a la vez» lo hace otra profesional al mismo tiempo, y terminás antes. Lo demás va a continuación." : "Va en la misma reserva, a continuación, con una sola seña."}</p>
-      <div className="chips">
-        {sugeridos.map(s => <button type="button" key={s.id} className="chip" onClick={() => onSumar(s)}>+ {s.nombre} · a la vez · {dinero(s.precio)}</button>)}
-        <button type="button" className="chip" onClick={onOtroServicio}>+ Otro servicio</button>
-      </div>
-    </fieldset>}
     {varios ? <>
       {items.map(i => <ElegirProfesional key={i.servicio.id} sede={sede} servicio={i.servicio} elegido={i.profesional ?? null}
         onElegir={p => onCambiar(i.servicio.id, p)} onQuitar={() => onQuitar(i.servicio.id)} />)}
+      {sumarMas}
       <button type="button" className="principal" onClick={() => onElegir(items.map(i => ({ servicio: i.servicio, profesional: i.profesional ?? null })))}>Continuar</button>
-    </> : <Cargado carga={carga} vacio="No hay profesionales disponibles para este servicio en esta sede.">
+    </> : <><Cargado carga={carga} vacio="No hay profesionales disponibles para este servicio en esta sede.">
       {lista => <ul className="profesionales">
         <li><button type="button" className="profesional cualquiera" aria-current={marcada(primero.profesional === null)} onClick={() => onElegir([{ ...primero, profesional: null }])}>
           <span className="grupo-fotos" aria-hidden="true">{lista.slice(0, 3).map(p => <Foto key={p.id} ruta={p.fotoUrl} nombre={p.nombre} className="avatar" />)}</span>
@@ -168,7 +194,7 @@ export function PasoProfesional({ sede, items, onElegir, onCambiar, onSumar, onQ
           <strong>{p.nombre}</strong>
         </button></li>)}
       </ul>}
-    </Cargado>}
+    </Cargado>{sumarMas}</>}
   </Paso>;
 }
 
@@ -369,7 +395,7 @@ export function PasoDatos({ sede, items, turno, contacto, onContacto, onReservad
         <p>{error.mensaje}</p>
         {error.otroHorario && <button type="button" className="secundario" onClick={onOtroHorario}>Elegir otro horario</button>}
       </div>}
-      <button type="submit" className="principal" disabled={enviando || !terminos.datos}>{enviando ? "Reservando…" : `Reservar · seña ${dinero(senaTotal(items))}`}</button>
+      <button type="submit" className="principal" disabled={enviando || !terminos.datos}>{enviando ? "Reservando…" : Number(senaTotal(items)) > 0 ? `Reservar · seña ${dinero(senaTotal(items))}` : "Confirmar turno"}</button>
     </form>
   </Paso>;
 }
@@ -393,8 +419,22 @@ export function Resumen({ sede, items, conProfesional, turno, cambiarSede, onCam
   const primero = items?.[0];
   const varios = (items?.length ?? 0) > 1;
   const nombre = (servicioId: string) => items?.find(i => i.servicio.id === servicioId)?.servicio.nombre ?? "Servicio";
-  return <div className={primero ? "resumen con-foto" : "resumen"}>
-    {primero && <Foto ruta={primero.servicio.imagenUrl} nombre={primero.servicio.nombre} className="resumen-foto" />}
+  // Solo la sede (paso de servicio): una línea, sin desplegable.
+  if (!primero) return <p className="resumen-sede"><span>Sede <strong>{sede.nombre}</strong></span>
+    {cambiarSede && <button type="button" className="enlace cambiar" aria-label="Cambiar sede" onClick={() => onCambiar("sede")}>Cambiar</button>}</p>;
+  // Plegado es una línea (lo elegido, de lo más a lo menos importante); al tocarla se ve el detalle con «Cambiar».
+  const linea = [
+    varios ? conjuncionY(items!.map(i => i.servicio.nombre)) : primero.servicio.nombre,
+    conProfesional && !varios ? primero.profesional?.nombre ?? "Cualquiera" : null,
+    turno ? `${fechaLarga(turno.inicio, tz)}, ${hora(turno.inicio, tz)} h` : null,
+    sede.nombre,
+  ].filter(Boolean).join(" · ");
+  return <details className="resumen">
+    <summary>
+      <Foto ruta={primero.servicio.imagenUrl} nombre={primero.servicio.nombre} className="resumen-foto" />
+      <span className="resumen-linea">{linea}</span>
+      <span className="resumen-ver" aria-hidden="true" />
+    </summary>
     <dl>
       {dato("sede", "Sede", sede.nombre, cambiarSede)}
       {primero && !varios && dato("servicio", "Servicio", `${primero.servicio.nombre} · ${dinero(primero.servicio.precio)}${(primero.servicio.preciosMedio ?? []).map(p => ` (${dinero(p.precio)} con ${conjuncion(p.medios)})`).join("")}`)}
@@ -411,6 +451,6 @@ export function Resumen({ sede, items, conProfesional, turno, cambiarSede, onCam
         </span>
         : `${fechaLarga(turno.inicio, tz)}, ${hora(turno.inicio, tz)} h`)}
     </dl>
-  </div>;
+  </details>;
 }
 

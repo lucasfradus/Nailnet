@@ -7,15 +7,26 @@ Implementa P01 sobre la API pública de R05 (doc 18). El portal (`apps/booking`,
 Sede → servicio → profesional → día y horario → datos → estado de la reserva.
 
 - **Sede:** si la organización tiene una sola, se elige sola y el recorrido empieza en servicio. Lo mismo con el link de una sede (ver «Link por sede»).
-- **Servicio:** agrupado por categoría, con duración, precio y seña. Solo aparecen los reservables online (D3: sin seña definida no se ofrece).
+- **Servicio:** agrupado por categoría, en filas compactas con duración y precio. La seña se nombra solo si es mayor que cero (ver «Vista compacta»). Solo aparecen los reservables online (D3: sin seña definida no se ofrece).
 - **Profesional:** «Cualquier profesional» primero (D16). Con «cualquiera» el portal no fija profesional al reservar: el backend vuelve a asignar uno libre bajo lock.
 - **Día y horario:** 14 días desde hoy en la zona de la sede. Anticipación y horizonte los aplica el backend; un día fuera del horizonte viene sin turnos. Las horas se muestran en la zona de la sede, no en la del navegador.
 - **Datos:** nombre, apellido opcional, email y teléfono. Los términos vigentes se muestran desplegables antes del checkbox. El cuerpo se valida con `validarReservaPublica` del contrato antes de enviar; el backend vuelve a validar.
 - **Estado:** siempre consultado al backend con el token; el portal nunca confirma por su cuenta. Con `PENDIENTE_PAGO` muestra la cuenta regresiva de la retención (D4) y, al llegar a cero, vuelve a consultar (el backend informa `EXPIRADA` aunque el worker no haya pasado). Con `EXPIRADA` ofrece volver a los horarios con la misma elección.
 
-Volver atrás conserva lo elegido y los datos cargados. El resumen muestra lo elegido en los pasos anteriores.
+Volver atrás conserva lo elegido y los datos cargados. El resumen muestra lo elegido en los pasos anteriores, plegado en una línea.
 
 Las fotos de servicios y profesionales, la portada y el comprobante con imágenes se describen en [20-imagenes.md](20-imagenes.md).
+
+## Vista compacta · 2026-12-18
+
+Pensada para el celular, donde llega casi todo el tráfico: menos scroll y la decisión de cada paso arriba. Se diseñó primero como maqueta (antes y después) y se pasó tal cual.
+
+- **Seña en cero:** si un servicio no pide seña, no se muestra «Seña $ 0». El texto de ayuda del paso de servicios aparece solo si alguno de la sede pide seña: «La seña se descuenta…» si la piden todos, «Los servicios con seña la indican…» si solo algunos. Con seña total cero, el botón de «Tus datos» dice **Confirmar turno** en lugar de «Reservar · seña $ 0».
+- **Filas compactas:** foto de 64 px, nombre, duración y, a la derecha, el precio más bajo: el del medio de pago con descuento (doc 32, `mejorPrecio`), con el de lista al lado de la duración. Entran unos 7 servicios por pantalla en vez de 4. En escritorio van en dos columnas. Las fotos se piden a 320 px (antes, 640).
+- **Filtros rápidos:** en una categoría de 10 servicios o más, chips «Todos» y hasta 6 palabras sacadas de los nombres (`filtrosRapidos`): las que están en al menos 3 servicios y en no más del 60 %, sin una cuyos servicios ya estén todos en otra elegida, y solo si quedan 2 o más. En el catálogo de Sicurella: Nails → Pies, Esculpidas, Manos, Kapping, Semi, Belleza; Peinados y Maquillaje → Madrina, Novia, Quinceañera, Social. No se cargan en ningún lado: siguen al catálogo.
+- **Resumen plegado:** una línea (servicios · profesional · día y hora · sede) con miniatura y «Ver». Al tocarla se despliega el detalle de siempre, con «Cambiar». Cada paso arranca plegado. En el paso de servicios, solo la sede: «Sede Distrito 57», con «Cambiar» si hay varias.
+- **Profesionales:** grilla de 3 columnas con fotos de 64 px.
+- **¿Sumás algo más?** pasa al final del paso de profesional (con varios servicios, antes de «Continuar»): primero se elige con quién.
 
 ## Link por sede · 2026-11-17
 

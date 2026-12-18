@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { ServicioPublico } from "@nailnet/contracts/publico";
-import { buscarServicios, conjuncionY, itemsDe, leerEntrada, ordenSecuencia, pasoVisible, quitarServicio, senaTotal, sumarServicio, type Seleccion } from "../src/navegacion.ts";
+import { buscarServicios, conFiltro, conjuncionY, filtrosRapidos, mejorPrecio, itemsDe, leerEntrada, ordenSecuencia, pasoVisible, quitarServicio, senaTotal, sumarServicio, type Seleccion } from "../src/navegacion.ts";
 
 // Carrito del portal (doc 45): lógica pura de la selección, sin React.
 
@@ -65,4 +65,22 @@ test("historial: una entrada guardada antes del carrito se pasa a la forma nueva
   assert.deepEqual(e.sel.items!.map(i => [i.servicio.id, i.profesional?.id ?? null]), [["s1", "p1"], ["s2", null]]);
   assert.equal("servicio" in e.sel, false);
   assert.equal(leerEntrada({ "nailnet.paso": { paso: "nada", sel: {} } }), null);
+});
+
+test("filtros rápidos: palabras repetidas en 3 o más servicios, sin las que están en casi todos", () => {
+  const nombres = ["Belleza de Manos", "Belleza de Pies", "Esmaltado Semi Permanente Manos", "Esmaltado Semi Permanente Pies",
+    "Retirado de Manos Semi", "Pedicuria + Semi Permanente", "Kapping Acrigel", "Kapping Baby Boomer", "Kapping de Nivelación", "Uñas Esculpidas en Pies"];
+  const lista = nombres.map((n, i) => servicio(`n${i}`, n, "Nails"));
+  assert.deepEqual(filtrosRapidos(lista), ["Semi", "Kapping", "Manos", "Pies"], "de más a menos servicios; «de» no cuenta; «Permanente» ya está en «Semi»");
+  assert.deepEqual(conFiltro(lista, "semi").map(s => s.nombre), ["Esmaltado Semi Permanente Manos", "Esmaltado Semi Permanente Pies", "Retirado de Manos Semi", "Pedicuria + Semi Permanente"], "palabra entera, sin mayúsculas");
+  assert.deepEqual(filtrosRapidos(lista.slice(0, 9)), [], "categoría corta: sin filtros");
+  const masajes = Array.from({ length: 10 }, (_, i) => servicio(`m${i}`, i < 8 ? `Masaje ${i}` : `Reflexología ${i}`));
+  assert.ok(!filtrosRapidos(masajes).includes("Masaje"), "una palabra que está en casi todos no filtra nada");
+});
+
+test("mejor precio: el medio con descuento más barato, solo si baja el de lista", () => {
+  const conMedios = servicio("p", "Belleza de Manos", "Nails", { precio: "36250", preciosMedio: [{ precio: "30000", medios: ["Débito"] }, { precio: "29000", medios: ["Efectivo", "Transferencia"] }] } as Partial<ServicioPublico>);
+  assert.deepEqual(mejorPrecio(conMedios), { precio: "29000", medios: ["Efectivo", "Transferencia"] });
+  assert.equal(mejorPrecio(servicio("q", "Sin medios")), null);
+  assert.equal(mejorPrecio(servicio("r", "Recargo", "x", { precio: "100", preciosMedio: [{ precio: "110", medios: ["Crédito"] }] } as Partial<ServicioPublico>)), null);
 });

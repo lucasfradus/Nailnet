@@ -1,3 +1,4 @@
+import * as Sentry from "@sentry/nextjs";
 import { NextResponse } from "next/server";
 import { registrarEntregaEmail } from "@nailnet/database/emails";
 import { estadoEntregaResend, verificarFirmaResend } from "@nailnet/domain/resend";
@@ -34,6 +35,7 @@ export async function POST(request: Request) {
     await registrarEntregaEmail(db(), { proveedorId: emailId, estado, fecha, motivo });
     return respuesta(200);
   } catch (e) {
+    Sentry.captureException(e);
     console.error("Webhook de Resend", e instanceof Error ? e.message : e);
     return respuesta(500);
   }

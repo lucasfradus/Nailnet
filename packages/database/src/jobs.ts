@@ -113,7 +113,11 @@ export type ResultadoVuelta = { tomados: number; completados: number; reintentos
  * el 80 % del lease se da por fallido (se reintenta) y recibe la señal de abortar, para no seguir
  * corriendo en paralelo con quien lo retome.
  */
-export async function procesarJobs(db: Database, opciones: { workerId: string; manejadores: Record<string, Manejador>; limite?: number; leaseMs?: number; ahora?: () => Date }): Promise<ResultadoVuelta> {
+export async function procesarJobs(db: Database, opciones: {
+  workerId: string; manejadores: Record<string, Manejador>; limite?: number; leaseMs?: number; ahora?: () => Date;
+  /** Aviso de un trabajo que quedó FALLIDO (no se reintenta más): el worker lo reporta a Sentry (doc 47). */
+  alFallar?: (job: JobTomado, error: unknown) => void;
+}): Promise<ResultadoVuelta> {
   const reloj = opciones.ahora ?? (() => new Date());
   const leaseMs = opciones.leaseMs ?? POLITICA_JOBS.leaseMs;
   const jobs = await tomarJobs(db, { workerId: opciones.workerId, tipos: Object.keys(opciones.manejadores), limite: opciones.limite, leaseMs, ahora: reloj() });
@@ -121,8 +125,9 @@ export async function procesarJobs(db: Database, opciones: { workerId: string; m
   for (const job of jobs) {
     // Ya agotó los intentos en tomas anteriores que nunca cerraron (p. ej. el proceso se cayó cada vez).
     if (job.intentos > job.maxIntentos) {
-      const res = await fallarJob(db, job, opciones.workerId, new ErrorPermanente("Lease vencido sin resultado en todos los intentos"), reloj());
-      if (res === "PERDIDO") r.perdidos++; else r.fallidos++;
+      const error = new ErrorPermanente("Lease vencido sin resultado en todos los intentos");
+      const res = await fallarJob(db, job, opciones.workerId, error, reloj());
+      if (res === "PERDIDO") r.perdidos++; else { r.fallidos++; opciones.alFallar?.(job, error); }
       continue;
     }
     const control = new AbortController();
@@ -137,7 +142,7 @@ export async function procesarJobs(db: Database, opciones: { workerId: string; m
       if (await completarJob(db, job, opciones.workerId, resultado ?? null, reloj())) r.completados++; else r.perdidos++;
     } catch (e) {
       const res = await fallarJob(db, job, opciones.workerId, e, reloj());
-      if (res === "FALLIDO") r.fallidos++; else if (res === "REINTENTO") r.reintentos++; else r.perdidos++;
+      if (res === "FALLIDO") { r.fallidos++; opciones.alFallar?.(job, e); } else if (res === "REINTENTO") r.reintentos++; else r.perdidos++;
     } finally { clearTimeout(temporizador); }
   }
   return r;

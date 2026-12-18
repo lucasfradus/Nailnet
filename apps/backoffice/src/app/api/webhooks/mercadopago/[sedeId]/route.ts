@@ -1,3 +1,4 @@
+import * as Sentry from "@sentry/nextjs";
 import { NextResponse } from "next/server";
 import { tieneCuentaMercadoPago } from "@nailnet/database/configuracion";
 import { ambientePagos, encolarConsultaPago } from "@nailnet/database/pagos";
@@ -49,6 +50,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ sed
     await encolarConsultaPago(db(), { sedeId, ambiente, pagoId: dataId, origen: `req:${requestId.slice(0, 100)}` });
     return respuesta(200);
   } catch (e) {
+    Sentry.captureException(e);
     console.error("Webhook de Mercado Pago", e instanceof Error ? e.message : e);
     return respuesta(500);
   }

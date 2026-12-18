@@ -1,5 +1,7 @@
 import { AccesoDenegado, cubreSede, tienePermiso, type Permiso, type PermisoComision, type PermisoGasto, type PermisoReporte, type PermisoVenta, type Rol } from "@nailnet/domain";
 import type { Database } from "./client.ts";
+import type { Prisma } from "../generated/client/client.ts";
+import { redactar } from "@nailnet/domain/secretos";
 import { aHora, aLocal, aMinutos, aUtc, formatearRangos, parsearRangos, validarFecha, type Rango } from "@nailnet/domain/agenda";
 import { describirExcepcion } from "@nailnet/domain/disponibilidad";
 import { aCentavos, importe, type Sena, type TipoSena, type Universo } from "@nailnet/domain/catalogo";
@@ -577,4 +579,44 @@ export async function capacidadesAsistente(db: Database, usuarioId: string, orga
     noPuedeTuRol: GRUPOS_ASISTENTE.filter(g => !ve(g) && !g.soloSiLoVe).map(g => g.texto),
     noPuedeNadie: FUERA_DEL_ASISTENTE,
   };
+}
+
+// ── Bitácora de llamadas (doc 38) ────────────────────────────────────────────
+
+export type ResultadoLlamada = "OK" | "RECHAZADA" | "INVALIDA" | "ERROR";
+
+/**
+ * Argumentos con datos personales, por tool: quedan como «[dato personal]» (la clave sí, para saber qué se mandó).
+ * Mismo criterio que la auditoría (doc 12): de una clienta se guardan ids, no su contacto ni sus notas; de un
+ * bloqueo de agenda, no el motivo (puede ser de salud). Los ids y el resto de los argumentos se guardan tal cual.
+ */
+export const ARGUMENTOS_PERSONALES: Record<string, readonly string[]> = {
+  buscar_clientas: ["texto"],
+  actualizar_contacto_clienta: ["nombre", "apellido", "email", "telefono", "documento"],
+  actualizar_observaciones_clienta: ["texto"],
+  bloquear_agenda: ["motivo"],
+};
+const DATO_PERSONAL = "[dato personal]";
+
+function enmascarar(herramienta: string, argumentos: unknown): Prisma.InputJsonValue {
+  const limpio = redactar(JSON.parse(JSON.stringify(argumentos ?? {})) as Prisma.InputJsonValue);
+  const claves = ARGUMENTOS_PERSONALES[herramienta];
+  if (!claves || typeof limpio !== "object" || limpio === null || Array.isArray(limpio)) return limpio;
+  return Object.fromEntries(Object.entries(limpio).map(([k, v]) => [k, claves.includes(k) && v !== null && v !== "" ? DATO_PERSONAL : v])) as Prisma.InputJsonValue;
+}
+
+/**
+ * Una fila por cada llamada a una tool del conector, de lectura o de escritura, salga bien o no. La escribe el
+ * servidor MCP después de correr la tool; los cambios en sí siguen auditados en AuditLog con origen MCP.
+ * Los argumentos pasan por la misma redacción de secretos que la auditoría y se enmascaran los datos personales.
+ */
+export async function registrarLlamadaMcp(db: Database, acceso: { usuarioId: string; organizacionId: string; clienteId: string; familia: string }, llamada: {
+  herramienta: string; argumentos: unknown; resultado: ResultadoLlamada; detalle?: string | null; caracteres: number; duracionMs: number;
+}) {
+  const argumentos = enmascarar(llamada.herramienta, llamada.argumentos);
+  await db.llamadaMcp.create({ data: {
+    organizacionId: acceso.organizacionId, usuarioId: acceso.usuarioId, clienteId: acceso.clienteId, familia: acceso.familia,
+    herramienta: llamada.herramienta.slice(0, 100), argumentos, resultado: llamada.resultado,
+    detalle: llamada.detalle?.slice(0, 500) || null, caracteres: Math.max(0, Math.round(llamada.caracteres)), duracionMs: Math.max(0, Math.round(llamada.duracionMs)),
+  } });
 }

@@ -3,7 +3,7 @@ import { aCentavos, esUniverso, importe, servicioEfectivo, validarBuffer, valida
 import { aAjuste, gruposPrecioFijo, precioConAjuste, textoAjuste } from "@nailnet/domain/medios-pago";
 import type { Database } from "./client.ts";
 import { Prisma } from "../generated/client/client.ts";
-import { DatosInvalidos, asignacionesActor, auditar, bloquearOrganizacion, exigirIds, mapaSedes, sedesConPermiso } from "./access.ts";
+import { DatosInvalidos, asignacionesActor, auditar, bloquearOrganizacion, diferencias, exigirIds, mapaSedes, sedesConPermiso } from "./access.ts";
 import { borrarImagenHuerfana, insertarImagen, procesarImagen } from "./imagenes.ts";
 import { redondeoSede } from "./medios-pago.ts";
 import { paresSimultaneos } from "./simultaneos.ts";
@@ -233,6 +233,13 @@ export async function guardarServicio(db: Database, actorId: string, organizacio
       const claves = [...new Set(datos.consentimientos)];
       const existentes = await tx.consentimientoVersion.findMany({ where: { organizacionId, clave: { in: claves }, tipo: "PRACTICA" }, distinct: ["clave"], select: { clave: true } });
       if (existentes.length !== claves.length) throw new DatosInvalidos("Consentimiento inexistente o que no es de práctica");
+      // Lo que había, para auditar el antes y el después de una edición.
+      const previo = servicioId ? await tx.servicio.findUnique({ where: { id: servicioId }, include: { skills: true, recursos: true, consentimientos: true } }) : null;
+      const porTipo = (r: { tipoRecursoId: string; cantidad: number }[]) => r.map(x => ({ tipoRecursoId: x.tipoRecursoId, cantidad: x.cantidad })).sort((a, b) => a.tipoRecursoId.localeCompare(b.tipoRecursoId));
+      const antes = previo && {
+        ...previo, skillIds: previo.skills.map(x => x.skillId).sort(), recursos: porTipo(previo.recursos), consentimientos: previo.consentimientos.map(x => x.clave).sort(),
+      };
+      const despues = { ...base, skillIds: [...new Set(datos.skillIds)].sort(), recursos: porTipo(datos.recursos), consentimientos: [...claves].sort() };
       // Las FK compuestas (organización, id) rechazan categorías, skills o tipos de otra organización.
       const s = servicioId
         ? await tx.servicio.update({ where: { id: servicioId }, data: base, select: { id: true } })
@@ -243,7 +250,7 @@ export async function guardarServicio(db: Database, actorId: string, organizacio
       await tx.servicioSkill.createMany({ data: [...new Set(datos.skillIds)].map(skillId => ({ organizacionId, servicioId: s.id, skillId })) });
       await tx.servicioRequisitoRecurso.createMany({ data: datos.recursos.map(r => ({ organizacionId, servicioId: s.id, ...r })) });
       await tx.servicioConsentimiento.createMany({ data: claves.map(clave => ({ organizacionId, servicioId: s.id, clave })) });
-      await auditar(tx, organizacionId, actorId, servicioId ? "catalogo.servicio.editar" : "catalogo.servicio.crear", "Servicio", s.id, { nombre, duracionMinutos: datos.duracionMinutos, ...(sedeId ? { sedeId } : {}) });
+      await auditar(tx, organizacionId, actorId, servicioId ? "catalogo.servicio.editar" : "catalogo.servicio.crear", "Servicio", s.id, { nombre, duracionMinutos: datos.duracionMinutos, ...(sedeId ? { sedeId } : {}), ...(antes ? { cambios: diferencias(antes, despues) } : {}) });
       return s;
     });
   } catch (e) {
@@ -472,6 +479,10 @@ export async function guardarServicioSede(db: Database, actorId: string, organiz
     const heredada = datos.sena ? null : senaDe(servicio.senaTipo, servicio.senaValor);
     if (heredada && precio !== null) { const e = validarSena(heredada, precio); if (e) throw new DatosInvalidos(`${e} (seña del servicio)`); }
     const valores = { habilitado: datos.habilitado, precio: precio === null ? null : importe(precio), duracionMinutos: datos.duracionMinutos, ...senaAColumnas(datos.sena), reservableOnline: datos.reservableOnline };
+    const previo = await tx.servicioSede.findUnique({ where: { servicioId_sedeId: { servicioId, sedeId } }, include: { preciosMedio: true } });
+    const fijosAntes = Object.fromEntries((previo?.preciosMedio ?? []).filter(p => fijos.some(f => f.medioPagoId === p.medioPagoId)).map(p => [p.medioPagoId, p.precio]));
+    const fijosDespues = Object.fromEntries(fijos.map(f => [f.medioPagoId, f.precio === null ? null : importe(f.precio)]));
+    const cambios = diferencias(previo && { ...previo, ...(fijos.length ? { preciosMedio: fijosAntes } : {}) }, { ...valores, ...(fijos.length ? { preciosMedio: fijosDespues } : {}) });
     await tx.servicioSede.upsert({ where: { servicioId_sedeId: { servicioId, sedeId } }, create: { organizacionId, servicioId, sedeId, ...valores }, update: valores });
     if (fijos.length) {
       const deLaSede = await tx.medioPagoSede.count({ where: { organizacionId, sedeId, id: { in: fijos.map(f => f.medioPagoId) } } });
@@ -486,6 +497,6 @@ export async function guardarServicioSede(db: Database, actorId: string, organiz
       }
     }
     const preciosMedio = fijos.length ? fijos.map(f => ({ medioPagoId: f.medioPagoId, precio: f.precio === null ? null : importe(f.precio) })) : undefined;
-    await auditar(tx, organizacionId, actorId, "catalogo.sede", "Servicio", servicioId, { sedeId, ...valores, ...preciosMedio && { preciosMedio } });
+    await auditar(tx, organizacionId, actorId, "catalogo.sede", "Servicio", servicioId, { sedeId, ...valores, ...preciosMedio && { preciosMedio }, cambios });
   });
 }

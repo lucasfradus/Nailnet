@@ -7,8 +7,9 @@ import {
   mcpVerProfesional, misPermisos, toolsLecturaVisibles, mcpMisComisiones, mcpReporteSede,
   mcpActualizarContactoClienta, mcpActualizarObservacionesClienta, mcpActualizarServicioEnSede, mcpBloquearAgenda, mcpCambiarJornada,
   mcpCargarFeriado, mcpConfirmarCambioPrecios, mcpCrearServicio, mcpEditarServicio, mcpPrepararCambioPrecios, mcpQuitarBloqueo,
-  mcpQuitarFeriado, toolsEscrituraVisibles,
+  mcpQuitarFeriado, toolsEscrituraVisibles, registrarLlamadaMcp, type ResultadoLlamada,
 } from "@nailnet/database/mcp";
+import * as Sentry from "@sentry/nextjs";
 import type { AccesoMcp } from "@nailnet/database/oauth";
 import { conOrigen } from "@nailnet/database/origen";
 import { buscarEnManual, leerSeccion, type Manual } from "@nailnet/domain/manual";
@@ -34,6 +35,42 @@ async function ejecutar(fn: () => Promise<CallToolResult>): Promise<CallToolResu
     if (e instanceof DatosInvalidos) return { ...texto(e.message), isError: true };
     throw e;
   }
+}
+
+const textoDe = (r: CallToolResult) => r.content.map(c => (c.type === "text" ? c.text : "")).join("\n");
+
+/**
+ * Bitácora (doc 38): cada tool que se registre en este servidor queda anotada en LlamadaMcp con quién, desde qué
+ * conexión, con qué argumentos y cómo terminó, también las de lectura y las rechazadas. Se instala antes de
+ * registrar las tools. Si anotar falla, la tool igual responde: el error va a Sentry.
+ */
+function conBitacora(server: McpServer, acceso: AccesoMcp) {
+  type Handler = (...a: unknown[]) => CallToolResult | Promise<CallToolResult>;
+  const original = server.registerTool.bind(server) as unknown as (nombre: string, config: { inputSchema?: unknown }, handler: Handler) => unknown;
+  const anotar = async (herramienta: string, argumentos: unknown, inicio: number, resultado: ResultadoLlamada, respuesta: string, detalle?: string) => {
+    try {
+      await registrarLlamadaMcp(db(), acceso, { herramienta, argumentos, resultado, detalle, caracteres: respuesta.length, duracionMs: Date.now() - inicio });
+    } catch (e) { Sentry.captureException(e); console.error("No se pudo anotar la llamada MCP", e); }
+  };
+  const envolver = async (herramienta: string, argumentos: unknown, llamar: () => CallToolResult | Promise<CallToolResult>) => {
+    const inicio = Date.now();
+    try {
+      const r = await llamar();
+      const t = textoDe(r);
+      await anotar(herramienta, argumentos, inicio, !r.isError ? "OK" : t === SIN_ACCESO ? "RECHAZADA" : "INVALIDA", t, r.isError ? t : undefined);
+      return r;
+    } catch (e) {
+      await anotar(herramienta, argumentos, inicio, "ERROR", "", e instanceof Error ? `${e.name}: ${e.message}` : String(e));
+      throw e;
+    }
+  };
+  server.registerTool = ((nombre: string, config: { inputSchema?: unknown }, handler: Handler) => original(nombre, config,
+    // Sin inputSchema el SDK llama al handler solo con `extra`; con inputSchema, con (args, extra).
+    config.inputSchema === undefined
+      ? (extra: unknown) => envolver(nombre, {}, () => handler(extra))
+      : (args: unknown, extra: unknown) => envolver(nombre, args, () => handler(args, extra)),
+  )) as unknown as typeof server.registerTool;
+  return server;
 }
 
 const lista = (items: string[]) => items.length ? items.map(i => `- ${i}`).join("\n") : "- (nada)";
@@ -78,7 +115,7 @@ export function servidorMcpConsentimientoPendiente() {
 }
 
 export async function servidorMcp(acceso: AccesoMcp) {
-  const server = new McpServer({ name: "nailnet", title: "NailNet", version: "0.2.0" }, { instructions: INSTRUCCIONES });
+  const server = conBitacora(new McpServer({ name: "nailnet", title: "NailNet", version: "0.2.0" }, { instructions: INSTRUCCIONES }), acceso);
 
   server.registerTool("buscar_en_manual", {
     title: "Buscar en el manual",

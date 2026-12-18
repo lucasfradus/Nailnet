@@ -4,7 +4,7 @@ import { normalizarEmail } from "@nailnet/domain/credenciales";
 import { validarAlergias } from "@nailnet/contracts/publico";
 import type { Database } from "./client.ts";
 import { Prisma } from "../generated/client/client.ts";
-import { DatosInvalidos, asignacionesActor, auditar, bloquearOrganizacion, exigirIds, sedesConPermiso } from "./access.ts";
+import { DatosInvalidos, asignacionesActor, auditar, bloquearOrganizacion, diferencias, exigirIds, sedesConPermiso } from "./access.ts";
 
 type Cliente = Database | Prisma.TransactionClient;
 
@@ -128,8 +128,10 @@ export async function actualizarCliente(db: Database, actorId: string, organizac
   try {
     await db.$transaction(async tx => {
       await sedesVisibles(tx, actorId, organizacionId, clienteId, "cliente:editar");
+      const antes = await tx.cliente.findUnique({ where: { id: clienteId } });
       await tx.cliente.update({ where: { id: clienteId }, data: d });
-      await auditar(tx, organizacionId, actorId, "cliente.actualizar", "Cliente", clienteId);
+      // Sin los valores (doc 12: la auditoría de clientas no guarda datos personales), solo qué campos cambiaron.
+      await auditar(tx, organizacionId, actorId, "cliente.actualizar", "Cliente", clienteId, { campos: Object.keys(diferencias(antes, d)) });
     });
   } catch (e) { conflicto(e); }
 }
@@ -154,9 +156,10 @@ export async function actualizarObservaciones(db: Database, actorId: string, org
   const texto = observaciones.trim().slice(0, 2000) || null;
   await db.$transaction(async tx => {
     await exigirEnSede(tx, actorId, organizacionId, sedeId, "cliente:editar");
+    const antes = await tx.clienteSede.findFirst({ where: { clienteId, sedeId, organizacionId }, select: { observaciones: true } });
     const { count } = await tx.clienteSede.updateMany({ where: { clienteId, sedeId, organizacionId }, data: { observaciones: texto } });
     if (count !== 1) throw new AccesoDenegado();
-    await auditar(tx, organizacionId, actorId, "cliente.observaciones", "Cliente", clienteId, { sedeId });
+    await auditar(tx, organizacionId, actorId, "cliente.observaciones", "Cliente", clienteId, { sedeId, campos: Object.keys(diferencias(antes, { observaciones: texto })) });
   });
 }
 

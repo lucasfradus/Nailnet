@@ -62,6 +62,24 @@ Las tools reciben `sedeId`. `mis_sedes` lista las sedes del usuario. Si tiene un
 
 `AuditLog` hoy no distingue desde dónde vino un cambio. Se agrega la columna `origen` (`PANEL` por defecto, `MCP`). El handler del MCP corre cada llamada dentro de un `AsyncLocalStorage` con origen `MCP` y `auditar()` lo lee. Así no se tocan las llamadas a `auditar` que ya existen.
 
+### Bitácora de llamadas y antes/después
+
+`AuditLog` guarda el cambio, pero no qué se le pidió al conector ni lo que solo se consultó. Para poder reconstruir qué hizo alguien desde Claude o ChatGPT:
+
+- **Tabla `LlamadaMcp`** (migración `202612260010_llamadas_mcp`): una fila por cada llamada a una tool, de lectura o de escritura, con usuario, organización, aplicación (`clienteId`), conexión (`familia` de tokens), tool, argumentos, resultado (`OK`, `RECHAZADA` = sin permiso o id ajeno, `INVALIDA` = `DatosInvalidos`, `ERROR`), mensaje de error, largo de la respuesta y duración. Solo inserción (trigger, como `AuditLog`).
+- **Cómo se llena.** `conBitacora` (`apps/backoffice/src/lib/mcp.ts`) envuelve el `registerTool` del servidor antes de registrar las tools, así ninguna tool nueva queda afuera. Escribe después de correr la tool; si anotar falla, la tool responde igual y el error va a Sentry. Lo que el SDK rechaza antes de llegar a la tool (argumentos que no cumplen el esquema) no se anota.
+- **Argumentos.** Pasan por `redactar` (secretos) y `ARGUMENTOS_PERSONALES` enmascara por tool los datos personales con «[dato personal]»: el texto de `buscar_clientas`, el contacto en `actualizar_contacto_clienta`, las observaciones y el motivo de `bloquear_agenda`. Los ids quedan: se ve qué clienta se consultó o se corrigió.
+- **Antes/después en `AuditLog`.** `diferencias(antes, despues)` (`access.ts`) deja solo los campos que cambiaron como `{ campo: { antes, despues } }`. Lo usan, desde el panel y desde el conector: `catalogo.servicio.editar` (datos generales, habilidades, cabinas y consentimientos), `catalogo.sede` (precio, duración, seña, habilitado, online y precios por medio de pago) y `profesional.horario` (los días que cambiaron, legibles). `profesional.bloqueo.*` guarda inicio y fin (sin el motivo); `calendario.excepcion.*`, fecha, horario y motivo. `catalogo.precios.masivo` ya tenía anterior y nuevo.
+- **Clientas sin datos personales.** Como pide el doc 12, `cliente.actualizar` y `cliente.observaciones` guardan solo `campos` (qué cambió), no los valores.
+
+Consulta de lo hecho desde el conector:
+
+```sql
+SELECT l."createdAt", u.email, l.herramienta, l.resultado, l.argumentos, l.caracteres
+FROM "LlamadaMcp" l JOIN "Usuario" u ON u.id = l."usuarioId"
+WHERE l."organizacionId" = $1 ORDER BY l."createdAt" DESC LIMIT 200;
+```
+
 ### Altas sin duplicados
 
 Claude puede reintentar una llamada. En lugar de pedirle una clave de idempotencia al modelo, las altas son idempotentes por contenido:
@@ -254,7 +272,7 @@ Salida:
 
 - **Staging:** se prueba con la organización demo.
 - **Producción, de a poco:** primero el master; después la administración (franquiciados y admins de sede); al final recepción.
-- **Qué se mira antes de abrir a cada grupo:** la auditoría con origen `MCP` y las preguntas que el manual no pudo responder.
+- **Qué se mira antes de abrir a cada grupo:** la bitácora (`LlamadaMcp`: rechazos, volumen de consultas de clientas), la auditoría con origen `MCP` y las preguntas que el manual no pudo responder.
 
 ## Riesgos
 

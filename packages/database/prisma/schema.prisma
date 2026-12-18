@@ -36,6 +36,14 @@ enum OrigenAuditoria {
   MCP
 }
 
+// Cómo terminó una llamada a una tool del conector MCP (doc 38).
+enum ResultadoLlamadaMcp {
+  OK
+  RECHAZADA // sin permiso o un id ajeno/inexistente
+  INVALIDA // datos que la función rechazó (DatosInvalidos)
+  ERROR // error inesperado
+}
+
 enum TipoTokenOAuth {
   ACCESO
   RENOVACION
@@ -181,6 +189,7 @@ model Organizacion {
   codigosOAuth    CodigoOAuth[]
   tokensOAuth     TokenOAuth[]
   cambiosPrecios  CambioPreciosMcp[]
+  llamadasMcp     LlamadaMcp[]
   configuracion   ConfiguracionOrganizacion?
   clientes        Cliente[]
   consentimientos ConsentimientoVersion[]
@@ -475,6 +484,31 @@ model AuditLog {
 
   @@index([organizacionId, createdAt])
   @@index([entidad, entidadId])
+}
+
+// Bitácora del conector MCP (doc 38): una fila por cada llamada a una tool, de lectura o de escritura, haya salido
+// bien o no. Complementa AuditLog (que guarda el cambio) con qué se pidió, desde qué conexión y qué se consultó.
+// Solo inserción (trigger). Argumentos sin secretos y con los datos personales enmascarados (ARGUMENTOS_PERSONALES).
+model LlamadaMcp {
+  id             String              @id @default(uuid()) @db.Uuid
+  organizacionId String              @db.Uuid
+  usuarioId      String              @db.Uuid
+  // Aplicación conectada (ClienteOAuth) y conexión (familia de tokens): la misma persona puede tener varias.
+  clienteId      String              @db.Uuid
+  familia        String              @db.Uuid
+  herramienta    String
+  argumentos     Json
+  resultado      ResultadoLlamadaMcp
+  // Mensaje de error, si lo hubo (recortado).
+  detalle        String?
+  // Largo de la respuesta: da una idea de cuánto se leyó.
+  caracteres     Int
+  duracionMs     Int
+  createdAt      DateTime            @default(now())
+  organizacion   Organizacion        @relation(fields: [organizacionId], references: [id], onDelete: Restrict)
+
+  @@index([organizacionId, createdAt])
+  @@index([usuarioId, createdAt])
 }
 
 // Parámetros operativos con herencia organización → sede. null = heredar / sin definir.

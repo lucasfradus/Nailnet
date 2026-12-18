@@ -6,8 +6,8 @@ import type { Prisma } from "../generated/client/client.ts";
 import { asignacionesActor, auditar, exigirIds } from "./access.ts";
 import { DemasiadosIntentos } from "./auth.ts";
 
-// Conector MCP para Claude (D24, doc 38): el backoffice es servidor de autorización OAuth 2.1. Solo Claude
-// puede registrarse (redirect URIs fijas), PKCE S256 es obligatorio y los tokens son opacos: se guarda el
+// Conector MCP (D24, doc 38): el backoffice es servidor de autorización OAuth 2.1. Solo Claude y ChatGPT
+// pueden registrarse (redirect URIs fijas), PKCE S256 es obligatorio y los tokens son opacos: se guarda el
 // SHA-256, nunca el valor. Cada request al MCP relee token, usuario y membresía, sin caché.
 
 const MINUTO = 60_000;
@@ -23,8 +23,32 @@ export const POLITICA_OAUTH = {
   maxRegistros: 200,
 } as const;
 
-/** Las únicas redirect URIs aceptadas: así ningún otro cliente puede pedir tokens. */
+/** Redirect URIs de Claude (claude.ai, app de escritorio y celular). */
 export const REDIRECTS_CLAUDE: readonly string[] = ["https://claude.ai/api/mcp/auth_callback", "https://claude.com/api/mcp/auth_callback"];
+/**
+ * Redirect URI fija de ChatGPT. La usa porque el servidor declara RFC 9207 (`iss` en cada respuesta de
+ * autorización); si no, usaría una por conector: `https://chatgpt.com/connector/oauth/{callback_id}`.
+ */
+export const REDIRECT_CHATGPT = "https://chatgpt.com/connector_platform_oauth_redirect";
+const REDIRECT_CHATGPT_POR_CONECTOR = /^https:\/\/chatgpt\.com\/connector\/oauth\/[A-Za-z0-9_-]{1,128}$/;
+const MAX_REDIRECTS = 4;
+
+/**
+ * Las únicas redirect URIs aceptadas: así ningún otro cliente puede pedir tokens. Son todas de Claude o de
+ * ChatGPT, que entregan el código solo a la sesión que inició la conexión; PKCE ata el canje a ella.
+ */
+export function redirectPermitida(uri: unknown): uri is string {
+  return typeof uri === "string" && (REDIRECTS_CLAUDE.includes(uri) || uri === REDIRECT_CHATGPT || REDIRECT_CHATGPT_POR_CONECTOR.test(uri));
+}
+
+/**
+ * Qué asistente pide acceso, según adónde vuelve el código. Para los textos de /conectar sirve esto y no
+ * client_name, que lo elige quien registra el cliente.
+ */
+export const asistenteDeRedirect = (uri: string) => REDIRECTS_CLAUDE.includes(uri) ? "Claude" : "ChatGPT";
+
+/** Nombre del cliente cuando no manda client_name: sale de sus redirect URIs. */
+const nombrePorDefecto = (uris: string[]) => uris.every(u => REDIRECTS_CLAUDE.includes(u)) ? "Claude" : uris.some(u => REDIRECTS_CLAUDE.includes(u)) ? "Asistente" : "ChatGPT";
 
 type CodigoError = "invalid_request" | "invalid_client" | "invalid_grant" | "unsupported_grant_type" | "invalid_redirect_uri" | "invalid_client_metadata";
 /** Error con el código de RFC 6749 / 7591 que viaja al cliente. El mensaje no revela por qué falló un canje. */
@@ -64,11 +88,11 @@ export async function registrarCliente(db: Database, entrada: { metadatos: unkno
     if (total >= POLITICA_OAUTH.maxRegistros || porIp >= POLITICA_OAUTH.maxRegistrosPorIp) return new DemasiadosIntentos();
 
     const uris = m.redirect_uris;
-    const valido = Array.isArray(uris) && uris.length > 0 && uris.length <= REDIRECTS_CLAUDE.length && uris.every(u => typeof u === "string" && REDIRECTS_CLAUDE.includes(u));
+    const valido = Array.isArray(uris) && uris.length > 0 && uris.length <= MAX_REDIRECTS && uris.every(redirectPermitida);
     await tx.intentoAcceso.create({ data: { tipo: "OAUTH_REGISTRO", email: "", ip, exitoso: valido } });
-    if (!valido) return new ErrorOAuth("invalid_redirect_uri", "Solo se aceptan las redirect URIs de Claude");
+    if (!valido) return new ErrorOAuth("invalid_redirect_uri", "Solo se aceptan las redirect URIs de Claude y de ChatGPT");
     const nombre = typeof m.client_name === "string" ? m.client_name.normalize("NFC").trim().replace(/\s+/g, " ").slice(0, 120) : "";
-    const cliente = await tx.clienteOAuth.create({ data: { nombre: nombre || "Claude", redirectUris: [...new Set(uris as string[])] } });
+    const cliente = await tx.clienteOAuth.create({ data: { nombre: nombre || nombrePorDefecto(uris), redirectUris: [...new Set(uris as string[])] } });
     return {
       client_id: cliente.id, client_name: cliente.nombre, redirect_uris: cliente.redirectUris,
       client_id_issued_at: Math.floor(cliente.createdAt.getTime() / 1000),
@@ -90,21 +114,24 @@ export type RevisionSolicitud =
   | { ok: false; error: string; redirigir?: undefined }
   | { ok: false; error: string; redirigir: string };
 
-/** Valida los parámetros de la pantalla de autorización. No mira la sesión: eso lo hace la pantalla. */
-export async function revisarSolicitud(db: Database, p: Record<string, string | undefined>): Promise<RevisionSolicitud> {
+/**
+ * Valida los parámetros de la pantalla de autorización. No mira la sesión: eso lo hace la pantalla.
+ * emisor es el `issuer` de la metadata: viaja como `iss` en los errores que vuelven al cliente (RFC 9207).
+ */
+export async function revisarSolicitud(db: Database, p: Record<string, string | undefined>, emisor: string): Promise<RevisionSolicitud> {
   const clientId = p.client_id ?? "";
   const cliente = UUID.test(clientId) ? await db.clienteOAuth.findUnique({ where: { id: clientId }, select: { id: true, nombre: true, redirectUris: true } }) : null;
   if (!cliente) return { ok: false, error: "La aplicación que pide acceso no está registrada." };
   const redirectUri = p.redirect_uri ?? (cliente.redirectUris.length === 1 ? cliente.redirectUris[0]! : "");
-  if (!cliente.redirectUris.includes(redirectUri) || !REDIRECTS_CLAUDE.includes(redirectUri)) return { ok: false, error: "La dirección de regreso no es válida." };
+  if (!cliente.redirectUris.includes(redirectUri) || !redirectPermitida(redirectUri)) return { ok: false, error: "La dirección de regreso no es válida." };
   const state = p.state?.slice(0, 500) || null;
-  const volver = (error: string, descripcion: string) => ({ ok: false as const, error: descripcion, redirigir: respuestaAutorizacion(redirectUri, { error, error_description: descripcion, state }) });
+  const volver = (error: string, descripcion: string) => ({ ok: false as const, error: descripcion, redirigir: respuestaAutorizacion(redirectUri, { error, error_description: descripcion, state, iss: emisor }) });
   if (p.response_type !== "code") return volver("unsupported_response_type", "Solo se admite response_type=code");
   if (p.code_challenge_method !== "S256" || !FORMATO_CHALLENGE.test(p.code_challenge ?? "")) return volver("invalid_request", "PKCE S256 es obligatorio");
   return { ok: true, solicitud: { cliente: { id: cliente.id, nombre: cliente.nombre }, redirectUri, codeChallenge: p.code_challenge!, state } };
 }
 
-/** URL de regreso al cliente con el código o el error. */
+/** URL de regreso al cliente con el código o el error. Toda respuesta lleva `iss` (RFC 9207 §2). */
 export function respuestaAutorizacion(redirectUri: string, params: Record<string, string | null | undefined>) {
   const url = new URL(redirectUri);
   for (const [k, v] of Object.entries(params)) if (v) url.searchParams.set(k, v);

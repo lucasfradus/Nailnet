@@ -1,4 +1,4 @@
-# Conector MCP para Claude · propuesta · 2026-12-14
+# Conector MCP para Claude y ChatGPT · propuesta · 2026-12-14
 
 Propuesta (D24). Sale de una charla con el usuario el 2026-12-14, la semana de la salida a producción. **Las 5 etapas están implementadas**; falta probarlas en staging desde claude.ai. Ver «Etapa 1: cómo quedó» y siguientes.
 
@@ -34,7 +34,7 @@ Claude conecta los servidores remotos por OAuth 2.1, con registro dinámico de c
 |---|---|
 | `/.well-known/oauth-protected-resource` | Metadata del recurso (RFC 9728): apunta al servidor de autorización |
 | `/.well-known/oauth-authorization-server` | Metadata del servidor (RFC 8414): endpoints, `S256`, `authorization_code` y `refresh_token` |
-| `POST /oauth/registro` | Registro dinámico. Solo acepta las redirect URIs de Claude: `https://claude.ai/api/mcp/auth_callback` y `https://claude.com/api/mcp/auth_callback`. Así ningún otro cliente puede pedir tokens |
+| `POST /oauth/registro` | Registro dinámico. Solo acepta las redirect URIs de Claude (`https://claude.ai/api/mcp/auth_callback` y `https://claude.com/api/mcp/auth_callback`) y, desde 2026-12-17, las de ChatGPT (ver «ChatGPT como segundo cliente»). Así ningún otro cliente puede pedir tokens |
 | `/conectar` | Pantalla de autorización del panel. Usa la sesión del panel (o manda a `/login`), muestra quién conecta, permite elegir la organización y lista en lenguaje simple qué va a poder hacer Claude. Emite el código |
 | `POST /oauth/token` | Canjea el código (PKCE `S256` obligatorio) y renueva tokens |
 | `POST /oauth/revocar` | Revocación (RFC 7009) |
@@ -45,7 +45,7 @@ Tokens:
 - **Duración:** acceso de 1 hora; renovación de 30 días con rotación. Si se reusa un token de renovación ya usado, se revoca toda la familia.
 - **Validación en cada request** contra la base: token vigente, usuario activo y membresía vigente. Sin JWT ni caché, con el mismo criterio que el panel ("no se cachean membresías ni roles"): un rol revocado deja de valer en la siguiente llamada.
 - **Una organización por conexión,** la que se elige en `/conectar`.
-- **Revocables desde «Mi cuenta»**, en una sección «Conexiones con Claude».
+- **Revocables desde «Mi cuenta»**, en una sección «Conexiones con Claude» (desde 2026-12-17, «Conexiones con asistentes»).
 - **Límites de intentos** en `/oauth/token` y `/oauth/registro`, con el mismo mecanismo que el login (`IntentoAcceso`).
 
 Modelo nuevo:
@@ -236,6 +236,19 @@ Para que la administración conecte Claude sin ayuda y sepa qué le puede pedir.
 - **Ejemplos.** Hasta 6 preguntas de los grupos que ve: 4 consultas y 2 cambios.
 - **Que no se desactualice.** Una prueba en `mcp-lectura.test.ts` exige que cada tool de `TOOLS_LECTURA` y `TOOLS_ESCRITURA` esté en exactamente un grupo: una tool nueva sin frase hace fallar la prueba. También revisa lo que ven master, recepción y staff.
 - **Manual 0.13:** «Conectar Claude» (capítulo 1) con los pasos y la pantalla nueva en la Parte 4.
+
+### ChatGPT como segundo cliente (2026-12-17)
+
+El usuario pidió que el conector también se pueda usar desde ChatGPT. El servidor MCP y las tools no cambian. Lo que cambia es quién puede registrarse como cliente OAuth.
+
+- **Redirect URIs permitidas** (`redirectPermitida` en `packages/database/src/oauth.ts`): las dos de Claude, la fija de ChatGPT (`https://chatgpt.com/connector_platform_oauth_redirect`) y la de conector de ChatGPT (`https://chatgpt.com/connector/oauth/{callback_id}`, con `callback_id` en `[A-Za-z0-9_-]{1,128}`). Sigue siendo una lista cerrada. Las URIs son de Claude o de ChatGPT, que entregan el código solo a la sesión que inició la conexión, y PKCE ata el canje a esa sesión. Un registro acepta hasta 4 URIs.
+- **RFC 9207 (`iss`).** ChatGPT usa la URI fija solo si el servidor de autorización declara `authorization_response_iss_parameter_supported: true`. Ese `issuer` tiene que ser idéntico al de `authorization_servers` del recurso y al `iss` de cada respuesta de autorización. ChatGPT compara sin normalizar barras, puertos ni mayúsculas. Si no se cumple, ChatGPT usa la URI por conector. Las tres cosas salen de `emisorOAuth()` (`apps/backoffice/src/lib/oauth.ts`, es `urlBackoffice()`). Toda vuelta a la redirect URI lleva `iss`: el código, `access_denied` y los errores de `revisarSolicitud`, que ahora recibe el emisor. Claude ignora el parámetro.
+- **Nombre.** Si el registro no trae `client_name`, el cliente se llama «Claude» o «ChatGPT» según sus URIs. La pantalla `/conectar` dice «Conectar con Claude» o «Conectar con ChatGPT» según la redirect URI (`asistenteDeRedirect`), no según `client_name`, porque ese nombre lo elige quien registra.
+- **Textos.** La página pasa a «Asistente» (menú incluido) y explica los pasos para los dos. «Mi cuenta» pasa a «Conexiones con asistentes» y al desconectar nombra el cliente. Hay frases neutras en `/login` y en el mensaje de desconexión. Manual 0.14.
+- **Sin cambios:** tokens, permisos, auditoría (`origen = MCP`), revocación y tools. El parámetro `resource` (RFC 8707) que manda ChatGPT se ignora como hasta ahora: hay un solo recurso y los tokens son opacos.
+- **Confirmaciones.** Las escrituras siguen marcadas con `readOnlyHint: false` / `destructiveHint`. Claude pide confirmación con eso. En ChatGPT no está verificado: hay que mirarlo en la prueba real. Los permisos los valida el servidor igual en los dos casos.
+- **Del lado de ChatGPT:** los conectores propios con escritura van en modo desarrollador. En Business, Enterprise y Edu los habilita un admin. Depende del plan de cada persona.
+- **Pruebas:** `oauth.test.ts` cubre el registro con la URI fija, la de conector y las dos juntas. También cubre el nombre por defecto, el rechazo de URIs parecidas (otra ruta, `http`, otro dominio, barra final, query, subruta) y el `iss` en los errores que vuelven al cliente. Falta la conexión real desde ChatGPT.
 
 Salida:
 

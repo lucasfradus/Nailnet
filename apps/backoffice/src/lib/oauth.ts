@@ -1,20 +1,26 @@
 import { urlBackoffice } from "./red";
 
-// Conector MCP para Claude (D24, doc 38): helpers HTTP del servidor de autorización. La lógica de
+// Conector MCP (D24, doc 38): helpers HTTP del servidor de autorización. La lógica de
 // códigos, tokens y límites vive en @nailnet/database/oauth.
 
 export const urlMcp = () => `${urlBackoffice()}/api/mcp`;
+/**
+ * `issuer` del servidor de autorización. Tiene que ser idéntico en la metadata, en `authorization_servers`
+ * del recurso y en el `iss` de cada respuesta de autorización (RFC 9207): ChatGPT compara sin normalizar.
+ */
+export const emisorOAuth = () => urlBackoffice();
 /** RFC 9728 §3.1: la metadata del recurso va en la ruta well-known seguida del path del recurso. */
 export const urlMetadataRecurso = () => `${urlBackoffice()}/.well-known/oauth-protected-resource/api/mcp`;
 
 export function metadataRecurso() {
-  return { resource: urlMcp(), authorization_servers: [urlBackoffice()], bearer_methods_supported: ["header"], resource_name: "NailNet" };
+  return { resource: urlMcp(), authorization_servers: [emisorOAuth()], bearer_methods_supported: ["header"], resource_name: "NailNet" };
 }
 
 export function metadataServidor() {
-  const base = urlBackoffice();
+  const base = emisorOAuth();
   return {
     issuer: base,
+    authorization_response_iss_parameter_supported: true,
     authorization_endpoint: `${base}/conectar`,
     token_endpoint: `${base}/oauth/token`,
     registration_endpoint: `${base}/oauth/registro`,

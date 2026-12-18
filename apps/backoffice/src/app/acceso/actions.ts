@@ -21,7 +21,7 @@ export async function ingresar(_: EstadoFormulario, form: FormData): Promise<Est
     if (conocido(e)) return { error: (e as Error).message };
     throw e;
   }
-  // Si venía de conectar Claude, vuelve a esa pantalla; nunca a otro destino (ver destinoTrasIngreso).
+  // Si venía de conectar el asistente (Claude o ChatGPT), vuelve a esa pantalla; nunca a otro destino (ver destinoTrasIngreso).
   redirect(destinoTrasIngreso(texto(form, "siguiente")) ?? "/");
 }
 

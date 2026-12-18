@@ -52,7 +52,7 @@ export const contextoPanel = cache(async () => {
     misComisiones: actor.some(a => tienePermiso(a, "comision:propia")),
     // Doc 42: el staff ve sus próximos turnos.
     misTurnos: conAgendaPropia,
-    // Página «Asistente (Claude)» (doc 38): solo la administración; recepción y staff pueden conectarlo desde Mi cuenta.
+    // Página «Asistente» (doc 38): solo la administración; recepción y staff pueden conectarlo desde Mi cuenta.
     usarAsistente: actor.some(a => ROLES_ASISTENTE.has(a.rol)),
     crearSedeEn: (franquiciadoId: string) => puedeCrearSede(actor, franquiciadoId),
   };

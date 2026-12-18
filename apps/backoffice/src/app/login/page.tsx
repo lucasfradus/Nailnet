@@ -11,7 +11,7 @@ export default async function Login({ searchParams }: { searchParams: Promise<{ 
   // Sin cookie no se consulta la base: la pantalla de ingreso no depende de ella.
   if (await leerTokenSesion() && await sesionActual()) redirect(destino ?? "/");
   return <TarjetaAcceso titulo="Ingresar">
-    {destino && <p>Ingresá para conectar Claude con tu cuenta.</p>}
+    {destino && <p>Ingresá para conectar el asistente con tu cuenta.</p>}
     <FormularioIngreso siguiente={destino} />
     <p className="pie"><a href="/recuperar">Olvidé mi contraseña</a></p>
   </TarjetaAcceso>;

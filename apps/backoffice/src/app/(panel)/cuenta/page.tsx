@@ -25,7 +25,7 @@ export default async function MiCuenta() {
 
     <h2 className="subtitulo">Contraseña</h2>
     {/* La fecha va al final: «12:06 p. m.» ya termina en punto. */}
-    <p className="ayuda">Al cambiarla se cierran tus sesiones en otros dispositivos y se desconecta Claude.{cuenta.passwordActualizadaEn && ` Último cambio: ${fechaHora(cuenta.passwordActualizadaEn)}`}</p>
+    <p className="ayuda">Al cambiarla se cierran tus sesiones en otros dispositivos y se desconectan Claude y ChatGPT.{cuenta.passwordActualizadaEn && ` Último cambio: ${fechaHora(cuenta.passwordActualizadaEn)}`}</p>
     <Formulario accion={accionMiPassword} boton="Cambiar contraseña">
       <label>Contraseña actual<input name="actual" type="password" autoComplete="current-password" required maxLength={128} /></label>
       <label>Nueva contraseña<input name="nueva" type="password" autoComplete="new-password" required minLength={12} maxLength={128} /></label>
@@ -45,15 +45,15 @@ export default async function MiCuenta() {
     {cuenta.otrasSesiones > 0 && <Formulario accion={accionCerrarOtrasSesiones} boton="Cerrar las demás sesiones" className="en-linea" secundario
       confirmar="¿Cerrar tus sesiones en todos los demás dispositivos? Esta sigue abierta." />}
 
-    {/* D24, doc 38: conector MCP. Cada conexión es una autorización dada desde la pantalla «Conectar con Claude». */}
-    <h2 className="subtitulo">Conexiones con Claude</h2>
-    <p className="ayuda">Podés usar NailNet desde Claude (web, escritorio o celular) agregando un conector personalizado con la dirección <code>{urlMcp()}</code>. Claude usa tus mismos permisos y nunca mueve dinero. Al cambiar tu contraseña o tu email se desconecta.</p>
+    {/* D24, doc 38: conector MCP. Cada conexión es una autorización dada desde la pantalla /conectar (Claude o ChatGPT). */}
+    <h2 className="subtitulo">Conexiones con asistentes</h2>
+    <p className="ayuda">Podés usar NailNet desde Claude o ChatGPT (web, escritorio o celular) agregando un conector con la dirección <code>{urlMcp()}</code>. El asistente usa tus mismos permisos y nunca mueve dinero. Al cambiar tu contraseña o tu email se desconecta.</p>
     {conexiones.length
       ? <ul className="lista">{conexiones.map(c => <li key={c.familia}>
         <strong>{c.cliente}</strong> · {c.organizacion}
         <p className="ayuda">{c.desde && `Conectado el ${fechaHora(c.desde)}. `}{c.ultimoUso ? `Último uso: ${fechaHora(c.ultimoUso)}.` : "Todavía no se usó."}</p>
         <Formulario accion={accionDesconectarClaude} boton="Desconectar" className="en-linea" secundario
-          confirmar="¿Desconectar Claude? Deja de tener acceso hasta que lo vuelvas a conectar.">
+          confirmar={`¿Desconectar ${c.cliente}? Deja de tener acceso hasta que lo vuelvas a conectar.`}>
           <input type="hidden" name="familia" value={c.familia} />
         </Formulario>
       </li>)}</ul>

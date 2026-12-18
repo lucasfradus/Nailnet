@@ -5,6 +5,8 @@ import { AccesoDenegado } from "@nailnet/domain";
 import { listarCatalogo } from "@nailnet/database/catalogo";
 import { obtenerProfesional } from "@nailnet/database/profesionales";
 import { obtenerReglasComision } from "@nailnet/database/comisiones";
+import { firmasDeProfesional } from "@nailnet/database/consentimiento-staff";
+import { fechaHora } from "@/lib/etiquetas";
 import { porcentajeEditable } from "@nailnet/domain/comisiones";
 import { SeccionComisiones } from "./seccion-comisiones";
 import { TablaServicios } from "./tabla-servicios";
@@ -26,6 +28,8 @@ export default async function Profesional({ params }: { params: Promise<{ profes
   const catalogo = p.editable ? await listarCatalogo(db(), actorId, organizacion.id) : null;
   // L01 (doc 33): reglas de comisión y acceso de la profesional, para la administración.
   const comisiones = puede.verComisiones ? await obtenerReglasComision(db(), actorId, organizacion.id, p.id).catch(e => { if (e instanceof AccesoDenegado) return null; throw e; }) : null;
+  // Null si no administra a esta persona o si la ficha no tiene usuario (no entra al sistema, no firma).
+  const firmas = await firmasDeProfesional(db(), actorId, organizacion.id, p.id).catch(e => { if (e instanceof AccesoDenegado) return null; throw e; });
   const sinVincular = sedes.filter(s => !p.sedes.some(v => v.sedeId === s.id));
   // Los bloqueos se cargan y muestran en la zona de la primera sede visible.
   const tz = sedes.find(s => s.id === p.sedes[0]?.sedeId)?.timezone ?? "America/Argentina/Buenos_Aires";
@@ -93,6 +97,17 @@ export default async function Profesional({ params }: { params: Promise<{ profes
 
     {/* Con la tabla de servicios a la vista, las reglas se editan ahí: acá queda el acceso a «Mis comisiones». */}
     {comisiones && <SeccionComisiones r={comisiones} soloAcceso={!!catalogo} />}
+
+    {/* Doc 47: estado del consentimiento del staff, para quien administra a esta persona. */}
+    {firmas && <>
+      <h2 className="subtitulo">Consentimiento</h2>
+      {!firmas.vigente ? <p className="ayuda">Todavía no hay un consentimiento del staff publicado.</p>
+        : firmas.firmoVigente ? <p>Firmó la versión vigente ({firmas.vigente.version}).</p>
+          : <p className="alerta aviso">Todavía no firmó la versión {firmas.vigente.version}: la va a firmar la próxima vez que entre.</p>}
+      {firmas.firmas.length > 0 && <ul className="lista-simple">{firmas.firmas.map(f => <li key={f.id}>
+        Versión {f.version} · firmada el {fechaHora(f.fecha)} · <Link href={`/firmas-staff/${f.id}`}>ver constancia</Link>
+      </li>)}</ul>}
+    </>}
 
     <h2 className="subtitulo">Ausencias</h2>
     <p className="ayuda">Valen para todas sus sedes. Horario de {tz.replace(/_/g, " ")}.</p>

@@ -42,7 +42,8 @@
     "./origen": "./src/origen.ts",
     "./oauth": "./src/oauth.ts",
     "./mcp": "./src/mcp.ts",
-    "./mis-turnos": "./src/mis-turnos.ts"
+    "./mis-turnos": "./src/mis-turnos.ts",
+    "./consentimiento-staff": "./src/consentimiento-staff.ts"
   },
   "scripts": {
     "generate": "prisma generate",

@@ -29,7 +29,8 @@
     "./reportes": "./src/reportes.ts",
     "./sedes": "./src/sedes.ts",
     "./fiscal": "./src/fiscal.ts",
-    "./manual": "./src/manual.ts"
+    "./manual": "./src/manual.ts",
+    "./consentimiento-staff": "./src/consentimiento-staff.ts"
   },
   "scripts": {
     "typecheck": "tsc --noEmit",

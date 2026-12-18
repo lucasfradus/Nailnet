@@ -1,6 +1,7 @@
 "use server";
 import { redirect } from "next/navigation";
 import { AccesoDenegado } from "@nailnet/domain";
+import { consentimientoStaffPendiente } from "@nailnet/database/consentimiento-staff";
 import { emitirCodigo, respuestaAutorizacion, revisarSolicitud } from "@nailnet/database/oauth";
 import { db } from "@/lib/db";
 import { emisorOAuth } from "@/lib/oauth";
@@ -25,6 +26,10 @@ export async function decidirConexion(form: FormData) {
 
   let code: string;
   try {
+    // Doc 47: con el consentimiento del staff sin firmar no se emite la conexión (la pantalla ya lo avisa).
+    if (await consentimientoStaffPendiente(db(), sesion.usuario.id, texto(form, "organizacionId"))) {
+      redirect(volver({ error: "access_denied", error_description: "Falta firmar el consentimiento del staff en NailNet" }));
+    }
     code = await emitirCodigo(db(), { usuarioId: sesion.usuario.id, organizacionId: texto(form, "organizacionId"), solicitud });
   } catch (e) {
     if (e instanceof AccesoDenegado) redirect(volver({ error: "access_denied", error_description: "Sin acceso a esa organización" }));

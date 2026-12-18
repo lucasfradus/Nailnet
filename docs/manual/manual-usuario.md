@@ -2,7 +2,10 @@
 
 **Para:** la encargada del local y el equipo de recepción
 
-**Versión:** borrador 0.14 — 17 de diciembre de 2026. Completo: capítulos 1 a 16, referencia por pantalla y glosario.
+**Versión:** borrador 0.15 — 18 de diciembre de 2026. Completo: capítulos 1 a 16, referencia por pantalla y glosario.
+
+**Novedades de la 0.15:**
+- **Consentimiento del staff**: quien entra con el rol Staff firma con el dedo un texto antes de usar el sistema, y otra vez cuando la central lo cambia. La central lo publica en **Configuración → Consentimientos**; la encargada ve quién firmó en la ficha de cada persona (capítulo 1, «Tu primer ingreso», y capítulo 15, «El consentimiento del staff»).
 
 **Novedades de la 0.14:**
 - El asistente también se puede conectar desde **ChatGPT**, además de Claude. La pantalla pasa a llamarse **Asistente** y la sección de Mi cuenta, **Conexiones con asistentes** (capítulo 1, «Conectar Claude o ChatGPT»).
@@ -51,6 +54,7 @@ Cada persona tiene su propio usuario: no compartas el tuyo. Todo lo que hacés e
 2. Te llega un email con un enlace para **elegir tu contraseña**. El enlace dura 72 horas; si se te venció, pedile a la encargada que te mande otro.
 3. Abrí el enlace, escribí la contraseña dos veces y tocá **Guardar contraseña**. Tiene que tener al menos 12 caracteres: una frase fácil de recordar funciona bien ("la clienta de las diez llega tarde").
 4. Tocá **Ir al ingreso** y entrá con tu email y la contraseña nueva.
+5. Si sos del **staff**, antes de ver el sistema te aparece el **consentimiento del staff**. Leelo, firmá con el dedo en el recuadro (o con el mouse), tildá **Leí el texto completo y lo acepto** y tocá **Firmar y entrar**. Si la firma no te gustó, **Borrar y firmar de nuevo**. Hasta firmarlo no podés usar el sistema ni el asistente. Cuando la central cambia el texto, te lo vuelve a pedir la próxima vez que entres. Lo que firmaste lo podés releer o imprimir desde **Mi cuenta → Consentimiento firmado**.
 
 ### Ingresar
 
@@ -1098,6 +1102,16 @@ De cada turno ve:
 
 No ve el apellido, el teléfono, el email ni las notas del turno. Tampoco los turnos de otras personas del staff. Un turno que se canceló, que pasó a otra persona o que ya marcaste **Terminó** desaparece de la lista al actualizar la página.
 
+### El consentimiento del staff
+
+Quien entra con el rol **Staff** firma un texto (por ejemplo, un compromiso de confidencialidad sobre los datos de las clientas) antes de usar el sistema. Recepción, la encargada y el franquiciado no lo firman.
+
+- **Lo escribe la central** en **Configuración → Consentimientos**, sección **Del staff**. Hay un solo texto para todas las sedes. Lo tiene que revisar quien se ocupa de lo legal en el negocio.
+- **Cambiarlo** es publicar una versión nueva: todo el staff la firma de nuevo la próxima vez que entra. Lo ya firmado no se edita ni se borra.
+- **Mientras no lo firma**, esa persona no puede usar el sistema ni el asistente (Claude o ChatGPT): cada pantalla la lleva a firmar.
+- **Quién firmó**: la central lo ve en **Configuración → Consentimientos** («Firmaron esta versión 3 de 5 personas»). La encargada lo ve en la ficha de cada persona (**Configuración → Staff → nombre**, sección **Consentimiento**). Si el staff no tiene usuario, no firma: no entra al sistema.
+- **La constancia** (**ver constancia**) muestra el texto firmado, la firma, la fecha y hora, y desde qué conexión y navegador se firmó. Se imprime o se guarda como PDF con **Imprimir o guardar como PDF**.
+
 ## 16. Reportes y comisiones
 
 ### Reportes
@@ -1451,6 +1465,7 @@ Ver capítulo 15.
   - **Jornada por sede**, con **Editar jornada** y **Desvincular de la sede**;
   - **Habilidades y servicios**, con las comisiones;
   - **Acceso a «Mis comisiones»**;
+  - **Consentimiento**: si firmó la versión vigente y la constancia de cada firma;
   - **Ausencias**.
 
 Ver capítulos 12 y 16.
@@ -1505,6 +1520,7 @@ Ver capítulo 1.
 - **Email de ingreso**.
 - **Sesiones**: **Cerrar las demás sesiones**.
 - **Conexiones con asistentes**: cada conexión (Claude o ChatGPT) con la fecha y el último uso; **Desconectar** la corta en el momento.
+- **Consentimiento firmado** (solo el staff): cada versión que firmaste, con **ver o imprimir**.
 
 Ver capítulo 1.
 

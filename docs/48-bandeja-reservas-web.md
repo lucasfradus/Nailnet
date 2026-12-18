@@ -14,12 +14,21 @@ Implementa D30. Sale de una charla con el usuario del 2026-12-18 para mejorar `/
 | **Alergias, preferencias y nota** | Se reusa `avisosTurno`, el mismo texto que la agenda: alergias de la ficha, conversación y respuestas a las preguntas del servicio. Se suma la nota del turno. Las canceladas no lo muestran. |
 | **Montos** | «Total $X», que es el precio pactado al reservar (el medio de pago puede ajustarlo en caja, doc 32). Con seña pagada suma «seña $Y pagada · resta $Z». Una seña en 0 se toma como «sin seña». |
 | **Atender = ver** | Tocar WhatsApp o cambiar la profesional marca como vistos los avisos pendientes de esa fila o de ese grupo, con la acción `marcarVistosAlAtender`, ligada a sede e ids. |
-| **Filtros** | Botones bajo las pestañas: **Para hoy y mañana** (grupos enteros), **Canceladas** y **Asignar profesional** (reservas con «cualquiera» que siguen vigentes). Se combinan con «Sin ver» y «Todas». |
+| **Filtros** | Botones bajo las pestañas: **Para hoy y mañana** (grupos enteros), **Entraron hoy** (ver abajo), **Canceladas** y **Asignar profesional** (reservas con «cualquiera» que siguen vigentes). Se combinan con «Sin ver» y «Todas». |
 | **Horario liberado** | Si la clienta canceló un turno que todavía no pasó, la fila muestra «Se liberó 15:00–16:00 con Ana» y un enlace a **Nuevo turno**, con los mismos servicios, profesionales, día y horario ya elegidos. Solo falta poner la clienta. |
 | **Señas sin pagar** | Pestaña nueva con los turnos ONLINE en `PENDIENTE_PAGO` (sin vencer) o `PAGO_EN_REVISION`. Muestra cuándo vence, el monto y la seña, y un WhatsApp que ofrece ayuda con el pago. No suena, no cuenta en el lateral y no tiene «visto»: sigue valiendo el doc 41, donde lo que no se paga vence solo. |
 | **Ayuda plegada** | El párrafo de introducción pasó a «¿Cómo funciona esta pantalla?». |
 | **El refresco no molesta** | `Refresco` no refresca mientras haya abierto un desplegable con `data-pausa-refresco`. «Cambiar profesional» lo tiene. Probado: 34 s con el desplegable abierto sin refrescos, y al cerrarlo vuelve. |
 | **Otras sedes** | Si quien mira gestiona turnos en otras sedes con reservas sin ver, un cartel las lista con su número. Tocar una cambia la sede elegida con `elegirContexto`, como el selector de arriba. |
+
+## Entraron hoy · 2026-12-18
+
+Pedido del usuario el mismo día: ver lo que entró hoy por la web, además de lo que ya mostraba la bandeja. La bandeja ordena por el día del **turno**; el filtro **Entraron hoy**, en cambio, mira cuándo llegó la **última novedad** de la reserva (`ReservaWeb.ultimo`), en la hora de la sede. Entra:
+
+- la reserva que se sacó hoy (o cuya seña se acreditó hoy), sea para cuando sea el turno;
+- la reserva de otro día que la clienta **canceló hoy**. El usuario pidió incluirlas: para recepción también son novedad del día.
+
+No entra la reserva de ayer con turno para hoy: eso es «Para hoy y mañana». El chip muestra cuántas reservas cumplen en la pestaña actual, por ejemplo «Entraron hoy (7)». En «Sin ver» cuenta las de los grupos con algo pendiente; en «Todas», todas. `filtrarReservasWeb` recibe ahora el `timezone` de la sede.
 
 La clienta **no** puede reprogramar desde el portal: `reprogramarReserva` exige un actor con `reserva:gestionar`. Por eso no hace falta un aviso nuevo para eso.
 
@@ -52,6 +61,7 @@ Ante la duda devuelve `null`, por ejemplo con 8 dígitos sin característica: es
 - `packages/domain/tests/sedes.test.ts`: `whatsappDeTelefono` con los formatos de arriba, y `enlaceWhatsapp` con texto.
 - `packages/database/tests/reservas-web-agrupadas.test.ts`:
   - filtros, lo urgente primero y que el filtro no acepte claves heredadas;
+  - «Entraron hoy»: lo de hoy aunque el turno sea otro día, la cancelación de hoy de una reserva vieja y el corte de medianoche en la hora de la sede;
   - montos, alergias, nota e ids de cada ítem;
   - «primera vez» antes y después de un turno atendido;
   - pendientes de otras sedes, con permiso y sin él;

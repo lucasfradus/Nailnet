@@ -247,6 +247,16 @@ a.fila-enlace:focus-visible{outline:2px solid var(--color-ring);outline-offset:-
   .contenido{padding:20px 16px 32px}
   main{padding:24px 16px}
 }
+/* Dashboard de la sede en Inicio (doc 48). */
+.tablero-inicio{grid-template-columns:repeat(auto-fill,minmax(200px,1fr))}
+.dato-enlace{display:block;color:inherit;text-decoration:none;background:var(--color-background);border:1px solid var(--color-border);border-radius:var(--radius);box-shadow:var(--shadow-card);transition:border-color .15s}.dato-enlace:hover{border-color:var(--color-input)}
+.variacion{font-weight:500}.variacion.sube{color:var(--color-success)}.variacion.baja{color:var(--texto-error)}
+.serie-ventas{margin:0 0 8px}.serie-ventas svg{display:block;width:100%;height:90px}
+.serie-ventas polyline{fill:none;stroke-width:2;stroke-linejoin:round}.serie-ventas .actual{stroke:var(--color-foreground)}.serie-ventas .anterior{stroke:var(--color-input);stroke-dasharray:4 4}
+.serie-ventas figcaption{font-size:12px;color:var(--color-muted-foreground);display:flex;align-items:center;gap:6px;margin-top:4px}
+.serie-ventas .clave{display:inline-block;width:14px;height:0;border-top:2px solid var(--color-foreground)}.serie-ventas .clave.anterior{border-top:2px dashed var(--color-input);margin-left:8px}
+.subtitulo .ayuda{font-weight:400}
+
 /* Reportes (L03): indicadores como los totales de gastos y tablas con desplazamiento horizontal en móvil. */
 .indicadores{margin:12px 0 16px}.indicadores p{margin:0;font-size:13px;color:var(--color-muted-foreground)}.indicadores strong{display:block;font-size:22px;font-weight:600;margin:4px 0}.indicadores small{font-size:12px;color:var(--color-muted-foreground)}
 .reporte-titulo{margin:16px 0 8px;font-size:14px;font-weight:600}

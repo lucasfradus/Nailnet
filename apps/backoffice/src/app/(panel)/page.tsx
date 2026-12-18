@@ -8,10 +8,20 @@ import { db } from "@/lib/db";
 import { ListaLiquidaciones, fechaCorta } from "./comisiones/vista";
 import { adelantosNoRecibidos, misAdelantos } from "@nailnet/database/adelantos";
 import { formatoPesos } from "@nailnet/domain/ventas";
+import { AccesoDenegado } from "@nailnet/domain";
+import { dashboardSede } from "@nailnet/database/dashboard";
+import { UNIVERSO_SLUG } from "@/lib/etiquetas";
+import { universoDeSlug } from "./reportes/tablas";
+import { Dashboard } from "./dashboard";
 
-export default async function Home() {
+export default async function Home({ searchParams }: { searchParams: Promise<{ universo?: string }> }) {
   const { sesion, asignaciones, organizacion, sede, puede } = await contextoPanel();
   const incidencias = await incidenciasAbiertas();
+  // Dashboard de la sede (doc 48): para quien ve los reportes de la sede elegida (administración de sede).
+  const universo = universoDeSlug((await searchParams).universo);
+  const dashboard = organizacion && sede && puede.verReportes
+    ? await dashboardSede(db(), sesion.usuario.id, organizacion.id, { sedeId: sede.id, universo }).catch(e => { if (e instanceof AccesoDenegado) return null; throw e; })
+    : null;
   // La bandeja del dueño (doc 42): liquidaciones para aprobar y aprobadas sin pagar de sus sedes.
   const liquidaciones = organizacion ? await bandejaLiquidaciones(db(), sesion.usuario.id, organizacion.id) : null;
   // Adelantos (doc 42): los «no lo recibí» para la administración y el dueño; los que faltan confirmar, para el staff.
@@ -45,6 +55,8 @@ export default async function Home() {
     {porConfirmar > 0 && <p className="alerta aviso" role="status">
       {porConfirmar === 1 ? "Tenés un adelanto para confirmar" : `Tenés ${porConfirmar} adelantos para confirmar`}. <Link href="/comisiones#adelantos">Confirmar</Link>
     </p>}
+    {dashboard && sede && <Dashboard d={dashboard} timezone={sede.timezone} enlaceUniverso={u => (u ? `/?universo=${UNIVERSO_SLUG[u]}` : "/")} />}
+
     {!!noRecibidos?.length && <>
       <h2 className="subtitulo">Adelantos que dicen no haber recibido</h2>
       <div className="tabla">{noRecibidos.map(a => <article key={a.id} className="fila comision-servicio">

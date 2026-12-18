@@ -84,7 +84,7 @@ Se eligió devengar al cobro completo (confirmado por el usuario el 2026-10-22):
 
 ## Pendiente
 
-- Desglose de ventas por día o semana y comparación con el período anterior.
+- Desglose de ventas por semana y comparación con el período anterior en esta pantalla. El desglose por día ya lo calcula `reporteSede` (`ventas.porDia`, 2026-12-18) y lo usa el dashboard de Inicio, que compara el mes con el mismo tramo del anterior (doc 48).
 - Las ventas de productos sueltos no tienen cliente (doc 27), así que no entran en clientes nuevos y recurrentes.
 - L04: la misma pantalla para varias sedes, sin revelar sedes ajenas.
 

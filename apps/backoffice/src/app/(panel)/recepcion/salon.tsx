@@ -3,7 +3,7 @@ import Link from "next/link";
 import { useEffect, useRef, useState, useTransition, type ReactNode } from "react";
 import { BuscadorServicio } from "@/components/buscador-servicio";
 import { Formulario } from "@/components/formulario";
-import { accionCambiarProfesional, accionDestinosTurno, accionLlego, accionPasar, accionSalida, accionSeFue, accionSentar, accionSentarTurno, accionSumar, accionTermino } from "./acciones";
+import { accionCambiarProfesional, accionDestinosTurno, accionLlego, accionDuplicada, accionPasar, accionSalida, accionSeFue, accionSentar, accionSentarTurno, accionSumar, accionTermino } from "./acciones";
 import { NombreClienta, nombreCompleto, repartir, type Tablero } from "./comun";
 import { AltaSinTurno } from "./salon-alta";
 import { MIN, reglas, type Disponible, type Evaluacion, type Profesional } from "./salon-reglas";
@@ -329,7 +329,10 @@ export function TableroSalon({ tablero, disponibles, ahora, sedeId, categorias, 
               {(pidio || e.notas) && <span className="espera-nota">{[pidio ? `Pidió a ${pidio.nombre}` : "", e.notas ?? ""].filter(Boolean).join(" · ")}</span>}
               {e.servicioIds.map(s => <span key={s} className="ayuda">{e.servicioIds.length > 1 ? `${nombreServicio(s)}: ` : ""}{quienPuede(s)}</span>)}
             </button>
-            <Formulario accion={accionSeFue} boton="Se fue" className="en-linea" secundario confirmar={`¿${e.nombre} se fue sin atenderse?`}><input type="hidden" name="esperaId" value={e.id} /></Formulario>
+            <div className="acciones">
+              <Formulario accion={accionSeFue} boton="Se fue" className="en-linea" secundario confirmar={`¿${e.nombre} se fue sin atenderse?`}><input type="hidden" name="esperaId" value={e.id} /></Formulario>
+              <Formulario accion={accionDuplicada} boton="Anotada dos veces" className="en-linea" secundario confirmar={`¿Quitar a ${e.nombre}? Usalo solo si la misma clienta está anotada dos veces o ya se la atendió con otro nombre.`}><input type="hidden" name="esperaId" value={e.id} /></Formulario>
+            </div>
           </div>;
         })}
       </section>

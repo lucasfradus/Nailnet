@@ -132,6 +132,8 @@ enum EstadoEspera {
   ESPERANDO
   ATENDIDA
   SE_FUE
+  // Doc 49: la misma clienta quedó anotada dos veces; la copia se cierra sin contar como «se fue».
+  DUPLICADA
 }
 
 enum EstadoReserva {

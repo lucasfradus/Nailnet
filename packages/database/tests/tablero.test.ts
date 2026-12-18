@@ -12,7 +12,7 @@ import { crearCliente } from "../src/clientes.ts";
 import { actualizarConfiguracionOrganizacion } from "../src/configuracion.ts";
 import { crearProfesional, crearRecurso, guardarHabilidades, guardarHorarioProfesional, guardarHorarioSede, semanaDesdeTextos } from "../src/profesionales.ts";
 import { PROFESIONAL_OCUPADA, atenderAhora, marcarLlegada, reprogramarReserva, terminarAtencion, tomarTurno } from "../src/reservas.ts";
-import { agregarEspera, esperaSeFue, registrarEntrada, registrarSalida, tableroSede } from "../src/tablero.ts";
+import { EsperaRepetida, agregarEspera, esperaDuplicada, esperaSeFue, pareceLaMisma, registrarEntrada, registrarSalida, tableroSede } from "../src/tablero.ts";
 import { registrarVenta } from "../src/ventas.ts";
 import { disponiblesAhora } from "../src/disponibilidad.ts";
 import { crearFixture } from "../prisma/fixture.ts";
@@ -177,6 +177,41 @@ test("tablero de recepción (doc 29)", async (t) => {
       assert.equal(await db.reserva.count({ where: { organizacionId: O } }), antes);
       assert.deepEqual((await tableroSede(db, R, O, centro, en("17:11"))).esperas, []);
       await terminarAtencion(db, R, O, r.reservaId, en("17:50"));
+    });
+
+    await t.test("doc 49: la misma clienta anotada dos veces avisa, se puede anotar igual y la copia se cierra como duplicada", async () => {
+      const nico = await agregarEspera(db, R, O, { sedeId: centro, nombre: "nicolas", servicioIds: [manos] }, en("18:00"));
+      // El caso real: la segunda vez con el nombre completo, acentos distintos y el mismo servicio.
+      const repetida = await agregarEspera(db, R, O, { sedeId: centro, nombre: "Nicolás Alfaro", servicioIds: [manos, pies] }, en("18:10")).then(() => null, e => e);
+      assert.ok(repetida instanceof EsperaRepetida && repetida instanceof DatosInvalidos);
+      assert.equal(repetida.espera.id, nico.id);
+      assert.match(repetida.message, /«nicolas» ya está en la lista de espera \(anotada hace 10 min\)/);
+      assert.equal(await db.esperaRecepcion.count({ where: { organizacionId: O, estado: "ESPERANDO", llegada: { gte: en("18:00") } } }), 1, "no se anotó la copia");
+      // Mismo primer nombre pero otro servicio: no avisa.
+      const otroServicio = await agregarEspera(db, R, O, { sedeId: centro, nombre: "Nicolás", servicioIds: [pies] }, en("18:11"));
+      // Mismo teléfono con otro nombre: avisa. Confirmando que es otra persona, se anota igual.
+      const conTel = await agregarEspera(db, R, O, { sedeId: centro, nombre: "Pato", telefono: "11 6666-1234", servicioIds: [pies] }, en("18:12"));
+      await assert.rejects(agregarEspera(db, R, O, { sedeId: centro, nombre: "Patricia", telefono: "+54 9 11 6666-1234", servicioIds: [manos] }, en("18:13")), EsperaRepetida);
+      const igual = await agregarEspera(db, R, O, { sedeId: centro, nombre: "Nicolás Alfaro", servicioIds: [manos], igual: true }, en("18:14"));
+
+      // La copia se quita como duplicada: no es «se fue» y sale del tablero.
+      await esperaDuplicada(db, R, O, igual.id, en("18:15"));
+      await assert.rejects(esperaDuplicada(db, R, O, igual.id, en("18:15")), /ya no está/);
+      await assert.rejects(esperaDuplicada(db, a.profesional.id, O, nico.id, en("18:15")), AccesoDenegado);
+      assert.equal((await db.esperaRecepcion.findUniqueOrThrow({ where: { id: igual.id } })).estado, "DUPLICADA");
+      assert.ok(!(await tableroSede(db, R, O, centro, en("18:16"))).esperas.some(e => e.id === igual.id));
+      for (const e of [nico, otroServicio, conTel]) await esperaSeFue(db, R, O, e.id, en("18:20"));
+    });
+
+    await t.test("doc 49: quién parece la misma persona", () => {
+      const e = (nombre: string, extra: Partial<{ telefono: string; clienteId: string; servicioIds: string[] }> = {}) => ({ nombre, telefono: extra.telefono ?? null, clienteId: extra.clienteId ?? null, servicioIds: extra.servicioIds ?? ["s1"] });
+      assert.equal(pareceLaMisma(e("nicolas"), e("NICOLÁS  Alfaro")), true);
+      assert.equal(pareceLaMisma(e("nicolas"), e("Nicolás", { servicioIds: ["s2"] })), false, "otro servicio");
+      assert.equal(pareceLaMisma(e("Ana"), e("Analía")), false, "primer nombre distinto");
+      assert.equal(pareceLaMisma(e("Ana", { clienteId: "c1" }), e("Ana", { clienteId: "c2" })), false, "fichas distintas deciden");
+      assert.equal(pareceLaMisma(e("Ana", { clienteId: "c1" }), e("Anita", { clienteId: "c1" })), true);
+      assert.equal(pareceLaMisma(e("Pato", { telefono: "1166661234" }), e("Patricia", { telefono: "+54 9 11 6666-1234", servicioIds: ["s9"] })), true, "mismo teléfono");
+      assert.equal(pareceLaMisma(e("Pato", { telefono: "123" }), e("Patricia", { telefono: "123" })), false, "teléfono demasiado corto");
     });
 
     await t.test("a la vez (etapa 2): manos y pies con dos profesionales; «Terminó» por profesional", async () => {

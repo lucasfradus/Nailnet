@@ -7,7 +7,7 @@ import { resumenReserva } from "@nailnet/database/reservas";
 import { Formulario } from "@/components/formulario";
 import { db } from "@/lib/db";
 import { requerirOrganizacion } from "@/lib/contexto";
-import { accionSalida, accionSeFue } from "./acciones";
+import { accionDuplicada, accionSalida, accionSeFue } from "./acciones";
 import { NoLlegaron, PorCobrar, repartir, type Tablero } from "./comun";
 import { GrillaTratamientos } from "./grilla-tratamientos";
 import type { DatosGrilla, Moviendo } from "./tratamientos-modelo";
@@ -43,6 +43,7 @@ export function TableroTratamientos({ tablero, ahora, sedeId, q, verVentas }: { 
         <div className="acciones">
           <Link className={pueden.length ? "boton" : "boton secundario"} href={atender}>Atender</Link>
           <Formulario accion={accionSeFue} boton="Se fue" className="en-linea" secundario confirmar={`¿${e.nombre} se fue sin atenderse?`}><input type="hidden" name="esperaId" value={e.id} /></Formulario>
+          <Formulario accion={accionDuplicada} boton="Anotada dos veces" className="en-linea" secundario confirmar={`¿Quitar a ${e.nombre}? Usalo solo si la misma clienta está anotada dos veces o ya se la atendió con otro nombre.`}><input type="hidden" name="esperaId" value={e.id} /></Formulario>
         </div>
       </article>;
     })}</div>

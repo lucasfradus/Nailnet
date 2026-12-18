@@ -229,6 +229,9 @@ async function lineasDeComanda(tx: Tx, organizacionId: string, sedeId: string, i
     const medio = conMedio(lista, s.id);
     const precio = bonificacion || canje ? { precio: 0n } : precioCobrado(c.precio, medio);
     if ("error" in precio) throw new DatosInvalidos(`«${s.nombre}»: ${precio.error}`);
+    // Doc 49: un servicio con precio que se cobra $0 a mano no deja rastro de por qué. Si no se le cobra,
+    // es una bonificación (doc 33), con su motivo. Un servicio sin precio (lista 0) sigue pudiendo ir en 0.
+    if (precio.precio === 0n && !bonificacion && !canje && (medio ?? 0n) > 0n) throw new DatosInvalidos(`«${s.nombre}» quedó en $0: si no se le cobra, usá «Bonificar» y poné el motivo`);
     return { tipo: "SERVICIO" as const, reservaItemId: item?.id ?? null, servicioId: s.id, profesionalId: p.id, cantidad: 1000n, precioLista: lista, precioMedio: medio, precioUnitario: precio.precio, descripcion: `${s.nombre} · ${nombreCompleto(p)}${canje ? " · gift card" : ""}`, bonificacion, giftCardItemId: canje };
   });
 }

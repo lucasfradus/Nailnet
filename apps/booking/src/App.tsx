@@ -238,7 +238,8 @@ export function App() {
       <img src="/portada.webp" alt="" width={1600} height={800} />
       <div><p className="etiqueta">{sede && sel.sedeFija ? `Sicurella ${sede.nombre}` : "Tu momento, a tu tiempo"}</p><p className="lema">Reservá tu turno en un minuto.</p></div>
     </div>}
-    {!enCuenta && !viendoReserva && <Resumen sede={antes("sede") ? sede : undefined} items={antes("servicio") ? items : undefined}
+    {/* `key` por paso: el resumen arranca plegado en cada paso, aunque se haya abierto en el anterior. */}
+    {!enCuenta && !viendoReserva && <Resumen key={visible} sede={antes("sede") ? sede : undefined} items={antes("servicio") ? items : undefined}
       conProfesional={antes("profesional") && conProfesional} turno={antes("horario") ? turno : undefined}
       cambiarSede={!sel.sedeFija} onCambiar={p => irA(p)} />}
     {contenido}

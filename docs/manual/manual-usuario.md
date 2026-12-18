@@ -310,6 +310,12 @@ Desde el 17/12/2026 la clienta puede sumar **hasta 5 servicios en una misma rese
 - La web **no deja** que una clienta tenga dos turnos que se pisen (salvo que sean servicios que se hacen a la vez). Si lo intenta, le avisa con qué turno choca y le pide otro horario. En recepción sí podés dar turnos superpuestos a propósito.
 - Si cancela desde su cuenta, se cancela **la reserva entera**, con todos sus servicios.
 
+### Cómo ve la web la clienta (desde el 18/12/2026)
+
+- Los servicios aparecen en una **lista compacta**, con el precio en efectivo o transferencia destacado. En las categorías largas (Nails, Peinados y Maquillaje) hay botones para filtrar, como **Pies**, **Semi** o **Novia**.
+- Si el servicio **no pide seña**, la web no habla de seña y el último botón dice **Confirmar turno**. Si la pide (peinados y maquillaje, por ejemplo), lo dice en el servicio y en el botón.
+- Lo que va eligiendo queda resumido en **una línea** arriba; tocándola lo ve completo y puede cambiarlo.
+
 Desde **Nuevo turno** en recepción se siguen cargando hasta 3 servicios, como siempre.
 
 ### Medición de las campañas (pixel de Meta)

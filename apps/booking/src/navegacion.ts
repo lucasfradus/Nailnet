@@ -56,6 +56,43 @@ export function buscarServicios(lista: ServicioPublico[], consulta: string): Ser
   if (!palabras.length) return lista;
   return lista.filter(s => { const texto = normalizar(`${s.nombre} ${s.categoria} ${s.descripcion ?? ""}`); return palabras.every(p => texto.includes(p)); });
 }
+/** Desde cuántos servicios una categoría ofrece filtros rápidos, y cuántos como máximo. */
+const MINIMO_PARA_FILTROS = 10, MAXIMO_FILTROS = 6;
+const palabrasDe = (nombre: string) => nombre.split(/[^\p{L}\p{N}]+/u).filter(p => p.length >= 4);
+/**
+ * Filtros rápidos de una categoría larga, sacados de los nombres: las palabras (de 4 letras o más) que se repiten
+ * en al menos 3 servicios sin estar en casi todos (en Nails: Pies, Esculpidas, Manos, Semi, Kapping…). Así no hay
+ * que cargarlos en el catálogo y siguen al catálogo cuando cambia. Ordenados de más a menos servicios.
+ */
+export function filtrosRapidos(lista: ServicioPublico[]): string[] {
+  if (lista.length < MINIMO_PARA_FILTROS) return [];
+  const cuenta = new Map<string, { etiqueta: string; ids: Set<string> }>();
+  for (const s of lista) {
+    for (const p of new Set(palabrasDe(s.nombre).map(normalizar))) {
+      const e = cuenta.get(p);
+      if (e) e.ids.add(s.id); else cuenta.set(p, { etiqueta: palabrasDe(s.nombre).find(o => normalizar(o) === p)!, ids: new Set([s.id]) });
+    }
+  }
+  const candidatos = [...cuenta.values()].filter(e => e.ids.size >= 3 && e.ids.size <= lista.length * 0.6)
+    .sort((a, b) => b.ids.size - a.ids.size || a.etiqueta.localeCompare(b.etiqueta, "es"));
+  // Una palabra que solo trae servicios de un filtro ya elegido no suma nada («Permanente» con «Semi»).
+  const elegidos: typeof candidatos = [];
+  for (const c of candidatos) {
+    if (elegidos.length < MAXIMO_FILTROS && !elegidos.some(e => [...c.ids].every(id => e.ids.has(id)))) elegidos.push(c);
+  }
+  // Un filtro solo («Todos» y uno más) no ayuda a elegir.
+  return elegidos.length < 2 ? [] : elegidos.map(e => e.etiqueta[0]!.toUpperCase() + e.etiqueta.slice(1));
+}
+/** Los servicios cuyo nombre tiene la palabra del filtro (sin tildes ni mayúsculas). */
+export const conFiltro = (lista: ServicioPublico[], filtro: string) =>
+  lista.filter(s => palabrasDe(s.nombre).some(p => normalizar(p) === normalizar(filtro)));
+
+/** El precio más bajo pagando con algún medio con ajuste (doc 32), si lo hay y es menor que el de lista. */
+export function mejorPrecio(s: ServicioPublico) {
+  const menor = [...(s.preciosMedio ?? [])].sort((a, b) => Number(a.precio) - Number(b.precio))[0];
+  return menor && Number(menor.precio) < Number(s.precio) ? menor : null;
+}
+
 export type NombrePaso = "sede" | "servicio" | "profesional" | "horario" | "datos";
 export const ORDEN: NombrePaso[] = ["sede", "servicio", "profesional", "horario", "datos"];
 export const NOMBRES: Record<NombrePaso, string> = { sede: "Sede", servicio: "Servicio", profesional: "Profesional", horario: "Día y horario", datos: "Tus datos" };

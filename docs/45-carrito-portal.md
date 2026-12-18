@@ -29,7 +29,7 @@ El recorrido sigue siendo sede → servicio → profesional → horario → dato
 - **Profesional:**
   - Con un servicio, lo de siempre: tocar una profesional o «Cualquier profesional» avanza.
   - Con varios, cada servicio tiene su grupo de opciones, con «cualquiera» de entrada y «Quitar», y se sigue con «Continuar». Cada elección se guarda en la selección al momento, así que ir a sumar otro servicio no la pierde.
-  - Arriba, **¿Sumás algo más?** ofrece los pares del catálogo de lo ya elegido como «+ Pies · a la vez» (se suman sin salir del paso) y «+ Otro servicio» (vuelve al paso de servicios).
+  - Al final (desde el 2026-12-18, doc 19 «Vista compacta»; antes iba arriba), **¿Sumás algo más?** ofrece los pares del catálogo de lo ya elegido como «+ Pies · a la vez» (se suman sin salir del paso) y «+ Otro servicio» (vuelve al paso de servicios).
   - Reemplaza al viejo «¿Sumás algo a la vez?». El portal ya no manda `conAnterior`: decide el servidor (doc 44).
 - **Horario:**
   - Pide la disponibilidad con todos los ítems en orden, sin `aLaVez`.
@@ -37,7 +37,7 @@ El recorrido sigue siendo sede → servicio → profesional → horario → dato
 - **Datos:**
   - El resumen de arriba muestra la secuencia: fecha, de qué hora a qué hora, y cada servicio con su hora y su profesional, ordenados por inicio («(a la vez)» si dos empiezan juntos, `ordenSecuencia`).
   - Con «cualquiera», el nombre es el que propone la disponibilidad. El servidor lo revalida al reservar, y el estado de la reserva muestra el definitivo.
-  - El botón dice «Reservar · seña $X», con la suma de las señas (`senaTotal`).
+  - El botón dice «Reservar · seña $X», con la suma de las señas (`senaTotal`). Si la suma es cero, «Confirmar turno».
   - Las preguntas (doc 40) y la foto de referencia van por posición, como antes.
 - **422 de superposición:** se muestra el mensaje del servidor tal cual. Si termina en «elegí otro horario», abajo aparece el botón **Elegir otro horario**, que vuelve al paso de horarios con la misma reserva armada.
 - **Mi cuenta:**

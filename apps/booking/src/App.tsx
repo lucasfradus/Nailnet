@@ -4,6 +4,7 @@ import { api, ErrorApi, useCarga } from "./api";
 import { Entrar, MiCuenta, guardarSesion, leerSesion, type Sesion } from "./cuenta";
 import { fechaEn } from "./formato";
 import { entradaHistorial, leerEntrada, NOMBRES, ORDEN, pasoVisible, quitarServicio, rutaDeSede, slugDeRuta, sumarServicio, type ItemCarrito, type NombrePaso, type Seleccion } from "./navegacion";
+import { pixel } from "./pixel";
 import { PasoDatos, PasoHorario, PasoProfesional, PasoSede, PasoServicio, Resumen, type Contacto } from "./pasos";
 import { EstadoCompraGiftCard, Regalar } from "./regalar";
 import { EstadoReserva, guardarReserva, leerReservaGuardada, type ReservaGuardada } from "./reserva";
@@ -101,6 +102,11 @@ export function App() {
       setPaso(destino);
     } else if (hasta < desde) window.history.go(hasta - desde);
   }
+  /** Suma un servicio al carrito; el pixel lo mide solo si es nuevo. */
+  function sumar(s: ItemCarrito["servicio"]): Seleccion {
+    if (!sel.items?.some(i => i.servicio.id === s.id)) pixel.sumoServicio(s);
+    return sumarServicio(sel, s);
+  }
   const volver = () => irA(ORDEN[ORDEN.indexOf(visible) - 1]!);
 
   function terminar(nueva: ReservaGuardada | null) {
@@ -168,11 +174,11 @@ export function App() {
       onElegir={s => { setSlugPedido(null); irA("servicio", s.id === sede?.id ? sel : { sede: s, sedeFija: false }); }} />;
   } else if (visible === "servicio" || !items.length) {
     // Tocar un servicio lo suma (o, si ya estaba, lo deja) y sigue a elegir profesional: con uno solo, como siempre.
-    contenido = <PasoServicio sede={sede} items={items} onElegir={s => irA("profesional", sumarServicio(sel, s))}
+    contenido = <PasoServicio sede={sede} items={items} onElegir={s => irA("profesional", sumar(s))}
       onQuitar={id => setSel(quitarServicio(sel, id))} onContinuar={() => irA("profesional")} />;
   } else if (visible === "profesional" || !conProfesional) {
     contenido = <PasoProfesional sede={sede} items={items}
-      onSumar={s => setSel(sumarServicio(sel, s))} onQuitar={id => setSel(quitarServicio(sel, id))} onOtroServicio={() => irA("servicio")}
+      onSumar={s => setSel(sumar(s))} onQuitar={id => setSel(quitarServicio(sel, id))} onOtroServicio={() => irA("servicio")}
       onCambiar={(id, p) => setSel({ ...sel, items: items.map(i => (i.servicio.id === id ? { ...i, profesional: p } : i)), turno: undefined })}
       onElegir={nuevos => {
         // Misma elección: se conserva el horario; cualquier cambio de profesional lo descarta.
@@ -181,7 +187,7 @@ export function App() {
       }} />;
   } else if (visible === "horario" || !turno) {
     contenido = <PasoHorario sede={sede} items={items} fecha={sel.fecha ?? fechaEn(sede.timezone)} fechaElegida={!!sel.fecha} elegido={turno} aviso={aviso}
-      onFecha={fecha => setSel(s => ({ ...s, fecha }))} onElegir={t => irA("datos", { ...sel, turno: t })} />;
+      onFecha={fecha => setSel(s => ({ ...s, fecha }))} onElegir={t => { pixel.eligioHorario(items.map(i => i.servicio)); irA("datos", { ...sel, turno: t }); }} />;
   } else if (acceso.cargando && !acceso.datos) {
     contenido = <p className="cargando" role="status">Cargando…</p>;
   } else if (cuentaDisponible && !sesion) {
@@ -195,6 +201,7 @@ export function App() {
       onOtroHorario={() => irA("horario", { ...sel, turno: undefined })}
       sesion={sesion} onVerificar={() => cambiarSesion(null)}
       onReservada={r => {
+        pixel.reservo(r.token, items.map(i => i.servicio));
         terminar({ token: r.token, timezone: sede.timezone });
         // Con la reserva hecha, los pasos del historial ya no sirven: se vuelve al primero para que «atrás» no reabra el formulario.
         irA(primerPaso);

@@ -4,6 +4,7 @@ import { api, useCarga } from "./api";
 import { descargarIcs, enlaceGoogle, type EventoTurno } from "./calendario";
 import { dinero, fechaLarga, hora } from "./formato";
 import { Foto, Paso } from "./pasos";
+import { pixel } from "./pixel";
 
 /**
  * Lo que el portal guarda de una reserva: el token (se muestra una sola vez) y la zona de la sede para mostrar horas.
@@ -117,6 +118,12 @@ export function EstadoReserva({ reserva, onNueva, onOtroHorario }: {
     document.addEventListener("visibilitychange", alVolver);
     return () => document.removeEventListener("visibilitychange", alVolver);
   }, [pendientePago]);
+
+  // Pixel de Meta (doc 46): la seña aprobada es la conversión. `pixel` la mide una sola vez por reserva.
+  const senaAprobada = estado?.pago === "APROBADO";
+  useEffect(() => {
+    if (senaAprobada && estado) pixel.pagoSena(reserva.token, estado.items.map(i => i.servicio), estado.sena);
+  }, [senaAprobada, reserva.token]);
 
   const [pagando, setPagando] = useState<{ error?: string; enCurso?: boolean }>({});
   async function pagar() {

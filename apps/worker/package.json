@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "tsx watch src/index.ts",
-    "build": "tsc --noEmit && esbuild src/index.ts --bundle --platform=node --format=esm --target=node24 --outfile=dist/index.js --sourcemap --external:@prisma/* --external:pg --external:dotenv --banner:js=\"import { createRequire } from 'node:module'; const require = createRequire(import.meta.url);\"",
+    "build": "tsc --noEmit && esbuild src/index.ts --bundle --platform=node --format=esm --target=node24 --outfile=dist/index.js --sourcemap --external:@prisma/* --external:pg --external:dotenv --banner:js=\"import { createRequire as __nailnetCreateRequire } from 'node:module'; const require = __nailnetCreateRequire(import.meta.url);\"",
     "start": "node --enable-source-maps dist/index.js",
     "typecheck": "tsc --noEmit"
   },

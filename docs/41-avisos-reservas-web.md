@@ -47,3 +47,15 @@ Sin websockets: con dos o tres recepcionistas por sede, una consulta liviana cad
 ## Cualquier profesional (doc 43)
 
 Desde el 2026-12-17 cada aviso muestra si la clienta eligió «cualquier profesional» y permite pasar cada servicio a otra profesional en el mismo horario. Ver `docs/43-cambiar-profesional.md`.
+
+## Segunda vuelta (doc 48)
+
+Desde el 2026-12-18 la bandeja tiene más cosas:
+
+- lo de hoy y mañana arriba;
+- WhatsApp con el mensaje armado, y la ficha de la clienta;
+- «Primera vez», alergias y montos en cada fila;
+- filtros, el horario liberado de una cancelación y la pestaña «Señas sin pagar»;
+- un cartel con las otras sedes que tienen reservas sin ver.
+
+Ver `docs/48-bandeja-reservas-web.md`.

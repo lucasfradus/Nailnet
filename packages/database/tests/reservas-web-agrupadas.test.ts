@@ -1,6 +1,7 @@
 import "dotenv/config";
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { AccesoDenegado } from "@nailnet/domain";
 import { aUtc } from "@nailnet/domain/agenda";
 import { createDatabase } from "../src/client.ts";
 import { crearCategoria, guardarServicio, guardarServicioSede } from "../src/catalogo.ts";
@@ -8,7 +9,7 @@ import { crearCliente } from "../src/clientes.ts";
 import { actualizarConfiguracionOrganizacion } from "../src/configuracion.ts";
 import { crearProfesional, guardarHabilidades, guardarHorarioProfesional, guardarHorarioSede, semanaDesdeTextos } from "../src/profesionales.ts";
 import { registrarEvento, tomarTurno } from "../src/reservas.ts";
-import { agruparReservasWeb, listarReservasWeb, marcarAvisosWebVistos, resumenAvisosWeb, type AvisoWeb } from "../src/avisos-web.ts";
+import { agruparReservasWeb, esFiltroReservasWeb, filtrarReservasWeb, listarReservasWeb, listarSenasPendientesWeb, marcarAvisosWebVistos, pendientesOtrasSedes, resumenAvisosWeb, separarProximas, type AvisoWeb } from "../src/avisos-web.ts";
 import { crearFixture } from "../prisma/fixture.ts";
 
 // Reservas web agrupadas (doc 45): una fila por reserva, agrupadas por clienta y día del turno.
@@ -20,9 +21,9 @@ const en = (fecha: string, hhmm: string) => { const [h, m] = hhmm.split(":").map
 function aviso(parcial: Partial<AvisoWeb> & Pick<AvisoWeb, "id" | "reservaId" | "creado">): AvisoWeb {
   const inicio = parcial.inicio ?? en(DIA, "10:00");
   return {
-    tipo: "NUEVA", conSena: false, estadoReserva: "CONFIRMADA", clienteId: "cli-1", cliente: "Lucía Gómez", telefono: "11", inicio,
-    servicios: ["Manos"], profesionales: ["Ana"], eligioCualquiera: false, visto: null,
-    items: [{ itemId: `${parcial.reservaId}-1`, servicio: "Manos", profesional: "Ana", eligioCualquiera: false, inicio, fin: new Date(inicio.getTime() + 3_600_000) }],
+    tipo: "NUEVA", conSena: false, estadoReserva: "CONFIRMADA", clienteId: "cli-1", cliente: "Lucía Gómez", nombreCliente: "Lucía", telefono: "11", inicio,
+    servicios: ["Manos"], profesionales: ["Ana"], eligioCualquiera: false, visto: null, total: 2_000_000, sena: null, avisos: [], notas: null,
+    items: [{ itemId: `${parcial.reservaId}-1`, servicioId: "s-manos", servicio: "Manos", profesionalId: "p-ana", profesional: "Ana", eligioCualquiera: false, inicio, fin: new Date(inicio.getTime() + 3_600_000) }],
     ...parcial,
   };
 }
@@ -68,6 +69,32 @@ test("agruparReservasWeb: sin ficha, cada reserva va sola", () => {
     aviso({ id: "e2", reservaId: "r2", creado, clienteId: null }),
   ], TZ);
   assert.equal(grupos.length, 2);
+});
+
+test("filtros de la bandeja y lo urgente primero (doc 48)", () => {
+  const t = (min: number) => new Date(Date.UTC(2099, 10, 10, 12, min));
+  const grupos = agruparReservasWeb([
+    // Lucía, el DIA: una cancelada y otra con «cualquier profesional».
+    aviso({ id: "e1", reservaId: "r1", creado: t(5), inicio: en(DIA, "15:00"), tipo: "CANCELADA", estadoReserva: "CANCELADA" }),
+    aviso({ id: "e2", reservaId: "r2", creado: t(1), inicio: en(DIA, "10:00"), eligioCualquiera: true, visto: { por: "Bea", en: t(2) } }),
+    // Marta, el OTRO_DIA (mañana), y Sofía la semana que viene: es la más nueva.
+    aviso({ id: "e3", reservaId: "r3", creado: t(3), inicio: en(OTRO_DIA, "09:00"), clienteId: "cli-2", cliente: "Marta" }),
+    aviso({ id: "e4", reservaId: "r4", creado: t(9), inicio: en("2099-11-24", "09:00"), clienteId: "cli-3", cliente: "Sofía" }),
+  ], TZ);
+  const nombres = (gs: typeof grupos) => gs.map(g => `${g.cliente}:${g.reservas.map(r => r.reservaId).join("+")}`);
+
+  assert.deepEqual(nombres(filtrarReservasWeb(grupos, "proximas", DIA, OTRO_DIA)), ["Lucía Gómez:r2+r1", "Marta:r3"]);
+  const canceladas = filtrarReservasWeb(grupos, "canceladas", DIA, OTRO_DIA);
+  assert.deepEqual(nombres(canceladas), ["Lucía Gómez:r1"], "el grupo queda solo con las reservas que cumplen");
+  assert.deepEqual(canceladas[0]!.pendientes, ["e1"], "y con sus pendientes");
+  assert.deepEqual(nombres(filtrarReservasWeb(grupos, "cualquiera", DIA, OTRO_DIA)), ["Lucía Gómez:r2"], "las canceladas no se asignan");
+
+  const { proximas, resto } = separarProximas(grupos, DIA, OTRO_DIA);
+  assert.deepEqual(nombres(proximas), ["Lucía Gómez:r2+r1", "Marta:r3"], "hoy y mañana, por horario");
+  assert.deepEqual(nombres(resto), ["Sofía:r4"]);
+  assert.ok(esFiltroReservasWeb("canceladas"));
+  assert.ok(!esFiltroReservasWeb("toString"), "solo las claves propias");
+  assert.ok(!esFiltroReservasWeb(undefined));
 });
 
 test("Reservas web agrupadas contra la base (doc 45)", async (t) => {
@@ -144,6 +171,46 @@ test("Reservas web agrupadas contra la base (doc 45)", async (t) => {
       const despues = await listarReservasWeb(db, R, O, centro, { soloPendientes: true });
       assert.ok(!despues.some(g => g.clave === deLuciaHoy.clave));
       assert.equal(despues.length, 2);
+    });
+
+    await t.test("doc 48: monto, alergias de la ficha, nota y servicio/profesional de cada ítem", async () => {
+      await db.cliente.update({ where: { id: lucia }, data: { alergias: ["LATEX"], alergiasDetalle: "esmalte rojo" } });
+      await db.reserva.update({ where: { id: carrito }, data: { notas: "Viene con una amiga" } });
+      const fila = (await listarReservasWeb(db, R, O, centro)).flatMap(g => g.reservas).find(r => r.reservaId === carrito)!;
+      assert.equal(fila.total, 4_000_000, "dos servicios de $20.000, en centavos");
+      assert.equal(fila.sena, null);
+      assert.deepEqual(fila.avisos, ["Alergias: Látex; esmalte rojo"]);
+      assert.equal(fila.notas, "Viene con una amiga");
+      assert.deepEqual(fila.items.map(i => [i.servicioId, i.profesionalId]), [[manos, ana], [cejas, ana]]);
+    });
+
+    await t.test("doc 48: «primera vez» hasta que tiene un turno atendido", async () => {
+      const primeraVez = async () => new Map((await listarReservasWeb(db, R, O, centro)).map(g => [`${g.cliente}|${g.dia}`, g.primeraVez]));
+      assert.equal((await primeraVez()).get(`Marta Ríos|${DIA}`), true);
+      await db.reserva.update({ where: { id: deMarta }, data: { estado: "ATENDIDA" } });
+      assert.equal((await primeraVez()).get(`Marta Ríos|${DIA}`), false);
+      assert.equal((await primeraVez()).get(`Lucía Gómez|${OTRO_DIA}`), true);
+    });
+
+    await t.test("doc 48: pendientes de las otras sedes donde gestiona turnos", async () => {
+      assert.deepEqual(await pendientesOtrasSedes(db, R, O, centro), [], "en Norte no entró nada");
+      const pendientesCentro = (await resumenAvisosWeb(db, R, O, centro))!.pendientes;
+      assert.ok(pendientesCentro > 0);
+      assert.deepEqual(await pendientesOtrasSedes(db, M, O, a.norte.id), [{ sedeId: centro, pendientes: pendientesCentro }]);
+      assert.deepEqual(await pendientesOtrasSedes(db, a.profesional.id, O, centro), [], "sin permiso de turnos, nada");
+    });
+
+    await t.test("doc 48: señas sin pagar, solo mientras se pueden pagar", async () => {
+      const masaje = (await guardarServicio(db, M, O, { ...base, nombre: "Masaje", duracionMinutos: 30, sena: { tipo: "FIJA", valor: "5000" } }))!.id;
+      await guardarServicioSede(db, M, O, centro, masaje, { habilitado: true, precio: "20000", duracionMinutos: null, sena: null, reservableOnline: true });
+      await guardarHabilidades(db, M, O, ana, { skillIds: [], servicioIds: [manos, cejas, masaje] });
+      const pendiente = await online(marta, DIA, "19:00", [masaje]);
+      const senas = await listarSenasPendientesWeb(db, R, O, centro);
+      assert.deepEqual(senas.map(s => [s.reservaId, s.estadoReserva, s.total, s.sena, s.cliente]), [[pendiente, "PENDIENTE_PAGO", 2_000_000, 500_000, "Marta Ríos"]]);
+      assert.ok(senas[0]!.expiraEn, "dice hasta cuándo se puede pagar");
+      assert.ok(!(await listarReservasWeb(db, R, O, centro)).flatMap(g => g.reservas).some(r => r.reservaId === pendiente), "no es aviso");
+      assert.deepEqual(await listarSenasPendientesWeb(db, R, O, centro, new Date(senas[0]!.expiraEn!.getTime() + 1)), [], "vencida: ya no se ofrece");
+      await assert.rejects(listarSenasPendientesWeb(db, R, O, a.sur.id), AccesoDenegado);
     });
   } finally {
     await db.$disconnect();

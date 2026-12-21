@@ -53,15 +53,21 @@ export function reglas({ tablero, disponibles, ahora, hora }: { tablero: Tablero
     return no(fuera(d));
   };
 
-  /** Recibir lo que hace otra profesional en una atención en curso, hasta su fin estimado (`pasarAtencion`). */
-  const pasarA = (p: Profesional, origen: Profesional): Evaluacion => {
+  /**
+   * Recibir lo que hace otra profesional en una atención en curso, hasta su fin estimado (`pasarAtencion`).
+   * Con `itemIds`, solo esos servicios; lo que todavía no empezó se adelanta a ahora, como en el servidor.
+   */
+  const pasarA = (p: Profesional, origen: Profesional, itemIds?: readonly string[]): Evaluacion => {
     const a = origen.atencion;
     if (!a || p.id === origen.id) return no(null);
     if (p.atencion) return no(null);
-    const falta = a.servicioIds.find(s => !p.servicioIds.includes(s));
+    const pasan = itemIds?.length ? a.items.filter(i => itemIds.includes(i.id)) : a.items;
+    if (!pasan.length) return no(null);
+    const falta = pasan.map(i => i.servicioId).find(s => !p.servicioIds.includes(s));
     if (falta) return no(`no hace ${nombreServicio(falta)}`);
     const d = disp.get(p.id);
-    const fin = Math.max(a.finEstimado.getTime(), ahora + MIN);
+    const adelanto = Math.max(0, Math.min(...pasan.map(i => i.inicio.getTime())) - ahora);
+    const fin = Math.max(Math.max(...pasan.map(i => i.fin.getTime())) - adelanto, ahora + MIN);
     if (d?.estado === "libre" && d.hasta && d.hasta.getTime() >= fin) return PUEDE;
     if (d?.libreHasta && d.libreHasta.getTime() >= fin) return { nivel: "pisa", motivo: pisaTexto(p) };
     return no(fuera(d));

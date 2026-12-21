@@ -632,9 +632,13 @@ export async function sumarEnAtencion(db: Database, actorId: string, organizacio
       await bloquearAgenda(tx, profesionales, recursos);
       await opciones.antes?.(tx);
       // Releído bajo lock: otra recepcionista pudo marcar «Terminó» o sumar algo mientras tanto.
-      const r = await tx.reserva.findUniqueOrThrow({ where: { id: reservaId }, select: { estado: true, iniciadaEn: true, clienteId: true, items: { orderBy: { posicion: "asc" }, select: { posicion: true, profesionalId: true, inicio: true, terminadoEn: true } } } });
+      const r = await tx.reserva.findUniqueOrThrow({ where: { id: reservaId }, select: { estado: true, iniciadaEn: true, clienteId: true, items: { orderBy: { posicion: "asc" }, select: { posicion: true, servicioId: true, profesionalId: true, inicio: true, terminadoEn: true, servicio: { select: { nombre: true } }, profesional: { select: { nombre: true, apellido: true } } } } } });
       if (r.estado !== "CONFIRMADA" || !r.iniciadaEn) throw new DatosInvalidos(`${ATENCION_NO_EN_CURSO}: solo se suma un servicio a una clienta que se está atendiendo`);
       if (aLocal(r.items[0]!.inicio, tz).fecha !== pedido.fecha) throw new DatosInvalidos("Solo se suma a una atención de hoy");
+      // Doc 50: un servicio que ya está en el turno sin terminar no se suma otra vez (quedaría dos veces en la
+      // comanda); para que lo haga otra persona está «Pasar».
+      const repetido = r.items.find(i => !i.terminadoEn && nuevos.some(n => n.servicioId === i.servicioId));
+      if (repetido) throw new DatosInvalidos(`${repetido.servicio.nombre} ya está en este turno con ${nombreDe(repetido.profesional)}, sin terminar: para que lo haga otra persona, usá «Pasar» en su tarjeta`);
       if (nuevos.some(n => r.items.some(i => i.profesionalId === n.profesionalId && !i.terminadoEn))) throw new DatosInvalidos("Esa persona ya tiene un servicio sin terminar en este turno: elegí a otra");
       if (!r.clienteId && await tx.servicioConsentimiento.count({ where: { organizacionId, servicioId: { in: nuevos.map(i => i.servicioId) } } }))
         throw new DatosInvalidos("Ese servicio exige un consentimiento firmado: elegí o cargá la ficha de la clienta antes de sumarlo");
@@ -810,44 +814,68 @@ const nombreDe = (p: { nombre: string; apellido: string | null }) => [p.nombre, 
 /** Servicio de una atención en curso: empezó y su profesional no marcó «Terminó» (doc 29), aunque se haya pasado del estimado. */
 const EN_CURSO: Prisma.ReservaItemWhereInput = { terminadoEn: null, reserva: { estado: "CONFIRMADA", iniciadaEn: { not: null } } };
 
+/** Lo que hizo «Pasar» con los horarios: quiénes empiezan ahora y, si no se pudo adelantar algo, por qué. */
+export type AtencionPasada = {
+  /** Profesionales cuyos servicios de este turno se adelantaron para empezar ahora. */
+  adelantadas: string[];
+  /** Por qué no se adelantó lo que le queda a alguna (el sillón ocupado, otro turno, una ausencia). */
+  sinAdelantar: string[];
+};
+
 /**
- * Doc 31, etapa 3a: «Pasar» una atención en curso a otra profesional (la primera se tiene que ir, se
- * descompuso, o recepción reacomoda el salón). Los servicios sin «Terminó» que `deProfesionalId` tiene en ese
- * turno pasan a `aProfesionalId`, que tiene que:
+ * Doc 31, etapa 3a, y doc 50: «Pasar» una atención en curso a otra profesional (la primera se tiene que ir,
+ * se descompuso, o recepción reacomoda el salón). Pasan a `aProfesionalId` los servicios sin «Terminó» que
+ * `deProfesionalId` tiene en ese turno; con `itemIds`, solo esos (manos y pies con la misma profesional: las
+ * manos pasan a otra y los pies quedan). La que recibe tiene que:
  * - hacer esos servicios en la sede (habilitación y habilidades, el mismo criterio que el motor);
  * - no estar atendiendo a nadie (una atención pasada del estimado también cuenta, doc 29);
  * - estar libre desde ahora hasta el fin estimado de lo que recibe: jornada, ausencias y otros turnos. Con
  *   `pisar`, sus turnos reservados que todavía no empezaron no cuentan (como «sentar igual»); quedan en la
  *   auditoría como pisados.
  *
- * Bajo los locks de las dos profesionales (doc 16, en orden de ID), con actualización condicional de cada
- * servicio y auditoría. Los recursos no cambian: la clienta sigue en el mismo sillón. El servicio conserva su
- * horario: lo ya hecho por la primera queda dentro del servicio de la segunda (la comanda la corrige al cobrar).
+ * Horarios: un servicio que ya empezó conserva su horario (lo ya hecho por la primera queda dentro del de la
+ * segunda; la comanda la corrige al cobrar). Lo que todavía no empezó se adelanta para empezar ahora, tanto lo
+ * que recibe la segunda como lo que le queda a la primera (que acaba de quedar libre), corridos en bloque.
+ * Adelantar exige que sus recursos estén libres desde ahora (y, para lo que le queda a la primera, que no
+ * pise otro turno suyo ni una ausencia); si no, conserva su horario y el resultado dice por qué.
+ *
+ * Bajo los locks de las dos profesionales y de los recursos del turno (doc 16, en orden de ID), con
+ * actualización condicional de cada servicio y auditoría. Los recursos no cambian: la clienta sigue en el
+ * mismo sillón.
  */
-export async function pasarAtencion(db: Database, actorId: string, organizacionId: string, datos: { reservaId: string; deProfesionalId: string; aProfesionalId: string; pisar?: boolean }, ahora = new Date()): Promise<void> {
-  exigirIds(datos.reservaId, datos.deProfesionalId, datos.aProfesionalId);
+export async function pasarAtencion(db: Database, actorId: string, organizacionId: string, datos: { reservaId: string; deProfesionalId: string; aProfesionalId: string; itemIds?: string[] | null; pisar?: boolean }, ahora = new Date()): Promise<AtencionPasada> {
+  exigirIds(datos.reservaId, datos.deProfesionalId, datos.aProfesionalId, ...(datos.itemIds ?? []));
   if (!datos.aProfesionalId) throw new DatosInvalidos("Elegí a quién pasar la atención");
   if (datos.deProfesionalId === datos.aProfesionalId) throw new DatosInvalidos("Elegí a otra persona del staff");
-  const previa = await db.reserva.findFirst({ where: { id: datos.reservaId, organizacionId }, select: { sedeId: true, sede: { select: { timezone: true } } } });
+  const previa = await db.reserva.findFirst({ where: { id: datos.reservaId, organizacionId }, select: { sedeId: true, sede: { select: { timezone: true } }, items: { select: { recursos: { select: { recursoId: true } } } } } });
   if (!previa) throw new AccesoDenegado();
   const { ids } = await sedesConPermiso(db, actorId, organizacionId, "reserva:gestionar");
   if (!ids.has(previa.sedeId)) throw new AccesoDenegado();
   const tz = previa.sede.timezone;
   const hora = (d: Date) => aHora(aLocal(d, tz).minutos);
+  const minuto = new Date(Math.floor(ahora.getTime() / 60_000) * 60_000);
+  const recursosDelTurno = ordenar(previa.items.flatMap(i => i.recursos.map(r => r.recursoId)));
 
-  await conReintento(() => db.$transaction(async tx => {
-    await bloquearAgenda(tx, ordenar([datos.deProfesionalId, datos.aProfesionalId]), []);
+  return await conReintento(() => db.$transaction(async tx => {
+    await bloquearAgenda(tx, ordenar([datos.deProfesionalId, datos.aProfesionalId]), recursosDelTurno);
     // Releído bajo lock: otra recepcionista pudo pasarla, o marcar «Terminó», mientras tanto.
-    const r = await tx.reserva.findUniqueOrThrow({ where: { id: datos.reservaId }, select: { estado: true, iniciadaEn: true, items: { where: { profesionalId: datos.deProfesionalId, terminadoEn: null }, orderBy: { posicion: "asc" } } } });
+    const r = await tx.reserva.findUniqueOrThrow({ where: { id: datos.reservaId }, select: { estado: true, iniciadaEn: true, items: {
+      where: { profesionalId: datos.deProfesionalId, terminadoEn: null }, orderBy: { posicion: "asc" },
+      include: { recursos: { include: { recurso: { select: { nombre: true } } } } },
+    } } });
     if (r.estado !== "CONFIRMADA" || !r.iniciadaEn) throw new DatosInvalidos("La atención no está en curso");
     if (!r.items.length) throw new DatosInvalidos("Esa persona no tiene servicios en curso en este turno");
+    const elegidos = datos.itemIds?.length ? new Set(datos.itemIds) : null;
+    if (elegidos && [...elegidos].some(id => !r.items.some(i => i.id === id))) throw new DatosInvalidos("Elegí servicios que esa persona tenga sin terminar en este turno; actualizá la pantalla");
+    const pasan = elegidos ? r.items.filter(i => elegidos.has(i.id)) : r.items;
+    const quedan = r.items.filter(i => !pasan.includes(i));
     const nueva = await tx.profesional.findFirst({ where: { id: datos.aProfesionalId, organizacionId }, select: { nombre: true, apellido: true } });
     if (!nueva) throw new AccesoDenegado();
     const nombre = nombreDe(nueva);
 
     // Habilitación, habilidades y jornada: el mismo cargador que el motor, limitado a la profesional bloqueada
     // (de a cuatro servicios, el límite de un pedido).
-    const servicioIds = [...new Set(r.items.map(i => i.servicioId))];
+    const servicioIds = [...new Set(pasan.map(i => i.servicioId))];
     let jornada: { desde: number; hasta: number }[] = [];
     for (let n = 0; n < servicioIds.length; n += 4) {
       const pedido: Pedido = { sedeId: previa.sedeId, fecha: aLocal(ahora, tz).fecha, canal: "RECEPCION", items: servicioIds.slice(n, n + 4).map(servicioId => ({ servicioId, profesionalId: datos.aProfesionalId })) };
@@ -858,8 +886,41 @@ export async function pasarAtencion(db: Database, actorId: string, organizacionI
 
     if (await tx.reservaItem.count({ where: { ...EN_CURSO, profesionalId: datos.aProfesionalId } }))
       throw new DatosInvalidos(`${nombre} está atendiendo a otra clienta`);
+
+    // Adelantos: lo que recibe la segunda y lo que le queda a la primera, cada bloque por su cuenta.
+    type Item = (typeof r.items)[number];
+    const adelantar = async (bloque: Item[], conAgenda: boolean): Promise<{ delta: number; motivos: string[] }> => {
+      const primero = bloque.reduce((a, b) => (b.inicio < a.inicio ? b : a), bloque[0]!);
+      if (primero.inicio <= minuto) return { delta: 0, motivos: [] };
+      const delta = primero.inicio.getTime() - minuto.getTime();
+      const ajenos = { notIn: bloque.map(i => i.id) };
+      const motivos: string[] = [];
+      for (const it of bloque) {
+        const desde = new Date(it.ocupaDesde.getTime() - delta), hasta = new Date(it.ocupaHasta.getTime() - delta);
+        for (const { recursoId, recurso } of it.recursos) {
+          const enUso = await tx.reservaItemRecurso.count({ where: { recursoId, itemId: ajenos, item: { ...EN_CURSO, inicio: { lte: ahora } } } });
+          const turno = await tx.reservaItemRecurso.findFirst({ where: { recursoId, itemId: ajenos, ocupaDesde: { lt: hasta }, ocupaHasta: { gt: desde }, item: { reserva: reservaActiva(ahora) } }, orderBy: { ocupaHasta: "desc" }, select: { ocupaHasta: true } });
+          const bloqueo = await tx.bloqueoRecurso.findFirst({ where: { recursoId, inicio: { lt: hasta }, fin: { gt: desde } }, orderBy: { fin: "desc" }, select: { fin: true } });
+          if (enUso) motivos.push(`${recurso.nombre} está en uso`);
+          else if (turno) motivos.push(`${recurso.nombre} está ocupada hasta las ${hora(turno.ocupaHasta)}`);
+          if (bloqueo) motivos.push(`${recurso.nombre} está bloqueada hasta las ${hora(bloqueo.fin)}`);
+        }
+      }
+      if (conAgenda) {
+        const hasta = new Date(Math.max(...bloque.map(i => i.ocupaHasta.getTime())) - delta);
+        const profesionalId = bloque[0]!.profesionalId;
+        const turno = await tx.reservaItem.findFirst({ where: { profesionalId, reservaId: { not: datos.reservaId }, ocupaDesde: { lt: hasta }, ocupaHasta: { gt: minuto }, reserva: reservaActiva(ahora) }, orderBy: { ocupaDesde: "asc" }, select: { inicio: true } });
+        const ausencia = await tx.bloqueoAgenda.findFirst({ where: { profesionalId, inicio: { lt: hasta }, fin: { gt: minuto } }, orderBy: { inicio: "asc" }, select: { inicio: true } });
+        if (turno) motivos.push(`tiene un turno a las ${hora(turno.inicio)}`);
+        if (ausencia) motivos.push(`tiene una ausencia a las ${hora(ausencia.inicio)}`);
+      }
+      return motivos.length ? { delta: 0, motivos: [...new Set(motivos)] } : { delta, motivos };
+    };
+    const recibe = await adelantar(pasan, false);
+    const queda = quedan.length ? await adelantar(quedan, true) : { delta: 0, motivos: [] };
+
     // Desde ahora hasta el fin estimado de lo que recibe; si ya se pasó del estimado, al menos este minuto.
-    const desde = ahora, hasta = new Date(Math.max(ahora.getTime() + 60_000, ...r.items.map(i => i.ocupaHasta.getTime())));
+    const desde = ahora, hasta = new Date(Math.max(ahora.getTime() + 60_000, ...pasan.map(i => i.ocupaHasta.getTime() - recibe.delta)));
     if (!jornada.some(j => j.desde <= desde.getTime() && hasta.getTime() <= j.hasta)) throw new DatosInvalidos(`${nombre} no está en su horario hasta que termine esta atención`);
     const ausencia = await tx.bloqueoAgenda.findFirst({ where: { profesionalId: datos.aProfesionalId, inicio: { lt: hasta }, fin: { gt: desde } }, orderBy: { inicio: "asc" }, select: { fin: true } });
     if (ausencia) throw new DatosInvalidos(`${nombre} tiene una ausencia hasta las ${hora(ausencia.fin)}`);
@@ -868,13 +929,28 @@ export async function pasarAtencion(db: Database, actorId: string, organizacionI
     if (turno) throw new DatosInvalidos(`${nombre} tiene un turno a las ${hora(turno.inicio)}`);
     const pisadas = datos.pisar ? await reservasPisadas(tx, [{ profesionalId: datos.aProfesionalId, ocupaDesde: desde, ocupaHasta: hasta }], ahora, datos.reservaId) : [];
 
-    for (const it of r.items) {
-      const { count } = await tx.reservaItem.updateMany({ where: { id: it.id, profesionalId: datos.deProfesionalId, terminadoEn: null }, data: { profesionalId: datos.aProfesionalId } });
+    const mover = async (it: Item, delta: number, profesionalId: string) => {
+      const correr = (d: Date) => new Date(d.getTime() - delta);
+      const { count } = await tx.reservaItem.updateMany({
+        where: { id: it.id, profesionalId: datos.deProfesionalId, inicio: it.inicio, terminadoEn: null },
+        data: { profesionalId, ...(delta ? { inicio: correr(it.inicio), fin: correr(it.fin), ocupaDesde: correr(it.ocupaDesde), ocupaHasta: correr(it.ocupaHasta) } : {}) },
+      });
       if (count !== 1) throw new DatosInvalidos("El turno cambió mientras tanto; actualizá la pantalla");
-    }
+      if (delta) await tx.reservaItemRecurso.updateMany({ where: { itemId: it.id }, data: { ocupaDesde: correr(it.ocupaDesde), ocupaHasta: correr(it.ocupaHasta) } });
+    };
+    for (const it of pasan) await mover(it, recibe.delta, datos.aProfesionalId);
+    for (const it of quedan) await mover(it, queda.delta, datos.deProfesionalId);
+
+    const adelantadas = [...(recibe.delta ? [datos.aProfesionalId] : []), ...(queda.delta ? [datos.deProfesionalId] : [])];
+    const sinAdelantar = [...recibe.motivos, ...queda.motivos];
     await auditar(tx, organizacionId, actorId, "reserva.atencion_pasada", "Reserva", datos.reservaId, {
-      deProfesionalId: datos.deProfesionalId, aProfesionalId: datos.aProfesionalId, servicioIds: r.items.map(i => i.servicioId), ...(pisadas.length ? { pisadas } : {}),
+      deProfesionalId: datos.deProfesionalId, aProfesionalId: datos.aProfesionalId, servicioIds: pasan.map(i => i.servicioId),
+      ...(quedan.length ? { quedan: quedan.map(i => i.servicioId) } : {}),
+      ...(adelantadas.length ? { adelantadas, inicio: minuto.toISOString() } : {}),
+      ...(sinAdelantar.length ? { sinAdelantar } : {}),
+      ...(pisadas.length ? { pisadas } : {}),
     });
+    return { adelantadas, sinAdelantar };
   }, { maxWait: 10_000, timeout: 20_000 }));
 }
 

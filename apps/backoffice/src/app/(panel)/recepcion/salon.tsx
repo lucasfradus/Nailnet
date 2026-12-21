@@ -19,7 +19,7 @@ type Turno = Tablero["porLlegar"][number];
 type Modo =
   | { tipo: "espera" | "llegada"; id: string; elegidas: Record<string, string>; activo: string | null }
   | { tipo: "turno"; id: string; candidatas: string[] | null }
-  | { tipo: "pasar"; id: string; de: string }
+  | { tipo: "pasar"; id: string; de: string; itemIds: string[] }
   | { tipo: "sumar"; id: string; de: string; servicioId: string };
 /** Un servicio para sentar: en una espera la clave es el servicio; en un turno, su posición (y `suya`, su profesional). */
 type Pieza = { clave: string; servicioId: string; suya?: string };
@@ -72,6 +72,11 @@ export function TableroSalon({ tablero, disponibles, ahora, sedeId, categorias, 
   const turno = modo?.tipo === "turno" ? tablero.porLlegar.find(t => t.reservaId === modo.id && t.items.length === 1) ?? null : null;
   const origen = modo?.tipo === "pasar" || modo?.tipo === "sumar" ? atendiendo.find(p => p.id === modo.de && p.atencion?.reservaId === modo.id) ?? null : null;
   const activa = !!(espera || llegada || turno || origen);
+  // Pasando: los servicios elegidos que siguen en la atención (si ninguno sigue, todos).
+  const deOrigen = origen?.atencion?.items ?? [];
+  const elegidosPasar = modo?.tipo === "pasar" ? deOrigen.filter(i => modo.itemIds.includes(i.id)) : [];
+  const pasan = elegidosPasar.length ? elegidosPasar : deOrigen;
+  const pasanIds = pasan.map(i => i.id);
 
   // Sentando: los servicios, lo elegido y a cuál le toca.
   const piezas: Pieza[] = espera ? espera.servicioIds.map(s => ({ clave: s, servicioId: s }))
@@ -115,13 +120,13 @@ export function TableroSalon({ tablero, disponibles, ahora, sedeId, categorias, 
   };
 
   /** Corre una acción del servidor; si sale bien, sale del modo y avisa. Si no, muestra el rechazo tal cual. */
-  const correr = (fn: () => Promise<{ error?: string; ok?: string }>, exito: () => string, despues?: () => void) => {
+  const correr = <T,>(fn: () => Promise<{ error?: string; ok?: string; dato?: T }>, exito: (dato?: T) => string, despues?: () => void) => {
     setError(null); setAviso(null);
     iniciar(async () => {
       const res = await fn();
       if (res.error) { setError(res.error); return; }
       setModo(null);
-      setAviso(exito());
+      setAviso(exito(res.dato));
       despues?.();
     });
   };
@@ -205,10 +210,18 @@ export function TableroSalon({ tablero, disponibles, ahora, sedeId, categorias, 
       return;
     }
     if (origen && modo?.tipo === "pasar") {
-      const ev = r.pasarA(p, origen);
+      const ev = r.pasarA(p, origen, pasanIds);
       if (ev.nivel === "no") return;
       const a = origen.atencion!;
-      correr(() => accionPasar(a.reservaId, origen.id, p.id, ev.nivel === "pisa"), () => `${nombreDe(a)} (${a.servicios.join(", ")}) pasó de ${origen.nombre} a ${p.nombre}.`);
+      const quedan = a.items.filter(i => !pasanIds.includes(i.id));
+      const ids = quedan.length ? pasanIds : null;
+      correr(() => accionPasar(a.reservaId, origen.id, p.id, ev.nivel === "pisa", ids), dato => {
+        const texto = `${nombreDe(a)} (${pasan.map(i => i.servicio).join(", ")}) pasó de ${origen.nombre} a ${p.nombre}.`;
+        if (!quedan.length) return texto;
+        const sigue = `${origen.nombre} sigue con ${quedan.map(i => i.servicio).join(", ")}`;
+        return dato?.adelantadas.includes(origen.id) ? `${texto} ${sigue} desde ahora.`
+          : dato?.sinAdelantar.length ? `${texto} ${sigue} a su hora: ${dato.sinAdelantar.join("; ")}.` : `${texto} ${sigue}.`;
+      });
       return;
     }
     if (origen && modo?.tipo === "sumar" && modo.servicioId) {
@@ -224,7 +237,7 @@ export function TableroSalon({ tablero, disponibles, ahora, sedeId, categorias, 
   const evaluar = (p: Profesional): Evaluacion | null => {
     if (sel && (espera || llegada)) return activo ? evaluarPieza(p, activo) : null;
     if (turno && modo?.tipo === "turno") return r.turnoPara(p, turno, modo.candidatas);
-    if (origen && modo?.tipo === "pasar") return p.id === origen.id ? null : r.pasarA(p, origen);
+    if (origen && modo?.tipo === "pasar") return p.id === origen.id ? null : r.pasarA(p, origen, pasanIds);
     if (origen && modo?.tipo === "sumar") return p.id === origen.id || !modo.servicioId ? null : r.ahoraPara(p, modo.servicioId);
     return null;
   };
@@ -383,8 +396,13 @@ export function TableroSalon({ tablero, disponibles, ahora, sedeId, categorias, 
             <OtrasCandidatas turno={turno} candidatas={modo.candidatas} visibles={[...libres, ...atendiendo]} profesionales={tablero.profesionales} pendiente={pendiente} elegir={elegirProfesional} />
           </>}
           {origen && modo?.tipo === "pasar" && <>
-            <strong>Pasando a {nombreDe(origen.atencion!)} ({origen.atencion!.servicios.join(", ")}) de {origen.nombre} a otra persona del staff</strong>
+            <strong>Pasando a {nombreDe(origen.atencion!)} ({pasan.map(i => i.servicio).join(", ")}) de {origen.nombre} a otra persona del staff</strong>
+            {deOrigen.length > 1 && <span>Elegí qué servicios pasan; lo que no elijas sigue con {origen.nombre} y, si todavía no empezó, arranca ahora.</span>}
             <span>Tocá a alguien del staff libre resaltado. Borde punteado: tiene un turno cerca y lo pisaría; se puede pasar igual.</span>
+            {deOrigen.length > 1 && <div className="en-linea" role="group" aria-label="Servicios que pasan">
+              {deOrigen.map(i => { const va = pasanIds.includes(i.id); return <button key={i.id} type="button" className="secundario" aria-pressed={va} disabled={pendiente || (va && pasanIds.length === 1)}
+                onClick={() => setModo({ ...modo, itemIds: va ? pasanIds.filter(x => x !== i.id) : [...pasanIds, i.id] })}>{va ? "✓ " : ""}{i.servicio}</button>; })}
+            </div>}
           </>}
           {origen && modo?.tipo === "sumar" && <>
             <strong>Sumando un servicio a la comanda de {nombreDe(origen.atencion!)}</strong>
@@ -452,7 +470,7 @@ export function TableroSalon({ tablero, disponibles, ahora, sedeId, categorias, 
             {o?.nodo && <div className="puesto-opcion">{o.nodo}</div>}
             {!a.enOtraSede && (!activa || pasando || sumando) && <div className="puesto-acciones">
               {!activa && <Formulario accion={accionTermino} boton="Terminó" className="en-linea"><input type="hidden" name="reservaId" value={a.reservaId} /><input type="hidden" name="profesionalId" value={p.id} /></Formulario>}
-              <button type="button" className="secundario" aria-pressed={pasando} disabled={pendiente} onClick={() => entrar({ tipo: "pasar", id: a.reservaId, de: p.id })}>Pasar</button>
+              <button type="button" className="secundario" aria-pressed={pasando} disabled={pendiente} onClick={() => entrar({ tipo: "pasar", id: a.reservaId, de: p.id, itemIds: a.items.map(i => i.id) })}>Pasar</button>
               <button type="button" className="secundario" aria-pressed={sumando} disabled={pendiente} onClick={() => entrar({ tipo: "sumar", id: a.reservaId, de: p.id, servicioId: "" })}>+ servicio</button>
             </div>}
           </article>;

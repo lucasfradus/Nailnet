@@ -631,7 +631,7 @@ Se pide confirmación. El turno queda como **Ausente** en la agenda y cuenta en 
 
 ### Si la marcaste mal
 
-- **Ausente por error**: no se puede volver atrás desde la pantalla. Si la clienta llega tarde igual, atendela con **Atender ahora** o anotándola en el tablero (ver capítulo 6).
+- **Ausente por error** (marcaste ausente a la clienta equivocada, o llegó tarde): no se puede volver atrás desde la pantalla. Si la clienta llega tarde igual, atendela con **Atender ahora** o anotándola en el tablero (ver capítulo 6).
 - **Cancelado por error**: dale un turno nuevo en el mismo horario, si sigue libre (ver capítulo 4).
 
 ## 8. Cobrar

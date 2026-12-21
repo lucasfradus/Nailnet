@@ -6,7 +6,7 @@ Pedido de Lucas del 2026-12-21: desde la gestión de turnos del backoffice, pode
 
 - **Mismas reglas que sumar y cambiar (doc 49).** Solo turnos confirmados y sin empezar. Una atención empezada se corrige en la comanda al cobrar.
 - **Lo demás no se mueve.** Si se quita el primero, el turno empieza más tarde. Adelantarlo es reprogramar.
-- **La seña pagada no cambia.** La del servicio quitado pasa al primero de los que quedan. Así «seña pagada» y «resta» siguen bien en Reservas web y en el portal. Al cobrar se aplica el pago de Mercado Pago (doc 27), que tampoco cambia.
+- **La seña pagada no cambia** (confirmado por Lucas, 2026-12-21: no se devuelve en parte). La del servicio quitado pasa al primero de los que quedan. Así «seña pagada» y «resta» siguen bien en Reservas web y en el portal. Al cobrar se aplica el pago de Mercado Pago (doc 27), que tampoco cambia.
 - **No se avisa a la clienta.** Igual que sumar y cambiar: el evento no encola email.
 - **Motivo obligatorio**, como al cancelar. Queda en el historial.
 - **El único servicio no se quita.** Se cancela el turno, que libera el horario, le avisa a la clienta y, si pagó seña, abre la incidencia «Seña sin turno».
@@ -29,5 +29,4 @@ Pedido de Lucas del 2026-12-21: desde la gestión de turnos del backoffice, pode
 
 ## Pendiente
 
-- Confirmar con Sicurella que la seña del servicio quitado se queda en el turno y no se devuelve en parte.
 - Captura del manual para ⋯ → Quitar servicio.

@@ -337,7 +337,10 @@ a.fila-enlace:focus-visible{outline:2px solid var(--color-ring);outline-offset:-
 .buscador-vacio{padding:10px 8px;font-size:13px;color:var(--color-muted-foreground)}
 /* Tablero del salón (doc 31, etapa 2): quién entra a la izquierda, el salón a la derecha. */
 .salon{display:flex;flex-wrap:wrap;gap:20px;align-items:flex-start;margin-top:16px;container-type:inline-size}
-.salon-entrada{display:grid;gap:20px;flex:1 1 250px;max-width:340px;min-width:0}.salon-entrada section{display:grid;gap:8px}
+/* La columna de entrada no crece con su contenido: un nombre, aviso o botón largo se parte en renglones en vez de
+   ensanchar la columna y meterla debajo de las tarjetas del staff. */
+.salon-entrada{display:grid;grid-template-columns:minmax(0,1fr);gap:20px;flex:1 1 250px;max-width:340px;min-width:0;overflow-wrap:anywhere}.salon-entrada section{display:grid;grid-template-columns:minmax(0,1fr);gap:8px}
+.salon-entrada .fila-cabecera>h2,.salon-entrada .espera-cabecera>h3{min-width:0}.salon-entrada button,.salon-entrada .boton{white-space:normal}.salon-entrada select{max-width:100%;min-width:0}
 .salon-local{flex:999 1 400px;min-width:0}.salon-local>.contadores{margin-top:0}
 .salon-titulo{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 8px;margin:0;font-size:15px;font-weight:600}
 .salon-titulo span{font-size:13px;font-weight:500;color:var(--color-muted-foreground)}

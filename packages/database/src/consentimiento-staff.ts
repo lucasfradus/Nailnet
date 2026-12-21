@@ -1,5 +1,7 @@
 import { AccesoDenegado, asignacionValida, tienePermiso } from "@nailnet/domain";
-import { validarFirmaDibujada, validarTextoConsentimientoStaff } from "@nailnet/domain/consentimiento-staff";
+import {
+  type DatosFirmante, camposDelTexto, validarDatosFirmante, validarFirmaDibujada, validarTextoConsentimientoStaff,
+} from "@nailnet/domain/consentimiento-staff";
 import type { Database } from "./client.ts";
 import { Prisma } from "../generated/client/client.ts";
 import { DatosInvalidos, asignacionesActor, auditar, bloquearOrganizacion, exigirIds, sedesConPermiso } from "./access.ts";
@@ -61,7 +63,7 @@ export async function publicarConsentimientoStaff(db: Database, actorId: string,
  * La persona firma la versión que leyó. Si mientras la leía se publicó otra, no se firma: tiene que leer la nueva.
  * Firmar dos veces la misma versión (doble clic, dos pestañas) no es un error: queda la primera firma.
  */
-export async function firmarConsentimientoStaff(db: Database, usuarioId: string, organizacionId: string, datos: { versionId: string; firma: string; ip?: string | null; userAgent?: string | null }) {
+export async function firmarConsentimientoStaff(db: Database, usuarioId: string, organizacionId: string, datos: { versionId: string; firma: string; firmante?: Record<string, unknown>; ip?: string | null; userAgent?: string | null }) {
   exigirIds(datos.versionId);
   const f = validarFirmaDibujada(datos.firma);
   if ("error" in f) throw new DatosInvalidos(f.error);
@@ -72,6 +74,14 @@ export async function firmarConsentimientoStaff(db: Database, usuarioId: string,
       const vigente = await consentimientoStaffVigente(tx, organizacionId);
       if (!vigente) throw new DatosInvalidos("No hay un consentimiento para firmar");
       if (datos.versionId !== vigente.id) throw new DatosInvalidos("Se publicó una versión nueva del texto mientras lo leías. Leela antes de firmar.");
+      // Doc 53: si el texto tiene marcadores ({{dni}}…), la persona completa esos datos y quedan con la firma.
+      const campos = camposDelTexto(vigente.texto);
+      let firmante: DatosFirmante | null = null;
+      if (campos.length) {
+        const d = validarDatosFirmante(campos, datos.firmante ?? {});
+        if ("error" in d) throw new DatosInvalidos(d.error);
+        firmante = d.datos;
+      }
       const yaFirmada = await tx.consentimientoStaffFirma.findUnique({ where: { versionId_usuarioId: { versionId: vigente.id, usuarioId } }, select: { id: true } });
       if (yaFirmada) return yaFirmada;
       const usuario = await tx.usuario.findUniqueOrThrow({ where: { id: usuarioId }, select: { nombre: true, email: true } });
@@ -79,6 +89,7 @@ export async function firmarConsentimientoStaff(db: Database, usuarioId: string,
         data: {
           organizacionId, versionId: vigente.id, usuarioId, nombre: usuario.nombre, email: usuario.email,
           firma: Buffer.from(f.png), ip: recortar(datos.ip, 100), userAgent: recortar(datos.userAgent, 500),
+          datos: firmante ?? Prisma.DbNull,
         },
         select: { id: true },
       });
@@ -142,7 +153,7 @@ export async function obtenerFirmaStaff(db: Database, actorId: string, organizac
   if (!f || !(await veFirmasDe(db, actorId, organizacionId, f.usuarioId))) throw new AccesoDenegado();
   return {
     id: f.id, fecha: f.createdAt, nombre: f.nombre, email: f.email, ip: f.ip, userAgent: f.userAgent,
-    firmaPng: Buffer.from(f.firma).toString("base64"),
+    firmaPng: Buffer.from(f.firma).toString("base64"), datos: (f.datos ?? null) as DatosFirmante | null,
     version: f.version.version, titulo: f.version.titulo, texto: f.version.texto, publicadaEn: f.version.createdAt,
   };
 }
@@ -174,4 +185,16 @@ export async function resumenConsentimientoStaff(db: Database, actorId: string, 
     anteriores: versiones.slice(1).map(v => ({ version: v.version, titulo: v.titulo, publicadaEn: v.createdAt, firmas: v._count.firmas })),
     staff: staff.map(({ usuario: u }) => ({ usuarioId: u.id, nombre: u.nombre, email: u.email, firma: porUsuario.get(u.id) ?? null })),
   };
+}
+
+/**
+ * Doc 53: lo que la persona completó en su última firma, para no hacerle escribir todo de nuevo cuando se publica
+ * una versión nueva. Solo para ella misma.
+ */
+export async function ultimosDatosFirmante(db: Cliente, usuarioId: string, organizacionId: string): Promise<DatosFirmante> {
+  exigirIds(organizacionId);
+  const f = await db.consentimientoStaffFirma.findFirst({
+    where: { organizacionId, usuarioId, datos: { not: Prisma.DbNull } }, orderBy: { createdAt: "desc" }, select: { datos: true },
+  });
+  return (f?.datos ?? {}) as DatosFirmante;
 }

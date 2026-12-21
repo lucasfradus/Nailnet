@@ -72,12 +72,14 @@ function ConsentimientoStaff({ resumen }: { resumen: Awaited<ReturnType<typeof r
         <Formulario accion={accionPublicarConsentimientoStaff} boton="Publicar nueva versión" confirmar="Todo el staff va a tener que firmar la versión nueva antes de seguir usando el sistema. ¿Publicar?">
           <label>Título<input name="titulo" defaultValue={vigente.titulo} required maxLength={120} /></label>
           <label>Texto<textarea name="texto" defaultValue={vigente.texto} required minLength={20} maxLength={20000} rows={10} /></label>
+          <p className="ayuda">Para pedirle datos a quien firma, escribí en el texto los marcadores <code>{"{{nombre}}"}</code>, <code>{"{{dni}}"}</code>, <code>{"{{cuit}}"}</code>, <code>{"{{domicilio}}"}</code>, <code>{"{{condicion_fiscal}}"}</code> o <code>{"{{cuenta}}"}</code> (CBU, CVU o alias). Antes de firmar se le piden solo los que aparecen y el texto los muestra completos. <code>{"{{fecha}}"}</code> se completa solo con el día de la firma.</p>
         </Formulario>
       </details>
     </article> : <Formulario accion={accionPublicarConsentimientoStaff} boton="Publicar" confirmar="Desde ahora, todo el staff lo va a tener que firmar antes de usar el sistema. ¿Publicar?">
       <p className="alerta aviso">Todavía no hay un texto publicado: el staff entra sin firmar nada.</p>
       <label>Título<input name="titulo" required maxLength={120} placeholder="Compromiso de confidencialidad" /></label>
       <label>Texto<textarea name="texto" required minLength={20} maxLength={20000} rows={10} /></label>
+      <p className="ayuda">Para pedirle datos a quien firma, escribí en el texto los marcadores <code>{"{{nombre}}"}</code>, <code>{"{{dni}}"}</code>, <code>{"{{cuit}}"}</code>, <code>{"{{domicilio}}"}</code>, <code>{"{{condicion_fiscal}}"}</code> o <code>{"{{cuenta}}"}</code> (CBU, CVU o alias). Antes de firmar se le piden solo los que aparecen y el texto los muestra completos. <code>{"{{fecha}}"}</code> se completa solo con el día de la firma.</p>
       <p className="ayuda">Lo tiene que revisar el responsable legal del negocio. NailNet solo lo guarda, lo versiona y registra quién lo firmó.</p>
     </Formulario>}
   </>;

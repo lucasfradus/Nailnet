@@ -693,6 +693,8 @@ model ConsentimientoStaffFirma {
   firma          Bytes
   ip             String?
   userAgent      String?
+  /// Doc 53: lo que completó quien firma (nombre, dni, cuit…), solo si el texto lo pedía con marcadores.
+  datos          Json?
   createdAt      DateTime                   @default(now())
   version        ConsentimientoStaffVersion @relation(fields: [organizacionId, versionId], references: [organizacionId, id], onDelete: Restrict)
   usuario        Usuario                    @relation(fields: [usuarioId], references: [id], onDelete: Restrict)

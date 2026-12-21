@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 import { AccesoDenegado } from "@nailnet/domain";
 import { DatosInvalidos } from "@nailnet/database/access";
 import { consentimientoStaffPendiente, firmarConsentimientoStaff } from "@nailnet/database/consentimiento-staff";
+import { CAMPOS_FIRMANTE } from "@nailnet/domain/consentimiento-staff";
 import type { Estado } from "@/components/formulario";
 import { organizacionElegida, RUTA_FIRMAR_CONSENTIMIENTO } from "@/lib/contexto";
 import { db } from "@/lib/db";
@@ -19,6 +20,8 @@ export async function firmarConsentimiento(_: Estado, form: FormData): Promise<E
   try {
     await firmarConsentimientoStaff(db(), sesion.usuario.id, organizacion.id, {
       versionId: texto(form, "versionId"), firma: texto(form, "firma"),
+      // Doc 53: los datos que pide el texto; el servidor valida solo los que la versión vigente pide.
+      firmante: Object.fromEntries(CAMPOS_FIRMANTE.map(c => [c, texto(form, `firmante_${c}`)])),
       ip: await ipCliente(), userAgent: (await headers()).get("user-agent"),
     });
   } catch (e) {

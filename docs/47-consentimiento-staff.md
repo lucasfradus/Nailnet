@@ -73,6 +73,10 @@ En Clicnet la clienta firma un HTML por sede con el dedo al entrar a la app. El 
 - **Mi cuenta → Consentimiento firmado**: las firmas propias.
 - **`/firmas-staff/[firmaId]`**, la constancia: el texto firmado, el trazo, nombre, email, fecha y hora, IP, navegador e id. **Imprimir o guardar como PDF** usa la impresión del navegador; no se genera un PDF en el servidor.
 
+## Datos de quien firma
+
+Desde el 2026-12-21 el texto puede pedirle datos a quien firma (nombre, DNI, CUIT, domicilio…) con marcadores como `{{dni}}`. Ver 53-datos-firmante-staff.md.
+
 ## Pendiente
 
 - **El texto:** lo tiene que escribir y revisar el responsable legal de Sicurella antes de publicarlo. NailNet solo lo guarda, lo versiona y registra quién lo firmó.

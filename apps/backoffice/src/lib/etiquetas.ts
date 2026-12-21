@@ -12,6 +12,8 @@ export const ZONAS = ["America/Argentina/Buenos_Aires", "America/Argentina/Cordo
 
 const TZ_PANEL = "America/Argentina/Buenos_Aires";
 export const fechaHora = (d: Date) => new Intl.DateTimeFormat("es-AR", { timeZone: TZ_PANEL, dateStyle: "short", timeStyle: "short", hourCycle: "h23" }).format(d);
+/** dd/mm/aaaa, para la fecha que se completa en el texto firmado (doc 53). */
+export const fechaDia = (d: Date) => new Intl.DateTimeFormat("es-AR", { timeZone: TZ_PANEL, day: "2-digit", month: "2-digit", year: "numeric" }).format(d);
 const diaLocal = (d: Date) => new Intl.DateTimeFormat("en-CA", { timeZone: TZ_PANEL }).format(d);
 
 /** «Hoy 14:30», «Ayer», «Hace 5 días» o la fecha; para leer de un vistazo cuándo entró alguien por última vez. */

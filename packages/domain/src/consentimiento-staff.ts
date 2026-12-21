@@ -31,5 +31,133 @@ export function validarTextoConsentimientoStaff(datos: { titulo: string; texto: 
   const texto = (datos.texto ?? "").normalize("NFC").replace(/\r\n/g, "\n").trim();
   if (!titulo || titulo.length > 120) return { error: "El título debe tener entre 1 y 120 caracteres" };
   if (texto.length < 20 || texto.length > 20000) return { error: "El texto debe tener entre 20 y 20.000 caracteres" };
+  const desconocidos = marcadoresDesconocidos(texto);
+  if (desconocidos.length) return { error: `El texto tiene marcadores que no existen: ${desconocidos.map(m => `{{${m}}}`).join(", ")}` };
   return { titulo, texto };
+}
+
+/*
+ * Datos de quien firma (doc 53). El texto puede tener marcadores como `{{dni}}`: al firmar, la persona completa solo
+ * los campos cuyos marcadores aparecen y ve el texto con sus datos puestos. Pensado para el acuerdo de uso del puesto
+ * de Sicurella, que deja en blanco nombre, DNI, CUIT, domicilio y la fecha de firma.
+ */
+
+/** Campos que completa la persona. `{{fecha}}` no está: se pone sola con el día de la firma. */
+export const CAMPOS_FIRMANTE = ["nombre", "dni", "cuit", "domicilio", "condicion_fiscal", "cuenta"] as const;
+export type CampoFirmante = (typeof CAMPOS_FIRMANTE)[number];
+export type DatosFirmante = Partial<Record<CampoFirmante, string>>;
+export const MARCADOR_FECHA = "fecha";
+
+export const ETIQUETAS_CAMPO: Record<CampoFirmante, string> = {
+  nombre: "Nombre y apellido",
+  dni: "DNI",
+  cuit: "CUIT o CUIL",
+  domicilio: "Domicilio",
+  condicion_fiscal: "Condición fiscal",
+  cuenta: "CBU, CVU o alias de tu cuenta",
+};
+
+export const CONDICIONES_FISCALES = ["Monotributista", "Responsable inscripta", "Exenta"] as const;
+
+const MARCADOR = /\{\{\s*([a-z_]+)\s*\}\}/g;
+
+/** Los marcadores del texto, en orden de aparición y sin repetir (incluye los que no existen, para avisar). */
+export function marcadoresDelTexto(texto: string): string[] {
+  return [...new Set([...texto.matchAll(MARCADOR)].map(m => m[1]!))];
+}
+
+/** Los campos que la persona tiene que completar para firmar este texto, en el orden del formulario. */
+export function camposDelTexto(texto: string): CampoFirmante[] {
+  const hay = new Set(marcadoresDelTexto(texto));
+  return CAMPOS_FIRMANTE.filter(c => hay.has(c));
+}
+
+const soloDigitos = (v: string) => v.replace(/[\s.\-/]/g, "");
+const limpiar = (v: unknown) => (typeof v === "string" ? v : "").normalize("NFC").trim().replace(/\s+/g, " ");
+
+/** CUIT/CUIL: 11 dígitos con el verificador de AFIP (ARCA). */
+export function cuitValido(v: string): boolean {
+  const d = soloDigitos(v);
+  if (!/^\d{11}$/.test(d)) return false;
+  const pesos = [5, 4, 3, 2, 7, 6, 5, 4, 3, 2];
+  const resto = 11 - (pesos.reduce((s, p, i) => s + p * Number(d[i]), 0) % 11);
+  const verificador = resto === 11 ? 0 : resto === 10 ? 9 : resto;
+  return verificador === Number(d[10]);
+}
+
+/** CBU o CVU: 22 dígitos con los dos verificadores del BCRA. */
+export function cbuValido(v: string): boolean {
+  const d = soloDigitos(v);
+  if (!/^\d{22}$/.test(d)) return false;
+  const bloque = (digitos: string, pesos: number[]) => (10 - (pesos.reduce((s, p, i) => s + p * Number(digitos[i]), 0) % 10)) % 10;
+  return bloque(d.slice(0, 7), [7, 1, 3, 9, 7, 1, 3]) === Number(d[7])
+    && bloque(d.slice(8, 21), [3, 9, 7, 1, 3, 9, 7, 1, 3, 9, 7, 1, 3]) === Number(d[21]);
+}
+
+/** Alias bancario: 6 a 20 caracteres, letras, números, puntos y guiones. */
+const aliasValido = (v: string) => /^[a-zA-Z0-9.\-]{6,20}$/.test(v) && !/^\d+$/.test(v);
+
+/** Formato con guiones del CUIT (20-12345678-3), para que el texto firmado se lea bien. */
+const formatoCuit = (v: string) => { const d = soloDigitos(v); return `${d.slice(0, 2)}-${d.slice(2, 10)}-${d.slice(10)}`; };
+/** DNI con puntos de miles (12.345.678). */
+const formatoDni = (v: string) => soloDigitos(v).replace(/\B(?=(\d{3})+(?!\d))/g, ".");
+
+/**
+ * Valida y normaliza los datos de los campos pedidos. Los campos que el texto no pide se descartan. Devuelve el
+ * primer error para mostrar, con el nombre del campo.
+ */
+export function validarDatosFirmante(campos: readonly CampoFirmante[], datos: Record<string, unknown>): { datos: DatosFirmante } | { error: string } {
+  const r: DatosFirmante = {};
+  for (const c of campos) {
+    const v = limpiar(datos[c]);
+    const etiqueta = ETIQUETAS_CAMPO[c];
+    if (!v) return { error: `Completá: ${etiqueta}` };
+    switch (c) {
+      case "nombre":
+        if (v.length < 5 || v.length > 120 || !v.includes(" ")) return { error: "Escribí tu nombre y apellido completos" };
+        r.nombre = v; break;
+      case "dni":
+        if (!/^\d{7,8}$/.test(soloDigitos(v))) return { error: "El DNI tiene que tener 7 u 8 números" };
+        r.dni = formatoDni(v); break;
+      case "cuit":
+        if (!cuitValido(v)) return { error: "El CUIT o CUIL no es válido: revisá los 11 números" };
+        r.cuit = formatoCuit(v); break;
+      case "domicilio":
+        if (v.length < 8 || v.length > 200) return { error: "Escribí el domicilio completo: calle, número y localidad" };
+        r.domicilio = v; break;
+      case "condicion_fiscal":
+        if (!(CONDICIONES_FISCALES as readonly string[]).includes(v)) return { error: "Elegí tu condición fiscal" };
+        r.condicion_fiscal = v; break;
+      case "cuenta": {
+        const d = soloDigitos(v);
+        if (/^\d+$/.test(d)) { if (!cbuValido(d)) return { error: "El CBU o CVU no es válido: revisá los 22 números" }; r.cuenta = d; }
+        else if (aliasValido(v)) r.cuenta = v.toUpperCase();
+        else return { error: "Escribí un CBU o CVU de 22 números o un alias de 6 a 20 letras" };
+        break;
+      }
+    }
+  }
+  // Si el texto pide DNI y CUIT, el DNI tiene que estar dentro del CUIT (salvo los CUIT de persona jurídica, 30/33/34).
+  if (r.dni && r.cuit) {
+    const dni = soloDigitos(r.dni).padStart(8, "0"), cuit = soloDigitos(r.cuit);
+    if (["20", "23", "24", "27"].includes(cuit.slice(0, 2)) && cuit.slice(2, 10) !== dni) return { error: "El CUIT no corresponde a ese DNI" };
+  }
+  return { datos: r };
+}
+
+/**
+ * El texto con los marcadores reemplazados. Un dato que falta se ve como «……» (mientras la persona completa el
+ * formulario). La fecha va como dd/mm/aaaa.
+ */
+export function completarTexto(texto: string, datos: DatosFirmante, fecha?: string): string {
+  return texto.replace(MARCADOR, (todo, clave: string) => {
+    if (clave === MARCADOR_FECHA) return fecha ?? "……";
+    if ((CAMPOS_FIRMANTE as readonly string[]).includes(clave)) return datos[clave as CampoFirmante] || "……";
+    return todo;
+  });
+}
+
+/** Al publicar: un marcador mal escrito (`{{dnni}}`) se rechaza, porque quedaría impreso tal cual en lo firmado. */
+export function marcadoresDesconocidos(texto: string): string[] {
+  return marcadoresDelTexto(texto).filter(m => m !== MARCADOR_FECHA && !(CAMPOS_FIRMANTE as readonly string[]).includes(m));
 }

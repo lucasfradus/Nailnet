@@ -1,10 +1,12 @@
 import type { Metadata } from "next";
+import { Fragment } from "react";
 import { notFound } from "next/navigation";
 import { AccesoDenegado } from "@nailnet/domain";
 import { obtenerFirmaStaff } from "@nailnet/database/consentimiento-staff";
 import { db } from "@/lib/db";
 import { requerirOrganizacion } from "@/lib/contexto";
-import { fechaHora } from "@/lib/etiquetas";
+import { fechaDia, fechaHora } from "@/lib/etiquetas";
+import { CAMPOS_FIRMANTE, ETIQUETAS_CAMPO, completarTexto } from "@nailnet/domain/consentimiento-staff";
 import { Imprimir } from "./imprimir";
 
 export const metadata: Metadata = { title: "Consentimiento firmado · Sicurella" };
@@ -22,11 +24,13 @@ export default async function FirmaStaff({ params }: { params: Promise<{ firmaId
     <p className="eyebrow">CONSENTIMIENTO DEL STAFF · {organizacion.nombre.toUpperCase()}</p>
     <h1>{f.titulo}</h1>
     <p className="ayuda">Versión {f.version}, publicada el {fechaHora(f.publicadaEn)}.</p>
-    <div className="texto-legal">{f.texto}</div>
+    {/* Doc 53: el texto como lo vio al firmar, con sus datos y la fecha de la firma en los marcadores. */}
+    <div className="texto-legal">{f.datos ? completarTexto(f.texto, f.datos, fechaDia(f.fecha)) : f.texto}</div>
     <h2 className="subtitulo">Firma</h2>
     <img className="firma-trazo" src={`data:image/png;base64,${f.firmaPng}`} alt={`Firma de ${f.nombre}`} />
     <dl>
-      <dt>Firmó</dt><dd>{f.nombre}</dd>
+      <dt>{f.datos?.nombre ? "Nombre en la cuenta" : "Firmó"}</dt><dd>{f.nombre}</dd>
+      {f.datos && CAMPOS_FIRMANTE.filter(c => f.datos![c]).map(c => <Fragment key={c}><dt>{ETIQUETAS_CAMPO[c]}</dt><dd>{f.datos![c]}</dd></Fragment>)}
       <dt>Usuario</dt><dd>{f.email}</dd>
       <dt>Fecha y hora</dt><dd>{fechaHora(f.fecha)} (hora de Buenos Aires)</dd>
       <dt>Conexión (IP)</dt><dd>{f.ip ?? "No registrada"}</dd>

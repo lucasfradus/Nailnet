@@ -8,7 +8,7 @@ import { DatosInvalidos } from "../src/access.ts";
 import { vincularUsuarioProfesional } from "../src/comisiones.ts";
 import {
   consentimientoStaffPendiente, firmarConsentimientoStaff, firmasDeProfesional, misFirmasStaff, obtenerFirmaStaff,
-  publicarConsentimientoStaff, resumenConsentimientoStaff,
+  publicarConsentimientoStaff, resumenConsentimientoStaff, ultimosDatosFirmante,
 } from "../src/consentimiento-staff.ts";
 import { crearProfesional } from "../src/profesionales.ts";
 import { crearFixture } from "../prisma/fixture.ts";
@@ -112,6 +112,26 @@ test("consentimiento del staff (doc 47)", async (t) => {
       assert.equal(r.vigente?.version, 3);
       assert.deepEqual(r.anteriores.map(v => v.version), [2, 1]);
       assert.deepEqual(r.staff.map(s => [s.usuarioId, !!s.firma]), [[P, true]]);
+    });
+
+    await t.test("datos de quien firma: el texto con marcadores los pide y quedan con la firma (doc 53)", async () => {
+      const acuerdo = "Entre el Centro y {{nombre}}, DNI {{dni}}, CUIT {{cuit}}, con domicilio en {{domicilio}}. Fecha: {{fecha}}.";
+      assert.deepEqual(await ultimosDatosFirmante(db, P, O), {});
+      await assert.rejects(publicarConsentimientoStaff(db, M, O, { titulo: "Acuerdo", texto: acuerdo + " {{dnni}}" }), /no existen/);
+      const v4 = await publicarConsentimientoStaff(db, M, O, { titulo: "Acuerdo de uso del puesto", texto: acuerdo });
+      const datos = { nombre: "Ana Pérez", dni: "30123456", cuit: "27301234568", domicilio: "Av. Siempreviva 742, Pilar" };
+      await assert.rejects(firmarConsentimientoStaff(db, P, O, { versionId: v4.id, firma: firma() }), /Completá: Nombre/);
+      await assert.rejects(firmarConsentimientoStaff(db, P, O, { versionId: v4.id, firma: firma(), firmante: { ...datos, cuit: "27301234567" } }), /CUIT/);
+      assert.equal((await consentimientoStaffPendiente(db, P, O))?.id, v4.id);
+      const f = await firmarConsentimientoStaff(db, P, O, { versionId: v4.id, firma: firma(), firmante: { ...datos, cuenta: "no se pide" } });
+      const guardado = { nombre: "Ana Pérez", dni: "30.123.456", cuit: "27-30123456-8", domicilio: "Av. Siempreviva 742, Pilar" };
+      assert.deepEqual((await obtenerFirmaStaff(db, M, O, f.id)).datos, guardado);
+      assert.deepEqual(await ultimosDatosFirmante(db, P, O), guardado);
+      // Son evidencia: no se pueden cambiar después.
+      await assert.rejects(db.consentimientoStaffFirma.update({ where: { id: f.id }, data: { datos: { ...guardado, dni: "1" } } }));
+      // Las firmas de textos sin marcadores no guardan datos.
+      const sinDatos = (await db.consentimientoStaffFirma.findMany({ where: { usuarioId: P, id: { not: f.id } }, select: { datos: true } }));
+      assert.ok(sinDatos.length > 0 && sinDatos.every(x => x.datos === null));
     });
   } finally {
     await db.$disconnect();

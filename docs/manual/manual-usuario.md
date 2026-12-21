@@ -63,7 +63,7 @@ Cada persona tiene su propio usuario: no compartas el tuyo. Todo lo que hacés e
 2. Te llega un email con un enlace para **elegir tu contraseña**. El enlace dura 72 horas; si se te venció, pedile a la encargada que te mande otro.
 3. Abrí el enlace, escribí la contraseña dos veces y tocá **Guardar contraseña**. Tiene que tener al menos 12 caracteres: una frase fácil de recordar funciona bien ("la clienta de las diez llega tarde").
 4. Tocá **Ir al ingreso** y entrá con tu email y la contraseña nueva.
-5. Si sos del **staff**, antes de ver el sistema te aparece el **consentimiento del staff**. Leelo, firmá con el dedo en el recuadro (o con el mouse), tildá **Leí el texto completo y lo acepto** y tocá **Firmar y entrar**. Si la firma no te gustó, **Borrar y firmar de nuevo**. Hasta firmarlo no podés usar el sistema ni el asistente. Cuando la central cambia el texto, te lo vuelve a pedir la próxima vez que entres. Lo que firmaste lo podés releer o imprimir desde **Mi cuenta → Consentimiento firmado**.
+5. Si sos del **staff**, antes de ver el sistema te aparece el **consentimiento del staff**. Si el texto pide tus datos (nombre, DNI, CUIT, domicilio), completalos en **Tus datos**: aparecen en el texto a medida que los escribís; revisalos, porque después de firmar no se cambian. Leelo, firmá con el dedo en el recuadro (o con el mouse), tildá **Leí el texto completo y lo acepto** y tocá **Firmar y entrar**. Si la firma no te gustó, **Borrar y firmar de nuevo**. Hasta firmarlo no podés usar el sistema ni el asistente. Cuando la central cambia el texto, te lo vuelve a pedir la próxima vez que entres. Lo que firmaste lo podés releer o imprimir desde **Mi cuenta → Consentimiento firmado**.
 
 ### Ingresar
 
@@ -1189,10 +1189,11 @@ No ve el apellido, el teléfono, el email ni las notas del turno. Tampoco los tu
 Quien entra con el rol **Staff** firma un texto (por ejemplo, un compromiso de confidencialidad sobre los datos de las clientas) antes de usar el sistema. Recepción, la encargada y el franquiciado no lo firman.
 
 - **Lo escribe la central** en **Configuración → Consentimientos**, sección **Del staff**. Hay un solo texto para todas las sedes. Lo tiene que revisar quien se ocupa de lo legal en el negocio.
+- **Pedirle datos a quien firma**: si el texto es un acuerdo con blancos (nombre, DNI, CUIT, domicilio), escribí en cada blanco el marcador que corresponde: `{{nombre}}`, `{{dni}}`, `{{cuit}}`, `{{domicilio}}`, `{{condicion_fiscal}}` (Monotributista, Responsable inscripta o Exenta) o `{{cuenta}}` (CBU, CVU o alias). Antes de firmar, a la persona se le piden solo esos datos y ve el texto con sus datos puestos. `{{fecha}}` se completa solo con el día en que firma. Los datos quedan con la firma y no se pueden cambiar: si cambian, se publica una versión nueva.
 - **Cambiarlo** es publicar una versión nueva: todo el staff la firma de nuevo la próxima vez que entra. Lo ya firmado no se edita ni se borra.
 - **Mientras no lo firma**, esa persona no puede usar el sistema ni el asistente (Claude o ChatGPT): cada pantalla la lleva a firmar.
 - **Quién firmó**: la central lo ve en **Configuración → Consentimientos** («Firmaron esta versión 3 de 5 personas»). La encargada lo ve en la ficha de cada persona (**Configuración → Staff → nombre**, sección **Consentimiento**). Si el staff no tiene usuario, no firma: no entra al sistema.
-- **La constancia** (**ver constancia**) muestra el texto firmado, la firma, la fecha y hora, y desde qué conexión y navegador se firmó. Se imprime o se guarda como PDF con **Imprimir o guardar como PDF**.
+- **La constancia** (**ver constancia**) muestra el texto firmado (con los datos que completó la persona, si los pedía), la firma, la fecha y hora, y desde qué conexión y navegador se firmó. Se imprime o se guarda como PDF con **Imprimir o guardar como PDF**.
 
 ## 16. Reportes y comisiones
 

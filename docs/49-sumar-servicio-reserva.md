@@ -31,7 +31,7 @@ Pedido de Lucas del 2026-12-21: desde el backoffice, agregarle a una reserva otr
 
 ## `cambiarServicio`
 
-Pedido de Lucas el mismo día: muchas veces la clienta se equivoca al reservar y pide el cambio por WhatsApp. `cambiarServicio({ itemId, servicioId, profesionalId? })` reemplaza el servicio de un ítem, en el mismo horario. Migración `202612270010_servicio_cambiado`, que agrega el evento `SERVICIO_CAMBIADO`.
+Pedido de Lucas el mismo día: muchas veces la clienta se equivoca al reservar y pide el cambio por WhatsApp. `cambiarServicio({ itemId, servicioId, profesionalId? })` reemplaza el servicio de un ítem, en el mismo horario. Migración `202612290010_servicio_cambiado`, que agrega el evento `SERVICIO_CAMBIADO`.
 
 - **Qué turnos:** confirmados y sin empezar. También uno demorado: su hora pasó y no empezó, porque el motor usa como «ahora» el inicio del turno. Con la atención empezada, el cambio se hace en la comanda al cobrar.
 - **Mismo ítem y misma reserva.** El id del ítem no cambia, y tampoco el link de la clienta, el pago ni el aviso de Reservas web. No se manda email.

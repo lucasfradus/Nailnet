@@ -1,5 +1,5 @@
 "use client";
-import { useState, useTransition } from "react";
+import { useEffect, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { accionCambiarProfesional, accionOpcionesCambio, type OpcionesCambio } from "@/app/(panel)/agenda/acciones-profesional";
 
@@ -8,8 +8,10 @@ import { accionCambiarProfesional, accionOpcionesCambio, type OpcionesCambio } f
  * pide quién lo puede tomar (primero las libres); las ocupadas se ven pero no se eligen. Cambiar el horario
  * sigue siendo «Reprogramar».
  */
-export function CambiarProfesional({ itemId, servicio, alCambiar }: {
+export function CambiarProfesional({ itemId, servicio, alCambiar, abierto }: {
   itemId: string; servicio?: string;
+  /** Agenda: se muestra ya abierto, sin el título desplegable (lo abre el menú «Más»). */
+  abierto?: boolean;
   /** Doc 48: algo más que hacer después de cambiarla (en Reservas web, dar el aviso por visto). */
   alCambiar?: () => Promise<void>;
 }) {
@@ -37,9 +39,11 @@ export function CambiarProfesional({ itemId, servicio, alCambiar }: {
     });
   };
   const libres = datos?.opciones?.filter(o => o.libre) ?? [];
+  // Abierto desde el menú «Más» de la Agenda: carga las opciones al montarse.
+  useEffect(() => { if (abierto) abrir(true); }, []);
 
   // data-pausa-refresco: mientras está abierto, el refresco automático de la pantalla espera (doc 48).
-  return <details className="cambiar-profesional" data-pausa-refresco onToggle={e => abrir(e.currentTarget.open)}>
+  return <details className={`cambiar-profesional${abierto ? " en-panel" : ""}`} open={abierto || undefined} data-pausa-refresco onToggle={e => abrir(e.currentTarget.open)}>
     <summary>Cambiar profesional{servicio ? ` · ${servicio}` : ""}</summary>
     {pendiente && !datos && <p className="ayuda">Buscando quién está libre…</p>}
     {datos?.error && <p className="alerta error" role="alert">{datos.error}</p>}

@@ -1,5 +1,5 @@
 "use client";
-import { useState, useTransition } from "react";
+import { useEffect, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { BuscadorServicio } from "@/components/buscador-servicio";
 import { accionCambiarServicio, accionOpcionesSumar, type OpcionesSumar } from "@/app/(panel)/agenda/acciones-sumar";
@@ -9,7 +9,7 @@ import { accionCambiarServicio, accionOpcionesSumar, type OpcionesSumar } from "
  * servicio; sin elegir, lo sigue haciendo la misma persona si puede. Al abrirlo pide el catálogo y el staff;
  * la validación la hace el servidor al confirmar. Cambiar el horario sigue siendo «Reprogramar».
  */
-export function CambiarServicio({ reservaId, itemId, servicio }: { reservaId: string; itemId: string; servicio?: string }) {
+export function CambiarServicio({ reservaId, itemId, servicio, abierto }: { reservaId: string; itemId: string; servicio?: string; abierto?: boolean }) {
   const router = useRouter();
   const [datos, setDatos] = useState<OpcionesSumar | null>(null);
   const [servicioId, setServicioId] = useState("");
@@ -30,9 +30,11 @@ export function CambiarServicio({ reservaId, itemId, servicio }: { reservaId: st
       if (r?.ok) { setDatos(null); setServicioId(""); setProfesionalId(""); router.refresh(); }
     });
   };
+  // Abierto desde el menú «Más» de la Agenda: carga las opciones al montarse.
+  useEffect(() => { if (abierto) abrir(true); }, []);
 
   // data-pausa-refresco: mientras está abierto, el refresco automático de la pantalla espera (doc 48).
-  return <details className="cambiar-profesional cambiar-servicio" data-pausa-refresco onToggle={e => abrir(e.currentTarget.open)}>
+  return <details className={`cambiar-profesional cambiar-servicio${abierto ? " en-panel" : ""}`} open={abierto || undefined} data-pausa-refresco onToggle={e => abrir(e.currentTarget.open)}>
     <summary>Cambiar servicio{servicio ? ` · ${servicio}` : ""}</summary>
     {pendiente && !datos && <p className="ayuda">Cargando…</p>}
     {datos?.error && <p className="alerta error" role="alert">{datos.error}</p>}

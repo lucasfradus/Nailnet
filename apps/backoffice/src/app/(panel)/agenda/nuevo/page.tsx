@@ -21,7 +21,7 @@ import { BuscarCliente } from "./buscar-cliente";
 import { ServiciosTurno } from "./servicios-turno";
 
 export const metadata: Metadata = { title: "Nuevo turno · Sicurella" };
-type Params = { fecha?: string; s?: string | string[]; p?: string | string[]; inicio?: string; cliente?: string; buscar?: string; reprogramar?: string };
+type Params = { fecha?: string; s?: string | string[]; p?: string | string[]; j?: string | string[]; inicio?: string; cliente?: string; buscar?: string; reprogramar?: string };
 const lista = (v: string | string[] | undefined) => (Array.isArray(v) ? v : v ? [v] : []);
 const sumar = (f: string, n: number) => new Date(Date.parse(`${f}T00:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
 const diaLargo = (f: string) => new Date(`${f}T12:00:00Z`).toLocaleDateString("es-AR", { timeZone: "UTC", weekday: "long", day: "numeric", month: "long" });
@@ -54,12 +54,14 @@ export default async function NuevoTurno({ searchParams }: { searchParams: Promi
   const cliente = original?.clienteId ? await obtenerCliente(db(), actorId, organizacion.id, original.clienteId).catch(() => null) : q.cliente ? await obtenerCliente(db(), actorId, organizacion.id, q.cliente).catch(e => { if (e instanceof AccesoDenegado) return null; throw e; }) : null;
   const habilitados = catalogo.servicios.filter(s => s.efectivo.habilitado);
   const servicio = new Map(catalogo.servicios.map(s => [s.id, s]));
-  // Servicio y profesional viajan como pares posicionales (s, p): se filtran juntos para no desalinearlos.
+  // Servicio, profesional y «a la vez» viajan como triples posicionales (s, p, j): se filtran juntos para no
+  // desalinearlos. Al reprogramar se propone el mismo profesional, y «a la vez» sale del turno (mismo inicio
+  // que el anterior), como lo reconstruye `reprogramarReserva`.
   const pares = original
-    ? original.items.map((i, k) => [i.servicioId, q.p ? lista(q.p)[k] ?? "" : i.profesionalId ?? ""] as const) // Al reprogramar se propone el mismo profesional.
-    : lista(q.s).map((s, k) => [s, lista(q.p)[k] ?? ""] as const).filter(([s]) => s).slice(0, MAX_SERVICIOS);
-  const elegidos = pares.map(([s]) => s), prefer = pares.map(([, p]) => p);
-  const items = pares.map(([servicioId, p]) => ({ servicioId, profesionalId: p || null }));
+    ? original.items.map((i, k) => [i.servicioId, q.p ? lista(q.p)[k] ?? "" : i.profesionalId ?? "", k > 0 && i.inicio.getTime() === original.items[k - 1]!.inicio.getTime()] as const)
+    : lista(q.s).map((s, k) => [s, lista(q.p)[k] ?? "", lista(q.j)[k] === "1"] as const).filter(([s]) => s).slice(0, MAX_SERVICIOS).map(([s, p, j], k) => [s, p, k > 0 && j] as const);
+  const elegidos = pares.map(([s]) => s), prefer = pares.map(([, p]) => p), juntos = pares.map(([, , j]) => j);
+  const items = pares.map(([servicioId, p, j]) => ({ servicioId, profesionalId: p || null, conAnterior: j }));
   const activos = profesionales.filter(p => p.activo);
   const nombreProfesional = new Map(profesionales.map(p => [p.id, `${p.nombre} ${p.apellido ?? ""}`.trim()]));
 
@@ -80,14 +82,18 @@ export default async function NuevoTurno({ searchParams }: { searchParams: Promi
   const turno = turnos.find(t => t.inicio === q.inicio) ?? null;
   const hora = (iso: string) => new Date(iso).toLocaleTimeString("es-AR", { timeZone: sedeActual.timezone, hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
   const precio = elegidos.reduce((t, id) => t + (aCentavos(servicio.get(id)?.efectivo.precio ?? "") ?? 0n), 0n);
-  const minutos = elegidos.reduce((t, id) => t + (servicio.get(id)?.efectivo.duracionMinutos ?? 0), 0);
+  // Duración del turno: lo que va a la vez empieza con el anterior; lo demás, cuando terminó todo lo previo.
+  const minutos = elegidos.reduce((t, id, k) => {
+    const inicio = juntos[k] ? t.previo : t.fin, fin = inicio + (servicio.get(id)?.efectivo.duracionMinutos ?? 0);
+    return { previo: inicio, fin: Math.max(t.fin, fin) };
+  }, { previo: 0, fin: 0 }).fin;
 
   // Todo el estado vive en la URL: cada paso conserva lo elegido en los demás.
   const estado = { fecha, inicio: turno?.inicio, cliente: original ? undefined : cliente?.id, buscar: cliente ? undefined : q.buscar, reprogramar: original?.id };
   const parametros = (cambios: Partial<typeof estado> = {}, conServicios = true) => {
     const u = new URLSearchParams();
     for (const [k, v] of Object.entries({ ...estado, ...cambios })) if (v) u.set(k, v);
-    if (conServicios) pares.forEach(([s, p]) => { u.append("s", s); u.append("p", p); });
+    if (conServicios) pares.forEach(([s, p, j]) => { u.append("s", s); u.append("p", p); u.append("j", j ? "1" : "0"); });
     return u;
   };
   const url = (cambios: Partial<typeof estado> = {}) => `/agenda/nuevo?${parametros(cambios)}`;
@@ -121,11 +127,11 @@ export default async function NuevoTurno({ searchParams }: { searchParams: Promi
             <noscript><button className="secundario">Ver horarios</button></noscript>
           </FormularioVivo>
           : <ServiciosTurno key={pares.map(x => x.join(":")).join(",")} maximo={MAX_SERVICIOS} base={parametros({ inicio: undefined }, false).toString()}
-            pares={pares.map(([s, p]) => ({ s, p }))}
+            pares={pares.map(([s, p, j]) => ({ s, p, j }))}
             servicios={habilitados.map(s => ({ id: s.id, nombre: s.nombre, categoria: s.categoria, duracionMinutos: s.efectivo.duracionMinutos }))}
             profesionales={activos.map(p => ({ id: p.id, nombre: `${p.nombre} ${p.apellido ?? ""}`.trim() }))} />}
           {!habilitados.length && <p className="ayuda">No hay servicios habilitados en esta sede. Configuralos en <Link href="/catalogo">Catálogo</Link>.</p>}
-          {!original && elegidos.length > 0 && <p className="ayuda total">{minutos} min{precio > 0n ? ` · ${pesos(precio)}` : ""}{elegidos.length > 1 ? " · uno a continuación del otro" : ""}</p>}
+          {!original && elegidos.length > 0 && <p className="ayuda total">{minutos} min{precio > 0n ? ` · ${pesos(precio)}` : ""}{elegidos.length > 1 ? (juntos.some(Boolean) ? " · los marcados, a la vez que el anterior" : " · uno a continuación del otro") : ""}</p>}
         </article>
 
         <article className={turno ? "paso hecho" : "paso"}>
@@ -202,7 +208,7 @@ export default async function NuevoTurno({ searchParams }: { searchParams: Promi
               <input type="hidden" name="sedeId" value={sedeId} /><input type="hidden" name="fecha" value={fecha} />
               <input type="hidden" name="clienteId" value={cliente.id} /><input type="hidden" name="inicio" value={turno.inicio} />
               {/* Se envía el profesional asignado: si «cualquiera» cambió mientras tanto, se revalida igual bajo lock. */}
-              {turno.items.map((i, k) => <span key={k}><input type="hidden" name="s" value={i.servicioId} /><input type="hidden" name="p" value={prefer[k] || i.profesionalId} /></span>)}
+              {turno.items.map((i, k) => <span key={k}><input type="hidden" name="s" value={i.servicioId} /><input type="hidden" name="p" value={prefer[k] || i.profesionalId} /><input type="hidden" name="j" value={juntos[k] ? "1" : "0"} /></span>)}
               <label>Notas (opcional)<textarea name="notas" rows={2} maxLength={1000} /></label>
             </Formulario>
             : <><button className="bloqueado" disabled>{original ? "Mover turno" : "Confirmar turno"}</button><p className="ayuda">Falta elegir: {faltan.join(", ")}.</p></>}

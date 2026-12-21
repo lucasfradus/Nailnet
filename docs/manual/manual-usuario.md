@@ -258,7 +258,8 @@ Una clienta llama o escribe por WhatsApp para reservar. El turno se carga en **A
 
 1. En **Buscá un servicio…** escribí parte del nombre o de la categoría ("semi", "pies", "cejas") y tocá el servicio en la lista. No importan las tildes ni el orden de las palabras. También podés moverte con las flechas y elegir con Enter.
 2. A la derecha, dejá **Cualquiera del staff** o elegí a alguien en particular si la clienta lo pidió.
-3. Si quiere más de un servicio, usá **+ Agregar otro servicio a continuación** (hasta tres). Los servicios se hacen uno detrás del otro. Para sacar uno, tocá la **×** de su buscador.
+3. Si quiere más de un servicio, usá **+ Agregar otro servicio** (hasta tres). Los servicios se hacen uno detrás del otro. Para sacar uno, tocá la **×** de su buscador.
+4. Si dos servicios se hacen al mismo tiempo (por ejemplo, manos y pies con dos personas del staff), marcá **A la vez que el anterior** en el de abajo. Empiezan juntos y los horarios que se ofrecen ya lo tienen en cuenta.
 
 Debajo se ve la duración total y el precio.
 
@@ -541,6 +542,24 @@ En **Recepción → Turnos por llegar** (Manos y pies) está además **Pasar a o
 ### Cambiar solo quién lo hace
 
 Si el horario no cambia, no hace falta reprogramar: en la **Agenda** tocá **Cambiar profesional** debajo del servicio, o arrastralo en la línea de tiempo a la fila de otra persona. Mantiene el horario, la seña y la cabina, y no le manda email a la clienta (ver capítulo 5, «Pasarle el turno a otra profesional»).
+
+### Sumarle un servicio
+
+Si la clienta ya tiene turno y pide algo más (por ejemplo, reservó manos y quiere agregar pies), no hace falta cancelar ni sacar otro turno. En la **Agenda**, o en **Reservas web** si reservó por la web, tocá **+ Sumar servicio** debajo del turno:
+
+1. Buscá el servicio.
+2. Elegí cuándo:
+   - **A continuación**: empieza cuando termina lo que ya tenía reservado.
+   - **A la vez que…**: empieza junto con uno de sus servicios, con otra persona del staff.
+3. Dejá **Cualquiera del staff** o elegí a alguien, y tocá **Sumar**.
+
+Queda en la misma reserva, así que se cobra todo junto en una sola comanda. El servicio sumado va con el precio de lista y **sin seña**: la seña que ya pagó no cambia. No se le manda email a la clienta. Si al reprogramar después lo movés, el servicio sumado se mueve con el resto.
+
+Cuándo no se puede:
+
+- Si nadie está libre a esa hora, o el servicio no entra antes del cierre, el sistema avisa: probá con otra persona, con **A continuación** o reprogramá el turno.
+- Si lo que sumás **a la vez** termina después de que empieza el servicio que sigue, tampoco se puede. Sumalo **a continuación**.
+- Si la clienta ya está en atención, sumalo desde **Recepción** con **+ servicio** en su tarjeta (capítulo 6).
 
 ### Turnos de tratamientos: Mover y Cambiar cabina
 

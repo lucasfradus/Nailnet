@@ -1,0 +1,61 @@
+"use server";
+import { revalidatePath } from "next/cache";
+import { AccesoDenegado } from "@nailnet/domain";
+import { aHora, aLocal } from "@nailnet/domain/agenda";
+import { DatosInvalidos } from "@nailnet/database/access";
+import { catalogoSede } from "@nailnet/database/catalogo";
+import { listarProfesionales } from "@nailnet/database/profesionales";
+import { resumenReserva, sumarAReserva } from "@nailnet/database/reservas";
+import { db } from "@/lib/db";
+import { requerirOrganizacion } from "@/lib/contexto";
+import type { Estado } from "@/components/formulario";
+
+// «Sumar servicio» a un turno reservado (doc 49): desde la agenda y desde Reservas web. Acciones delgadas:
+// actor y organización salen de la sesión; el repositorio vuelve a autorizar y valida bajo lock.
+
+export type OpcionesSumar = {
+  error?: string;
+  /** Los servicios del turno, para elegir con cuál va «a la vez». */
+  items?: { id: string; servicio: string; inicio: string }[];
+  /** Hora en que empezaría «a continuación». */
+  continuacion?: string;
+  servicios?: { id: string; nombre: string; categoria?: string; duracionMinutos?: number }[];
+  profesionales?: { id: string; nombre: string }[];
+};
+
+const errorDe = (e: unknown) => {
+  if (e instanceof AccesoDenegado) return "No tenés permiso para esa operación";
+  if (e instanceof DatosInvalidos) return e.message;
+  throw e;
+};
+
+export async function accionOpcionesSumar(reservaId: string): Promise<OpcionesSumar> {
+  try {
+    const { sesion, organizacion, sedes } = await requerirOrganizacion();
+    const actor = sesion.usuario.id;
+    const r = await resumenReserva(db(), actor, organizacion.id, reservaId);
+    if (r.estado !== "CONFIRMADA" || r.iniciadaEn) return { error: "Solo se suma un servicio a un turno confirmado que todavía no empezó" };
+    const tz = sedes.find(s => s.id === r.sedeId)?.timezone;
+    if (!tz) throw new AccesoDenegado();
+    const hora = (d: Date) => aHora(aLocal(d, tz).minutos);
+    const [catalogo, profesionales] = await Promise.all([
+      catalogoSede(db(), actor, organizacion.id, r.sedeId),
+      listarProfesionales(db(), actor, organizacion.id, { sedeId: r.sedeId }),
+    ]);
+    return {
+      items: r.items.map(i => ({ id: i.itemId, servicio: i.servicio, inicio: hora(i.inicio) })),
+      continuacion: hora(new Date(Math.max(...r.items.map(i => i.fin.getTime())))),
+      servicios: catalogo.servicios.filter(s => s.efectivo.habilitado).map(s => ({ id: s.id, nombre: s.nombre, categoria: s.categoria, duracionMinutos: s.efectivo.duracionMinutos })),
+      profesionales: profesionales.filter(p => p.activo).map(p => ({ id: p.id, nombre: `${p.nombre} ${p.apellido ?? ""}`.trim() })),
+    };
+  } catch (e) { return { error: errorDe(e) }; }
+}
+
+export async function accionSumarAReserva(datos: { reservaId: string; servicioId: string; profesionalId: string; aLaVezDe: string }): Promise<Estado> {
+  try {
+    const { sesion, organizacion } = await requerirOrganizacion();
+    await sumarAReserva(db(), sesion.usuario.id, organizacion.id, { reservaId: datos.reservaId, servicioId: datos.servicioId, profesionalId: datos.profesionalId || null, aLaVezDe: datos.aLaVezDe || null });
+  } catch (e) { return { error: errorDe(e) }; }
+  for (const ruta of ["/agenda", "/reservas-web", "/recepcion"]) revalidatePath(ruta);
+  return { ok: "Servicio sumado al turno" };
+}

@@ -11,6 +11,7 @@ import {
 } from "@nailnet/database/avisos-web";
 import { Refresco } from "@/components/refresco";
 import { CambiarProfesional } from "@/components/cambiar-profesional";
+import { SumarServicio } from "@/components/sumar-servicio";
 import { requerirOrganizacion } from "@/lib/contexto";
 import { db } from "@/lib/db";
 import { elegirContexto } from "../acciones";
@@ -229,6 +230,8 @@ function FilaReserva({ r, c }: { r: ReservaWeb; c: Contexto }) {
           {cambiable && <CambiarProfesional itemId={i.itemId} servicio={r.items.length > 1 ? i.servicio : undefined} alCambiar={alAtender} />}
         </li>)}
       </ul>
+      {/* Doc 49: la clienta pide sumar algo (por WhatsApp, por teléfono) a lo que reservó online. */}
+      {!r.cancelada && r.estadoReserva === "CONFIRMADA" && <SumarServicio reservaId={r.reservaId} />}
       {!r.cancelada && <Montos total={r.total} sena={r.sena} pagada={r.conSena} h={h} />}
       {!r.cancelada && <Avisos avisos={r.avisos} notas={r.notas} />}
       {liberado && <p className="liberado">Se liberó {h.hora(r.inicio!)}{r.fin && `–${h.hora(r.fin)}`} con {[...new Set(r.items.map(i => i.profesional))].join(" y ")}.

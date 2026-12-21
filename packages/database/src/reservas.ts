@@ -660,6 +660,100 @@ export async function sumarEnAtencion(db: Database, actorId: string, organizacio
 }
 
 /**
+ * Doc 49: suma un servicio a un turno reservado que todavía no empezó (la clienta llama y agrega pies, o
+ * recepción arma el simultáneo después de reservar). Es la misma reserva: una sola comanda, y el pago, los
+ * avisos y el historial no se tocan. `aLaVezDe` (un ítem del turno) hace que empiece junto con ese servicio;
+ * sin él, va a continuación de todo lo reservado. Para una atención ya empezada está `sumarServicio`.
+ *
+ * - Turno confirmado y sin empezar; el servicio nuevo no puede empezar antes que ahora.
+ * - Recepción combina a la vez cualquier par (como en «Atender ahora»), con otra persona del staff: las del
+ *   turno ya ocupan su horario y el motor no las repite. «A la vez» no puede terminar después de que empieza
+ *   el servicio siguiente del turno: correrlo sería reprogramar (y no se le avisaría a la clienta).
+ * - Precio de lista de la sede; sin seña (decisión de Lucas, 2026-12-21): la que se pagó sigue siendo la del
+ *   turno y no se pide un complemento.
+ * - El servicio a la vez se inserta enseguida de su par (corriendo las posiciones de los que siguen), así
+ *   «Reprogramar», que reconstruye los «a la vez» por posición e inicio, lo sigue moviendo junto a su par.
+ *
+ * Mismos locks y el mismo motor que una toma de turno (doc 16). Queda en el historial (`SERVICIO_SUMADO`, con
+ * `reservado: true`); no manda email.
+ */
+export async function sumarAReserva(db: Database, actorId: string, organizacionId: string, datos: { reservaId: string; servicioId: string; profesionalId?: string | null; aLaVezDe?: string | null }, ahora = new Date()): Promise<TurnoTomado> {
+  if (!datos.servicioId) throw new DatosInvalidos("Elegí el servicio");
+  exigirIds(datos.reservaId, datos.servicioId, datos.profesionalId, datos.aLaVezDe);
+  const previa = await db.reserva.findFirst({ where: { id: datos.reservaId, organizacionId }, select: { sedeId: true, sede: { select: { timezone: true } }, items: { orderBy: { posicion: "asc" }, select: { id: true, profesionalId: true, inicio: true, fin: true } } } });
+  if (!previa) throw new AccesoDenegado();
+  const { ids } = await sedesConPermiso(db, actorId, organizacionId, "reserva:gestionar");
+  if (!ids.has(previa.sedeId)) throw new AccesoDenegado();
+  const tz = previa.sede.timezone;
+  const hora = (d: Date) => aHora(aLocal(d, tz).minutos);
+
+  /** Cuándo empieza y en qué posición (índice en el orden del turno) va el servicio nuevo. */
+  const ubicar = (items: { id: string; inicio: Date; fin: Date }[]) => {
+    if (!items.length) throw new DatosInvalidos("El turno no tiene servicios");
+    if (!datos.aLaVezDe) return { inicio: new Date(Math.max(...items.map(i => i.fin.getTime()))), indice: items.length, limite: null };
+    const par = items.findIndex(i => i.id === datos.aLaVezDe);
+    if (par < 0) throw new DatosInvalidos("El turno cambió mientras tanto; actualizá la pantalla");
+    const inicio = items[par]!.inicio;
+    let indice = par + 1;
+    while (indice < items.length && items[indice]!.inicio.getTime() === inicio.getTime()) indice++;
+    // El servicio que sigue en fila empieza cuando terminó todo lo anterior: el nuevo no lo puede pisar.
+    const siguiente = items.slice(indice).find(i => i.inicio > inicio);
+    return { inicio, indice, limite: siguiente?.inicio ?? null };
+  };
+  const plan = ubicar(previa.items);
+  const pedido: Pedido = { sedeId: previa.sedeId, fecha: aLocal(plan.inicio, tz).fecha, canal: "RECEPCION", items: [{ servicioId: datos.servicioId, profesionalId: datos.profesionalId || null }] };
+  try {
+    const primera = await cargarConsulta(db, organizacionId, pedido, ahora);
+    if (!primera.consulta.items[0]!.candidatos.length) throw new DatosInvalidos(datos.profesionalId ? "Quien elegiste no hace ese servicio en esta sede" : "Nadie del staff hace ese servicio en esta sede");
+    const profesionales = ordenar([...primera.consulta.items[0]!.candidatos, ...previa.items.map(i => i.profesionalId)]);
+    const recursos = ordenar(primera.consulta.recursos.map(r => r.id));
+
+    return await conReintento(() => db.$transaction(async tx => {
+      await bloquearAgenda(tx, profesionales, recursos);
+      // Releído bajo lock: otra recepcionista pudo moverlo, cancelarlo o sumarle algo mientras tanto.
+      const r = await tx.reserva.findUniqueOrThrow({ where: { id: datos.reservaId }, select: { estado: true, iniciadaEn: true, clienteId: true, items: { orderBy: { posicion: "asc" }, select: { id: true, posicion: true, inicio: true, fin: true } } } });
+      if (r.estado !== "CONFIRMADA") throw new DatosInvalidos(`Solo se suma un servicio a un turno confirmado; este está ${ETIQUETA[r.estado as Estado]}`);
+      if (r.iniciadaEn) throw new DatosInvalidos("La atención ya empezó: sumalo con «+ servicio» en Recepción");
+      const { inicio, indice, limite } = ubicar(r.items);
+      if (inicio.getTime() !== plan.inicio.getTime()) throw new DatosInvalidos("El turno cambió mientras tanto; actualizá la pantalla");
+      if (inicio < ahora) throw new DatosInvalidos(`Ese servicio empezaría a las ${hora(inicio)}, que ya pasó: si la clienta está, sentala y sumalo con «+ servicio» en Recepción`);
+      if (!r.clienteId && await tx.servicioConsentimiento.count({ where: { organizacionId, servicioId: datos.servicioId } }))
+        throw new DatosInvalidos("Ese servicio exige un consentimiento firmado: elegí o cargá la ficha de la clienta antes de sumarlo");
+
+      const { consulta, efectivos } = await cargarConsulta(tx, organizacionId, pedido, ahora, { profesionales: new Set(profesionales), recursos: new Set(recursos) });
+      const turno = asignarEn(consulta, inicio.getTime());
+      if (!turno) throw new TurnoNoDisponible();
+      const nuevo = turno.items[0]!;
+      if (limite && nuevo.fin > limite.getTime()) throw new DatosInvalidos(`A la vez terminaría a las ${hora(new Date(nuevo.fin))}, después de que empieza el servicio siguiente (${hora(limite)}): sumalo a continuación o reprogramá el turno`);
+
+      // Transición condicional: el turno sigue reservado y sin empezar al escribir.
+      const { count } = await tx.reserva.updateMany({ where: { id: datos.reservaId, estado: "CONFIRMADA", iniciadaEn: null }, data: { updatedAt: new Date() } });
+      if (count !== 1) throw new DatosInvalidos("El turno cambió mientras tanto; actualizá la pantalla");
+      // Lugar para el nuevo: los que siguen corren una posición (en dos pasos, sin chocar con la clave única).
+      const posicion = indice < r.items.length ? r.items[indice]!.posicion : Math.max(...r.items.map(i => i.posicion)) + 1;
+      if (indice < r.items.length) {
+        await tx.reservaItem.updateMany({ where: { reservaId: datos.reservaId, posicion: { gte: posicion } }, data: { posicion: { increment: 1000 } } });
+        await tx.reservaItem.updateMany({ where: { reservaId: datos.reservaId, posicion: { gte: posicion + 1000 } }, data: { posicion: { decrement: 999 } } });
+      }
+      const precio = efectivos.get(datos.servicioId)!.precio!;
+      await escribirItems(tx, organizacionId, datos.reservaId, [nuevo], efectivos, posicion, new Map([[posicion, { precio, sena: null }]]));
+      await registrarEvento(tx, organizacionId, datos.reservaId, "SERVICIO_SUMADO", "CONFIRMADA", "CONFIRMADA", actorId, {
+        servicios: [{ servicioId: nuevo.servicioId, profesionalId: nuevo.profesionalId }], reservado: true, inicio: new Date(nuevo.inicio).toISOString(), ...(datos.aLaVezDe ? { aLaVezDe: datos.aLaVezDe } : {}),
+      });
+      const todos = await tx.reservaItem.findMany({ where: { reservaId: datos.reservaId }, orderBy: { posicion: "asc" }, include: { recursos: { select: { recursoId: true }, orderBy: { recursoId: "asc" } } } });
+      return { reservaId: datos.reservaId, estado: "CONFIRMADA" as const, expiraEn: null, items: todos.map(i => ({
+        servicioId: i.servicioId, profesionalId: i.profesionalId, inicio: i.inicio, fin: i.fin, recursoIds: i.recursos.map(x => x.recursoId), precio: i.precio.toFixed(2), sena: i.sena?.toFixed(2) ?? null,
+      })) };
+    }, { maxWait: 10_000, timeout: 20_000 }));
+  } catch (e) {
+    if (e instanceof TurnoNoDisponible) throw new DatosInvalidos(datos.profesionalId
+      ? "Esa persona del staff no está libre en ese horario (tiene otro turno o una ausencia, o está fuera de su horario), o el servicio no entra antes del cierre de la sede: elegí a otra o «cualquiera»"
+      : "Nadie del staff que hace ese servicio está libre en ese horario, o el servicio no entra antes del cierre de la sede");
+    throw comoDatosInvalidos(e);
+  }
+}
+
+/**
  * Tablero de recepción (doc 29): «Terminó». Recepción ve a la profesional libre o recibe la comanda: el
  * turno pasa a atendido (por cobrar) y la agenda se recorta a este momento, así la profesional y sus
  * recursos quedan libres para otra clienta y el portal vuelve a ofrecer ese horario.
@@ -952,7 +1046,7 @@ export async function resumenReserva(db: Database, actorId: string, organizacion
   if (!r) throw new AccesoDenegado();
   const { ids } = await sedesConPermiso(db, actorId, organizacionId, "reserva:gestionar");
   if (!ids.has(r.sedeId)) throw new AccesoDenegado();
-  return { id: r.id, sedeId: r.sedeId, estado: r.estado as Estado, clienteId: r.clienteId, cliente: r.cliente, clienteProvisional: r.clienteProvisional, items: r.items.map(i => ({ servicioId: i.servicioId, servicio: i.servicio.nombre, profesionalId: i.profesionalId, inicio: i.inicio })) };
+  return { id: r.id, sedeId: r.sedeId, estado: r.estado as Estado, clienteId: r.clienteId, cliente: r.cliente, clienteProvisional: r.clienteProvisional, items: r.items.map(i => ({ itemId: i.id, servicioId: i.servicioId, servicio: i.servicio.nombre, profesionalId: i.profesionalId, inicio: i.inicio, fin: i.fin })), iniciadaEn: r.iniciadaEn };
 }
 
 /**

@@ -33,7 +33,12 @@ El usuario lo pidió el 2026-12-21: sumar al consentimiento del staff (doc 47) u
 
 ## El texto de Sicurella
 
-El acuerdo con los marcadores puestos en los blancos (`[nombre y apellido], DNI ….., CUIT ….. con domicilio en …..` y `____/____/________`) se le pasó al usuario para que el master lo publique. Los datos del Centro (nombre, DNI, CUIT y domicilio del titular) quedan fijos en el texto. El acuerdo no deja blancos para condición fiscal ni cuenta: si se quieren pedir, hay que sumar `{{condicion_fiscal}}` y `{{cuenta}}` en alguna cláusula, con el visto bueno de quien lo revisa.
+El acuerdo con los marcadores puestos en los blancos (`[nombre y apellido], DNI ….., CUIT ….. con domicilio en …..` y `____/____/________`) se le pasó al usuario para que el master lo publique. Los datos del Centro (nombre, DNI, CUIT y domicilio del titular) quedan fijos en el texto. El acuerdo original no deja blancos para condición fiscal ni cuenta. El usuario pidió el 2026-12-21 sumarlos, así que se agregaron dos frases, pendientes del visto bueno de quien revisa lo legal:
+
+- **Quinta** (rendición): «…a la cuenta de titularidad de la Prestadora, identificada con el CBU, CVU o alias `{{cuenta}}`, dentro del plazo pactado».
+- **Sexta** (obligaciones fiscales): «La Prestadora acreditará su CUIT y su condición fiscal, que declara como `{{condicion_fiscal}}`, al inicio…».
+
+Con eso el formulario pide los seis datos.
 
 ## Verificación
 

@@ -417,13 +417,14 @@ export async function accionEstadoRecurso(_: Estado, form: FormData) {
 // Reservas (R01).
 export async function accionReservar(_: Estado, form: FormData) {
   const sedeId = texto(form, "sedeId"), fecha = texto(form, "fecha");
-  const servicios = form.getAll("s").map(String), profesionales = form.getAll("p").map(String);
+  const servicios = form.getAll("s").map(String), profesionales = form.getAll("p").map(String), juntos = form.getAll("j").map(String);
   let ok = false;
   try {
     const r = await ejecutar("/agenda", async (actor, org) => {
       await tomarTurno(db(), actor, org, {
         sedeId, fecha, canal: "RECEPCION", clienteId: texto(form, "clienteId"), notas: texto(form, "notas"),
-        items: servicios.map((servicioId, i) => ({ servicioId, profesionalId: profesionales[i] || null })), inicio: new Date(texto(form, "inicio")),
+        // Doc 49: «a la vez que el anterior» (recepción combina cualquier par).
+        items: servicios.map((servicioId, i) => ({ servicioId, profesionalId: profesionales[i] || null, conAnterior: i > 0 && juntos[i] === "1" })), inicio: new Date(texto(form, "inicio")),
       });
       ok = true;
     }, "Turno reservado");

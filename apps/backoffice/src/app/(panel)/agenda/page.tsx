@@ -15,6 +15,7 @@ import { accionAtendida, accionAusente, accionCancelarReserva } from "../accione
 import { LineaDeTiempo } from "./linea-tiempo";
 import { FotoReferencia } from "@/components/foto-referencia";
 import { CambiarProfesional } from "@/components/cambiar-profesional";
+import { SumarServicio } from "@/components/sumar-servicio";
 
 export const metadata: Metadata = { title: "Agenda · Sicurella" };
 type Params = { fecha?: string; vista?: string; profesional?: string; cerrados?: string; ok?: string };
@@ -100,6 +101,7 @@ export default async function Agenda({ searchParams }: { searchParams: Promise<P
             <Formulario accion={accionAtendida} boton="Atendido" className="en-linea" secundario><input type="hidden" name="reservaId" value={i.reservaId} /></Formulario>
             <Formulario accion={accionAusente} boton="Ausente" className="en-linea" secundario confirmar="¿Marcar ausente?"><input type="hidden" name="reservaId" value={i.reservaId} /></Formulario>
             <Link className="boton secundario" href={`/agenda/nuevo?fecha=${aLocal(i.inicio, tz).fecha}&reprogramar=${i.reservaId}`}>Reprogramar</Link>
+            {!i.iniciadaEn && <SumarServicio reservaId={i.reservaId} />}
           </>}
           <details><summary>Cancelar</summary>
             <Formulario accion={accionCancelarReserva} boton="Cancelar turno" className="en-linea" secundario confirmar="¿Cancelar el turno? El horario se libera en el acto.">

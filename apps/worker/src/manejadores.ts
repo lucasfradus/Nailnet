@@ -34,7 +34,7 @@ function crearTransporte(): TransporteEmail | null {
     const resend = transporteResend({ apiKey, de, responderA });
     // Un 4xx de Resend (validación, dominio sin verificar, clave inválida) no se arregla reintentando: va
     // directo a revisión. Red, 429 y 5xx se relanzan tal cual y la cola reintenta.
-    return { nombre: "resend", enviar: (m, signal) => resend.enviar(m, signal).catch(e => { throw e instanceof ErrorResend ? new ErrorPermanente(e.message) : e; }) };
+    return { nombre: "resend", remitente: resend.remitente, enviar: (m, signal) => resend.enviar(m, signal).catch(e => { throw e instanceof ErrorResend ? new ErrorPermanente(e.message) : e; }) };
   }
   const produccion = process.env.NODE_ENV === "production";
   if (produccion && process.env.EMAIL_SIMULADO !== "true") return null;

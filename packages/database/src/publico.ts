@@ -11,6 +11,8 @@ import { ConfiguracionIncompleta, consultarDisponibilidad } from "./disponibilid
 import { mediosHabilitados, redondeoSede } from "./medios-pago.ts";
 import { preciosPortal } from "@nailnet/domain/medios-pago";
 import { enlaceMaps, enlaceWhatsapp, whatsappLegible } from "@nailnet/domain/sedes";
+import { uidTurno } from "@nailnet/domain/calendario";
+import { raizDeReserva } from "./emails.ts";
 import { paresSimultaneos } from "./simultaneos.ts";
 import { imagenEnSede, imagenesPropias } from "./imagen-sede.ts";
 import { TurnoNoDisponible, tomarTurno, type Tx } from "./reservas.ts";
@@ -228,6 +230,7 @@ export async function consultarReservaPublica(db: Database, token: string | null
     sena: importe(r.items.reduce((s, i) => s + (aCentavos(i.sena?.toFixed(2) ?? "0") ?? 0n), 0n)),
     pago: r.pagos[0]?.estado ?? null,
     direccion: r.sede.direccion,
+    calendarioUid: uidTurno((await raizDeReserva(db, r.id)).raizId),
     mapa: enlaceMaps({ mapsUrl: r.sede.mapsUrl, direccion: r.sede.direccion, lugar: org ? `${org.nombre} ${r.sede.nombre}` : r.sede.nombre }),
     whatsapp: r.sede.whatsapp ? { texto: whatsappLegible(r.sede.whatsapp), url: enlaceWhatsapp(r.sede.whatsapp) } : null,
     items: r.items.map(i => ({ servicio: i.servicio.nombre, imagenUrl: rutaImagen(imagenEnSede(propias, r.sedeId, i.servicio)), profesional: i.profesional.nombre, fotoUrl: rutaImagen(i.profesional.fotoId), inicio: i.inicio.toISOString(), fin: i.fin.toISOString() })),

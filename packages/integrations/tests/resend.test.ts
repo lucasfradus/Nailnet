@@ -28,6 +28,20 @@ test("envía con idempotencia, texto y etiquetas válidas", async () => {
   assert.deepEqual(cuerpo, { from: DE, to: ["lucia@example.com"], subject: "Tu turno está confirmado", html: "<p>Hola</p>", text: "Hola", tags: [{ name: "tipo", value: "reserva_confirmada" }] });
 });
 
+test("adjuntos en base64 con su Content-Type, y el remitente sin el nombre", async () => {
+  const llamadas: Llamada[] = [];
+  const t = transporteResend({ apiKey: KEY, de: DE, fetch: falso(200, { id: "x2" }, llamadas) });
+  assert.equal(t.remitente, "turnos@example.com");
+  assert.equal(transporteResend({ apiKey: KEY, de: "turnos@example.com" }).remitente, "turnos@example.com");
+  const ics = "BEGIN:VCALENDAR\r\nSUMMARY:Uñas\r\nEND:VCALENDAR\r\n";
+  await t.enviar({ ...mensaje, adjuntos: [{ nombre: "turno.ics", contenido: ics, tipo: "text/calendar; charset=utf-8; method=REQUEST" }] });
+  const cuerpo = JSON.parse(String(llamadas[0]!.init.body));
+  assert.deepEqual(cuerpo.attachments, [{ filename: "turno.ics", content: Buffer.from(ics, "utf8").toString("base64"), content_type: "text/calendar; charset=utf-8; method=REQUEST" }]);
+  // Sin adjuntos, el cuerpo no lleva la clave.
+  await t.enviar(mensaje);
+  assert.ok(!("attachments" in JSON.parse(String(llamadas[1]!.init.body))));
+});
+
 test("reply_to solo si se configura y con formato válido", async () => {
   const llamadas: Llamada[] = [];
   const t = transporteResend({ apiKey: KEY, de: "Sicurella <turnos@mail.clic.example>", responderA: "Sicurella <hola@sicurella.example>", fetch: falso(200, { id: "x1" }, llamadas) });

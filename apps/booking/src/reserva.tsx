@@ -183,7 +183,7 @@ export function EstadoReserva({ reserva, onNueva, onOtroHorario }: {
     {evento && <div className="calendario" role="group" aria-label="Agregar al calendario">
       <span>Agregalo a tu calendario:</span>
       <a className="secundario" href={enlaceGoogle(evento)} target="_blank" rel="noreferrer">Google Calendar</a>
-      <button type="button" className="secundario" onClick={() => descargarIcs(evento, `${primero!.inicio}-${estado.sede}@reservas.sicurella`.replace(/\s+/g, "-"))}>Apple / Outlook (.ics)</button>
+      <button type="button" className="secundario" onClick={() => descargarIcs(evento, estado.calendarioUid)}>Apple / Outlook (.ics)</button>
     </div>}
   </Paso>;
 }

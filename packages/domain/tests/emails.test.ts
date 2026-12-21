@@ -49,6 +49,13 @@ test("confirmación con dirección y WhatsApp de la sede", () => {
   assert.ok(sin.texto.includes("comunicate con la sede"));
 });
 
+test("con el .ics adjunto, el email le dice qué hacer con él", () => {
+  assert.ok(emailReservaConfirmada({ ...base, conCalendario: true }).texto.includes("Abrí el archivo adjunto para agregar el turno a tu calendario."));
+  assert.ok(emailReservaReprogramada({ ...base, conCalendario: true, anterior: inicio }).texto.includes("adjunto para actualizarlo"));
+  assert.ok(emailReservaCancelada({ ...base, conCalendario: true }).html.includes("adjunto para quitarlo"));
+  assert.ok(!emailReservaConfirmada(base).texto.includes("adjunto"), "sin adjunto no lo menciona");
+});
+
 test("la dirección lleva a Google Maps: la ficha de la sede o una búsqueda", () => {
   // Sin enlace cargado: búsqueda con la marca y la sede delante, para que caiga en el local.
   const busqueda = emailReservaConfirmada({ ...base, direccion: "Av. Cabildo 1234" });

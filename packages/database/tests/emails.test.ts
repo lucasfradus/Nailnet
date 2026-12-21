@@ -9,7 +9,7 @@ import { establecerPassword, solicitarRecuperacion } from "../src/auth.ts";
 import { crearCategoria, guardarServicio, guardarServicioSede } from "../src/catalogo.ts";
 import { crearCliente } from "../src/clientes.ts";
 import { actualizarConfiguracionOrganizacion } from "../src/configuracion.ts";
-import { TIPO_EMAIL, procesarEmail, registrarEntregaEmail, type TransporteEmail } from "../src/emails.ts";
+import { TIPO_EMAIL, procesarEmail, raizDeReserva, registrarEntregaEmail, type TransporteEmail } from "../src/emails.ts";
 import { ErrorPermanente } from "../src/jobs.ts";
 import { crearProfesional, guardarHabilidades, guardarHorarioProfesional, guardarHorarioSede, semanaDesdeTextos } from "../src/profesionales.ts";
 import { cancelarReserva, registrarEvento, reprogramarReserva, tomarTurno } from "../src/reservas.ts";
@@ -20,6 +20,8 @@ const TZ = "America/Argentina/Buenos_Aires";
 const FECHA = "2099-10-13";
 const en = (hhmm: string) => { const [h, m] = hhmm.split(":").map(Number); return aUtc(FECHA, h! * 60 + m!, TZ); };
 const ahora = new Date("2099-10-01T12:00:00Z");
+/** Fecha y hora en UTC como en el .ics: 20991013T120000Z. */
+const fechaIcs = (d: Date) => d.toISOString().replace(/[-:]/g, "").replace(/\.\d{3}/, "");
 const llavero = llaveroDesde(`v1:${randomBytes(32).toString("base64")}`, "v1");
 
 type Enviado = Parameters<TransporteEmail["enviar"]>[0];
@@ -170,6 +172,54 @@ test("emails transaccionales (P03)", async (t) => {
       // La confirmación original, si todavía no salió, se omite: la reserva quedó cancelada por la reprogramación.
       assert.equal((await procesar(`${TIPO_EMAIL.confirmada}:${r.reservaId}`, tr)).estado, "OMITIDO");
       assert.equal(tr.enviados.length, 1);
+    });
+
+    await t.test(".ics adjunto: el mismo UID en toda la cadena, la secuencia sube y la cancelación lo borra", async () => {
+      // Otro martes, para no chocar con los turnos de las pruebas de arriba.
+      const OTRA = "2099-10-27";
+      const a2 = (hhmm: string) => { const [h, m] = hhmm.split(":").map(Number); return aUtc(OTRA, h! * 60 + m!, TZ); };
+      const tr = Object.assign(transportePrueba(), { remitente: "turnos@sicurella.example" });
+      const ics = (i: number) => {
+        const adj = tr.enviados[i]!.adjuntos;
+        assert.equal(adj?.length, 1, "un adjunto");
+        return { ...adj![0]!, lineas: adj![0]!.contenido.replace(/\r\n /g, "").split("\r\n") };
+      };
+      const r = await tomarTurno(db, R, O, { sedeId: a.centro.id, fecha: OTRA, canal: "RECEPCION", clienteId: conEmail, items: [{ servicioId: semi, profesionalId: ana }], inicio: a2("09:00") }, ahora);
+      await procesar(`${TIPO_EMAIL.confirmada}:${r.reservaId}`, tr);
+      const uid = `UID:reserva-${r.reservaId}@nailnet`;
+      let c = ics(0);
+      assert.equal(c.nombre, "turno.ics");
+      assert.equal(c.tipo, "text/calendar; charset=utf-8; method=REQUEST");
+      for (const l of ["METHOD:REQUEST", uid, "SEQUENCE:0", `DTSTART:${fechaIcs(a2("09:00"))}`, `DTEND:${fechaIcs(a2("10:00"))}`,
+        `ORGANIZER;CN="Sicurella":mailto:turnos@sicurella.example`, "SUMMARY:Semipermanente · Sicurella Centro"]) assert.ok(c.lineas.includes(l), l);
+      assert.ok(c.lineas.some(l => l.startsWith("ATTENDEE") && l.endsWith(`mailto:${email}`)));
+      assert.ok(tr.enviados[0]!.texto.includes("Abrí el archivo adjunto para agregar el turno a tu calendario."));
+
+      // Dos reprogramaciones: misma UID (la de la reserva original), secuencia 1 y 2.
+      const n1 = await reprogramarReserva(db, R, O, r.reservaId, { fecha: OTRA, inicio: a2("10:00") }, ahora);
+      await procesar(`${TIPO_EMAIL.reprogramada}:${r.reservaId}`, tr);
+      c = ics(1);
+      for (const l of [uid, "SEQUENCE:1", `DTSTART:${fechaIcs(a2("10:00"))}`]) assert.ok(c.lineas.includes(l), l);
+      const n2 = await reprogramarReserva(db, R, O, n1.reservaId, { fecha: OTRA, inicio: a2("11:00") }, ahora);
+      await procesar(`${TIPO_EMAIL.reprogramada}:${n1.reservaId}`, tr);
+      c = ics(2);
+      for (const l of [uid, "SEQUENCE:2", `DTSTART:${fechaIcs(a2("11:00"))}`]) assert.ok(c.lineas.includes(l), l);
+      assert.deepEqual(await raizDeReserva(db, n2.reservaId), { raizId: r.reservaId, reprogramaciones: 2 });
+
+      // Cancelación: METHOD:CANCEL con una secuencia más, para que el calendario lo borre.
+      await cancelarReserva(db, R, O, n2.reservaId, "Avisó");
+      await procesar(`${TIPO_EMAIL.cancelada}:${n2.reservaId}`, tr);
+      c = ics(3);
+      assert.equal(c.nombre, "turno-cancelado.ics");
+      for (const l of ["METHOD:CANCEL", uid, "SEQUENCE:3", "STATUS:CANCELLED"]) assert.ok(c.lineas.includes(l), l);
+      assert.ok(tr.enviados[3]!.texto.includes("adjunto para quitarlo"));
+
+      // Sin remitente conocido, el email sale igual, sin adjunto ni la frase.
+      const sinRemitente = transportePrueba();
+      const otro = await tomarTurno(db, R, O, { sedeId: a.centro.id, fecha: OTRA, canal: "RECEPCION", clienteId: conEmail, items: [{ servicioId: semi, profesionalId: ana }], inicio: a2("13:00") }, ahora);
+      await procesar(`${TIPO_EMAIL.confirmada}:${otro.reservaId}`, sinRemitente);
+      assert.equal(sinRemitente.enviados[0]!.adjuntos, undefined);
+      assert.ok(!sinRemitente.enviados[0]!.texto.includes("adjunto"));
     });
 
     await t.test("turno que ya empezó: se omite", async () => {

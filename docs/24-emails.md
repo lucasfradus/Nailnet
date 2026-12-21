@@ -72,6 +72,20 @@ Una fila por clave, actualizada en cada intento:
   - el enlace de recuperación solo se acepta `https` (o `http://localhost` en desarrollo).
 - **No viaja al cliente:** el motivo interno de una cancelación y los importes. La cancelación avisa que, si hubo seña, la sede contacta por la devolución (D5 sigue pendiente).
 
+## Calendario adjunto (.ics) · 2026-12-21
+
+Los emails de turno confirmado, reprogramado y cancelado llevan un `.ics` adjunto, para que la clienta agregue, actualice o quite el turno de su calendario con un toque. Lo arma `@nailnet/domain/calendario`, sin librería.
+
+- **Un evento por turno:** del inicio del primer servicio al fin del que termina último. El título es `Servicios · Marca Sede` y el lugar `Marca Sede, dirección`. La descripción lleva cada servicio con profesional y hora, cómo llegar (Google Maps) y el WhatsApp de la sede.
+- **Sin duplicados al reprogramar:** reprogramar crea otra reserva (`reemplazaId`), pero todas las versiones del turno comparten el `UID`: `reserva-{id de la reserva original}@nailnet`. `raizDeReserva` recorre la cadena. `SEQUENCE` = cantidad de reprogramaciones, así que cada versión pisa a la anterior.
+- **Cancelación:** `METHOD:CANCEL` con `STATUS:CANCELLED` y una secuencia más. El calendario borra el evento.
+- **Invitación sin respuesta:** `METHOD:REQUEST`. El organizador es el remitente (`RESEND_FROM`, sin el nombre) y la clienta va como participante ya aceptada, con `RSVP=FALSE`. El adjunto viaja con `Content-Type: text/calendar; charset=utf-8; method=REQUEST|CANCEL`, que es lo que leen Gmail y Outlook.
+- **Recordatorios:** un día antes y dos horas antes.
+- **El portal usa el mismo UID** (`ReservaPublicaEstado.calendarioUid`) en su botón «Apple / Outlook». Agregarlo desde el portal y desde el email no lo duplica.
+- **Texto del email:** cuando hay adjunto, la nota lo dice («Abrí el archivo adjunto para agregar / actualizar / quitar…»). Sin remitente conocido (un transporte sin `remitente`), el email sale sin adjunto y sin esa frase.
+- **Seguridad:** todos los textos se escapan (`\`, `;`, `,`, saltos) y las líneas se pliegan a 75 octetos sin partir caracteres. Un salto de línea en un nombre no puede agregar propiedades al evento.
+- **Pendiente de probar con la API real:** que Resend respete `content_type` en el adjunto y cómo lo muestra cada cliente de correo (Gmail web y app, Apple Mail, Outlook). Resend no permite mandar el calendario como parte `text/calendar` del cuerpo (lo que algunos clientes usan para la tarjeta de invitación), solo como adjunto.
+
 ## Recuperación de contraseña
 
 1. El backoffice emite el token (doc 09) y en la misma transacción encola el email. El enlace `{BACKOFFICE_URL}/restablecer#{token}` se arma en el backoffice, que conoce su URL pública, y viaja **cifrado** en el payload con el llavero del servidor (`NAILNET_CLAVES_CIFRADO`, doc 11). El contexto del cifrado es el id del token. En la base no queda el token en claro en ningún lado.

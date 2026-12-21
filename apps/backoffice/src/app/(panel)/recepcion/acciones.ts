@@ -123,8 +123,8 @@ export async function accionSentarTurno(reservaId: string, profesionales: (strin
   return correr(async (actor, org) => { await sentarTurno(db(), actor, org, { reservaId, profesionales, pisar }); }, "Sentada");
 }
 /** «Pasar»: lo que está haciendo una profesional en esa atención pasa a otra que está libre. */
-export async function accionPasar(reservaId: string, deProfesionalId: string, aProfesionalId: string, pisar: boolean) {
-  return correr((actor, org) => pasarAtencion(db(), actor, org, { reservaId, deProfesionalId, aProfesionalId, pisar }), "Atención pasada");
+export async function accionPasar(reservaId: string, deProfesionalId: string, aProfesionalId: string, pisar: boolean, itemIds: string[] | null = null) {
+  return correr((actor, org) => pasarAtencion(db(), actor, org, { reservaId, deProfesionalId, aProfesionalId, pisar, itemIds }), "Atención pasada");
 }
 /** «+ servicio»: suma a la atención en curso un servicio que empieza ahora con otra profesional (una sola comanda). */
 export async function accionSumar(reservaId: string, servicioId: string, profesionalId: string, pisar: boolean) {

@@ -278,7 +278,7 @@ export async function tableroSede(db: Database, actorId: string, organizacionId:
   // Una atención en curso sigue ocupando a la profesional aunque se haya pasado del horario estimado.
   const enCurso = await db.reservaItem.findMany({
     where: { organizacionId, profesionalId: { in: ids }, terminadoEn: null, reserva: { estado: "CONFIRMADA", iniciadaEn: { not: null } } },
-    select: { profesionalId: true, servicioId: true, fin: true, ocupaDesde: true, ocupaHasta: true, servicio: { select: { nombre: true } }, reserva: { select: { id: true, sedeId: true, iniciadaEn: true, clienteProvisional: true, cliente: { select: { id: true, nombre: true, apellido: true } } } } },
+    select: { id: true, profesionalId: true, servicioId: true, inicio: true, fin: true, ocupaDesde: true, ocupaHasta: true, servicio: { select: { nombre: true } }, reserva: { select: { id: true, sedeId: true, iniciadaEn: true, clienteProvisional: true, cliente: { select: { id: true, nombre: true, apellido: true } } } } },
     orderBy: { inicio: "asc" },
   });
   // Último «Terminó» de hoy de cada una, para saber desde cuándo está libre.
@@ -312,7 +312,9 @@ export async function tableroSede(db: Database, actorId: string, organizacionId:
       presencia: presencia ? { id: presencia.id, entrada: presencia.entrada, otraSede: presencia.sedeId === sedeId ? null : presencia.sede.nombre } : null,
       atencion: reservaId ? {
         reservaId, enOtraSede: atencion[0]!.reserva.sedeId !== sedeId, cliente: atencion[0]!.reserva.cliente as ClienteBreve, clienteProvisional: atencion[0]!.reserva.clienteProvisional,
-        servicios: atencion.map(i => i.servicio.nombre), servicioIds: atencion.map(i => i.servicioId), desde: atencion[0]!.reserva.iniciadaEn!, finEstimado: atencion.at(-1)!.fin,
+        servicios: atencion.map(i => i.servicio.nombre), servicioIds: atencion.map(i => i.servicioId),
+        // Doc 50: cada servicio, para «Pasar» solo alguno.
+        items: atencion.map(i => ({ id: i.id, servicioId: i.servicioId, servicio: i.servicio.nombre, inicio: i.inicio, fin: i.fin })), desde: atencion[0]!.reserva.iniciadaEn!, finEstimado: atencion.at(-1)!.fin,
       } : null,
       // Desde cuándo deja de estar libre: el próximo turno reservado, con su preparación.
       proximo: proximo ? { reservaId: proximo.reserva.id, inicio: proximo.inicio, ocupaDesde: proximo.ocupaDesde, servicio: proximo.servicio.nombre, cliente: proximo.reserva.cliente as ClienteBreve, otraSede: proximo.reserva.sedeId !== sedeId } : null,

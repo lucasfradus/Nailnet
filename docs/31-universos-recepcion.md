@@ -159,7 +159,7 @@ Flexibilidad en Manos y pies: que el sistema avise pero no trabe, y que la visit
 - **Sentar igual.** `sentarEspera` acepta `pisar`. Con eso, los turnos reservados que todavía no empezaron de esa profesional no cuentan como ocupación. Siguen contando una atención en curso, sus ausencias, su jornada y los recursos (un sillón ocupado no se pisa). El turno creado guarda en su evento qué turnos pisó.
 - **Turno en riesgo.** `tableroSede` marca cada turno por llegar cuya profesional no va a estar libre a esa hora (atiende y su fin estimado pasa el inicio, o viene demorada), con el motivo.
 - **Cambiar de profesional un turno por llegar.** Es `reprogramarReserva` a la misma hora con otra profesional. Las candidatas salen de `destinosDeTurno` (etapa 4): las que tienen ese mismo inicio libre.
-- **Pasar una atención en curso** (`pasarAtencion`, nuevo): el servicio que está haciendo una profesional pasa a otra que lo hace y está libre ahora (o con `pisar`). Bajo los locks de las dos, y queda en la auditoría.
+- **Pasar una atención en curso** (`pasarAtencion`, nuevo): el servicio que está haciendo una profesional pasa a otra que lo hace y está libre ahora (o con `pisar`). Bajo los locks de las dos, y queda en la auditoría. Desde el doc 50 se puede pasar solo alguno de sus servicios.
 - **Pantalla:** las profesionales que pisarían un turno pasan a ser elegibles, con borde punteado y el aviso de qué turno pisan; el turno en riesgo se ve en «Turnos por llegar» con «Cambiar de profesional»; la tarjeta de quien atiende suma «Pasar».
 
 **3b · Llegó con su profesional ocupada y una sola comanda por visita**

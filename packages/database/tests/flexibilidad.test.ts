@@ -402,6 +402,68 @@ test("flexibilidad en Manos y pies (doc 31, etapa 3)", async (t) => {
       await assert.rejects(db.reserva.update({ where: { id: tBea14 }, data: { esperaId: esperaAjena } }), /esperaId_fkey|Foreign key|foreign key/i);
       await db.reserva.update({ where: { id: tBea14 }, data: { llegoEn: e2("13:50") } });
     });
+
+    // ─── Doc 50: pasar de a un servicio ────────────────────────────────────────
+    // Otro martes. Manos y pies seguidos con la misma profesional: las manos pasan a otra y los pies quedan.
+    const F4 = "2099-11-24";
+    const e4 = (hhmm: string) => en(hhmm, F4);
+    const iso4 = (hhmm: string) => e4(hhmm).toISOString();
+    const manosYPies = async (profesionalId: string, hhmm: string) => (await tomarTurno(db, R, O, { sedeId: centro, fecha: F4, canal: "RECEPCION", clienteId: lucia,
+      items: [{ servicioId: manos, profesionalId }, { servicioId: pies, profesionalId }], inicio: e4(hhmm) }, e4("08:00"))).reservaId;
+    // Profesionales nuevas: las del principio pueden haber quedado con alguna atención abierta.
+    const [gala, hebe, ivi, juli] = await Promise.all(["Gala", "Hebe", "Ivi", "Juli"].map(async nombre => {
+      const id = (await crearProfesional(db, M, O, centro, { nombre })).id;
+      await guardarHabilidades(db, M, O, id, { skillIds: [], servicioIds: [manos, pies] });
+      await guardarHorarioProfesional(db, M, O, id, centro, semanaDesdeTextos({ 2: "08:00-22:00" }));
+      return id;
+    }));
+    const items = (reservaId: string) => db.reservaItem.findMany({ where: { reservaId }, orderBy: { posicion: "asc" }, include: { recursos: true } });
+
+    await t.test("doc 50: pasar solo las manos; los pies quedan y se adelantan; «+ servicio» no duplica", async () => {
+      const turnoGala = await manosYPies(gala, "10:00");
+      assert.deepEqual(await registrarLlegada(db, R, O, turnoGala, e4("10:00")), { empezo: true });
+      const [m, p] = await items(turnoGala);
+
+      // El caso de candelaria: sumar las manos con otra persona las duplicaría en la comanda.
+      await assert.rejects(sumarServicio(db, R, O, { reservaId: turnoGala, servicioId: manos, profesionalId: hebe }, e4("10:04")),
+        (e: unknown) => e instanceof DatosInvalidos && /Manos ya está en este turno con Gala, sin terminar: .*«Pasar»/.test(e.message));
+      assert.equal((await items(turnoGala)).length, 2, "no se sumó nada");
+
+      await assert.rejects(pasarAtencion(db, R, O, { reservaId: turnoGala, deProfesionalId: gala, aProfesionalId: hebe, itemIds: [randomUUID()] }, e4("10:04")), /Elegí servicios que esa persona tenga/);
+      const r = await pasarAtencion(db, R, O, { reservaId: turnoGala, deProfesionalId: gala, aProfesionalId: hebe, itemIds: [m!.id] }, e4("10:04"));
+      assert.deepEqual(r, { adelantadas: [gala], sinAdelantar: [] });
+      const [m2, p2] = await items(turnoGala);
+      assert.deepEqual([m2!.profesionalId, m2!.inicio.toISOString(), m2!.fin.toISOString()], [hebe, iso4("10:00"), iso4("11:00")], "las manos, ya empezadas, conservan su horario");
+      assert.deepEqual([p2!.profesionalId, p2!.inicio.toISOString(), p2!.fin.toISOString(), p2!.ocupaHasta.toISOString()], [gala, iso4("10:04"), iso4("10:49"), iso4("10:49")], "los pies empiezan ahora");
+      assert.deepEqual(p2!.recursos.map(x => [x.ocupaDesde.toISOString(), x.ocupaHasta.toISOString()]), [[iso4("10:04"), iso4("10:49")]], "el sillón se corre con ellos");
+      assert.equal(p!.inicio.toISOString(), iso4("11:00"));
+      const log = await db.auditLog.findFirstOrThrow({ where: { organizacionId: O, accion: "reserva.atencion_pasada", entidadId: turnoGala } });
+      assert.deepEqual(log.datos, { deProfesionalId: gala, aProfesionalId: hebe, servicioIds: [manos], quedan: [pies], adelantadas: [gala], inicio: iso4("10:04") });
+
+      const x = await tableroSede(db, R, O, centro, e4("10:05"));
+      const de = (id: string) => x.profesionales.find(q => q.id === id)!.atencion;
+      assert.deepEqual([de(gala)?.servicios, de(gala)?.finEstimado.toISOString()], [["Pies"], iso4("10:49")]);
+      assert.deepEqual([de(hebe)?.servicios, de(hebe)?.finEstimado.toISOString()], [["Manos"], iso4("11:00")]);
+      await terminarAtencion(db, R, O, turnoGala, e4("10:50"), { profesionalId: gala });
+      await terminarAtencion(db, R, O, turnoGala, e4("11:00"), { profesionalId: hebe });
+    });
+
+    await t.test("doc 50: si el sillón está en uso, lo que queda conserva su horario y se dice por qué", async () => {
+      const turnoIvi = await manosYPies(ivi, "12:00");
+      const piesJuli = (await tomarTurno(db, R, O, { sedeId: centro, fecha: F4, canal: "RECEPCION", clienteId: lucia, items: [{ servicioId: pies, profesionalId: juli }], inicio: e4("12:00") }, e4("08:00"))).reservaId;
+      await registrarLlegada(db, R, O, turnoIvi, e4("12:00"));
+      await registrarLlegada(db, R, O, piesJuli, e4("12:00"));
+      const [m] = await items(turnoIvi);
+      const r = await pasarAtencion(db, R, O, { reservaId: turnoIvi, deProfesionalId: ivi, aProfesionalId: gala, itemIds: [m!.id] }, e4("12:10"));
+      assert.deepEqual(r, { adelantadas: [], sinAdelantar: ["Sillón 1 está en uso"] });
+      const [m2, p2] = await items(turnoIvi);
+      assert.deepEqual([m2!.profesionalId, p2!.profesionalId, p2!.inicio.toISOString()], [gala, ivi, iso4("13:00")]);
+      // Sin `itemIds` pasa todo lo que le queda, como antes; con el sillón libre, los pies (sin empezar) arrancan ahora.
+      await terminarAtencion(db, R, O, piesJuli, e4("12:30"));
+      assert.deepEqual(await pasarAtencion(db, R, O, { reservaId: turnoIvi, deProfesionalId: ivi, aProfesionalId: hebe }, e4("12:31")), { adelantadas: [hebe], sinAdelantar: [] });
+      const [, p3] = await items(turnoIvi);
+      assert.deepEqual([p3!.profesionalId, p3!.inicio.toISOString(), p3!.fin.toISOString()], [hebe, iso4("12:31"), iso4("13:16")]);
+    });
   } finally {
     await db.$disconnect();
     await db2.$disconnect();

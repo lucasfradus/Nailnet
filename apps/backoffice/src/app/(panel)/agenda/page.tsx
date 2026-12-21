@@ -134,7 +134,7 @@ export default async function Agenda({ searchParams }: { searchParams: Promise<P
               : confirmada ? <Formulario accion={accionAtendida} boton="Atendido" className="en-linea" secundario><input type="hidden" name="reservaId" value={p.reservaId} /></Formulario> : null}
             reprogramar={confirmada ? `/agenda/nuevo?fecha=${aLocal(p.inicio, tz).fecha}&reprogramar=${p.reservaId}` : null}
             sumar={confirmada && sinEmpezar}
-            items={r.map(i => ({ itemId: i.itemId, servicio: `${i.servicio} (${hora(i.inicio)})`, cambiarServicio: confirmada && sinEmpezar, cambiarProfesional: CAMBIABLE.includes(i.estado) && sinEmpezar }))}
+            items={r.map(i => ({ itemId: i.itemId, servicio: `${i.servicio} (${hora(i.inicio)})`, cambiarServicio: confirmada && sinEmpezar, cambiarProfesional: CAMBIABLE.includes(i.estado) && sinEmpezar, quitar: confirmada && sinEmpezar }))}
             ausente={confirmada ? <Formulario accion={accionAusente} boton="Marcar ausente" className="menu-form" secundario confirmar="¿Marcar ausente?"><input type="hidden" name="reservaId" value={p.reservaId} /></Formulario> : null}
             cancelar={CAMBIABLE.includes(p.estado) ? <Formulario accion={accionCancelarReserva} boton="Cancelar turno" className="en-linea" secundario confirmar="¿Cancelar el turno? El horario se libera en el acto.">
               <input type="hidden" name="reservaId" value={p.reservaId} />

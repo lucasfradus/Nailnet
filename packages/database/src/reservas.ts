@@ -40,7 +40,7 @@ export async function conReintento<T>(fn: () => Promise<T>): Promise<T> {
   }
 }
 
-export async function registrarEvento(tx: Tx, organizacionId: string, reservaId: string, tipo: "CREADA" | "CONFIRMADA" | "EXPIRADA" | "CANCELADA" | "REPROGRAMADA" | "ATENDIDA" | "AUSENTE" | "SERVICIO_SUMADO" | "PROFESIONAL_CAMBIADA" | "SERVICIO_CAMBIADO", estadoAnterior: Estado | null, estadoNuevo: Estado, actorId: string | null, detalle?: Prisma.InputJsonValue) {
+export async function registrarEvento(tx: Tx, organizacionId: string, reservaId: string, tipo: "CREADA" | "CONFIRMADA" | "EXPIRADA" | "CANCELADA" | "REPROGRAMADA" | "ATENDIDA" | "AUSENTE" | "SERVICIO_SUMADO" | "PROFESIONAL_CAMBIADA" | "SERVICIO_CAMBIADO" | "SERVICIO_QUITADO", estadoAnterior: Estado | null, estadoNuevo: Estado, actorId: string | null, detalle?: Prisma.InputJsonValue) {
   await tx.reservaEvento.create({ data: { organizacionId, reservaId, tipo, estadoAnterior, estadoNuevo, actorId, detalle } });
   // P03: confirmación, cancelación y reprogramación avisan al cliente por email, en esta misma transacción (outbox).
   await encolarEmailReserva(tx, { organizacionId, reservaId, tipo, estadoNuevo, detalle });
@@ -1159,6 +1159,58 @@ export async function cambiarServicio(db: Database, actorId: string, organizacio
       : "Nadie del staff que hace ese servicio está libre en ese horario, o no entra antes del cierre de la sede: reprogramá el turno");
     throw comoDatosInvalidos(e);
   }
+}
+
+// ─── Quitar servicio (doc 54) ─────────────────────────────────────────────────
+
+/**
+ * Doc 54: saca un servicio de un turno reservado y sin empezar que tiene más de uno (la clienta avisa que al
+ * final no se hace los pies). Para el único servicio del turno, se cancela el turno.
+ *
+ * - Lo demás no se mueve: si se quita el primero, el turno empieza más tarde (adelantarlo es reprogramar).
+ * - Seña: lo pagado no cambia. La del servicio quitado pasa al primero de los que quedan, así «seña pagada»
+ *   y «resta» siguen bien en Reservas web y en el portal. Al cobrar se aplica el pago de Mercado Pago, que
+ *   tampoco cambia.
+ * - El ítem se borra con sus recursos (libera ese horario en el acto); el historial (`SERVICIO_QUITADO`)
+ *   guarda qué era, con quién, a qué hora, el precio, la seña y el motivo. No le avisa a la clienta.
+ */
+export async function quitarServicio(db: Database, actorId: string, organizacionId: string, datos: { itemId: string; motivo: string }) {
+  exigirIds(datos.itemId);
+  const motivo = datos.motivo.trim().slice(0, 300);
+  if (!motivo) throw new DatosInvalidos("Indicá por qué se quita el servicio");
+  const previo = await db.reservaItem.findFirst({ where: { id: datos.itemId, organizacionId }, select: { reservaId: true } });
+  if (!previo) {
+    // Otra recepcionista lo quitó recién (dos pantallas abiertas): que no parezca un problema de permisos.
+    if (await db.reservaEvento.count({ where: { organizacionId, tipo: "SERVICIO_QUITADO", detalle: { path: ["itemId"], equals: datos.itemId } } }))
+      throw new DatosInvalidos("Ese servicio ya se quitó del turno; actualizá la pantalla");
+    throw new AccesoDenegado();
+  }
+
+  await conReintento(() => db.$transaction(async tx => {
+    const r = await reservaParaOperar(tx, actorId, organizacionId, previo.reservaId);
+    // Releído bajo lock: otra recepcionista pudo quitarlo, cambiarlo o cancelar el turno mientras tanto.
+    const item = r.items.find(i => i.id === datos.itemId);
+    if (!item) throw new DatosInvalidos("Ese servicio ya no está en el turno; actualizá la pantalla");
+    if (r.estado !== "CONFIRMADA") throw new DatosInvalidos(`Solo se quita un servicio de un turno confirmado; este está ${ETIQUETA[r.estado]}`);
+    if (r.iniciadaEn) throw new DatosInvalidos("La atención ya empezó: lo que no se hizo se saca de la comanda al cobrar");
+    if (r.items.length < 2) throw new DatosInvalidos("Es el único servicio del turno: cancelá el turno");
+    if (await tx.ventaItem.count({ where: { organizacionId, reservaItemId: item.id } })) throw new DatosInvalidos("Ese servicio ya está en una venta");
+
+    const queda = r.items.find(i => i.id !== item.id)!;
+    const sena = item.sena && item.sena.gt(0) ? item.sena : null;
+    if (sena) await tx.reservaItem.update({ where: { id: queda.id }, data: { sena: (queda.sena ?? new Prisma.Decimal(0)).add(sena) } });
+    await tx.reservaItemRecurso.deleteMany({ where: { itemId: item.id } });
+    const { count } = await tx.reservaItem.deleteMany({ where: { id: item.id, reservaId: r.id } });
+    if (count !== 1) throw new DatosInvalidos("El turno cambió mientras tanto; actualizá la pantalla");
+    // Sin huecos en `posicion`: `reprogramarReserva` congela precio y seña por posición y reescribe desde 0.
+    // En dos pasos (+1000 y −1001) para no chocar con la clave única (reservaId, posicion), como `sumarAReserva`.
+    await tx.reservaItem.updateMany({ where: { reservaId: r.id, posicion: { gt: item.posicion } }, data: { posicion: { increment: 1000 } } });
+    await tx.reservaItem.updateMany({ where: { reservaId: r.id, posicion: { gt: item.posicion + 1000 } }, data: { posicion: { decrement: 1001 } } });
+    await registrarEvento(tx, organizacionId, r.id, "SERVICIO_QUITADO", "CONFIRMADA", "CONFIRMADA", actorId, {
+      itemId: item.id, servicioId: item.servicioId, profesionalId: item.profesionalId, inicio: item.inicio.toISOString(), fin: item.fin.toISOString(),
+      precio: item.precio.toFixed(2), motivo, ...(sena ? { sena: sena.toFixed(2), senaPasaA: queda.id } : {}),
+    });
+  }, { maxWait: 10_000, timeout: 20_000 }));
 }
 
 export async function marcarAusente(db: Database, actorId: string, organizacionId: string, reservaId: string, ahora = new Date()) {

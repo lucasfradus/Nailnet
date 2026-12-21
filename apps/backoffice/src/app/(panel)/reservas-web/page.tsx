@@ -13,6 +13,7 @@ import { Refresco } from "@/components/refresco";
 import { CambiarProfesional } from "@/components/cambiar-profesional";
 import { SumarServicio } from "@/components/sumar-servicio";
 import { CambiarServicio } from "@/components/cambiar-servicio";
+import { CancelarTurno, QuitarServicio } from "@/components/quitar-servicio";
 import { requerirOrganizacion } from "@/lib/contexto";
 import { db } from "@/lib/db";
 import { elegirContexto } from "../acciones";
@@ -207,6 +208,8 @@ function FilaReserva({ r, c }: { r: ReservaWeb; c: Contexto }) {
   const { h } = c;
   // Doc 43: pasar un servicio a otra profesional en el mismo horario (sobre todo si eligió «cualquiera»).
   const cambiable = !r.cancelada && CAMBIABLE.includes(r.estadoReserva);
+  // Doc 54: la canceló recepción (no la clienta desde el portal, y no es una reprogramación).
+  const canceladaEnRecepcion = !r.cancelada && r.estadoReserva === "CANCELADA" && !r.reprogramada;
   const alAtender = r.pendientes.length ? marcarVistosAlAtender.bind(null, c.sedeId, r.pendientes) : undefined;
   const dia = r.inicio ? h.diaSede(r.inicio) : null;
   const primerItem = r.items[0];
@@ -221,7 +224,9 @@ function FilaReserva({ r, c }: { r: ReservaWeb; c: Contexto }) {
   return <div className={r.pendientes.length ? "fila aviso-fila" : "fila aviso-fila inactiva"}>
     <div className="aviso-fila-cuerpo">
       <h2>{r.cancelada ? "Cancelada por la clienta" : r.items.length > 1 ? `Reserva de ${r.items.length} servicios` : "Nueva reserva"}
-        {r.cancelada ? <span className="tag estado-cancelada">Cancelado</span> : r.conSena ? <span className="tag estado-confirmada">Seña pagada</span> : <span className="tag">Sin seña</span>}
+        {r.cancelada ? <span className="tag estado-cancelada">Cancelado</span>
+          : canceladaEnRecepcion ? <span className="tag estado-cancelada">Cancelado por recepción</span>
+          : r.reprogramada ? <span className="tag">Reprogramado</span> : r.conSena ? <span className="tag estado-confirmada">Seña pagada</span> : <span className="tag">Sin seña</span>}
         {r.inicio && <span className="ayuda">{h.hora(r.inicio)}{r.fin && `–${h.hora(r.fin)}`}</span>}
       </h2>
       <ul className="servicios-web">
@@ -231,12 +236,17 @@ function FilaReserva({ r, c }: { r: ReservaWeb; c: Contexto }) {
           {cambiable && <CambiarProfesional itemId={i.itemId} servicio={r.items.length > 1 ? i.servicio : undefined} alCambiar={alAtender} />}
           {/* Doc 49: la clienta se equivocó de servicio y lo avisa por WhatsApp. */}
           {!r.cancelada && r.estadoReserva === "CONFIRMADA" && <CambiarServicio reservaId={r.reservaId} itemId={i.itemId} servicio={r.items.length > 1 ? i.servicio : undefined} />}
+          {/* Doc 54: la clienta avisa que al final no se hace uno de los servicios. */}
+          {!r.cancelada && r.estadoReserva === "CONFIRMADA" && r.items.length > 1 && <QuitarServicio itemId={i.itemId} servicio={i.servicio} />}
         </li>)}
       </ul>
       {/* Doc 49: la clienta pide sumar algo (por WhatsApp, por teléfono) a lo que reservó online. */}
       {!r.cancelada && r.estadoReserva === "CONFIRMADA" && <SumarServicio reservaId={r.reservaId} />}
-      {!r.cancelada && <Montos total={r.total} sena={r.sena} pagada={r.conSena} h={h} />}
-      {!r.cancelada && <Avisos avisos={r.avisos} notas={r.notas} />}
+      {/* Doc 54: la clienta pide cancelar por WhatsApp o teléfono (desde el portal lo hace ella). */}
+      {!r.cancelada && r.estadoReserva === "CONFIRMADA" && <CancelarTurno reservaId={r.reservaId} />}
+      {/* Cancelado por la clienta o por recepción: sin montos (la seña a devolver queda en Incidencias). */}
+      {!r.cancelada && !canceladaEnRecepcion && <Montos total={r.total} sena={r.sena} pagada={r.conSena} h={h} />}
+      {!r.cancelada && !canceladaEnRecepcion && <Avisos avisos={r.avisos} notas={r.notas} />}
       {liberado && <p className="liberado">Se liberó {h.hora(r.inicio!)}{r.fin && `–${h.hora(r.fin)}`} con {[...new Set(r.items.map(i => i.profesional))].join(" y ")}.
         {ofrecer && <> <Link href={ofrecer}>Dar ese horario a otra clienta</Link></>}</p>}
       <p className="ayuda">Entró {h.fecha(r.creado)}{r.ultimo > r.creado && ` · última novedad ${h.fecha(r.ultimo)}`}{r.visto && ` · vista por ${r.visto.por} el ${h.fecha(r.visto.en)}`}</p>

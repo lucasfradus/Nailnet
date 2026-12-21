@@ -5,7 +5,7 @@ import { aHora, aLocal } from "@nailnet/domain/agenda";
 import { DatosInvalidos } from "@nailnet/database/access";
 import { catalogoSede } from "@nailnet/database/catalogo";
 import { listarProfesionales } from "@nailnet/database/profesionales";
-import { cambiarServicio, resumenReserva, sumarAReserva } from "@nailnet/database/reservas";
+import { cambiarServicio, cancelarReserva, quitarServicio, resumenReserva, sumarAReserva } from "@nailnet/database/reservas";
 import { db } from "@/lib/db";
 import { requerirOrganizacion } from "@/lib/contexto";
 import type { Estado } from "@/components/formulario";
@@ -68,4 +68,24 @@ export async function accionCambiarServicio(datos: { itemId: string; servicioId:
   } catch (e) { return { error: errorDe(e) }; }
   for (const ruta of ["/agenda", "/reservas-web", "/recepcion"]) revalidatePath(ruta);
   return { ok: "Servicio cambiado" };
+}
+
+/** «Quitar servicio» (doc 54): saca un servicio de un turno con varios; lo demás queda en su horario. */
+export async function accionQuitarServicio(datos: { itemId: string; motivo: string }): Promise<Estado> {
+  try {
+    const { sesion, organizacion } = await requerirOrganizacion();
+    await quitarServicio(db(), sesion.usuario.id, organizacion.id, datos);
+  } catch (e) { return { error: errorDe(e) }; }
+  for (const ruta of ["/agenda", "/reservas-web", "/recepcion"]) revalidatePath(ruta);
+  return { ok: "Servicio quitado del turno" };
+}
+
+/** «Cancelar turno» desde Reservas web (doc 54): el mismo `cancelarReserva` de la Agenda, con motivo. */
+export async function accionCancelarTurno(datos: { reservaId: string; motivo: string }): Promise<Estado> {
+  try {
+    const { sesion, organizacion } = await requerirOrganizacion();
+    await cancelarReserva(db(), sesion.usuario.id, organizacion.id, datos.reservaId, datos.motivo);
+  } catch (e) { return { error: errorDe(e) }; }
+  for (const ruta of ["/agenda", "/reservas-web", "/recepcion"]) revalidatePath(ruta);
+  return { ok: "Turno cancelado: el horario queda libre. Si hubo seña, la devolución es manual por ahora." };
 }

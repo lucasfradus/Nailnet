@@ -4,9 +4,10 @@ import Link from "next/link";
 import { CambiarProfesional } from "@/components/cambiar-profesional";
 import { CambiarServicio } from "@/components/cambiar-servicio";
 import { SumarServicio } from "@/components/sumar-servicio";
+import { QuitarServicio } from "@/components/quitar-servicio";
 
-type Panel = "sumar" | "servicio" | "profesional" | "cancelar";
-const TITULOS: Record<Panel, string> = { sumar: "Sumar servicio", servicio: "Cambiar servicio", profesional: "Cambiar profesional", cancelar: "Cancelar turno" };
+type Panel = "sumar" | "servicio" | "quitar" | "profesional" | "cancelar";
+const TITULOS: Record<Panel, string> = { sumar: "Sumar servicio", servicio: "Cambiar servicio", quitar: "Quitar servicio", profesional: "Cambiar profesional", cancelar: "Cancelar turno" };
 
 /**
  * Acciones de una reserva en la lista de la Agenda (doc 51): el botón que toca en ese momento (`principal`:
@@ -21,7 +22,7 @@ export function AccionesTurno({ reservaId, principal, reprogramar, sumar, items,
   reprogramar?: string | null;
   sumar?: boolean;
   /** Servicios de la reserva visibles en la lista, con lo que se puede hacer con cada uno. */
-  items: { itemId: string; servicio: string; cambiarServicio: boolean; cambiarProfesional: boolean }[];
+  items: { itemId: string; servicio: string; cambiarServicio: boolean; cambiarProfesional: boolean; quitar?: boolean }[];
   /** Formulario de «Marcar ausente», con el aspecto de un ítem del menú. */
   ausente?: React.ReactNode;
   /** Formulario de cancelación (con motivo): se muestra en el panel. */
@@ -42,7 +43,9 @@ export function AccionesTurno({ reservaId, principal, reprogramar, sumar, items,
   const deServicio = items.filter(i => i.cambiarServicio);
   const deProfesional = items.filter(i => i.cambiarProfesional);
   const varios = items.length > 1;
-  const arriba = Boolean(reprogramar || sumar || deServicio.length || deProfesional.length);
+  // Doc 54: se quita de un turno con varios servicios; el único se saca cancelando el turno.
+  const quitables = varios ? items.filter(i => i.quitar) : [];
+  const arriba = Boolean(reprogramar || sumar || deServicio.length || deProfesional.length || quitables.length);
   const hayMenu = arriba || Boolean(ausente || cancelar);
   const elegir = (p: Panel) => { setPanel(p); setMenu(false); };
   const cerrarConEscape = (e: React.KeyboardEvent) => { if (e.key === "Escape") { setMenu(false); boton.current?.focus(); } };
@@ -61,16 +64,19 @@ export function AccionesTurno({ reservaId, principal, reprogramar, sumar, items,
           {sumar && <button role="menuitem" type="button" onClick={() => elegir("sumar")}>Sumar servicio</button>}
           {deServicio.length > 0 && <button role="menuitem" type="button" onClick={() => elegir("servicio")}>Cambiar servicio</button>}
           {deProfesional.length > 0 && <button role="menuitem" type="button" onClick={() => elegir("profesional")}>Cambiar profesional</button>}
+          {quitables.length > 0 && <button role="menuitem" type="button" onClick={() => elegir("quitar")}>Quitar servicio…</button>}
           {arriba && (ausente || cancelar) && <hr />}
           {ausente}
           {cancelar && <button role="menuitem" type="button" className="peligro" onClick={() => elegir("cancelar")}>Cancelar turno…</button>}
         </div>}
       </div>}
     </div>
-    {panel && <div className="turno-panel" data-pausa-refresco="">
+    {/* Al quitar hasta dejar un solo servicio ya no queda nada para quitar: el panel se cierra solo. */}
+    {panel && !(panel === "quitar" && !quitables.length) && <div className="turno-panel" data-pausa-refresco="">
       <div className="turno-panel-cabecera"><strong>{TITULOS[panel]}</strong><button type="button" className="secundario" onClick={() => setPanel(null)}>Cerrar</button></div>
       {panel === "sumar" && <SumarServicio reservaId={reservaId} abierto />}
       {panel === "servicio" && deServicio.map(i => <CambiarServicio key={i.itemId} reservaId={reservaId} itemId={i.itemId} servicio={varios ? i.servicio : undefined} abierto={deServicio.length === 1} />)}
+      {panel === "quitar" && quitables.map(i => <QuitarServicio key={i.itemId} itemId={i.itemId} servicio={i.servicio} abierto={quitables.length === 1} />)}
       {panel === "profesional" && deProfesional.map(i => <CambiarProfesional key={i.itemId} itemId={i.itemId} servicio={varios ? i.servicio : undefined} abierto={deProfesional.length === 1} />)}
       {panel === "cancelar" && cancelar}
     </div>}

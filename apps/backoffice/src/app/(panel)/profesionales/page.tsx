@@ -17,9 +17,9 @@ export default async function Profesionales() {
   if (!lista) notFound();
   return <section className="panel">
     <p className="eyebrow">EQUIPO{sede ? ` · ${sede.nombre.toUpperCase()}` : ""}</p><h1>Staff</h1>
-    <div className="tabla">
+    <div className="tabla equipo">
       {lista.map(p => <article key={p.id} className={p.activo ? "fila" : "fila inactiva"}>
-        <div className="fila-cabecera"><h2><Link href={`/profesionales/${p.id}`}>{p.nombre} {p.apellido}</Link></h2><span className="tag">{p.activo ? p.sedes.map(s => s.nombre).join(" · ") : "Inactivo"}</span></div>
+        <div className="fila-cabecera"><h2 className="con-avatar"><Avatar fotoId={p.fotoId} nombre={p.nombre} apellido={p.apellido} /><Link href={`/profesionales/${p.id}`}>{p.nombre} {p.apellido}</Link></h2><span className="tag">{p.activo ? p.sedes.map(s => s.nombre).join(" · ") : "Inactivo"}</span></div>
         <p>{p.atiendeTurnos ? p.skills.join(" · ") || "Sin habilidades cargadas" : "No atiende turnos"}</p>
       </article>)}
       {!lista.length && <p>No hay nadie del staff en tu alcance.</p>}
@@ -34,4 +34,15 @@ export default async function Profesionales() {
       <p className="ayuda">La ficha es de la organización: una misma persona del staff puede trabajar en varias sedes sin duplicarse.</p>
     </>}
   </section>;
+}
+
+/** Foto chica en la lista; al pasar el mouse (o enfocarla con teclado) se agranda para reconocer a la persona. */
+function Avatar({ fotoId, nombre, apellido }: { fotoId: string | null; nombre: string; apellido: string | null }) {
+  const iniciales = `${nombre[0] ?? ""}${apellido?.[0] ?? ""}`.toUpperCase();
+  if (!fotoId) return <span className="avatar-equipo vacio" aria-hidden="true">{iniciales}</span>;
+  const src = `/api/public/v1/imagenes/${fotoId}`;
+  return <span className="avatar-equipo" tabIndex={0} aria-label={`Foto de ${nombre}`}>
+    <img src={src} alt="" loading="lazy" />
+    <img src={src} alt={`Foto de ${nombre}`} className="avatar-grande" loading="lazy" />
+  </span>;
 }

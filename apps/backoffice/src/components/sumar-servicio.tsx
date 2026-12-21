@@ -1,5 +1,5 @@
 "use client";
-import { useState, useTransition } from "react";
+import { useEffect, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { BuscadorServicio } from "@/components/buscador-servicio";
 import { accionOpcionesSumar, accionSumarAReserva, type OpcionesSumar } from "@/app/(panel)/agenda/acciones-sumar";
@@ -10,7 +10,7 @@ import { accionOpcionesSumar, accionSumarAReserva, type OpcionesSumar } from "@/
  * servicios del turno; la validación (quién está libre, si entra) la hace el servidor al confirmar. Una
  * atención ya empezada se suma desde Recepción.
  */
-export function SumarServicio({ reservaId }: { reservaId: string }) {
+export function SumarServicio({ reservaId, abierto }: { reservaId: string; abierto?: boolean }) {
   const router = useRouter();
   const [datos, setDatos] = useState<OpcionesSumar | null>(null);
   const [servicioId, setServicioId] = useState("");
@@ -32,9 +32,11 @@ export function SumarServicio({ reservaId }: { reservaId: string }) {
       if (r?.ok) { setDatos(null); setServicioId(""); setProfesionalId(""); setALaVezDe(""); router.refresh(); }
     });
   };
+  // Abierto desde el menú «Más» de la Agenda: carga las opciones al montarse.
+  useEffect(() => { if (abierto) abrir(true); }, []);
 
   // data-pausa-refresco: mientras está abierto, el refresco automático de la pantalla espera (doc 48).
-  return <details className="sumar-servicio" data-pausa-refresco onToggle={e => abrir(e.currentTarget.open)}>
+  return <details className={`sumar-servicio${abierto ? " en-panel" : ""}`} open={abierto || undefined} data-pausa-refresco onToggle={e => abrir(e.currentTarget.open)}>
     <summary>+ Sumar servicio</summary>
     {pendiente && !datos && <p className="ayuda">Cargando…</p>}
     {datos?.error && <p className="alerta error" role="alert">{datos.error}</p>}

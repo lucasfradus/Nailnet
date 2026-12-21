@@ -532,13 +532,15 @@ El botón **Atender ahora** (arriba a la derecha del tablero y en la agenda) car
 
 ## 7. Cambiar, mover o cancelar un turno
 
-Una clienta llama para cambiar el horario, avisa que no puede venir, o directamente no aparece. Todo se resuelve desde la **Agenda**: cada turno confirmado tiene debajo sus botones.
+Una clienta llama para cambiar el horario, avisa que no puede venir, o directamente no aparece. Todo se resuelve desde la **Agenda**. Debajo de la línea de tiempo, cada reserva es una fila (si tiene varios servicios, van adentro de la misma fila). A la derecha está el botón de lo que toca en ese momento (**Atendido**, **Cobrar** o **Ver venta**) y el botón **⋯** (**Más acciones**), que abre todo lo demás: **Reprogramar**, **Sumar servicio**, **Cambiar servicio**, **Cambiar profesional**, **Marcar ausente** y **Cancelar turno**. Lo que hay que completar se abre debajo de la fila; **Cerrar** lo oculta.
 
-![Un turno en la agenda: Atendido, Ausente, Reprogramar y Cancelar (abierto, con el motivo)](img/50-agenda-acciones-turno.png)
+El estado va al lado de los botones: en ámbar lo que está pendiente (sin cobrar, pendiente de seña, en atención) y atenuados los turnos ya cobrados.
+
+<!-- Captura pendiente: la lista de la Agenda cambió (doc 51); la de img/50-agenda-acciones-turno.png muestra los botones viejos. -->
 
 ### Cambiar el día o el horario (Reprogramar)
 
-1. En la **Agenda**, buscá el turno (con **Anterior** / **Siguiente** o el filtro por persona del staff) y tocá **Reprogramar**.
+1. En la **Agenda**, buscá el turno (con **Anterior** / **Siguiente** o el filtro por persona del staff) y tocá **⋯** → **Reprogramar**.
 2. Se abre **Reprogramar turno**, con el servicio y la clienta ya cargados. Si hace falta, cambiá quién lo hace en la lista del servicio.
 3. Elegí el día y uno de los horarios libres.
 4. Tocá **Mover al …** (el botón dice el día y la hora nuevos).
@@ -553,11 +555,11 @@ En **Recepción → Turnos por llegar** (Manos y pies) está además **Pasar a o
 
 ### Cambiar solo quién lo hace
 
-Si el horario no cambia, no hace falta reprogramar: en la **Agenda** tocá **Cambiar profesional** debajo del servicio, o arrastralo en la línea de tiempo a la fila de otra persona. Mantiene el horario, la seña y la cabina, y no le manda email a la clienta (ver capítulo 5, «Pasarle el turno a otra profesional»).
+Si el horario no cambia, no hace falta reprogramar: en la **Agenda** tocá **⋯** → **Cambiar profesional** (si la reserva tiene varios servicios, abrí el que corresponde), o arrastralo en la línea de tiempo a la fila de otra persona. Mantiene el horario, la seña y la cabina, y no le manda email a la clienta (ver capítulo 5, «Pasarle el turno a otra profesional»).
 
 ### Sumarle un servicio
 
-Si la clienta ya tiene turno y pide algo más (por ejemplo, reservó manos y quiere agregar pies), no hace falta cancelar ni sacar otro turno. En la **Agenda**, o en **Reservas web** si reservó por la web, tocá **+ Sumar servicio** debajo del turno:
+Si la clienta ya tiene turno y pide algo más (por ejemplo, reservó manos y quiere agregar pies), no hace falta cancelar ni sacar otro turno. En la **Agenda** tocá **⋯** → **Sumar servicio**; en **Reservas web**, si reservó por la web, **+ Sumar servicio** debajo del turno:
 
 1. Buscá el servicio.
 2. Elegí cuándo:
@@ -575,7 +577,7 @@ Cuándo no se puede:
 
 ### Cambiar el servicio
 
-Si la clienta se equivocó al reservar (pidió manos y era pies) y te avisa por WhatsApp, en la **Agenda** (o en **Reservas web**) tocá **Cambiar servicio** debajo del servicio equivocado. Buscá el correcto y tocá **Cambiar**.
+Si la clienta se equivocó al reservar (pidió manos y era pies) y te avisa por WhatsApp, en la **Agenda** tocá **⋯** → **Cambiar servicio** (si la reserva tiene varios servicios, abrí el equivocado); en **Reservas web**, **Cambiar servicio** debajo del servicio. Buscá el correcto y tocá **Cambiar**.
 
 - Mantiene el horario y la reserva. Si no elegís a nadie, lo sigue haciendo la misma persona si hace ese servicio y está libre; si no, el sistema elige a alguien libre.
 - Va al precio de lista del servicio nuevo. La seña que pagó no cambia y no se le manda email.
@@ -595,7 +597,7 @@ Mover y Cambiar cabina solo aparecen en turnos que todavía no empezaron.
 
 ### Cancelar un turno
 
-1. En la **Agenda**, en el turno, tocá **Cancelar**.
+1. En la **Agenda**, en el turno, tocá **⋯** → **Cancelar turno**.
 2. Escribí el **Motivo** (por ejemplo, "Avisó por WhatsApp que está enferma"). Es obligatorio y queda solo para el local: la clienta no lo ve.
 3. Tocá **Cancelar turno** y confirmá.
 
@@ -615,7 +617,7 @@ Si la clienta tiene cuenta en la web, puede cancelar sola un turno confirmado ha
 
 Si pasó la hora del turno y la clienta no llegó ni avisó, marcá el turno como **Ausente**:
 
-- en la **Agenda**, botón **Ausente** del turno;
+- en la **Agenda**, **⋯** → **Marcar ausente** en el turno;
 - en **Tratamientos**, en el panel del turno (aparece desde la hora del turno).
 
 Se pide confirmación. El turno queda como **Ausente** en la agenda y cuenta en el ausentismo de **Reportes**.
@@ -631,7 +633,7 @@ Se pide confirmación. El turno queda como **Ausente** en la agenda y cuenta en 
 
 Se cobra **siempre después de atender**. Cuando quien atiende termina (**Terminó** en el tablero), la atención queda en **Por cobrar**, en cualquiera de las dos pestañas de **Recepción**: la caja es una sola. Tocá **Cobrar** y se abre la pantalla de cobro.
 
-**Consejo:** También se llega desde la **Agenda**: en un turno atendido aparece el botón **Cobrar**. Si el turno ya tiene una venta, el botón lleva a esa venta.
+**Consejo:** También se llega desde la **Agenda**: un turno atendido y sin cobrar aparece en ámbar, con el botón **Cobrar**. Si ya tiene una venta, el botón es **Ver venta**.
 
 ### La comanda: qué se hizo
 
@@ -1354,7 +1356,7 @@ Ver capítulos 3, 6 y 7.
 - Filtro por persona del staff, con **Incluir cancelados y vencidos**.
 - La ocupación de cada persona del staff en el día ("Bea 81% · 6 h 30 de 8 h").
 - Vista día: una fila por persona del staff, con los turnos como bloques y la línea roja de la hora actual.
-- Vista semana: la lista de turnos con **Atendido**, **Ausente**, **Reprogramar** y **Cancelar**.
+- Vista semana: la lista de turnos, una fila por reserva, con **Atendido** (o **Cobrar**) y el menú **⋯** con el resto.
 - Los turnos web llevan la etiqueta "online"; los que esperan la seña, **Pendiente de seña** con la hora en que vencen.
 
 Ver capítulos 4, 5 y 7. **Atender ahora** (para una clienta sin turno que entra directo a la agenda) se explica en el capítulo 6.

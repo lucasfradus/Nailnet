@@ -301,6 +301,26 @@ test("flexibilidad en Manos y pies (doc 31, etapa 3)", async (t) => {
       assert.deepEqual([bea, eli].map(id => x.profesionales.find(p => p.id === id)!.atencion?.reservaId), [nBea, nBea]);
     });
 
+    await t.test("sumarServicio del otro universo (doc 52): masaje a una atención de manos; sin sillón libre lo dice", async () => {
+      // La pestaña de Manos y pies no trae a Fiona ni el masaje; el catálogo y el staff completos, sí.
+      const mp = await tablero2("10:31", "MANOS_PIES");
+      assert.deepEqual([mp.profesionales.some(p => p.id === fiona), mp.servicios.some(s => s.id === masaje)], [false, false]);
+      assert.deepEqual(mp.catalogo.find(s => s.id === masaje)?.universo, "TRATAMIENTOS");
+      assert.deepEqual(mp.staff.find(p => p.id === fiona)?.servicioIds, [masaje]);
+      assert.ok(mp.staff.find(p => p.id === ana)!.servicioIds.includes(semi), "con todo lo que hace");
+
+      // Fiona también hace pies, pero el único sillón lo tiene Eli hasta las 11:15: falta el sillón, no Fiona.
+      await guardarHabilidades(db, M, O, fiona, { skillIds: [], servicioIds: [masaje, pies] });
+      await assert.rejects(sumarServicio(db, R, O, { reservaId: tAna10, servicioId: pies, profesionalId: fiona }, e2("10:32")), /No hay libre ahora la cabina/);
+      await guardarHabilidades(db, M, O, fiona, { skillIds: [], servicioIds: [masaje] });
+
+      await sumarServicio(db, R, O, { reservaId: tAna10, servicioId: masaje, profesionalId: fiona }, e2("10:32"));
+      assert.deepEqual((await reserva(tAna10)).map(i => [i.servicioId, i.profesionalId, i.inicio.toISOString(), i.precio.toFixed(2)]),
+        [[manos, ana, iso2("10:00"), "20000.00"], [masaje, fiona, iso2("10:32"), "15000.00"]], "una sola comanda, a precio de lista");
+      const tr = await tablero2("10:33", "TRATAMIENTOS");
+      assert.equal(tr.profesionales.find(p => p.id === fiona)!.atencion?.reservaId, tAna10, "Fiona la atiende desde su pestaña");
+    });
+
     await t.test("«Terminó» por profesional y el cobro con todos los servicios en una venta", async () => {
       await terminarAtencion(db, R, O, tAna10, e2("11:00"));
       await terminarAtencion(db, R, O, nBea, e2("11:00"), { profesionalId: eli });

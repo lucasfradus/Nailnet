@@ -479,6 +479,9 @@ En la tarjeta tenés tres botones:
 - **Terminó**: quien atendía terminó y queda libre en ese momento, aunque la clienta todavía no haya pagado.
 - **Pasar**: el servicio sigue con otra persona (por ejemplo, si a la primera la necesitan para otra cosa). Si esa persona tiene más de un servicio con la clienta (manos y pies), arriba elegís cuáles pasan: tocá los que **no** pasan para destildarlos. Lo que no pasa sigue con ella y, si todavía no había empezado, arranca en ese momento.
 - **+ servicio**: la clienta pidió algo más ("ya que estoy, pies"). Se suma con otra persona del staff y queda todo en la misma comanda.
+  - Podés sumar cualquier servicio de la sede, también de la otra pestaña: a una clienta de manos le podés sumar una depilación. Esos servicios aparecen al final del buscador, con el nombre de su pestaña ("Depilación con Cera · Tratamientos").
+  - Si quien lo hace no tiene tarjeta en esta pestaña (por ejemplo, la depiladora mientras mirás Manos y pies), aparece en el aviso de arriba, en "En el local, de la otra pestaña", con su botón **Sumar con…**. Si no está en el local, el aviso lo dice: marcale la entrada en su pestaña o reservale un turno.
+  - Si la profesional está libre pero el servicio necesita una cabina y no hay ninguna libre, el sistema te lo dice así: "No hay libre ahora la cabina…". Esperá a que se libere o reservale un turno.
 
 **Importante:** Si la clienta reservó manos y pies con la misma persona y decidís que las manos las haga otra, usá **Pasar** y elegí solo las manos. No uses **+ servicio**: sumaría las manos otra vez y se cobrarían dos veces. Por eso el sistema no deja sumar un servicio que la clienta ya tiene sin terminar.
 

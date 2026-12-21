@@ -19,7 +19,8 @@ const PUEDE: Evaluacion = { nivel: "puede" };
 const no = (motivo: string | null): Evaluacion => ({ nivel: "no", motivo });
 
 export function reglas({ tablero, disponibles, ahora, hora }: { tablero: Tablero; disponibles: Disponible[]; ahora: number; hora: (d: Date | number) => string }) {
-  const servicios = new Map(tablero.servicios.map(s => [s.id, s]));
+  // El catálogo entero: «+ servicio» también nombra servicios del otro universo (doc 52).
+  const servicios = new Map(tablero.catalogo.map(s => [s.id, s]));
   const disp = new Map(disponibles.map(d => [d.id, d]));
   const nombreServicio = (id: string) => servicios.get(id)?.nombre ?? "este servicio";
 

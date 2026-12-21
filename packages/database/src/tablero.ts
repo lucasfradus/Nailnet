@@ -236,6 +236,9 @@ type ClienteBreve = { id: string; nombre: string; apellido: string | null } | nu
  * hoy cuya clienta llegó y espera a su profesional (`registrarLlegada`), por orden de llegada; esos turnos ya
  * no están en `porLlegar`, y el resumen por universo los cuenta entre las esperas. Para la pantalla, los turnos
  * traen `items` (servicio y profesional de cada uno) y la atención en curso, `servicioIds`.
+ *
+ * Doc 52: `catalogo` y `staff` no se separan por universo (todo lo de la sede, y cada profesional con todo lo
+ * que hace), para sumar a una atención un servicio del otro universo.
  */
 export async function tableroSede(db: Database, actorId: string, organizacionId: string, sedeId: string, ahora = new Date(), opciones: { universo?: Universo | null } = {}) {
   await exigirSede(db, actorId, organizacionId, sedeId);
@@ -398,6 +401,10 @@ export async function tableroSede(db: Database, actorId: string, organizacionId:
     }) : [],
     servicios: servicios.filter(s => !universo || s.servicio.categoria.universo === universo).map(s => ({ id: s.servicio.id, nombre: s.servicio.nombre, duracionMinutos: s.duracionMinutos ?? s.servicio.duracionMinutos })),
     profesionales: universo ? filas.filter(f => proEn(f, universo)).map(f => ({ ...f, servicioIds: f.servicioIds.filter(id => universoDe.get(id) === universo) })) : filas,
+    // Doc 52: «+ servicio» suma cualquier servicio de la sede, también del otro universo (la clienta de manos
+    // que pide depilación): el catálogo entero y todo el staff, con todo lo que hace cada una.
+    catalogo: servicios.map(s => ({ id: s.servicio.id, nombre: s.servicio.nombre, duracionMinutos: s.duracionMinutos ?? s.servicio.duracionMinutos, universo: s.servicio.categoria.universo })),
+    staff: filas,
     porLlegar: llegan.filter(r => universo ? llegaEn(r, universo) : r.inicio < cerca),
     esperas: universo ? esperas.filter(e => esperaEn(e, universo)) : esperas,
     llegaron: universo ? llegaron.filter((_, n) => llegoEn(llegados[n]!, universo)) : llegaron,

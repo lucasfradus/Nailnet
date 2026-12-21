@@ -143,7 +143,9 @@ async function reservasPisadas(tx: Tx, items: { profesionalId: string; ocupaDesd
 }
 
 /** La profesional elegida no está libre ahora: otro turno, un bloqueo o fuera de su horario. */
-export const PROFESIONAL_OCUPADA = "Esa persona del staff no está libre ahora (tiene otro turno o un bloqueo, o está fuera de su horario). Elegí a otra o reservá un turno para más tarde.";
+/** Doc 52: la profesional puede, pero no hay libre la cabina (u otro recurso) que necesita el servicio. */
+export const SIN_RECURSO_AHORA = "No hay libre ahora la cabina (o el recurso) que necesita ese servicio. Esperá a que se libere o reservale un turno para más tarde.";
+export const PROFESIONAL_OCUPADA ="Esa persona del staff no está libre ahora (tiene otro turno o un bloqueo, o está fuera de su horario). Elegí a otra o reservá un turno para más tarde.";
 
 /**
  * O01 · «Atender ahora» (confirmado por Sicurella el 2026-10-14): un cliente llega sin turno, recepción
@@ -644,7 +646,13 @@ export async function sumarEnAtencion(db: Database, actorId: string, organizacio
         throw new DatosInvalidos("Ese servicio exige un consentimiento firmado: elegí o cargá la ficha de la clienta antes de sumarlo");
       const { consulta, efectivos } = await cargarConsulta(tx, organizacionId, pedido, inicio, { profesionales: new Set(profesionales), recursos: new Set(recursos) }, consultaOpciones);
       const turno = asignarEn(consulta, inicio.getTime());
-      if (!turno) throw new TurnoNoDisponible();
+      if (!turno) {
+        // Doc 52: un tratamiento sumado desde el salón puede necesitar cabina. Si sin recursos entraría, lo que
+        // falta es la cabina, no la profesional: se dice eso y no «no está libre».
+        const sinRecursos = { ...consulta, items: consulta.items.map(i => ({ ...i, requisitos: [] })) };
+        if (consulta.items.some(i => i.requisitos.length) && asignarEn(sinRecursos, inicio.getTime())) throw new DatosInvalidos(SIN_RECURSO_AHORA);
+        throw new TurnoNoDisponible();
+      }
       const pisadas = opciones.pisar ? await reservasPisadas(tx, turno.items, ahora, reservaId) : [];
       // Transición condicional: la atención sigue en curso al escribir.
       const { count } = await tx.reserva.updateMany({ where: { id: reservaId, estado: "CONFIRMADA", iniciadaEn: { not: null } }, data: { updatedAt: new Date() } });

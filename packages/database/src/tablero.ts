@@ -58,7 +58,34 @@ export async function registrarSalida(db: Database, actorId: string, organizacio
  * organización) y al sentarla el turno queda a su nombre. El nombre y el teléfono se guardan igual, para
  * mostrar.
  */
-export async function agregarEspera(db: Database, actorId: string, organizacionId: string, datos: { sedeId: string; nombre: string; telefono?: string | null; servicioIds: string[]; profesionalId?: string | null; notas?: string | null; clienteId?: string | null }, ahora = new Date()) {
+/** Doc 49: cuánto hacia atrás se buscan esperas abiertas de la misma clienta antes de anotarla otra vez. */
+const VENTANA_DUPLICADA_MS = 12 * 3_600_000;
+
+/** La clienta ya está en la lista de espera: se avisa con la espera abierta para elegirla en vez de anotarla de nuevo. */
+export class EsperaRepetida extends DatosInvalidos {
+  constructor(readonly espera: { id: string; nombre: string }, minutos: number) {
+    super(`«${espera.nombre}» ya está en la lista de espera (anotada ${minutos ? `hace ${minutos} min` : "recién"}) por el mismo servicio. Si es la misma persona, elegila de la lista; si no, anotala igual.`);
+    this.name = "EsperaRepetida";
+  }
+}
+
+const palabras = (t: string) => t.normalize("NFD").replace(/\p{Diacritic}/gu, "").toLowerCase().split(/\s+/).filter(Boolean);
+const digitos = (t: string | null | undefined) => (t ?? "").replace(/\D/g, "").slice(-8);
+
+/**
+ * Doc 49: ¿dos anotaciones en la espera parecen la misma persona? Con ficha en las dos, decide la ficha. Si
+ * no, el mismo teléfono, o el mismo primer nombre pidiendo algún servicio en común («nicolas» y «Nicolás
+ * Alfaro» por masaje). Es un aviso, no una traba: recepción puede anotarla igual.
+ */
+export function pareceLaMisma(a: { nombre: string; telefono: string | null; clienteId: string | null; servicioIds: string[] }, b: typeof a) {
+  if (a.clienteId && b.clienteId) return a.clienteId === b.clienteId;
+  const ta = digitos(a.telefono), tb = digitos(b.telefono);
+  if (ta.length >= 6 && ta === tb) return true;
+  const [na] = palabras(a.nombre), [nb] = palabras(b.nombre);
+  return !!na && na === nb && a.servicioIds.some(s => b.servicioIds.includes(s));
+}
+
+export async function agregarEspera(db: Database, actorId: string, organizacionId: string, datos: { sedeId: string; nombre: string; telefono?: string | null; servicioIds: string[]; profesionalId?: string | null; notas?: string | null; clienteId?: string | null; igual?: boolean }, ahora = new Date()) {
   const servicioIds = [...new Set(datos.servicioIds.filter(Boolean))];
   exigirIds(datos.profesionalId, datos.clienteId, ...servicioIds);
   await exigirSede(db, actorId, organizacionId, datos.sedeId);
@@ -69,20 +96,40 @@ export async function agregarEspera(db: Database, actorId: string, organizacionI
   const habilitados = await db.servicioSede.count({ where: { organizacionId, sedeId: datos.sedeId, servicioId: { in: servicioIds }, habilitado: true, servicio: { activo: true } } });
   if (habilitados !== servicioIds.length) throw new DatosInvalidos("Hay un servicio que no está disponible en esta sede");
   if (datos.profesionalId && !await db.profesionalSede.count({ where: { organizacionId, sedeId: datos.sedeId, profesionalId: datos.profesionalId, activo: true } })) throw new DatosInvalidos("Esa persona del staff no trabaja en esta sede");
+  const telefono = datos.telefono?.trim().slice(0, 40) || null, clienteId = datos.clienteId || null;
+  // Doc 49: la misma clienta anotada dos veces queda con una copia olvidada en la lista. Se avisa salvo
+  // que recepción confirme que es otra persona (`igual`).
+  if (!datos.igual) {
+    const abiertas = await db.esperaRecepcion.findMany({
+      where: { organizacionId, sedeId: datos.sedeId, estado: "ESPERANDO", llegada: { gte: new Date(ahora.getTime() - VENTANA_DUPLICADA_MS) } },
+      select: { id: true, nombre: true, telefono: true, clienteId: true, servicioIds: true, llegada: true }, orderBy: { llegada: "asc" },
+    });
+    const misma = abiertas.find(e => pareceLaMisma(e, { nombre, telefono, clienteId, servicioIds }));
+    if (misma) throw new EsperaRepetida(misma, Math.max(0, Math.round((ahora.getTime() - misma.llegada.getTime()) / 60_000)));
+  }
   return db.esperaRecepcion.create({ data: {
-    organizacionId, sedeId: datos.sedeId, nombre, telefono: datos.telefono?.trim().slice(0, 40) || null, clienteId: datos.clienteId || null, servicioIds, profesionalId: datos.profesionalId || null,
+    organizacionId, sedeId: datos.sedeId, nombre, telefono, clienteId, servicioIds, profesionalId: datos.profesionalId || null,
     notas: datos.notas?.trim().slice(0, 300) || null, llegada: ahora, estado: "ESPERANDO", registradaPorId: actorId,
   }, select: { id: true } });
 }
 
-/** La clienta se fue sin ser atendida. */
-export async function esperaSeFue(db: Database, actorId: string, organizacionId: string, esperaId: string, ahora = new Date()) {
+async function cerrarEspera(db: Database, actorId: string, organizacionId: string, esperaId: string, estado: "SE_FUE" | "DUPLICADA", ahora: Date) {
   exigirIds(esperaId);
   const e = await db.esperaRecepcion.findFirst({ where: { id: esperaId, organizacionId }, select: { sedeId: true, llegada: true } });
   if (!e) throw new AccesoDenegado();
   await exigirSede(db, actorId, organizacionId, e.sedeId);
-  const { count } = await db.esperaRecepcion.updateMany({ where: { id: esperaId, estado: "ESPERANDO" }, data: { estado: "SE_FUE", cerradaEn: ahora < e.llegada ? e.llegada : ahora, cerradaPorId: actorId } });
+  const { count } = await db.esperaRecepcion.updateMany({ where: { id: esperaId, estado: "ESPERANDO" }, data: { estado, cerradaEn: ahora < e.llegada ? e.llegada : ahora, cerradaPorId: actorId } });
   if (count !== 1) throw new DatosInvalidos("Esa clienta ya no está en la lista de espera");
+}
+
+/** La clienta se fue sin ser atendida. */
+export async function esperaSeFue(db: Database, actorId: string, organizacionId: string, esperaId: string, ahora = new Date()) {
+  return cerrarEspera(db, actorId, organizacionId, esperaId, "SE_FUE", ahora);
+}
+
+/** Doc 49: la clienta quedó anotada dos veces; esta copia se quita sin contar como «se fue» en los reportes. */
+export async function esperaDuplicada(db: Database, actorId: string, organizacionId: string, esperaId: string, ahora = new Date()) {
+  return cerrarEspera(db, actorId, organizacionId, esperaId, "DUPLICADA", ahora);
 }
 
 const YA_NO_ESPERA = "Esa clienta ya no está en la lista de espera (la atendió otra recepcionista o se fue)";

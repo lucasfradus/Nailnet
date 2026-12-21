@@ -291,7 +291,8 @@ async function recepcion(db: Database, base: Base, periodo: { gte: Date; lt: Dat
     where: { ...base, estado: "ATENDIDA", terminadaEn: periodo, iniciadaEn: { not: null }, AND: conServicioDe(universo) },
     select: { id: true, iniciadaEn: true, terminadaEn: true, items: { select: { profesionalId: true, inicio: true, fin: true, duracionMinutos: true, terminadoEn: true, profesional: { select: { nombre: true, apellido: true } }, servicio: { select: { categoria: { select: { universo: true } } } } } } },
   });
-  const anotadas = await db.esperaRecepcion.findMany({ where: { ...base, llegada: periodo }, select: { estado: true, llegada: true, cerradaEn: true, servicioIds: true } });
+  // Doc 49: una espera cerrada como duplicada era la misma clienta anotada dos veces: no cuenta.
+  const anotadas = await db.esperaRecepcion.findMany({ where: { ...base, llegada: periodo, estado: { not: "DUPLICADA" } }, select: { estado: true, llegada: true, cerradaEn: true, servicioIds: true } });
   // La espera es del universo de lo primero que pidió (como en el tablero). Se busca en todo el catálogo,
   // no solo en lo habilitado hoy; si el servicio ya no existe, cuenta en los dos.
   const universoDe = universo ? new Map((await db.servicio.findMany({

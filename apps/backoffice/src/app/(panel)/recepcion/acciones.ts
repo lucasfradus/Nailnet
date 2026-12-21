@@ -6,7 +6,7 @@ import { aLocal } from "@nailnet/domain/agenda";
 import { destinosDeTurno } from "@nailnet/database/agenda-dia";
 import { TurnoNoDisponible, pasarAtencion, registrarLlegada, reprogramarReserva, sentarTurno, sumarServicio, terminarAtencion } from "@nailnet/database/reservas";
 import { listarClientes } from "@nailnet/database/clientes";
-import { agregarEspera, esperaSeFue, registrarEntrada, registrarSalida, sentarEspera } from "@nailnet/database/tablero";
+import { EsperaRepetida, agregarEspera, esperaDuplicada, esperaSeFue, registrarEntrada, registrarSalida, sentarEspera } from "@nailnet/database/tablero";
 import { db } from "@/lib/db";
 import { requerirOrganizacion } from "@/lib/contexto";
 import type { Estado } from "@/components/formulario";
@@ -15,13 +15,15 @@ import type { Estado } from "@/components/formulario";
 // repositorio vuelve a autorizar sede, profesional y turno.
 const texto = (f: FormData, k: string) => { const v = f.get(k); return typeof v === "string" ? v : ""; };
 
-async function ejecutar(fn: (actorId: string, organizacionId: string) => Promise<unknown>, exito: string): Promise<Estado & { id?: string }> {
+async function ejecutar(fn: (actorId: string, organizacionId: string) => Promise<unknown>, exito: string): Promise<Estado & { id?: string; repetida?: { id: string; nombre: string } }> {
   let r: unknown;
   try {
     const { sesion, organizacion } = await requerirOrganizacion();
     r = await fn(sesion.usuario.id, organizacion.id);
   } catch (e) {
     if (e instanceof AccesoDenegado) return { error: "No tenés permiso para esa operación" };
+    // Doc 49: la clienta ya estaba en la espera. La pantalla ofrece elegir esa o anotarla igual.
+    if (e instanceof EsperaRepetida) return { error: e.message, repetida: { id: e.espera.id, nombre: e.espera.nombre } };
     if (e instanceof DatosInvalidos) return { error: e.message };
     throw e;
   }
@@ -47,6 +49,7 @@ export async function accionAgregarEspera(_: Estado, form: FormData) {
   return ejecutar((actor, org) => agregarEspera(db(), actor, org, {
     sedeId: texto(form, "sedeId"), nombre: texto(form, "nombre"), telefono: texto(form, "telefono"), clienteId: texto(form, "clienteId") || null,
     servicioIds: [texto(form, "s_0"), texto(form, "s_1")], profesionalId: texto(form, "profesionalId") || null, notas: texto(form, "notas"),
+    igual: texto(form, "igual") === "1",
   }), "Anotada en la lista de espera");
 }
 
@@ -81,6 +84,10 @@ export async function accionBuscarFichas(textoBuscado: string): Promise<Ficha[]>
 }
 export async function accionSeFue(_: Estado, form: FormData) {
   return ejecutar((actor, org) => esperaSeFue(db(), actor, org, texto(form, "esperaId")), "Quitada de la lista de espera");
+}
+/** Doc 49: la misma clienta quedó anotada dos veces; se quita esta copia sin contarla como «se fue». */
+export async function accionDuplicada(_: Estado, form: FormData) {
+  return ejecutar((actor, org) => esperaDuplicada(db(), actor, org, texto(form, "esperaId")), "Quitada: estaba anotada dos veces");
 }
 
 // Etapa 3 (doc 31): flexibilidad en el salón. La pantalla las llama con datos sueltos y muestra el error tal

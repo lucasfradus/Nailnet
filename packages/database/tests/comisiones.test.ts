@@ -100,6 +100,8 @@ test("comisiones de las profesionales (L01, doc 33)", async (t) => {
       const base = { sedeId: centro, reservaId: r2, productos: [], cobros: [], claveIdempotencia: randomUUID() };
       await assert.rejects(registrarVenta(db, R, O, { ...base, servicios: [{ servicioId: kapping, profesionalId: ana }, { servicioId: semi, profesionalId: ana, bonificado: true, motivoBonificacion: "" }] }), /motivo de la bonificación/);
       await assert.rejects(registrarVenta(db, R, O, { ...base, servicios: [{ servicioId: semi, profesionalId: ana, bonificado: true, motivoBonificacion: "Mal hecho", bonificaProfesionalId: randomUUID() }] }), AccesoDenegado);
+      // Doc 49: $0 a mano en un servicio con precio no se acepta: si no se cobra, es una bonificación con motivo.
+      for (const precio of ["0", "0,00"]) await assert.rejects(registrarVenta(db, R, O, { ...base, servicios: [{ servicioId: kapping, profesionalId: ana }, { servicioId: semi, profesionalId: ana, precio }] }), /quedó en \$0: si no se le cobra, usá «Bonificar»/);
       const v = await registrarVenta(db, R, O, { ...base, servicios: [
         { servicioId: kapping, profesionalId: ana },
         { servicioId: semi, profesionalId: ana, precio: "9999", bonificado: true, motivoBonificacion: "Trabajo mal realizado por otra profesional", bonificaProfesionalId: bea },

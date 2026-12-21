@@ -22,6 +22,7 @@ export function AltaSinTurno({ tablero, sedeId, categorias, pedida, setPedida, n
   const [consulta, setConsulta] = useState("");
   const [resultado, setResultado] = useState<{ consulta: string; fichas: Ficha[] } | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [repetida, setRepetida] = useState<{ id: string; nombre: string; mensaje: string; form: FormData } | null>(null);
   const [pendiente, iniciar] = useTransition();
   const servicios: ServicioBuscable[] = tablero.servicios.map(s => ({ ...s, categoria: categorias[s.id] ?? "Servicios" }));
 
@@ -42,18 +43,37 @@ export function AltaSinTurno({ tablero, sedeId, categorias, pedida, setPedida, n
     setNombre(nombreCompleto(f));
     if (f.telefono) setTelefono(f.telefono);
   };
+  const limpiar = () => { setNombre(""); setTelefono(""); setS0(""); setS1(""); setFicha(null); setConsulta(""); setResultado(null); setPedida(""); setRepetida(null); };
+  const enviar = (form: FormData) => {
+    setError(null);
+    iniciar(async () => {
+      const r = await accionAgregarEspera(undefined, form);
+      // Doc 49: ya estaba anotada. Se ofrece elegir esa espera o, si es otra persona, anotarla igual.
+      if (r.repetida) { setRepetida({ ...r.repetida, mensaje: r.error ?? "", form }); return; }
+      if (r.error || !r.id) { setError(r.error ?? "No se pudo anotar"); return; }
+      limpiar();
+      onAnotada(r.id);
+    });
+  };
   const anotar = (ev: React.FormEvent<HTMLFormElement>) => {
     ev.preventDefault();
     if (!nombre.trim()) { setError("Indicá el nombre de la clienta"); return; }
     if (!s0 && !s1) { setError("Elegí al menos un servicio"); return; }
-    const form = new FormData(ev.currentTarget);
-    setError(null);
-    iniciar(async () => {
-      const r = await accionAgregarEspera(undefined, form);
-      if (r.error || !r.id) { setError(r.error ?? "No se pudo anotar"); return; }
-      setNombre(""); setTelefono(""); setS0(""); setS1(""); setFicha(null); setConsulta(""); setResultado(null); setPedida("");
-      onAnotada(r.id);
-    });
+    setRepetida(null);
+    enviar(new FormData(ev.currentTarget));
+  };
+  const anotarIgual = () => {
+    if (!repetida) return;
+    const form = repetida.form;
+    form.set("igual", "1");
+    setRepetida(null);
+    enviar(form);
+  };
+  const elegirRepetida = () => {
+    if (!repetida) return;
+    const id = repetida.id;
+    limpiar();
+    onAnotada(id);
   };
 
   return <form className="salon-alta" onSubmit={anotar} aria-labelledby="t-alta" noValidate>
@@ -84,5 +104,12 @@ export function AltaSinTurno({ tablero, sedeId, categorias, pedida, setPedida, n
     <p className="ayuda">Hasta 2 servicios. Con dos, se hacen a la vez con dos personas del staff.</p>
     <button disabled={pendiente}>{pendiente ? "Anotando…" : "Anotar y elegir quién la atiende"}</button>
     {error && <p className="alerta error" role="alert">{error}</p>}
+    {repetida && <div className="alerta aviso" role="alert">
+      <p>{repetida.mensaje}</p>
+      <div className="acciones">
+        <button type="button" disabled={pendiente} onClick={elegirRepetida}>Es la misma: elegir a {repetida.nombre}</button>
+        <button type="button" className="secundario" disabled={pendiente} onClick={anotarIgual}>Es otra persona: anotarla igual</button>
+      </div>
+    </div>}
   </form>;
 }

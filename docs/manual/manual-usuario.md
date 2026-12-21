@@ -452,6 +452,13 @@ La clienta queda anotada y elegida. Arriba aparece el aviso **Sentando a …** y
 
 La clienta queda en **En espera**, con cuánto lleva esperando, qué pidió y quién podría atenderla. Cuando se libere alguien, tocala y sentala como arriba. Si se cansa y se va, tocá **Se fue**.
 
+**No la anotes dos veces.** Cuando le toque, tocá su tarjeta en **En espera**: no la cargues de nuevo en **Llegó sin turno**. Si igual lo hacés y ya hay alguien esperando con el mismo teléfono, o con el mismo nombre y un servicio en común, el sistema avisa *«… ya está en la lista de espera»* y ofrece:
+
+- **Es la misma: elegir a …**: deja elegida la tarjeta que ya estaba, para sentarla.
+- **Es otra persona: anotarla igual**: por ejemplo, dos clientas que se llaman igual.
+
+Si te quedó una tarjeta repetida (o a la clienta ya la atendieron con otro nombre), tocá **Anotada dos veces** en esa tarjeta. Sale de la lista sin contar como que se fue.
+
 ### Mientras la atienden
 
 Esa persona pasa a **Atendiendo**, con la clienta, el servicio y la hora estimada de fin. Si se pasa de esa hora, la tarjeta la marca **Demorada**.
@@ -603,7 +610,7 @@ Compará con la comanda en papel y corregí lo que haga falta:
 - **No se hizo algo del turno:** tocá la **×** de esa línea.
 - **Lo hizo otra persona:** cambiala en la lista de esa línea. Esto define a quién le corresponde la comisión.
 - **Un precio distinto, por excepción:** **Cambiar precio** y escribilo. Ese precio queda fijo y no se ajusta según el medio de pago. Para volver al calculado, **Usar el calculado**.
-- **No se le cobra** (un retoque, una cortesía): **Bonificar**. Pide un motivo y, si es el arreglo de un trabajo anterior, de quién era. Quien lo hizo no cobra comisión por un servicio bonificado.
+- **No se le cobra** (un retoque, una cortesía): **Bonificar**. Pide un motivo y, si es el arreglo de un trabajo anterior, de quién era. Quien lo hizo no cobra comisión por un servicio bonificado. Un servicio con precio no se puede dejar en $0 con **Cambiar precio**: el sistema te pide que uses **Bonificar**, así siempre queda el motivo.
 
 Si la clienta compra algo más, sumalo en **Productos**.
 

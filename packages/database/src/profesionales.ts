@@ -77,7 +77,7 @@ export async function listarProfesionales(db: Database, actorId: string, organiz
   });
   const nombres = new Map(sedes.map(s => [s.id, s.nombre]));
   return profesionales.map(p => ({
-    id: p.id, nombre: p.nombre, apellido: p.apellido, activo: p.activo, atiendeTurnos: p.atiendeTurnos,
+    id: p.id, nombre: p.nombre, apellido: p.apellido, activo: p.activo, atiendeTurnos: p.atiendeTurnos, fotoId: p.fotoId,
     sedes: p.sedes.map(s => ({ nombre: nombres.get(s.sedeId)!, activo: s.activo })),
     skills: p.skills.map(s => s.skill.nombre),
   }));

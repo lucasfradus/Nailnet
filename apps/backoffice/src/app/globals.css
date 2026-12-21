@@ -212,6 +212,14 @@ a.fila-enlace:focus-visible{outline:2px solid var(--color-ring);outline-offset:-
 /* Imágenes */
 .editor-imagen{display:flex;gap:16px;align-items:flex-start;flex-wrap:wrap;margin:8px 0 12px}.editor-imagen .ayuda{font-size:12px;margin:6px 0 0}
 .miniatura{width:160px;height:120px;object-fit:cover;border-radius:var(--radius-md);border:1px solid var(--color-border);background:var(--gris-50)}.miniatura.retrato{width:96px;height:96px;border-radius:50%}.miniatura.vacia{display:grid;place-items:center;font-size:12px;color:var(--color-muted-foreground)}
+/* Foto en la lista del staff: chica en la fila, se agranda al pasar el mouse o enfocarla. */
+.con-avatar{display:flex;align-items:center;gap:10px}
+.tabla.equipo{overflow:visible}.tabla.equipo>.fila:first-child{border-radius:var(--radius) var(--radius) 0 0}.tabla.equipo>.fila:last-child{border-radius:0 0 var(--radius) var(--radius)}
+.avatar-equipo{position:relative;flex:none;width:40px;height:40px;border-radius:50%;background:var(--gris-50);border:1px solid var(--color-border);display:grid;place-items:center;font-size:13px;font-weight:600;color:var(--color-muted-foreground);cursor:zoom-in}
+.avatar-equipo.vacio{cursor:default}
+.avatar-equipo>img{width:100%;height:100%;object-fit:cover;border-radius:50%}
+.avatar-equipo>.avatar-grande{position:absolute;left:0;top:calc(100% + 8px);width:200px;height:200px;border-radius:var(--radius-md);border:1px solid var(--color-border);box-shadow:0 8px 24px rgb(0 0 0/.18);background:var(--gris-50);z-index:20;opacity:0;transform:scale(.9);transform-origin:top left;pointer-events:none;transition:opacity .15s,transform .15s}
+.avatar-equipo:hover>.avatar-grande,.avatar-equipo:focus-visible>.avatar-grande{opacity:1;transform:none}
 
 /* Inicio */
 .resumen{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:12px}

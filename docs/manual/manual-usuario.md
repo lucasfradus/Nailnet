@@ -917,6 +917,8 @@ Si sale "Ya existe un cliente con ese email o documento. Buscalo y vinculalo a t
 
 En **Configuración → Staff** está el equipo de la sede. Recepción lo ve para consultar; la encargada lo administra.
 
+Al lado de cada nombre está su foto, chiquita; pasá el mouse por encima y se agranda, para reconocer a cada persona de un vistazo. Si todavía no tiene foto, se ven sus iniciales.
+
 Igual que las clientas, la ficha de una persona del staff es de toda la organización: si trabaja en dos sedes, es la misma ficha con una jornada en cada una.
 
 ### Sumar a alguien al staff

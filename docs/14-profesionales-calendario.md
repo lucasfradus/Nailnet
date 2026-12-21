@@ -9,6 +9,7 @@ Implementa C03. Migración `202610010005_profesionales`. Pantallas: Profesionale
 - **Quién administra:** admin de sede, franquiciado o master (permiso `profesional:administrar`), desde cualquier sede del profesional dentro de su alcance. Recepción consulta.
 - **Vincular a otra sede:** exige administrar al profesional y también la sede destino.
 - **Sedes de otros alcances:** no se nombran; solo se informa que existen.
+- **Foto en la lista (2026-12-21):** la lista del staff muestra la foto pública de cada persona (la misma del portal, `fotoId`) en un círculo de 40 px; con el mouse encima o al enfocarla con el teclado se abre a 200 px. Sin foto, las iniciales. Solo CSS, sin JS.
 - **Habilidades y servicios habilitados:** son atributos del profesional en toda la organización. Para un servicio necesita la habilitación expresa **y** todas las habilidades que el servicio requiere. La pantalla avisa cuántas le faltan.
 
 ## Jornadas y ausencias

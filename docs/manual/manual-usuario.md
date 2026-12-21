@@ -2,7 +2,10 @@
 
 **Para:** la encargada del local y el equipo de recepción
 
-**Versión:** borrador 0.17 — 21 de diciembre de 2026. Completo: capítulos 1 a 16, referencia por pantalla y glosario.
+**Versión:** borrador 0.18 — 21 de diciembre de 2026. Completo: capítulos 1 a 16, referencia por pantalla y glosario.
+
+**Novedades de la 0.18:**
+- Los mails del turno traen un **archivo de calendario**: la clienta lo abre y el turno queda en su calendario, con aviso un día y dos horas antes. Si después movés o cancelás el turno, el mail nuevo lo actualiza o lo quita de su calendario (capítulo 4, «Dar un turno»).
 
 **Novedades de la 0.17:**
 - En los emails del turno y en el portal, la **dirección de la sede se puede tocar** y abre Google Maps. Para que lleve justo al local, cargá el enlace de la ficha en **Configuración → Sedes → Resumen → Contacto para clientas** (referencia por pantalla, «Configuración → Sedes»).
@@ -297,7 +300,9 @@ La agenda vuelve a abrirse con el mensaje **Turno reservado** y el turno aparece
 
 Si la ficha tiene email, le llega un mail de confirmación con el día, la hora, el servicio, la dirección (que abre Google Maps) y el WhatsApp de la sede. Si solo dejó teléfono, no se envía nada: confirmale vos por WhatsApp.
 
-Si después movés o cancelás el turno, también le llega un mail avisándole (ver capítulo 7).
+El mail trae un archivo para agregar el turno a su calendario, con aviso un día y dos horas antes.
+
+Si después movés o cancelás el turno, también le llega un mail avisándole (ver capítulo 7). Si se había agregado el turno al calendario, ese mail trae otro archivo que lo cambia de horario o lo quita, sin que le quede repetido.
 
 ### Si algo no sale
 

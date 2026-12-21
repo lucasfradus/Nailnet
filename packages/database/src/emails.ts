@@ -1,4 +1,6 @@
-import { emailCodigoAcceso, emailFactura, emailGiftCard, emailInvitacion, emailRecibo, emailRecuperacion, emailReservaCancelada, emailReservaConfirmada, emailReservaReprogramada, fechaComprobante, type DatosEmailReserva, type MensajeEmail } from "@nailnet/domain/emails";
+import { emailCodigoAcceso, emailFactura, emailGiftCard, emailInvitacion, emailRecibo, emailRecuperacion, emailReservaCancelada, emailReservaConfirmada, emailReservaReprogramada, fechaComprobante, fechaHora, type DatosEmailReserva, type MensajeEmail } from "@nailnet/domain/emails";
+import { adjuntoCalendario, type AdjuntoEmail, type EventoTurno } from "@nailnet/domain/calendario";
+import { enlaceMaps, whatsappLegible, enlaceWhatsapp } from "@nailnet/domain/sedes";
 import { formatearCuit } from "@nailnet/domain/fiscal";
 import { formatoPesos } from "@nailnet/domain/ventas";
 import { RANGO_ENVIO, type EstadoEntrega } from "@nailnet/domain/resend";
@@ -37,7 +39,9 @@ export const TIPOS_EMAIL: readonly string[] = Object.values(TIPO_EMAIL);
 /** Lo que este módulo necesita para enviar. Lo arma el worker (Resend o transporte falso); las pruebas usan uno propio. */
 export type TransporteEmail = {
   readonly nombre: "resend" | "simulado";
-  enviar(m: { para: string; asunto: string; html: string; texto: string; claveIdempotencia: string; etiquetas?: Record<string, string> }, signal?: AbortSignal): Promise<{ id: string }>;
+  /** Dirección del remitente: organizadora del `.ics` del turno. Sin ella, el turno sale sin calendario adjunto. */
+  readonly remitente?: string;
+  enviar(m: { para: string; asunto: string; html: string; texto: string; claveIdempotencia: string; etiquetas?: Record<string, string>; adjuntos?: AdjuntoEmail[] }, signal?: AbortSignal): Promise<{ id: string }>;
 };
 
 // ─── Encolar ─────────────────────────────────────────────────────────────────
@@ -136,11 +140,30 @@ export async function encolarEmailInvitacion(tx: Tx, datos: { organizacionId: st
 // ─── Enviar ──────────────────────────────────────────────────────────────────
 
 type Referencias = { organizacionId: string | null; reservaId?: string; usuarioId?: string };
-type Armado = (Referencias & { para: string; mensaje: MensajeEmail }) | (Referencias & { omitir: string });
+/** El evento del turno para el `.ics`, sin la organizadora: la pone el transporte (es su remitente). */
+type CalendarioArmado = Omit<EventoTurno, "organizador"> & { marca: string };
+type Armado = (Referencias & { para: string; mensaje: MensajeEmail; calendario?: CalendarioArmado }) | (Referencias & { omitir: string });
 
 const texto = (v: unknown) => (typeof v === "string" && v ? v : null);
 
-async function armarReserva(db: Database, job: Pick<JobTomado, "tipo" | "payload">, ahora: Date): Promise<Armado> {
+/** Tope de saltos al recorrer una cadena de reprogramaciones (una cadena real tiene pocos). */
+const MAX_CADENA = 50;
+
+/**
+ * La reserva original de una cadena de reprogramaciones (cada reprogramación crea una reserva que apunta a
+ * la que reemplaza) y cuántas veces se reprogramó. Da el UID del turno en los calendarios.
+ */
+export async function raizDeReserva(db: Database, reservaId: string): Promise<{ raizId: string; reprogramaciones: number }> {
+  let actual = reservaId, saltos = 0;
+  for (; saltos < MAX_CADENA; saltos++) {
+    const r = await db.reserva.findUnique({ where: { id: actual }, select: { reemplazaId: true } });
+    if (!r?.reemplazaId) break;
+    actual = r.reemplazaId;
+  }
+  return { raizId: actual, reprogramaciones: saltos };
+}
+
+async function armarReserva(db: Database, job: Pick<JobTomado, "tipo" | "payload">, ahora: Date, conCalendario: boolean): Promise<Armado> {
   const p = (job.payload ?? {}) as Record<string, unknown>;
   const reservaId = texto(p.reservaId), anteriorId = texto(p.anteriorId);
   if (!reservaId || (job.tipo === TIPO_EMAIL.reprogramada && !anteriorId)) throw new ErrorPermanente("Payload de email inválido");
@@ -150,7 +173,7 @@ async function armarReserva(db: Database, job: Pick<JobTomado, "tipo" | "payload
       organizacionId: true, estado: true,
       sede: { select: { nombre: true, timezone: true, direccion: true, mapsUrl: true, whatsapp: true } },
       cliente: { select: { nombre: true, email: true } },
-      items: { orderBy: { posicion: "asc" }, select: { inicio: true, servicio: { select: { nombre: true } }, profesional: { select: { nombre: true } } } },
+      items: { orderBy: { posicion: "asc" }, select: { inicio: true, fin: true, servicio: { select: { nombre: true } }, profesional: { select: { nombre: true } } } },
     },
   });
   if (!r || !r.items.length) throw new ErrorPermanente("La reserva no existe");
@@ -166,6 +189,7 @@ async function armarReserva(db: Database, job: Pick<JobTomado, "tipo" | "payload
     marca: org.nombre, sede: r.sede.nombre, timezone: r.sede.timezone, cliente: r.cliente.nombre,
     direccion: r.sede.direccion, mapsUrl: r.sede.mapsUrl, whatsapp: r.sede.whatsapp,
     items: r.items.map(i => ({ servicio: i.servicio.nombre, profesional: i.profesional.nombre, inicio: i.inicio })),
+    conCalendario,
   };
   let mensaje: MensajeEmail;
   if (job.tipo === TIPO_EMAIL.reprogramada) {
@@ -173,7 +197,27 @@ async function armarReserva(db: Database, job: Pick<JobTomado, "tipo" | "payload
     if (!anterior) throw new ErrorPermanente("La reserva original no existe");
     mensaje = emailReservaReprogramada({ ...datos, anterior: anterior.inicio });
   } else mensaje = job.tipo === TIPO_EMAIL.cancelada ? emailReservaCancelada(datos) : emailReservaConfirmada(datos);
-  return { ...ref, para: r.cliente.email, mensaje };
+
+  // El .ics: un evento del inicio del primero al fin del que termina último (con servicios a la vez, no
+  // siempre es el último de la lista).
+  const { raizId, reprogramaciones } = await raizDeReserva(db, reservaId);
+  const lugar = `${org.nombre} ${r.sede.nombre}`;
+  const mapa = enlaceMaps({ mapsUrl: r.sede.mapsUrl, direccion: r.sede.direccion, lugar });
+  const servicios = r.items.map(i => i.servicio.nombre).join(" + ");
+  const calendario: CalendarioArmado = {
+    marca: org.nombre, reservaRaizId: raizId, reprogramaciones, cancelado: job.tipo === TIPO_EMAIL.cancelada,
+    inicio: r.items[0]!.inicio, fin: r.items.reduce((f, i) => (i.fin > f ? i.fin : f), r.items[0]!.fin),
+    titulo: `${servicios} · ${lugar}`,
+    lugar: r.sede.direccion ? `${lugar}, ${r.sede.direccion}` : lugar,
+    descripcion: [
+      ...r.items.map(i => `${i.servicio.nombre} con ${i.profesional.nombre}, ${fechaHora(i.inicio, r.sede.timezone).hora} h`),
+      ...(mapa ? [`Cómo llegar: ${mapa}`] : []),
+      ...(r.sede.whatsapp ? [`Consultas o cambios por WhatsApp (${whatsappLegible(r.sede.whatsapp)}): ${enlaceWhatsapp(r.sede.whatsapp)}`] : []),
+    ].join("\n"),
+    url: mapa,
+    asistente: { nombre: r.cliente.nombre, email: r.cliente.email },
+  };
+  return { ...ref, para: r.cliente.email, mensaje, ...(conCalendario ? { calendario } : {}) };
 }
 
 async function armarRecuperacion(db: Database, job: Pick<JobTomado, "payload">, ahora: Date, llavero: () => Llavero): Promise<Armado> {
@@ -338,7 +382,7 @@ export async function procesarEmail(db: Database, transporte: TransporteEmail, j
   else if (job.tipo === TIPO_EMAIL.giftCard) armado = await armarGiftCard(db, job);
   else if (job.tipo === TIPO_EMAIL.comprobante) armado = await armarComprobante(db, job);
   else if (job.tipo === TIPO_EMAIL.recibo) armado = await armarRecibo(db, job);
-  else if (TIPOS_EMAIL.includes(job.tipo)) armado = await armarReserva(db, job, ahora);
+  else if (TIPOS_EMAIL.includes(job.tipo)) armado = await armarReserva(db, job, ahora, !!transporte.remitente);
   else throw new ErrorPermanente(`Tipo de email desconocido: ${job.tipo}`);
 
   const refs = { tipo: job.tipo, organizacionId: armado.organizacionId, reservaId: armado.reservaId ?? null, usuarioId: armado.usuarioId ?? null };
@@ -355,7 +399,11 @@ export async function procesarEmail(db: Database, transporte: TransporteEmail, j
     select: { id: true },
   });
   try {
-    const { id } = await transporte.enviar({ para: armado.para, ...armado.mensaje, claveIdempotencia: job.clave, etiquetas: { tipo: job.tipo.replace(/^email\./, "") } }, contexto.signal);
+    // El .ics va con el remitente como organizador: sin remitente conocido, el email sale sin él.
+    const adjuntos = armado.calendario && transporte.remitente
+      ? [adjuntoCalendario({ ...armado.calendario, organizador: { nombre: armado.calendario.marca, email: transporte.remitente } }, ahora)]
+      : [];
+    const { id } = await transporte.enviar({ para: armado.para, ...armado.mensaje, claveIdempotencia: job.clave, etiquetas: { tipo: job.tipo.replace(/^email\./, "") }, ...(adjuntos.length ? { adjuntos } : {}) }, contexto.signal);
     const estado = transporte.nombre === "simulado" ? "SIMULADO" : "ENVIADO";
     await db.envioEmail.update({ where: { id: fila.id }, data: { estado, proveedorId: id, enviadoEn: new Date(), ultimoError: null } });
     return { envioId: fila.id, estado, proveedorId: id };

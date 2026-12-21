@@ -32,7 +32,7 @@ Pedido a partir de un email de reprogramación real: la dirección se leía pero
 - `enlaceMaps` decide adónde lleva la dirección. Si la sede cargó la ficha, va a la ficha. Si no, a una búsqueda de «marca + sede + dirección», que cae en el local y no en un punto aproximado de la calle.
 - Emails: en la confirmación, la cancelación, la reprogramación y la gift card, la fila «Dirección» es un enlace. Si hay ficha pero no dirección escrita, aparece «Cómo llegar · Ver en Google Maps». El texto plano lleva el enlace entre paréntesis.
 - Portal: `ReservaPublicaEstado` suma `mapa`, que arma el backend. El portal ya enlazaba la dirección a una búsqueda armada en el navegador; ahora usa ese campo.
-- Queda para otro PR: el archivo de calendario (`.ics`) adjunto en los emails del turno.
+- El archivo de calendario (`.ics`) adjunto en los emails del turno se hizo después: ver doc 24, «Calendario adjunto».
 
 ## PR 2 · Email validado, perfil y preferencias
 

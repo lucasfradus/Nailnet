@@ -104,7 +104,17 @@ export type DatosEmailReserva = {
   /** Ficha del local en Google Maps; sin ella, la dirección lleva a una búsqueda en Maps. */
   mapsUrl?: string | null;
   whatsapp?: string | null;
+  /** El email lleva el `.ics` del turno adjunto: se lo cuenta a la clienta. */
+  conCalendario?: boolean;
 };
+
+/** Frase sobre el `.ics` adjunto, al principio de la nota. */
+const AVISO_CALENDARIO = {
+  agregar: "Abrí el archivo adjunto para agregar el turno a tu calendario.",
+  actualizar: "Si tenías el turno en tu calendario, abrí el archivo adjunto para actualizarlo.",
+  quitar: "Si tenías el turno en tu calendario, abrí el archivo adjunto para quitarlo.",
+} as const;
+const conAviso = (d: DatosEmailReserva, aviso: keyof typeof AVISO_CALENDARIO, nota: string) => (d.conCalendario ? `${AVISO_CALENDARIO[aviso]} ${nota}` : nota);
 
 /**
  * Fila de la dirección, clickeable a Google Maps. Con enlace pero sin dirección escrita, igual se ofrece
@@ -140,9 +150,9 @@ export function emailReservaConfirmada(d: DatosEmailReserva): MensajeEmail {
     parrafos: [saludo(d.cliente), `Te esperamos en ${d.marca} ${d.sede}. Estos son los datos de tu turno:`],
     detalle: detalleTurno(d),
     ...(d.whatsapp ? { boton: { texto: "¿Dudas? Escribinos por WhatsApp", url: enlaceWhatsapp(d.whatsapp) } } : {}),
-    nota: d.whatsapp
+    nota: conAviso(d, "agregar", d.whatsapp
       ? `Si necesitás cancelar o cambiar el turno, escribinos por WhatsApp al ${whatsappLegible(d.whatsapp)}. Te pedimos llegar unos minutos antes.`
-      : `${CONTACTO} Te pedimos llegar unos minutos antes.`,
+      : `${CONTACTO} Te pedimos llegar unos minutos antes.`),
   });
 }
 
@@ -152,7 +162,7 @@ export function emailReservaCancelada(d: DatosEmailReserva): MensajeEmail {
     titulo: "Tu turno fue cancelado",
     parrafos: [saludo(d.cliente), "Cancelamos este turno:"],
     detalle: detalleTurno(d),
-    nota: "Si no pediste la cancelación o querés reservar otro horario, comunicate con la sede. Si habías pagado una seña, la sede te va a contactar por la devolución.",
+    nota: conAviso(d, "quitar", "Si no pediste la cancelación o querés reservar otro horario, comunicate con la sede. Si habías pagado una seña, la sede te va a contactar por la devolución."),
   });
 }
 
@@ -163,7 +173,7 @@ export function emailReservaReprogramada(d: DatosEmailReserva & { anterior: Date
     titulo: "Tu turno cambió de horario",
     parrafos: [saludo(d.cliente), `Tu turno del ${antes.fecha} a las ${antes.hora} h quedó reprogramado. Estos son los datos nuevos:`],
     detalle: detalleTurno(d),
-    nota: `El horario anterior ya no está reservado. ${CONTACTO}`,
+    nota: conAviso(d, "actualizar", `El horario anterior ya no está reservado. ${CONTACTO}`),
   });
 }
 

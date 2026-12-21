@@ -43,7 +43,7 @@ Cada sede tiene un `slug` (migración `202611170010_slug_sede`), único dentro d
 - **Logo:** vuelve al primer paso conservando lo elegido.
 - **Ver mi reserva:** «Hacer otra reserva» ya no descarta un turno vigente (`PENDIENTE_PAGO`, `PAGO_EN_REVISION`, `CONFIRMADA`): queda guardado como oculto y el encabezado ofrece volver a verlo. Uno vencido, cancelado o no encontrado sí se descarta. Sigue siendo por pestaña (`sessionStorage`); la consulta de turnos desde cualquier dispositivo es la etapa siguiente (link mágico por email).
 - **Tira de días:** sin barra de scroll; flechas para desplazarla solo con mouse (en táctil se desliza). Si el día no tiene turnos, «Ver el próximo día con turnos» consulta día por día dentro de la tira y salta al primero que tenga. Al entrar al paso sin un día elegido, si hoy no hay turnos, lo hace solo.
-- **Agregar al calendario:** con el turno confirmado (o la seña en revisión), el comprobante ofrece Google Calendar y un `.ics` con recordatorio un día antes, armados en el navegador.
+- **Agregar al calendario:** con el turno confirmado (o la seña en revisión), el comprobante ofrece Google Calendar y un `.ics` con recordatorio un día antes, armados en el navegador. El `.ics` usa el mismo `UID` que el adjunto de los emails (`calendarioUid`, doc 24): agregarlo desde los dos lados no lo duplica.
 
 ## Envío e idempotencia
 

@@ -31,11 +31,15 @@ export type MensajeSaliente = {
   claveIdempotencia: string;
   /** Etiquetas para filtrar en Resend: solo letras ASCII, números, `_` y `-`. */
   etiquetas?: Record<string, string>;
+  /** Archivos adjuntos de texto (p. ej. el `.ics` del turno). `tipo`: el Content-Type completo. */
+  adjuntos?: { nombre: string; contenido: string; tipo: string }[];
 };
 export type EnvioAceptado = { id: string };
 export type TransporteEmail = {
   /** "resend" o "simulado": queda como proveedor en la evidencia del envío. */
   readonly nombre: "resend" | "simulado";
+  /** Dirección del remitente, sin el nombre: organizadora de las invitaciones de calendario. */
+  readonly remitente: string;
   enviar(mensaje: MensajeSaliente, signal?: AbortSignal): Promise<EnvioAceptado>;
 };
 
@@ -45,6 +49,8 @@ const ETIQUETA = /^[A-Za-z0-9_-]{1,256}$/;
 const REMITENTE = /^(?:[^<>\r\n]{1,100} <[^\s<>@]+@[^\s<>@]+\.[^\s<>@]+>|[^\s<>@]+@[^\s<>@]+\.[^\s<>@]+)$/;
 
 export const remitenteValido = (de: string) => REMITENTE.test(de);
+/** «Sicurella <turnos@dominio>» → «turnos@dominio». */
+export const direccionRemitente = (de: string) => /<([^<>]+)>\s*$/.exec(de)?.[1] ?? de.trim();
 
 /**
  * `responderA` (opcional) es el Reply-To: adónde llegan las respuestas del cliente. Sirve cuando el
@@ -57,10 +63,13 @@ export function transporteResend(config: { apiKey: string; de: string; responder
   const fetchImpl = config.fetch ?? fetch;
   return {
     nombre: "resend",
+    remitente: direccionRemitente(config.de),
     async enviar(m, signal) {
       if (!m.claveIdempotencia || m.claveIdempotencia.length > 256) throw new ErrorResend(400, "Clave de idempotencia inválida");
       const tags = Object.entries(m.etiquetas ?? {}).filter(([k, v]) => ETIQUETA.test(k) && ETIQUETA.test(v)).map(([name, value]) => ({ name, value }));
-      const cuerpo = { from: config.de, to: [m.para], ...(config.responderA ? { reply_to: config.responderA } : {}), subject: m.asunto, html: m.html, text: m.texto, ...(tags.length ? { tags } : {}) };
+      // Resend recibe el contenido en base64 y respeta el Content-Type (con `method=` para las invitaciones).
+      const attachments = (m.adjuntos ?? []).map(a => ({ filename: a.nombre, content: Buffer.from(a.contenido, "utf8").toString("base64"), content_type: a.tipo }));
+      const cuerpo = { from: config.de, to: [m.para], ...(config.responderA ? { reply_to: config.responderA } : {}), subject: m.asunto, html: m.html, text: m.texto, ...(tags.length ? { tags } : {}), ...(attachments.length ? { attachments } : {}) };
       let respuesta: Response;
       try {
         respuesta = await fetchImpl(`${API}/emails`, {
@@ -97,6 +106,7 @@ export function transporteFalso(opciones: { registrar?: (m: MensajeSaliente) => 
   const ids = new Map<string, string>();
   return {
     nombre: "simulado",
+    remitente: "turnos@nailnet.invalid",
     enviados,
     async enviar(m) {
       const previo = ids.get(m.claveIdempotencia);

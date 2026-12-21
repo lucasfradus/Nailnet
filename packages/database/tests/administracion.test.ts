@@ -55,12 +55,13 @@ test("administración de sedes y usuarios con alcance", async (t) => {
       assert.equal(await slug(segunda.id), "lomada-nunez-2");
 
       // Contacto para la confirmación del turno: el WhatsApp se guarda normalizado y vacío borra.
-      const contacto = (id: string) => db.sede.findUniqueOrThrow({ where: { id }, select: { direccion: true, whatsapp: true } });
-      await actualizarSede(db, a.master.id, a.org.id, primera.id, { direccion: "  Av. Cabildo   1234 ", whatsapp: "+54 9 11 1234-5678" });
-      assert.deepEqual(await contacto(primera.id), { direccion: "Av. Cabildo 1234", whatsapp: "5491112345678" });
+      const contacto = (id: string) => db.sede.findUniqueOrThrow({ where: { id }, select: { direccion: true, mapsUrl: true, whatsapp: true } });
+      await actualizarSede(db, a.master.id, a.org.id, primera.id, { direccion: "  Av. Cabildo   1234 ", mapsUrl: " maps.app.goo.gl/AbC123 ", whatsapp: "+54 9 11 1234-5678" });
+      assert.deepEqual(await contacto(primera.id), { direccion: "Av. Cabildo 1234", mapsUrl: "https://maps.app.goo.gl/AbC123", whatsapp: "5491112345678" });
       await assert.rejects(actualizarSede(db, a.master.id, a.org.id, primera.id, { whatsapp: "011 15 1234" }), DatosInvalidos);
-      await actualizarSede(db, a.master.id, a.org.id, primera.id, { direccion: "", whatsapp: " " });
-      assert.deepEqual(await contacto(primera.id), { direccion: null, whatsapp: null });
+      await assert.rejects(actualizarSede(db, a.master.id, a.org.id, primera.id, { mapsUrl: "https://example.com/maps" }), DatosInvalidos);
+      await actualizarSede(db, a.master.id, a.org.id, primera.id, { direccion: "", mapsUrl: "", whatsapp: " " });
+      assert.deepEqual(await contacto(primera.id), { direccion: null, mapsUrl: null, whatsapp: null });
     });
 
     await t.test("sedes inactivas: fuera de la operación, visibles solo para quien puede reactivarlas", async () => {

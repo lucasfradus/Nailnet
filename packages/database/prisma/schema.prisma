@@ -233,6 +233,9 @@ model Sede {
   timezone                String                    @default("America/Argentina/Buenos_Aires")
   /// Dirección del local, para la confirmación del turno (portal y email). Texto libre.
   direccion               String?
+  /// Enlace a la ficha del local en Google Maps (maps.app.goo.gl/…). Si falta, el email y el portal buscan
+  /// la dirección en Maps.
+  mapsUrl                 String?
   /// WhatsApp de la sede para consultas de las clientas: solo dígitos con código de país (5491112345678).
   whatsapp                String?
   activo                  Boolean                   @default(true)

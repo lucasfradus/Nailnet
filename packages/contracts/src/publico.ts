@@ -129,6 +129,8 @@ export type ReservaPublicaEstado = {
   estado: EstadoReservaPublico; expiraEn: string | null; sede: string; sena: string; pago: EstadoPagoPublico | null;
   /** Contacto de la sede para la confirmación; null si la sede no lo cargó. */
   direccion: string | null; whatsapp: { texto: string; url: string } | null;
+  /** Adónde lleva la dirección: la ficha de la sede en Google Maps, o una búsqueda. null sin dirección ni enlace. */
+  mapa: string | null;
   items: { servicio: string; imagenUrl: string | null; profesional: string; fotoUrl: string | null; inicio: string; fin: string }[];
 };
 /** Ruta pública de una imagen, relativa al origen de la API. */

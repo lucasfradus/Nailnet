@@ -5,7 +5,7 @@
  *
  * Marca: el nombre de la organización (Sicurella) y el teal del kit de marca (brand/tokens).
  */
-import { enlaceWhatsapp, whatsappLegible } from "./sedes.ts";
+import { enlaceMaps, enlaceWhatsapp, whatsappLegible } from "./sedes.ts";
 
 export type MensajeEmail = { asunto: string; html: string; texto: string };
 
@@ -34,14 +34,20 @@ export function enlaceSeguro(url: string): string | null {
   return null;
 }
 
-type Bloque = { titulo: string; parrafos: string[]; detalle?: [string, string][]; boton?: { texto: string; url: string }; nota?: string };
+/** Una fila del detalle: etiqueta, valor y, opcional, un enlace para el valor (p. ej. la dirección a Google Maps). */
+type Fila = [string, string] | [string, string, string | null];
+type Bloque = { titulo: string; parrafos: string[]; detalle?: Fila[]; boton?: { texto: string; url: string }; nota?: string };
 
 /** Esqueleto común: tabla simple con estilos en línea, legible en clientes de correo viejos. Recibe texto plano y lo escapa. */
 function html(marca: string, b: Bloque) {
   const e = escaparHtml;
+  const valor = (v: string, url: string | null | undefined) => {
+    const seguro = url ? enlaceSeguro(url) : null;
+    return seguro ? `<a href="${e(seguro)}" style="color:${COLOR.primario};text-decoration:underline">${e(v)}</a>` : e(v);
+  };
   const detalle = b.detalle?.length
-    ? `<table role="presentation" cellpadding="0" cellspacing="0" width="100%" style="margin:16px 0;background:${COLOR.fondo};border-radius:10px">${b.detalle.map(([k, v]) =>
-      `<tr><td style="padding:8px 16px;color:${COLOR.secundario};font-size:14px;width:35%;vertical-align:top">${e(k)}</td><td style="padding:8px 16px;color:${COLOR.texto};font-size:15px;font-weight:600">${e(v)}</td></tr>`).join("")}</table>`
+    ? `<table role="presentation" cellpadding="0" cellspacing="0" width="100%" style="margin:16px 0;background:${COLOR.fondo};border-radius:10px">${b.detalle.map(([k, v, url]) =>
+      `<tr><td style="padding:8px 16px;color:${COLOR.secundario};font-size:14px;width:35%;vertical-align:top">${e(k)}</td><td style="padding:8px 16px;color:${COLOR.texto};font-size:15px;font-weight:600">${valor(v, url)}</td></tr>`).join("")}</table>`
     : "";
   const boton = b.boton
     ? `<p style="margin:24px 0"><a href="${e(b.boton.url)}" style="display:inline-block;background:${COLOR.primario};color:${COLOR.sobrePrimario};text-decoration:none;font-weight:600;font-size:15px;padding:12px 20px;border-radius:10px">${e(b.boton.texto)}</a></p>`
@@ -67,7 +73,10 @@ function texto(marca: string, b: Bloque) {
   return [
     b.titulo, "",
     ...b.parrafos, "",
-    ...(b.detalle ?? []).map(([k, v]) => `${k}: ${v}`),
+    ...(b.detalle ?? []).map(([k, v, url]) => {
+      const seguro = url ? enlaceSeguro(url) : null;
+      return seguro ? `${k}: ${v} (${seguro})` : `${k}: ${v}`;
+    }),
     ...(b.boton ? ["", `${b.boton.texto}: ${b.boton.url}`] : []),
     ...(b.nota ? ["", b.nota] : []),
     "", "—", `${marca} · Este es un mensaje automático, no hace falta responderlo.`,
@@ -76,7 +85,7 @@ function texto(marca: string, b: Bloque) {
 
 function armar(marca: string, asunto: string, b: Bloque): MensajeEmail {
   const m = limpiarLinea(marca, 100) || "NailNet";
-  const limpio: Bloque = { ...b, titulo: limpiarLinea(b.titulo), parrafos: b.parrafos.map(p => limpiarLinea(p, 1000)), detalle: b.detalle?.map(([k, v]) => [limpiarLinea(k, 100), limpiarLinea(v, 300)]) };
+  const limpio: Bloque = { ...b, titulo: limpiarLinea(b.titulo), parrafos: b.parrafos.map(p => limpiarLinea(p, 1000)), detalle: b.detalle?.map(([k, v, url]): Fila => [limpiarLinea(k, 100), limpiarLinea(v, 300), url ?? null]) };
   return { asunto: limpiarLinea(asunto), html: html(m, limpio), texto: texto(m, limpio) };
 }
 
@@ -92,10 +101,22 @@ export type DatosEmailReserva = {
   items: ItemTurno[];
   /** Contacto de la sede, si lo cargó. `whatsapp`: solo dígitos con código de país. */
   direccion?: string | null;
+  /** Ficha del local en Google Maps; sin ella, la dirección lleva a una búsqueda en Maps. */
+  mapsUrl?: string | null;
   whatsapp?: string | null;
 };
 
-function detalleTurno(d: DatosEmailReserva): [string, string][] {
+/**
+ * Fila de la dirección, clickeable a Google Maps. Con enlace pero sin dirección escrita, igual se ofrece
+ * el mapa. Sin ninguno de los dos, no hay fila.
+ */
+function filaDireccion(d: { marca: string; sede: string; direccion?: string | null; mapsUrl?: string | null }): Fila[] {
+  const url = enlaceMaps({ mapsUrl: d.mapsUrl, direccion: d.direccion, lugar: `${d.marca} ${d.sede}` });
+  if (d.direccion) return [["Dirección", d.direccion, url]];
+  return url ? [["Cómo llegar", "Ver en Google Maps", url]] : [];
+}
+
+function detalleTurno(d: DatosEmailReserva): Fila[] {
   const primero = d.items[0]!;
   const { fecha, hora } = fechaHora(primero.inicio, d.timezone);
   const servicios = d.items.map(i => i.servicio).join(" + ");
@@ -106,7 +127,7 @@ function detalleTurno(d: DatosEmailReserva): [string, string][] {
     [d.items.length > 1 ? "Servicios" : "Servicio", servicios],
     ...(profesionales ? [["Con", profesionales] as [string, string]] : []),
     ["Sede", d.sede],
-    ...(d.direccion ? [["Dirección", d.direccion] as [string, string]] : []),
+    ...filaDireccion(d),
   ];
 }
 const saludo = (nombre: string) => { const n = limpiarLinea(nombre, 80); return n ? `Hola, ${n}.` : "Hola."; };
@@ -165,7 +186,7 @@ export function emailCodigoAcceso(d: { marca: string; codigo: string; minutos: n
  * El código de una gift card, para quien la recibe. El código es al portador: el email lo advierte para que
  * no se comparta. Vale solo en la sede que la vendió y hasta su vencimiento.
  */
-export function emailGiftCard(d: { marca: string; sede: string; direccion?: string | null; timezone: string; codigo: string; de: string; para: string | null; mensaje: string | null; servicios: string[]; vence: Date }): MensajeEmail {
+export function emailGiftCard(d: { marca: string; sede: string; direccion?: string | null; mapsUrl?: string | null; timezone: string; codigo: string; de: string; para: string | null; mensaje: string | null; servicios: string[]; vence: Date }): MensajeEmail {
   if (!/^SIC-[A-Z2-9]{4}-[A-Z2-9]{4}$/.test(d.codigo)) throw new Error("Código de gift card inválido");
   const vence = new Intl.DateTimeFormat("es-AR", { timeZone: d.timezone, day: "numeric", month: "long", year: "numeric" }).format(d.vence);
   const de = limpiarLinea(d.de, 80);
@@ -180,7 +201,7 @@ export function emailGiftCard(d: { marca: string; sede: string; direccion?: stri
       ["Código", d.codigo],
       [d.servicios.length > 1 ? "Servicios" : "Servicio", d.servicios.join(" + ")],
       ["Sede", d.sede],
-      ...(d.direccion ? [["Dirección", d.direccion] as [string, string]] : []),
+      ...filaDireccion(d),
       ["Vence", vence],
     ],
     nota: `Reservá tu turno y mostrá el código al pagar: cada servicio se usa una vez. Vale solo en ${d.marca} ${d.sede} hasta el ${vence}. Cuidá el código: lo puede usar quien lo tenga.`,

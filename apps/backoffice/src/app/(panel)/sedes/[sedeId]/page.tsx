@@ -5,7 +5,7 @@ import { AccesoDenegado } from "@nailnet/domain";
 import { PARAMETROS, type Parametro } from "@nailnet/domain/configuracion";
 import { ESQUEMAS } from "@nailnet/domain/secretos";
 import { formatearCuit } from "@nailnet/domain/fiscal";
-import { LARGO_MAXIMO_DIRECCION, whatsappLegible } from "@nailnet/domain/sedes";
+import { LARGO_MAXIMO_DIRECCION, LARGO_MAXIMO_MAPS_URL, whatsappLegible } from "@nailnet/domain/sedes";
 import { listarSedes } from "@nailnet/database/access";
 import { configuracionFiscal, listarCredenciales, obtenerConfiguracion } from "@nailnet/database/configuracion";
 import { ambientePagos } from "@nailnet/database/pagos";
@@ -142,17 +142,20 @@ export default async function ConfiguracionSede({ params, searchParams }: { para
             </details>}
           </dd></div>
           <div><dt>Contacto para clientas</dt><dd>
-            {sede.direccion || sede.whatsapp
-              ? <span>{[sede.direccion, sede.whatsapp && `WhatsApp ${whatsappLegible(sede.whatsapp)}`].filter(Boolean).join(" · ")}</span>
+            {sede.direccion || sede.mapsUrl || sede.whatsapp
+              ? <span>{[sede.direccion, sede.whatsapp && `WhatsApp ${whatsappLegible(sede.whatsapp)}`].filter(Boolean).join(" · ")}
+                {sede.mapsUrl && <>{sede.direccion || sede.whatsapp ? " · " : ""}<a href={sede.mapsUrl} target="_blank" rel="noreferrer">Ver en Google Maps</a></>}</span>
               : <span>Sin cargar</span>}
             <small>Se muestran en la confirmación del turno, en el portal y en el email.</small>
-            {puede.editarSedes && sede.activo && <details><summary>{sede.direccion || sede.whatsapp ? "Cambiar contacto" : "Cargar contacto"}</summary>
+            {puede.editarSedes && sede.activo && <details><summary>{sede.direccion || sede.mapsUrl || sede.whatsapp ? "Cambiar contacto" : "Cargar contacto"}</summary>
               <Formulario accion={accionContactoSede} boton="Guardar contacto" className="en-linea sin-margen">
                 <input type="hidden" name="sedeId" value={sede.id} />
                 <label className="campo">Dirección del local<input name="direccion" defaultValue={sede.direccion ?? ""} maxLength={LARGO_MAXIMO_DIRECCION} placeholder="Av. Cabildo 1234, Belgrano" /></label>
+                <label className="campo">Enlace de Google Maps<input name="mapsUrl" type="url" inputMode="url" defaultValue={sede.mapsUrl ?? ""} maxLength={LARGO_MAXIMO_MAPS_URL} placeholder="https://maps.app.goo.gl/…" /></label>
                 <label className="campo">WhatsApp<input name="whatsapp" type="tel" inputMode="tel" defaultValue={sede.whatsapp ? whatsappLegible(sede.whatsapp) : ""} maxLength={25} placeholder="+54 9 11 1234-5678" /></label>
               </Formulario>
-              <p className="ayuda">WhatsApp con código de país, sin el 0 ni el 15. Un campo vacío lo deja de mostrar.</p>
+              <p className="ayuda">Google Maps: buscá el local, tocá «Compartir» y pegá el enlace. Sin enlace, la dirección abre una búsqueda en Maps.
+                WhatsApp con código de país, sin el 0 ni el 15. Un campo vacío lo deja de mostrar.</p>
             </details>}
           </dd></div>
           <div><dt>Franquiciado</dt><dd>{sede.franquiciado.nombre}</dd></div>

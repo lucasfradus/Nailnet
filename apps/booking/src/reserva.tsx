@@ -168,7 +168,8 @@ export function EstadoReserva({ reserva, onNueva, onOtroHorario }: {
       </div>)}
       <dl>
         <div><dt>Sede</dt><dd>{estado.sede}</dd></div>
-        {estado.direccion && <div><dt>Dirección</dt><dd><a href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(estado.direccion)}`} target="_blank" rel="noreferrer">{estado.direccion}</a></dd></div>}
+        {estado.direccion && <div><dt>Dirección</dt><dd>{estado.mapa ? <a href={estado.mapa} target="_blank" rel="noreferrer">{estado.direccion}</a> : estado.direccion}</dd></div>}
+        {!estado.direccion && estado.mapa && <div><dt>Cómo llegar</dt><dd><a href={estado.mapa} target="_blank" rel="noreferrer">Ver en Google Maps</a></dd></div>}
         <div><dt>Seña</dt><dd>{dinero(estado.sena)}</dd></div>
       </dl>
     </div>

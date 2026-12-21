@@ -148,7 +148,7 @@ async function armarReserva(db: Database, job: Pick<JobTomado, "tipo" | "payload
     where: { id: reservaId },
     select: {
       organizacionId: true, estado: true,
-      sede: { select: { nombre: true, timezone: true, direccion: true, whatsapp: true } },
+      sede: { select: { nombre: true, timezone: true, direccion: true, mapsUrl: true, whatsapp: true } },
       cliente: { select: { nombre: true, email: true } },
       items: { orderBy: { posicion: "asc" }, select: { inicio: true, servicio: { select: { nombre: true } }, profesional: { select: { nombre: true } } } },
     },
@@ -164,7 +164,7 @@ async function armarReserva(db: Database, job: Pick<JobTomado, "tipo" | "payload
   const org = await db.organizacion.findUniqueOrThrow({ where: { id: r.organizacionId }, select: { nombre: true } });
   const datos: DatosEmailReserva = {
     marca: org.nombre, sede: r.sede.nombre, timezone: r.sede.timezone, cliente: r.cliente.nombre,
-    direccion: r.sede.direccion, whatsapp: r.sede.whatsapp,
+    direccion: r.sede.direccion, mapsUrl: r.sede.mapsUrl, whatsapp: r.sede.whatsapp,
     items: r.items.map(i => ({ servicio: i.servicio.nombre, profesional: i.profesional.nombre, inicio: i.inicio })),
   };
   let mensaje: MensajeEmail;
@@ -201,7 +201,7 @@ async function armarGiftCard(db: Database, job: Pick<JobTomado, "payload">): Pro
   const g = await db.giftCard.findUnique({
     where: { id },
     select: { organizacionId: true, codigo: true, compradorNombre: true, destinatarioNombre: true, destinatarioEmail: true, mensaje: true, venceEn: true, anuladaEn: true,
-      sede: { select: { nombre: true, timezone: true, direccion: true } }, items: { orderBy: { posicion: "asc" }, select: { servicioNombre: true } } },
+      sede: { select: { nombre: true, timezone: true, direccion: true, mapsUrl: true } }, items: { orderBy: { posicion: "asc" }, select: { servicioNombre: true } } },
   });
   if (!g) throw new ErrorPermanente("La gift card no existe");
   const ref: Referencias = { organizacionId: g.organizacionId };
@@ -209,7 +209,7 @@ async function armarGiftCard(db: Database, job: Pick<JobTomado, "payload">): Pro
   if (g.anuladaEn) return { ...ref, omitir: "La gift card se anuló" };
   const org = await db.organizacion.findUniqueOrThrow({ where: { id: g.organizacionId }, select: { nombre: true } });
   return { ...ref, para: g.destinatarioEmail, mensaje: emailGiftCard({
-    marca: org.nombre, sede: g.sede.nombre, direccion: g.sede.direccion, timezone: g.sede.timezone, codigo: g.codigo,
+    marca: org.nombre, sede: g.sede.nombre, direccion: g.sede.direccion, mapsUrl: g.sede.mapsUrl, timezone: g.sede.timezone, codigo: g.codigo,
     de: g.compradorNombre, para: g.destinatarioNombre, mensaje: g.mensaje, servicios: g.items.map(i => i.servicioNombre), vence: g.venceEn,
   }) };
 }

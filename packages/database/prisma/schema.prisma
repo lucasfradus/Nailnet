@@ -156,6 +156,8 @@ enum TipoEventoReserva {
   SERVICIO_SUMADO
   // Doc 43: recepción cambió la profesional de un servicio sin moverlo de horario.
   PROFESIONAL_CAMBIADA
+  // Doc 49: recepción cambió el servicio de un turno reservado, en el mismo horario.
+  SERVICIO_CAMBIADO
 }
 
 enum Ambiente {

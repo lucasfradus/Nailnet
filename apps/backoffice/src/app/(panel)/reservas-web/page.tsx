@@ -12,6 +12,7 @@ import {
 import { Refresco } from "@/components/refresco";
 import { CambiarProfesional } from "@/components/cambiar-profesional";
 import { SumarServicio } from "@/components/sumar-servicio";
+import { CambiarServicio } from "@/components/cambiar-servicio";
 import { requerirOrganizacion } from "@/lib/contexto";
 import { db } from "@/lib/db";
 import { elegirContexto } from "../acciones";
@@ -228,6 +229,8 @@ function FilaReserva({ r, c }: { r: ReservaWeb; c: Contexto }) {
           <span><strong>{h.hora(i.inicio)}</strong> {i.servicio} · {i.profesional}
             {i.eligioCualquiera && !r.cancelada && <span className="tag cualquiera" title="La clienta no eligió profesional: la asignó el sistema y se puede cambiar sin avisarle">Eligió cualquiera</span>}</span>
           {cambiable && <CambiarProfesional itemId={i.itemId} servicio={r.items.length > 1 ? i.servicio : undefined} alCambiar={alAtender} />}
+          {/* Doc 49: la clienta se equivocó de servicio y lo avisa por WhatsApp. */}
+          {!r.cancelada && r.estadoReserva === "CONFIRMADA" && <CambiarServicio reservaId={r.reservaId} itemId={i.itemId} servicio={r.items.length > 1 ? i.servicio : undefined} />}
         </li>)}
       </ul>
       {/* Doc 49: la clienta pide sumar algo (por WhatsApp, por teléfono) a lo que reservó online. */}

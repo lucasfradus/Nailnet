@@ -561,6 +561,15 @@ Cuándo no se puede:
 - Si lo que sumás **a la vez** termina después de que empieza el servicio que sigue, tampoco se puede. Sumalo **a continuación**.
 - Si la clienta ya está en atención, sumalo desde **Recepción** con **+ servicio** en su tarjeta (capítulo 6).
 
+### Cambiar el servicio
+
+Si la clienta se equivocó al reservar (pidió manos y era pies) y te avisa por WhatsApp, en la **Agenda** (o en **Reservas web**) tocá **Cambiar servicio** debajo del servicio equivocado. Buscá el correcto y tocá **Cambiar**.
+
+- Mantiene el horario y la reserva. Si no elegís a nadie, lo sigue haciendo la misma persona si hace ese servicio y está libre; si no, el sistema elige a alguien libre.
+- Va al precio de lista del servicio nuevo. La seña que pagó no cambia y no se le manda email.
+- Si el servicio nuevo dura más y se pisaría con lo que sigue, o no entra antes del cierre, el sistema avisa: en ese caso reprogramá el turno.
+- Si la clienta ya está en atención, el cambio se hace en la comanda al cobrar.
+
 ### Turnos de tratamientos: Mover y Cambiar cabina
 
 En **Recepción → Tratamientos**, tocá el turno en la grilla y, en su panel:

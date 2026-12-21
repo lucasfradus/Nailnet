@@ -1,4 +1,4 @@
-# Sumar un servicio a un turno reservado · 2026-12-21
+# Sumar o cambiar un servicio en un turno reservado · 2026-12-21
 
 Pedido de Lucas del 2026-12-21: desde el backoffice, agregarle a una reserva otro servicio, a continuación o a la vez (simultáneo). Hasta ahora solo se podía sumar a una atención en curso («+ servicio» en Recepción, doc 31). Para un turno futuro había que cancelarlo y volver a reservar, o sacar un turno aparte que quedaba en otra comanda. Sin migración.
 
@@ -29,10 +29,28 @@ Pedido de Lucas del 2026-12-21: desde el backoffice, agregarle a una reserva otr
 
 `resumenReserva` ahora devuelve también `itemId`, `fin` e `iniciadaEn` por turno, para armar el selector.
 
+## `cambiarServicio`
+
+Pedido de Lucas el mismo día: muchas veces la clienta se equivoca al reservar y pide el cambio por WhatsApp. `cambiarServicio({ itemId, servicioId, profesionalId? })` reemplaza el servicio de un ítem, en el mismo horario. Migración `202612270010_servicio_cambiado`, que agrega el evento `SERVICIO_CAMBIADO`.
+
+- **Qué turnos:** confirmados y sin empezar. También uno demorado: su hora pasó y no empezó, porque el motor usa como «ahora» el inicio del turno. Con la atención empezada, el cambio se hace en la comanda al cobrar.
+- **Mismo ítem y misma reserva.** El id del ítem no cambia, y tampoco el link de la clienta, el pago ni el aviso de Reservas web. No se manda email.
+- **Precio y seña:** precio de lista del servicio nuevo. La seña del ítem no cambia, porque lo pagado es lo pagado.
+- **Respuestas de la clienta (doc 40):** se conservan las que el servicio nuevo también pregunta (presión, ocasión). La foto de referencia queda y la limpieza periódica la borra igual.
+- **Quién:** la elegida. Sin elegir, la misma persona si hace el servicio nuevo y está libre; si no, cualquiera libre, con el criterio del motor.
+- **Horario:** empieza igual.
+  - Si el servicio nuevo dura más, no puede terminar después de que empieza el servicio siguiente del turno; para eso está «Reprogramar».
+  - Si dura menos, lo que sigue no se adelanta.
+  - Tiene que entrar antes del cierre de la sede.
+- **Cómo valida sin liberar el ítem:** la base no admite intervalos vacíos (CHECK en `ReservaItem`), así que no se puede «soltar» el ítem dentro de la transacción. En su lugar, la consulta del motor ignora toda la reserva (`ignorarReservaId`) y se le vuelve a sumar a mano lo que ocupan los otros servicios del turno, profesionales y recursos (como `evaluarCambio`, doc 43). Así una profesional no queda con dos servicios a la vez del mismo turno, ni dos servicios a la vez en la misma cabina.
+- **Concurrencia:** mismos locks que una toma de turno (doc 16). Relee el ítem bajo lock y actualiza de forma condicional.
+- **Historial:** `SERVICIO_CAMBIADO` con el ítem, el servicio y la profesional de antes y después, y los dos precios.
+
 ## En el panel
 
 - **Agenda (lista):** «+ Sumar servicio» junto a «Reprogramar», en turnos confirmados sin empezar. Al abrirse carga el catálogo de la sede, el staff y los servicios del turno (`accionOpcionesSumar`). Se elige el servicio, «A continuación (hora)» o «A la vez que X (hora)», y quién lo hace.
 - **Reservas web:** el mismo desplegable en reservas confirmadas.
+- **«Cambiar servicio»:** en la Agenda, por servicio, junto a «Cambiar profesional»; también en Reservas web. Reusa las opciones de «Sumar servicio».
 - **Nuevo turno:** desde el segundo servicio aparece «A la vez que el anterior» (parámetro `j` en la URL, junto a `s` y `p`). Lo respetan los horarios ofrecidos, la duración del resumen y `accionReservar`. Antes la reserva manual de la agenda siempre encadenaba los servicios.
 - **Reprogramar:** la vista previa de horarios ahora respeta los servicios a la vez del turno. Antes los consultaba en fila aunque `reprogramarReserva` después los movía juntos.
 
@@ -51,3 +69,16 @@ Pedido de Lucas del 2026-12-21: desde el backoffice, agregarle a una reserva otr
 - turno cancelado, empezado o ya pasado;
 - cierre de la sede;
 - permisos.
+
+`packages/database/tests/cambiar-servicio.test.ts`:
+
+- uno más largo que pisaría el siguiente;
+- el mismo servicio;
+- quien no lo hace;
+- se queda la misma persona;
+- mismo ítem, precio nuevo y seña igual;
+- lo que sigue no se mueve;
+- evento sin email;
+- a la vez: la del par no puede y elige a otra;
+- demorada sí se cambia;
+- empezada, cancelada, cierre y permisos.

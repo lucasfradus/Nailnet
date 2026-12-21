@@ -7,9 +7,11 @@ import { resumenReserva } from "@nailnet/database/reservas";
 import { Formulario } from "@/components/formulario";
 import { db } from "@/lib/db";
 import { requerirOrganizacion } from "@/lib/contexto";
-import { accionDuplicada, accionSalida, accionSeFue } from "./acciones";
+import { accionDuplicada, accionSeFue } from "./acciones";
 import { NoLlegaron, PorCobrar, repartir, type Tablero } from "./comun";
 import { GrillaTratamientos } from "./grilla-tratamientos";
+import type { Disponible } from "./salon-reglas";
+import { EnElLocal } from "./tratamientos-local";
 import type { DatosGrilla, Moviendo } from "./tratamientos-modelo";
 
 type Parametros = Record<string, string | string[] | undefined>;
@@ -22,23 +24,28 @@ const nombreDe = (c: { nombre: string; apellido: string | null } | null) => c ? 
  * entrada y salida de las profesionales. No anota en espera; si ya hay una clienta anotada para un
  * tratamiento, la lista se muestra igual para que no se pierda.
  */
-export function TableroTratamientos({ tablero, ahora, sedeId, q, verVentas }: { tablero: Tablero; ahora: Date; sedeId: string; q: Parametros; verVentas: boolean }) {
+export function TableroTratamientos({ tablero, disponibles, categorias, ahora, sedeId, q, verVentas }: {
+  tablero: Tablero; disponibles: Disponible[]; categorias: Record<string, string>; ahora: Date; sedeId: string; q: Parametros; verVentas: boolean;
+}) {
   const tz = tablero.timezone;
   const hora = (d: Date) => d.toLocaleTimeString("es-AR", { timeZone: tz, hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
-  const { presentes, ausentes, enOtraSede, libres, atendiendo } = repartir(tablero);
+  const { ausentes, enOtraSede, libres, atendiendo } = repartir(tablero);
+  const nombreServicio = (id: string) => tablero.catalogo.find(s => s.id === id)?.nombre ?? "Servicio";
 
   const seccionEspera = tablero.esperas.length > 0 && <>
     <h2 className="subtitulo">En espera</h2>
     <div className="tabla">{tablero.esperas.map(e => {
-      // Quiénes podrían atenderla ahora: libres en el local que hacen el primer servicio que pidió.
-      const pueden = libres.filter(p => p.servicioIds.includes(e.servicioIds[0]!));
+      // Quiénes podrían atenderla ahora: libres en el local que hacen lo primero que pidió de esta pestaña
+      // (doc 52: puede haber pedido también algo de Manos y pies, que se sienta desde allá).
+      const propio = e.servicioIds.find(id => tablero.servicios.some(s => s.id === id)) ?? e.servicioIds[0]!;
+      const pueden = libres.filter(p => p.servicioIds.includes(propio));
       const pedida = e.profesionalId ? tablero.profesionales.find(p => p.id === e.profesionalId) : null;
       const sugerida = pedida && pueden.some(p => p.id === pedida.id) ? pedida : pueden[0];
       const minutos = Math.max(0, Math.round((ahora.getTime() - e.llegada.getTime()) / 60_000));
-      const atender = `/agenda/ahora?${new URLSearchParams({ volver: "recepcion", espera: e.id, servicio: e.servicioIds[0]!, buscar: e.telefono ?? e.nombre, nombre: e.nombre, ...(sugerida ? { profesional: sugerida.id } : {}) })}`;
+      const atender = `/agenda/ahora?${new URLSearchParams({ volver: "recepcion", espera: e.id, servicio: propio, buscar: e.telefono ?? e.nombre, nombre: e.nombre, ...(sugerida ? { profesional: sugerida.id } : {}) })}`;
       return <article key={e.id} className="fila">
         <div className="fila-cabecera"><h2>{e.nombre}{e.telefono ? ` · ${e.telefono}` : ""}</h2><span className="ayuda">llegó {hora(e.llegada)} · espera hace {minutos} min</span></div>
-        <p>{e.servicioIds.map(id => tablero.servicios.find(s => s.id === id)?.nombre ?? "Servicio").join(" + ")}{pedida ? ` · pidió a ${pedida.nombre}` : ""}{e.notas ? ` · ${e.notas}` : ""}</p>
+        <p>{e.servicioIds.map(nombreServicio).join(" + ")}{pedida ? ` · pidió a ${pedida.nombre}` : ""}{e.notas ? ` · ${e.notas}` : ""}</p>
         <p className="ayuda">{pueden.length ? `Pueden ahora: ${pueden.map(p => p.nombre).join(", ")}` : "Nadie libre para esto todavía"}</p>
         <div className="acciones">
           <Link className={pueden.length ? "boton" : "boton secundario"} href={atender}>Atender</Link>
@@ -59,7 +66,7 @@ export function TableroTratamientos({ tablero, ahora, sedeId, q, verVentas }: { 
     <GrillaDelDia q={q} />
     <PorCobrar tablero={tablero} hora={hora} verVentas={verVentas} />
     {seccionEspera}
-    <EnElLocal profesionales={presentes} timezone={tz} />
+    <EnElLocal tablero={tablero} disponibles={disponibles} ahora={ahora.getTime()} categorias={categorias} />
     <NoLlegaron ausentes={ausentes} enOtraSede={enOtraSede} sinTurnos={tablero.sinTurnos} sedeId={sedeId} />
   </>;
 }
@@ -126,20 +133,4 @@ async function GrillaDelDia({ q }: { q: Parametros }) {
   };
   // Otra fecha es otra pantalla: lo elegido en una no sigue en la otra (salvo «mover», que va en la URL).
   return <GrillaTratamientos key={fecha} datos={datos} />;
-}
-
-type Presente = { id: string; nombre: string; presencia: { id: string; otraSede: string | null } | null; atencion: { finEstimado: Date; enOtraSede: boolean } | null };
-
-/** Entrada y salida en Tratamientos: quién está en el local, con su «Salida» (la entrada sigue en «No llegaron»). */
-function EnElLocal({ profesionales, timezone }: { profesionales: Presente[]; timezone: string }) {
-  const hora = (d: Date) => d.toLocaleTimeString("es-AR", { timeZone: timezone, hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
-  const aca = profesionales.filter(p => (p.presencia && !p.presencia.otraSede) || (p.atencion && !p.atencion.enOtraSede));
-  return <>
-    <h2 className="subtitulo">En el local</h2>
-    {!aca.length ? <p className="intro">Todavía no marcaste la entrada de nadie del staff (abajo, en «No llegaron»).</p> : <div className="tabla">{aca.map(p =>
-      <article key={p.id} className="fila"><div className="fila-cabecera">
-        <h2>{p.nombre} <span className={`tag ${p.atencion ? "estado-pendiente_pago" : "estado-confirmada"}`}>{p.atencion ? `En sesión hasta ${hora(p.atencion.finEstimado)}` : "Libre"}</span></h2>
-        {p.presencia && !p.atencion && <Formulario accion={accionSalida} boton="Salida" className="en-linea" secundario confirmar={`¿Marcar la salida de ${p.nombre}?`}><input type="hidden" name="presenciaId" value={p.presencia.id} /></Formulario>}
-      </div></article>)}</div>}
-  </>;
 }

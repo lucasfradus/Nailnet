@@ -23,7 +23,30 @@ Sin migración.
 
 `tests/flexibilidad.test.ts`, «sumarServicio del otro universo (doc 52)»: la pestaña de Manos y pies no trae ni a Fiona (masajes) ni el masaje, pero `catalogo` y `staff` sí. Pies con Fiona, con el único sillón ocupado, se rechaza con el mensaje de cabina. El masaje con Fiona se suma a la atención de manos de Ana en la misma comanda, y Fiona aparece atendiéndola en la pestaña de Tratamientos.
 
+## Segunda parte: Tratamientos y «Llegó sin turno»
+
+Lo que en la primera versión del PR quedó fuera, resuelto en el mismo PR.
+
+### Decisiones
+
+- **Tratamientos tiene «+ servicio».** En «En el local», quien está en sesión lleva el botón. Abre el mismo buscador (todo el catálogo) y la lista de quienes hacen el servicio y están en el local, con **Sumar con…**. Usa `sumarServicio`, igual que el salón: misma comanda, empieza ya y el servidor avisa si falta la cabina.
+- **«Llegó sin turno» ofrece todo el catálogo**, con el mismo orden y los mismos nombres que «+ servicio», y «Pidió a» lista a todo el staff.
+- **Una espera se ve en cada pestaña que tenga algo de lo que pidió** (antes: solo en la de su primer servicio). Es la misma regla que ya tenían las que llegaron con turno. Manos y depilación aparece en las dos y cada pestaña sienta lo suyo; lo que queda sin sentar sigue esperando. Si todo es de la otra pestaña, el salón avisa «Quedó anotada en la pestaña Tratamientos…» y no la deja elegida, porque acá no se ve. Los reportes siguen atribuyendo la espera al universo de su primer servicio (`reportes.ts` no cambia).
+- **Al sentar una espera, la pieza de la otra pestaña se elige en el aviso.** «Sentando a…» muestra «En el local, de la otra pestaña (para …)» con **Sentar con…** o **Elegir a…**. La evaluación de cada pieza usa la ficha completa de la profesional.
+- En la lista de espera del salón, «pueden ahora» mira a todas las libres del local, no solo a las de la pestaña. En Tratamientos, «Atender» y «Pueden ahora» usan el primer servicio de Tratamientos de la espera.
+
+### Cambios
+
+- `candidatas.tsx` (nuevo): `catalogoBuscable`, `esDeAca`, `enElLocal`, `completa` y `Candidatas`, la lista genérica que reemplaza a `SinTarjeta` y que usan las dos pestañas.
+- `tratamientos-local.tsx` (nuevo): «En el local» de Tratamientos pasa a ser un componente de cliente, con «+ servicio».
+- `page.tsx` calcula `categorias` y `disponiblesAhora` también para Tratamientos.
+- `salon-alta.tsx`: recibe `servicios` y `onAnotada(id, aca)`.
+- `tableroSede`: `esperaEn` mira todos los servicios de la espera.
+
+### Pruebas
+
+`tests/tablero.test.ts` (universos): «Olga» (manos y masaje) aparece en las dos pestañas, «Paz» (solo masaje) solo en Tratamientos, y el resumen de las pestañas cuenta 1 y 2. En el navegador, con una base local: una espera de laminado y semipermanente anotada desde Manos y pies se sentó con Bea para el semi y siguió en Tratamientos por el laminado. Desde Tratamientos, «+ servicio» sumó un masaje con Paula a la sesión de laminado de Agos.
+
 ## Fuera de alcance
 
-- La pestaña **Tratamientos** no tiene «+ servicio» para una sesión en curso, así que a una clienta que se está atendiendo ahí todavía no se le puede sumar algo de manos en la misma comanda. «Atender ahora» lo hace, pero en otra comanda.
-- «Llegó sin turno» del salón sigue ofreciendo solo los servicios de su pestaña. «Atender ahora» ofrece todos.
+- La pestaña Tratamientos sigue sin «Llegó sin turno»: trabaja con turno previo, y para un tratamiento sin turno está «Atender ahora».

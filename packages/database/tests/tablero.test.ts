@@ -307,6 +307,14 @@ test("tablero de recepción (doc 29)", async (t) => {
       assert.ok(resumenTr!.libres >= 1, "Eva está en el local y libre");
       await esperaSeFue(db, R, O, nora.id, en("12:01"));
 
+      // Doc 52: la que pide manos y un masaje se ve en las dos pestañas (cada una sienta lo suyo); solo masaje, en Tratamientos.
+      const olga = await agregarEspera(db, R, O, { sedeId: centro, nombre: "Olga", servicioIds: [manos, masaje] }, en("12:02"));
+      const paz = await agregarEspera(db, R, O, { sedeId: centro, nombre: "Paz", servicioIds: [masaje] }, en("12:02"));
+      const [mp2, tr2] = await Promise.all((["MANOS_PIES", "TRATAMIENTOS"] as const).map(u => tableroSede(db, R, O, centro, en("12:03"), { universo: u })));
+      assert.deepEqual([mp2!.esperas.map(e => e.nombre), tr2!.esperas.map(e => e.nombre)], [["Olga"], ["Olga", "Paz"]]);
+      assert.deepEqual(mp2!.universos.map(x => x.esperas), [1, 2]);
+      for (const e of [olga, paz]) await esperaSeFue(db, R, O, e.id, en("12:04"));
+
       // Llega la clienta con turno y a su profesional no le marcaron la entrada: igual cuenta como atendiendo.
       await registrarSalida(db, R, O, (await fila(eva, en("20:30"))).presencia!.id, en("20:30"));
       await marcarLlegada(db, R, O, turno.reservaId, en("20:45"));

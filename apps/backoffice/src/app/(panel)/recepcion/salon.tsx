@@ -6,6 +6,7 @@ import { Formulario } from "@/components/formulario";
 import { UNIVERSO } from "@/lib/etiquetas";
 import { accionCambiarProfesional, accionDestinosTurno, accionLlego, accionDuplicada, accionPasar, accionSalida, accionSeFue, accionSentar, accionSentarTurno, accionSumar, accionTermino } from "./acciones";
 import { NombreClienta, nombreCompleto, repartir, type Tablero } from "./comun";
+import { Candidatas, catalogoBuscable, completa, esDeAca } from "./candidatas";
 import { AltaSinTurno } from "./salon-alta";
 import { MIN, reglas, type Disponible, type Evaluacion, type Profesional } from "./salon-reglas";
 
@@ -51,9 +52,9 @@ export function TableroSalon({ tablero, disponibles, ahora, sedeId, categorias, 
   const { presentes, libres, atendiendo } = repartir(tablero);
   const r = reglas({ tablero, disponibles, ahora, hora });
   const { nombreServicio } = r;
-  const nombrePro = (id: string) => tablero.profesionales.find(p => p.id === id)?.nombre ?? "otra persona";
+  const nombrePro = (id: string) => tablero.staff.find(p => p.id === id)?.nombre ?? "otra persona";
   // Doc 52: en esta pestaña cada profesional trae solo lo de su universo; para «+ servicio» cuenta todo lo que hace.
-  const completo = (p: Profesional) => tablero.staff.find(x => x.id === p.id) ?? p;
+  const completo = (p: Profesional) => completa(tablero, p);
   const desde = (p: Profesional) => p.libreDesde?.getTime() ?? ahora;
   const ordenLibres = [...libres].sort((a, b) => desde(a) - desde(b));
   const ordenAtendiendo = [...atendiendo].sort((a, b) => a.atencion!.finEstimado.getTime() - b.atencion!.finEstimado.getTime());
@@ -89,7 +90,8 @@ export function TableroSalon({ tablero, disponibles, ahora, sedeId, categorias, 
   const faltan = piezas.filter(pz => !elegidas[pz.clave]);
   const activo = sel && piezas.length ? piezas.find(pz => pz.clave === sel.activo && !elegidas[pz.clave]) ?? faltan[0] ?? null : null;
   const propia = llegada?.reservaId;
-  const evaluarPieza = (p: Profesional, pz: Pieza) => r.ahoraPara(p, pz.servicioId, propia);
+  // Con la ficha completa: la pieza puede ser de la otra pestaña (doc 52).
+  const evaluarPieza = (p: Profesional, pz: Pieza) => r.ahoraPara(completo(p), pz.servicioId, propia);
 
   const salir = () => { setModo(null); setError(null); };
   useEffect(() => {
@@ -136,7 +138,7 @@ export function TableroSalon({ tablero, disponibles, ahora, sedeId, categorias, 
 
   const quienes = (asignadas: Record<string, string>) => piezas.filter(pz => asignadas[pz.clave]).map(pz => `${nombrePro(asignadas[pz.clave]!)} (${nombreServicio(pz.servicioId)})`).join(" y ");
   const pisaAlguna = (asignadas: Record<string, string>) => piezas.some(pz => {
-    const p = tablero.profesionales.find(x => x.id === asignadas[pz.clave]);
+    const p = tablero.staff.find(x => x.id === asignadas[pz.clave]);
     return !!p && evaluarPieza(p, pz).nivel === "pisa";
   });
 
@@ -287,17 +289,16 @@ export function TableroSalon({ tablero, disponibles, ahora, sedeId, categorias, 
     nombreRef.current?.scrollIntoView({ block: "center", behavior: "smooth" });
   };
 
-  /** Quiénes pueden empezar ahora un servicio, y quiénes solo pisando un turno: para la lista de espera. */
-  // «+ servicio» (doc 52): todo el catálogo de la sede, primero lo de esta pestaña; lo del otro universo lleva su nombre.
-  const deAca = (u: string) => !tablero.universo || u === tablero.universo;
-  const paraSumar = tablero.catalogo
-    .map(s => ({ ...s, categoria: `${categorias[s.id] ?? "Servicios"}${deAca(s.universo) ? "" : ` · ${UNIVERSO[s.universo]}`}`, aca: deAca(s.universo) }))
-    .sort((a, b) => Number(b.aca) - Number(a.aca) || a.categoria.localeCompare(b.categoria) || a.nombre.localeCompare(b.nombre));
-  // Libres en el local, de las dos pestañas y con todo lo que hace cada una: para la pista del buscador.
+  // Doc 52: «+ servicio» y «Llegó sin turno» buscan en todo el catálogo de la sede, primero lo de esta pestaña.
+  const catalogo = catalogoBuscable(tablero, categorias);
+  // Libres en el local, de las dos pestañas y con todo lo que hace cada una: para las pistas y la lista de espera.
   const libresLocal = tablero.staff.filter(p => p.presencia && !p.presencia.otraSede && !p.atencion);
+  const pistaLibres = (id: string) => { const n = libresLocal.filter(p => r.ahoraPara(p, id).nivel === "puede").length; return n ? `${n} libre${n > 1 ? "s" : ""}` : "nadie libre"; };
+  const otraPestana = UNIVERSO[tablero.universos.find(x => x.universo !== tablero.universo)?.universo ?? "TRATAMIENTOS"];
 
+  /** Quiénes pueden empezar ahora un servicio, y quiénes solo pisando un turno: para la lista de espera. */
   const quienPuede = (servicioId: string, propiaId?: string) => {
-    const ev = libres.map(p => ({ p, ev: r.ahoraPara(p, servicioId, propiaId) }));
+    const ev = libresLocal.map(p => ({ p, ev: r.ahoraPara(p, servicioId, propiaId) }));
     const ya = ev.filter(x => x.ev.nivel === "puede").map(x => x.p.nombre);
     const pisando = ev.filter(x => x.ev.nivel === "pisa").map(x => x.p.nombre);
     return ya.length ? `pueden ahora ${ya.join(", ")}` : pisando.length ? `nadie libre sin pisar un turno · pisando: ${pisando.join(", ")}` : "nadie libre ahora";
@@ -314,9 +315,13 @@ export function TableroSalon({ tablero, disponibles, ahora, sedeId, categorias, 
 
   return <div className="salon">
     <aside className="salon-entrada" aria-label="Quién entra">
-      <AltaSinTurno tablero={tablero} sedeId={sedeId} categorias={categorias} pedida={pedida} setPedida={setPedida} nombreRef={nombreRef}
-        pista={id => { const n = libres.filter(p => r.ahoraPara(p, id).nivel === "puede").length; return n ? `${n} libre${n > 1 ? "s" : ""}` : "nadie libre"; }}
-        onAnotada={id => { setError(null); setModo({ tipo: "espera", id, elegidas: {}, activo: null }); }} />
+      <AltaSinTurno tablero={tablero} sedeId={sedeId} servicios={catalogo} pedida={pedida} setPedida={setPedida} nombreRef={nombreRef} pista={pistaLibres}
+        onAnotada={(id, aca) => {
+          setError(null);
+          // Doc 52: si todo lo que pidió es de la otra pestaña, la espera se ve allá y se sienta desde allá.
+          if (aca) setModo({ tipo: "espera", id, elegidas: {}, activo: null });
+          else { setModo(null); setAviso(`Quedó anotada en la pestaña ${otraPestana}: todo lo que pidió es de allá, se atiende desde esa pestaña.`); }
+        }} />
 
       <section aria-labelledby="t-espera">
         <h2 className="salon-titulo" id="t-espera">En espera <span>{enEspera}</span></h2>
@@ -342,7 +347,7 @@ export function TableroSalon({ tablero, disponibles, ahora, sedeId, categorias, 
         {tablero.esperas.map(e => {
           const elegida = espera?.id === e.id;
           const minutos = Math.max(0, Math.round((ahora - e.llegada.getTime()) / MIN));
-          const pidio = e.profesionalId ? tablero.profesionales.find(p => p.id === e.profesionalId) : null;
+          const pidio = e.profesionalId ? tablero.staff.find(p => p.id === e.profesionalId) : null;
           return <div key={e.id} className={elegida ? "espera elegida" : "espera"} draggable onDragStart={arrastrar({ tipo: "espera", id: e.id, elegidas: {}, activo: null })}>
             <div className="espera-cabecera">
               <h3>{e.cliente ? <Link href={`/clientes/${e.cliente.id}`}>{e.nombre}</Link> : <>{e.nombre} <span className="tag sin-ficha">Sin ficha</span></>}</h3>
@@ -391,6 +396,9 @@ export function TableroSalon({ tablero, disponibles, ahora, sedeId, categorias, 
               : llegada ? "Elegí quién hace cada servicio. Los que no elijas siguen con quien tenían."
                 : "Elegí quién hace cada servicio: se sientan juntas al completar. También podés sentar solo uno y dejar el otro esperando."}</span>
             {llegada && <span>{suyaOcupada(llegada, tablero, ahora, hora)}</span>}
+            {activo && <Candidatas servicioId={activo.servicioId} tablero={tablero} excluir={Object.values(elegidas)} conTarjeta={tablero.profesionales.map(p => p.id)}
+              titulo={`En el local, de la otra pestaña${piezas.length > 1 ? ` (para ${nombreServicio(activo.servicioId)})` : ""}`} evaluar={p => evaluarPieza(p, activo)}
+              etiqueta={p => faltan.length === 1 ? `Sentar con ${p.nombre}` : `Elegir a ${p.nombre}`} nombreServicio={nombreServicio} pendiente={pendiente} elegir={elegirProfesional} />}
             <span>Borde punteado: tiene un turno cerca y lo pisaría; se puede sentar igual.</span>
             {piezas.length > 1 && <div className="en-linea">
               {piezas.map(pz => { const pro = elegidas[pz.clave]; return <button key={pz.clave} type="button" className="secundario" aria-pressed={activo?.clave === pz.clave}
@@ -418,14 +426,15 @@ export function TableroSalon({ tablero, disponibles, ahora, sedeId, categorias, 
           {origen && modo?.tipo === "sumar" && <>
             <strong>Sumando un servicio a la comanda de {nombreDe(origen.atencion!)}</strong>
             <span>{!modo.servicioId ? "Elegí el servicio y después a quien lo hace."
-              : tablero.servicios.some(s => s.id === modo.servicioId) ? "Ahora tocá a quien lo hace: empieza ya, con otra persona del staff."
+              : esDeAca(tablero, modo.servicioId) ? "Ahora tocá a quien lo hace: empieza ya, con otra persona del staff."
                 : "Es de la otra pestaña: elegí acá abajo (o en su tarjeta) a quien lo hace. Empieza ya, en la misma comanda."}</span>
             <div className="salon-sumar">
-              <BuscadorServicio id="sumar-servicio" servicios={paraSumar} valor={modo.servicioId} placeholder="Servicio…"
-                pista={id => { const n = libresLocal.filter(p => r.ahoraPara(p, id).nivel === "puede").length; return n ? `${n} libre${n > 1 ? "s" : ""}` : "nadie libre"; }}
+              <BuscadorServicio id="sumar-servicio" servicios={catalogo} valor={modo.servicioId} placeholder="Servicio…" pista={pistaLibres}
                 onElegir={id => { setError(null); setModo({ ...modo, servicioId: id }); }} />
             </div>
-            {modo.servicioId && <SinTarjeta servicioId={modo.servicioId} tablero={tablero} origen={origen} r={r} pendiente={pendiente} elegir={elegirProfesional} />}
+            {modo.servicioId && <Candidatas servicioId={modo.servicioId} tablero={tablero} excluir={[origen.id]} conTarjeta={tablero.profesionales.map(p => p.id)}
+              titulo="En el local, de la otra pestaña" evaluar={p => r.ahoraPara(p, modo.servicioId)} etiqueta={p => `Sumar con ${p.nombre}`}
+              nombreServicio={nombreServicio} pendiente={pendiente} elegir={elegirProfesional} />}
           </>}
           {pendiente && <span role="status">Un momento…</span>}
           {error && <p className="alerta error" role="alert">{error}</p>}
@@ -512,31 +521,6 @@ function suyaOcupada(l: Llegada, tablero: Tablero, ahora: number, hora: (d: Date
     if (!p.presencia || p.presencia.otraSede) return `${nombre} no está en el local: sentala con otra.`;
     return `${nombre} está libre: es «De su turno».`;
   }).join(" ");
-}
-
-/**
- * «+ servicio» con un servicio del otro universo (doc 52): quienes lo hacen y están en el local pero no tienen
- * tarjeta en esta pestaña (por ejemplo, la depiladora mientras se mira Manos y pies). Se eligen acá, con la
- * misma evaluación que las tarjetas; el servidor revalida al sumar (también la cabina, si el servicio la usa).
- */
-function SinTarjeta({ servicioId, tablero, origen, r, pendiente, elegir }: {
-  servicioId: string; tablero: Tablero; origen: Profesional; r: ReturnType<typeof reglas>; pendiente: boolean; elegir: (p: Profesional) => void;
-}) {
-  const enLocal = (p: Profesional) => !!(p.presencia && !p.presencia.otraSede) || !!(p.atencion && !p.atencion.enOtraSede);
-  const conTarjeta = (p: Profesional) => tablero.profesionales.some(x => x.id === p.id);
-  const hacen = tablero.staff.filter(p => p.id !== origen.id && p.servicioIds.includes(servicioId));
-  const otras = hacen.filter(p => enLocal(p) && !conTarjeta(p));
-  if (!otras.length) return hacen.some(enLocal) ? null
-    : <p className="ayuda">Nadie que hace {r.nombreServicio(servicioId)} está en el local ahora: marcale la entrada en su pestaña o reservale un turno.</p>;
-  return <div className="en-linea" role="group" aria-label="De la otra pestaña">
-    <span className="ayuda">En el local, de la otra pestaña:</span>
-    {otras.map(p => {
-      const ev = r.ahoraPara(p, servicioId);
-      if (ev.nivel === "no") return <span key={p.id} className="ayuda">{p.nombre}: {p.atencion ? "está atendiendo" : ev.motivo ?? "no puede ahora"}</span>;
-      return <button key={p.id} type="button" className="secundario" disabled={pendiente} onClick={() => elegir(p)}>
-        Sumar con {p.nombre}{ev.nivel === "pisa" ? ` igual · ${ev.motivo}` : ""}</button>;
-    })}
-  </div>;
 }
 
 /**

@@ -48,12 +48,12 @@ export default async function Recepcion({ searchParams }: { searchParams: Promis
   const tratamientos = universo === "TRATAMIENTOS";
 
   const { ausentes, enOtraSede } = repartir(tablero);
-  // Manos y pies usa el buscador de servicios de «Atender ahora», que agrupa por categoría.
-  const categorias = tratamientos ? {} : await catalogoSede(db(), sesion.usuario.id, organizacion.id, sede.id)
+  // Los buscadores de servicios («Llegó sin turno», «+ servicio» en las dos pestañas) agrupan por categoría.
+  const categorias = await catalogoSede(db(), sesion.usuario.id, organizacion.id, sede.id)
     .then(c => Object.fromEntries(c.servicios.map(s => [s.id, s.categoria])))
     .catch(e => { if (e instanceof AccesoDenegado) return {}; throw e; });
   // Quién puede empezar qué ahora, según el motor (jornada, ausencias, turnos): el salón decide con esto.
-  const disponibles = tratamientos ? [] : await disponiblesAhora(db(), sesion.usuario.id, organizacion.id, sede.id, ahora)
+  const disponibles = await disponiblesAhora(db(), sesion.usuario.id, organizacion.id, sede.id, ahora)
     .then(d => d.profesionales)
     .catch(e => { if (e instanceof AccesoDenegado) return []; throw e; });
 
@@ -77,7 +77,7 @@ export default async function Recepcion({ searchParams }: { searchParams: Promis
     {q.ok === "ahora" && <p className="alerta ok">Clienta en atención. Cuando termine, tocá «Terminó» en la tarjeta de quien la atiende.</p>}
 
     {tratamientos
-      ? <TableroTratamientos tablero={tablero} ahora={ahora} sedeId={sede.id} q={q} verVentas={puede.verVentas} />
+      ? <TableroTratamientos tablero={tablero} disponibles={disponibles} categorias={categorias} ahora={ahora} sedeId={sede.id} q={q} verVentas={puede.verVentas} />
       : <TableroSalon tablero={tablero} disponibles={disponibles} ahora={ahora.getTime()} sedeId={sede.id} categorias={categorias}
         porCobrar={<PorCobrar tablero={tablero} hora={hora} verVentas={puede.verVentas} />}
         noLlegaron={<NoLlegaron ausentes={ausentes} enOtraSede={enOtraSede} sinTurnos={tablero.sinTurnos} sedeId={sede.id} />} />}

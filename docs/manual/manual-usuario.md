@@ -444,7 +444,8 @@ El staff que no atiende turnos (por ejemplo, administración) no aparece en **Li
 1. En **Llegó sin turno** escribí el nombre de la clienta (el teléfono es opcional). Mientras escribís, el sistema busca si ya tiene ficha: si aparece, elegila. Si dice "Ninguna ficha coincide: se anota sin ficha", seguí igual; la ficha se completa al cobrar.
 2. En **Servicio…** escribí parte del nombre (por ejemplo "semi") y elegí el servicio. Al lado de cada uno ves cuánto dura y cuántas personas del staff libres lo hacen ahora.
 3. Si quiere dos cosas a la vez (manos y pies), agregá **+ Otro servicio**. Con dos servicios, cada uno lo hace una persona distinta, al mismo tiempo.
-4. Si pidió a alguien en particular, elegila en **Pidió a**.
+   - También podés elegir servicios de Tratamientos (aparecen al final, con "· Tratamientos"). Si pidió manos y una depilación, queda en la espera de las dos pestañas: el semi lo sentás acá y la depilación la sentás desde el aviso de arriba ("En el local, de la otra pestaña") o desde la pestaña **Tratamientos**. Si todo lo que pidió es de Tratamientos, queda anotada en esa pestaña y el sistema te avisa.
+4. Si pidió a alguien en particular, elegila en **Pidió a** (está todo el staff, de las dos pestañas).
 5. Tocá **Anotar y elegir quién la atiende**.
 
 ![Cargando a una clienta que llegó sin turno](img/10-llego-sin-turno-form.png)
@@ -518,6 +519,8 @@ En **Tratamientos** no se marca la llegada: se marca cuándo **empieza la sesió
 ![El panel de un turno de tratamiento con sus acciones](img/31-tratamientos-panel-turno.png)
 
 En el mismo panel están **Mover** (a otro horario o a otra persona que haga ese tratamiento), **Cambiar cabina**, **Cancelar turno** y, desde la hora del turno, **Ausente** si no vino. **Empezó** y **Terminó** solo aparecen en los turnos de hoy.
+
+**Sumar algo a una sesión en curso.** Si la clienta que está en la cabina pide algo más (por ejemplo, manos), andá a **En el local**, abajo de la grilla, y tocá **+ servicio** al lado de quien la atiende. Elegí el servicio (de cualquier pestaña) y después tocá **Sumar con…** en quien lo va a hacer: empieza en ese momento y queda en la misma comanda. Solo aparecen las personas que están en el local; si nadie que hace ese servicio está, el sistema lo dice.
 
 ### Alergias y datos importantes
 

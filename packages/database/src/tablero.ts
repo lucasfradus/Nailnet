@@ -386,8 +386,9 @@ export async function tableroSede(db: Database, actorId: string, organizacionId:
   // Una profesional está en un universo si hace algún servicio suyo. Sin servicios habilitados aparece en
   // los dos, para que recepción igual pueda marcarle la entrada y la salida.
   const proEn = (f: { universos: Universo[] }, x: Universo) => !f.universos.length || f.universos.includes(x);
-  // La espera es del universo de lo primero que pidió; si ese servicio ya no se ofrece, se ve en los dos.
-  const esperaEn = (e: { servicioIds: string[] }, x: Universo) => (universoDe.get(e.servicioIds[0]!) ?? x) === x;
+  // Como los llegados: la espera se ve en cada universo de lo que pidió (doc 52: manos y depilación, en las dos
+  // pestañas, y cada una sienta lo suyo). Si un servicio ya no se ofrece, cuenta en los dos.
+  const esperaEn = (e: { servicioIds: string[] }, x: Universo) => e.servicioIds.some(id => (universoDe.get(id) ?? x) === x);
   // Tratamientos trabaja con turno previo: muestra todos los turnos que quedan hoy, no solo los cercanos.
   const llegaEn = (r: { inicio: Date; universos: Universo[] }, x: Universo) => r.universos.includes(x) && (x === "TRATAMIENTOS" || r.inicio < cerca);
 

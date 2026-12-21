@@ -3,16 +3,20 @@ import Link from "next/link";
 import { useEffect, useState, useTransition } from "react";
 import { BuscadorServicio, type ServicioBuscable } from "@/components/buscador-servicio";
 import { accionAgregarEspera, accionBuscarFichas, type Ficha } from "./acciones";
+import { esDeAca } from "./candidatas";
 import { nombreCompleto, type Tablero } from "./comun";
 
 /**
  * «Llegó sin turno»: nombre, teléfono opcional, hasta dos servicios y la profesional que pidió. Mientras se
  * escribe el nombre o el teléfono busca fichas (desde 3 letras, con una pausa entre teclas) para anotarla
  * con su ficha; si no, queda con solo el nombre y la ficha se completa al cobrar.
+ *
+ * Doc 52: los servicios son todos los de la sede (`servicios`, primero los de esta pestaña) y «Pidió a» lista
+ * a todo el staff. `onAnotada` dice si algo de lo pedido es de esta pestaña: si no, la espera se ve en la otra.
  */
-export function AltaSinTurno({ tablero, sedeId, categorias, pedida, setPedida, nombreRef, pista, onAnotada }: {
-  tablero: Tablero; sedeId: string; categorias: Record<string, string>; pedida: string; setPedida: (id: string) => void;
-  nombreRef: React.RefObject<HTMLInputElement | null>; pista: (id: string) => string; onAnotada: (id: string) => void;
+export function AltaSinTurno({ tablero, sedeId, servicios, pedida, setPedida, nombreRef, pista, onAnotada }: {
+  tablero: Tablero; sedeId: string; servicios: ServicioBuscable[]; pedida: string; setPedida: (id: string) => void;
+  nombreRef: React.RefObject<HTMLInputElement | null>; pista: (id: string) => string; onAnotada: (id: string, aca: boolean) => void;
 }) {
   const [nombre, setNombre] = useState("");
   const [telefono, setTelefono] = useState("");
@@ -24,7 +28,6 @@ export function AltaSinTurno({ tablero, sedeId, categorias, pedida, setPedida, n
   const [error, setError] = useState<string | null>(null);
   const [repetida, setRepetida] = useState<{ id: string; nombre: string; mensaje: string; form: FormData } | null>(null);
   const [pendiente, iniciar] = useTransition();
-  const servicios: ServicioBuscable[] = tablero.servicios.map(s => ({ ...s, categoria: categorias[s.id] ?? "Servicios" }));
 
   useEffect(() => {
     const q = consulta.trim();
@@ -51,8 +54,9 @@ export function AltaSinTurno({ tablero, sedeId, categorias, pedida, setPedida, n
       // Doc 49: ya estaba anotada. Se ofrece elegir esa espera o, si es otra persona, anotarla igual.
       if (r.repetida) { setRepetida({ ...r.repetida, mensaje: r.error ?? "", form }); return; }
       if (r.error || !r.id) { setError(r.error ?? "No se pudo anotar"); return; }
+      const aca = [form.get("s_0"), form.get("s_1")].some(s => typeof s === "string" && s && esDeAca(tablero, s));
       limpiar();
-      onAnotada(r.id);
+      onAnotada(r.id, aca);
     });
   };
   const anotar = (ev: React.FormEvent<HTMLFormElement>) => {
@@ -73,7 +77,8 @@ export function AltaSinTurno({ tablero, sedeId, categorias, pedida, setPedida, n
     if (!repetida) return;
     const id = repetida.id;
     limpiar();
-    onAnotada(id);
+    // La que ya estaba anotada: si no se ve en esta pestaña, el tablero no la encuentra y no queda nada elegido.
+    onAnotada(id, true);
   };
 
   return <form className="salon-alta" onSubmit={anotar} aria-labelledby="t-alta" noValidate>
@@ -98,7 +103,7 @@ export function AltaSinTurno({ tablero, sedeId, categorias, pedida, setPedida, n
     <label><span>Pidió a <span className="opcional">(opcional)</span></span>
       <select name="profesionalId" value={pedida} onChange={e => setPedida(e.target.value)}>
         <option value="">Cualquiera del staff</option>
-        {tablero.profesionales.map(p => <option key={p.id} value={p.id}>{p.nombre}</option>)}
+        {tablero.staff.map(p => <option key={p.id} value={p.id}>{p.nombre}</option>)}
       </select>
     </label>
     <p className="ayuda">Hasta 2 servicios. Con dos, se hacen a la vez con dos personas del staff.</p>

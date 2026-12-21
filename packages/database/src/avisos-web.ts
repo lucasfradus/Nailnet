@@ -30,6 +30,8 @@ export type ItemReservaWeb = {
 type DatosReserva = {
   reservaId: string;
   estadoReserva: string;
+  /** Doc 54: recepción la reprogramó (la reserva quedó cancelada y la reemplaza otra). Para no mostrarla como cancelada. */
+  reprogramada?: boolean;
   /** Ficha de la clienta (en el portal sale del email); null si la reserva no tiene ficha. */
   clienteId: string | null;
   cliente: string;
@@ -65,7 +67,7 @@ const nombre = (p: { nombre: string; apellido: string | null }) => [p.nombre, p.
 const centavos = (d: Prisma.Decimal | null) => (d === null ? null : Math.round(Number(d) * 100));
 
 const SELECT_RESERVA = {
-  id: true, estado: true, clienteId: true, clienteProvisional: true, notas: true, conversacion: true,
+  id: true, estado: true, clienteId: true, clienteProvisional: true, notas: true, conversacion: true, reemplazadaPor: { select: { id: true } },
   cliente: { select: { nombre: true, apellido: true, telefono: true, alergias: true, alergiasDetalle: true } },
   items: { orderBy: { posicion: "asc" }, select: {
     id: true, inicio: true, fin: true, eligioCualquiera: true, precio: true, sena: true, presion: true, ocasion: true, ocasionDetalle: true,
@@ -79,7 +81,7 @@ function datosReserva(r: FilaReserva): DatosReserva {
   const senas = r.items.map(i => centavos(i.sena)).filter((s): s is number => !!s);
   const cliente = r.cliente ? nombre(r.cliente) : r.clienteProvisional ?? "Sin nombre";
   return {
-    reservaId: r.id, estadoReserva: r.estado, clienteId: r.clienteId,
+    reservaId: r.id, estadoReserva: r.estado, reprogramada: !!r.reemplazadaPor, clienteId: r.clienteId,
     cliente, nombreCliente: r.cliente?.nombre ?? cliente.split(" ")[0]!,
     telefono: r.cliente?.telefono ?? null,
     inicio: r.items[0]?.inicio ?? null,
@@ -222,7 +224,7 @@ export function agruparReservasWeb(avisos: AvisoWeb[], timezone: string): GrupoR
     const ultimo = orden[0]!, primero = orden.at(-1)!;
     const pendientes = orden.filter(a => !a.visto).map(a => a.id);
     const reserva: ReservaWeb = {
-      reservaId, estadoReserva: ultimo.estadoReserva,
+      reservaId, estadoReserva: ultimo.estadoReserva, reprogramada: ultimo.reprogramada,
       cancelada: ultimo.tipo === "CANCELADA",
       conSena: orden.some(a => a.conSena),
       inicio: ultimo.inicio,

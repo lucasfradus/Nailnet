@@ -540,7 +540,7 @@ El botón **Atender ahora** (arriba a la derecha del tablero y en la agenda) car
 
 ## 7. Cambiar, mover o cancelar un turno
 
-Una clienta llama para cambiar el horario, avisa que no puede venir, o directamente no aparece. Todo se resuelve desde la **Agenda**. Debajo de la línea de tiempo, cada reserva es una fila (si tiene varios servicios, van adentro de la misma fila). A la derecha está el botón de lo que toca en ese momento (**Atendido**, **Cobrar** o **Ver venta**) y el botón **⋯** (**Más acciones**), que abre todo lo demás: **Reprogramar**, **Sumar servicio**, **Cambiar servicio**, **Cambiar profesional**, **Marcar ausente** y **Cancelar turno**. Lo que hay que completar se abre debajo de la fila; **Cerrar** lo oculta.
+Una clienta llama para cambiar el horario, avisa que no puede venir, o directamente no aparece. Todo se resuelve desde la **Agenda**. Debajo de la línea de tiempo, cada reserva es una fila (si tiene varios servicios, van adentro de la misma fila). A la derecha está el botón de lo que toca en ese momento (**Atendido**, **Cobrar** o **Ver venta**) y el botón **⋯** (**Más acciones**), que abre todo lo demás: **Reprogramar**, **Sumar servicio**, **Cambiar servicio**, **Cambiar profesional**, **Quitar servicio** (si tiene más de uno), **Marcar ausente** y **Cancelar turno**. Lo que hay que completar se abre debajo de la fila; **Cerrar** lo oculta.
 
 El estado va al lado de los botones: en ámbar lo que está pendiente (sin cobrar, pendiente de seña, en atención) y atenuados los turnos ya cobrados.
 
@@ -592,6 +592,14 @@ Si la clienta se equivocó al reservar (pidió manos y era pies) y te avisa por 
 - Si el servicio nuevo dura más y se pisaría con lo que sigue, o no entra antes del cierre, el sistema avisa: en ese caso reprogramá el turno.
 - Si la clienta ya está en atención, el cambio se hace en la comanda al cobrar.
 
+### Quitar un servicio del turno
+
+Si la clienta reservó varios servicios y avisa que uno no se lo hace (por ejemplo, reservó manos y pies y al final solo manos), no hace falta cancelar todo. En la **Agenda** tocá **⋯** → **Quitar servicio…** y abrí el que se saca; en **Reservas web**, **Quitar …** debajo de ese servicio. Escribí el **Motivo** (es obligatorio y queda solo para el local), tocá **Quitar** y confirmá.
+
+- Ese horario queda libre en el momento. Los otros servicios quedan en su horario: si sacás el primero, el turno empieza más tarde. Si querés adelantarlo, reprogramá el turno.
+- La seña que pagó no cambia: queda en el turno y se descuenta igual al cobrar. No se le manda email.
+- Solo aparece en turnos confirmados que tienen más de un servicio y todavía no empezaron. Si es el único servicio, cancelá el turno. Si la clienta ya está en atención, lo que no se hizo se saca de la comanda al cobrar.
+
 ### Turnos de tratamientos: Mover y Cambiar cabina
 
 En **Recepción → Tratamientos**, tocá el turno en la grilla y, en su panel:
@@ -609,7 +617,7 @@ Mover y Cambiar cabina solo aparecen en turnos que todavía no empezaron.
 2. Escribí el **Motivo** (por ejemplo, "Avisó por WhatsApp que está enferma"). Es obligatorio y queda solo para el local: la clienta no lo ve.
 3. Tocá **Cancelar turno** y confirmá.
 
-El horario queda libre en el momento, también para las reservas por la web, y la clienta recibe un email avisándole. En **Tratamientos** se cancela igual, desde el panel del turno (**Cancelar turno**).
+El horario queda libre en el momento, también para las reservas por la web, y la clienta recibe un email avisándole. En **Tratamientos** se cancela igual, desde el panel del turno (**Cancelar turno**). En **Reservas web**, si reservó por la web, **Cancelar turno** está debajo de la reserva; después la fila dice **Cancelado por recepción**.
 
 ⚠️ **Atención:** Cancelar no se puede deshacer. Si la clienta solo quiere otro horario, usá **Reprogramar**, que conserva la seña y el precio.
 

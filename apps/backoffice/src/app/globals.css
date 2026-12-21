@@ -564,6 +564,7 @@ input.corto{flex:0 1 150px!important}
 /* Doc 49: «+ Sumar servicio». Abierto ocupa toda la fila de acciones, así el formulario no queda apretado. */
 .sumar-servicio summary{cursor:pointer;color:var(--color-primary);font-size:13px}.sumar-servicio[open]{flex-basis:100%;order:1}
 .sumar-servicio form{margin-top:6px;max-width:720px}.sumar-servicio select{max-width:300px}
+.cambiar-servicio form{max-width:720px}
 
 /* L01 · Comisiones (doc 33). Pensado también para el celular de la profesional. */
 .comisiones .pestanas.periodo{margin-bottom:8px}

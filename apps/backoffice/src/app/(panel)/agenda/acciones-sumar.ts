@@ -5,12 +5,12 @@ import { aHora, aLocal } from "@nailnet/domain/agenda";
 import { DatosInvalidos } from "@nailnet/database/access";
 import { catalogoSede } from "@nailnet/database/catalogo";
 import { listarProfesionales } from "@nailnet/database/profesionales";
-import { resumenReserva, sumarAReserva } from "@nailnet/database/reservas";
+import { cambiarServicio, resumenReserva, sumarAReserva } from "@nailnet/database/reservas";
 import { db } from "@/lib/db";
 import { requerirOrganizacion } from "@/lib/contexto";
 import type { Estado } from "@/components/formulario";
 
-// «Sumar servicio» a un turno reservado (doc 49): desde la agenda y desde Reservas web. Acciones delgadas:
+// «Sumar servicio» y «Cambiar servicio» en un turno reservado (doc 49): desde la agenda y desde Reservas web. Acciones delgadas:
 // actor y organización salen de la sesión; el repositorio vuelve a autorizar y valida bajo lock.
 
 export type OpcionesSumar = {
@@ -58,4 +58,14 @@ export async function accionSumarAReserva(datos: { reservaId: string; servicioId
   } catch (e) { return { error: errorDe(e) }; }
   for (const ruta of ["/agenda", "/reservas-web", "/recepcion"]) revalidatePath(ruta);
   return { ok: "Servicio sumado al turno" };
+}
+
+/** «Cambiar servicio» (doc 49): mismo horario, otro servicio (la clienta se equivocó al reservar). */
+export async function accionCambiarServicio(datos: { itemId: string; servicioId: string; profesionalId: string }): Promise<Estado> {
+  try {
+    const { sesion, organizacion } = await requerirOrganizacion();
+    await cambiarServicio(db(), sesion.usuario.id, organizacion.id, { itemId: datos.itemId, servicioId: datos.servicioId, profesionalId: datos.profesionalId || null });
+  } catch (e) { return { error: errorDe(e) }; }
+  for (const ruta of ["/agenda", "/reservas-web", "/recepcion"]) revalidatePath(ruta);
+  return { ok: "Servicio cambiado" };
 }

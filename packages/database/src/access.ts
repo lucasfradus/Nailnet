@@ -3,7 +3,7 @@ import { redactar } from "@nailnet/domain/secretos";
 import type { Database } from "./client.ts";
 import { origenActual } from "./origen.ts";
 import { Prisma } from "../generated/client/client.ts";
-import { LARGO_MAXIMO_DIRECCION, normalizarWhatsapp, problemaSlug, slugLibre } from "@nailnet/domain/sedes";
+import { LARGO_MAXIMO_DIRECCION, normalizarMapsUrl, normalizarWhatsapp, problemaSlug, slugLibre } from "@nailnet/domain/sedes";
 
 type Cliente = Database | Prisma.TransactionClient;
 
@@ -107,7 +107,7 @@ async function filtroAutorizado(db: Database, usuarioId: string, organizacionId:
   return { organizacionId, ...estado, OR: alcances };
 }
 
-const datosSede = { id: true, nombre: true, slug: true, timezone: true, direccion: true, whatsapp: true, franquiciadoId: true, activo: true, franquiciado: { select: { nombre: true, activo: true } } } as const;
+const datosSede = { id: true, nombre: true, slug: true, timezone: true, direccion: true, mapsUrl: true, whatsapp: true, franquiciadoId: true, activo: true, franquiciado: { select: { nombre: true, activo: true } } } as const;
 
 /**
  * Sedes visibles para el actor. sedeId filtra dentro del alcance y rechaza (no amplía) si no es visible.
@@ -141,7 +141,7 @@ function normalizarNombre(nombre: string, campo = "Nombre") {
  * El slug (dirección en el portal) se cambia solo a pedido: renombrar la sede no lo toca, para no romper
  * los links ya compartidos.
  */
-export async function actualizarSede(db: Database, usuarioId: string, organizacionId: string, sedeId: string, cambios: { nombre?: string; timezone?: string; slug?: string; direccion?: string; whatsapp?: string }) {
+export async function actualizarSede(db: Database, usuarioId: string, organizacionId: string, sedeId: string, cambios: { nombre?: string; timezone?: string; slug?: string; direccion?: string; mapsUrl?: string; whatsapp?: string }) {
   exigirIds(sedeId);
   const data: Prisma.SedeUpdateManyMutationInput = {};
   if (cambios.nombre !== undefined) data.nombre = normalizarNombre(cambios.nombre);
@@ -160,6 +160,14 @@ export async function actualizarSede(db: Database, usuarioId: string, organizaci
     const direccion = cambios.direccion.normalize("NFC").trim().replace(/\s+/g, " ");
     if (direccion.length > LARGO_MAXIMO_DIRECCION) throw new DatosInvalidos(`La dirección admite hasta ${LARGO_MAXIMO_DIRECCION} caracteres`);
     data.direccion = direccion || null;
+  }
+  if (cambios.mapsUrl !== undefined) {
+    if (!cambios.mapsUrl.trim()) data.mapsUrl = null;
+    else {
+      const m = normalizarMapsUrl(cambios.mapsUrl);
+      if ("error" in m) throw new DatosInvalidos(m.error);
+      data.mapsUrl = m.url;
+    }
   }
   if (cambios.whatsapp !== undefined) {
     if (!cambios.whatsapp.trim()) data.whatsapp = null;

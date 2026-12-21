@@ -2,7 +2,10 @@
 
 **Para:** la encargada del local y el equipo de recepción
 
-**Versión:** borrador 0.16 — 18 de diciembre de 2026. Completo: capítulos 1 a 16, referencia por pantalla y glosario.
+**Versión:** borrador 0.17 — 21 de diciembre de 2026. Completo: capítulos 1 a 16, referencia por pantalla y glosario.
+
+**Novedades de la 0.17:**
+- En los emails del turno y en el portal, la **dirección de la sede se puede tocar** y abre Google Maps. Para que lleve justo al local, cargá el enlace de la ficha en **Configuración → Sedes → Resumen → Contacto para clientas** (referencia por pantalla, «Configuración → Sedes»).
 
 **Novedades de la 0.16:**
 - **Asistente**: todo lo que se pide desde Claude o ChatGPT queda registrado, también las consultas, con quién lo pidió y desde qué conexión (capítulo 1, «Conectar Claude o ChatGPT»).
@@ -292,7 +295,7 @@ La agenda vuelve a abrirse con el mensaje **Turno reservado** y el turno aparece
 
 ### Qué recibe la clienta
 
-Si la ficha tiene email, le llega un mail de confirmación con el día, la hora, el servicio, la dirección y el WhatsApp de la sede. Si solo dejó teléfono, no se envía nada: confirmale vos por WhatsApp.
+Si la ficha tiene email, le llega un mail de confirmación con el día, la hora, el servicio, la dirección (que abre Google Maps) y el WhatsApp de la sede. Si solo dejó teléfono, no se envía nada: confirmale vos por WhatsApp.
 
 Si después movés o cancelás el turno, también le llega un mail avisándole (ver capítulo 7).
 
@@ -1464,7 +1467,7 @@ Ver capítulo 16.
   - lo que le falta a la sede para tomar turnos;
   - nombre;
   - **Link de reservas** para compartir con las clientas;
-  - contacto para clientas (dirección y WhatsApp), que se muestra en la confirmación del turno.
+  - contacto para clientas (dirección, enlace de Google Maps y WhatsApp), que se muestra en la confirmación del turno. La dirección se puede tocar y abre el mapa. Para el enlace, buscá el local en Google Maps, tocá **Compartir** y pegalo. Sin enlace, la dirección abre una búsqueda en Maps, que a veces no cae justo en el local.
 - **Horarios**: **Horario de atención** (los feriados se cargan en **Configuración → Feriados**).
 - **Reservas**:
   - reglas de la reserva online (cuántos días adelante, anticipación mínima, cada cuántos minutos empiezan los turnos y cuánto se retiene un turno pendiente de seña);

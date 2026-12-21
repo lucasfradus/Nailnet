@@ -23,6 +23,17 @@ Reunión con Sicurella del 2026-12-02. Los pedidos de booking se dividieron en t
 - `ReservaPublicaEstado` suma `direccion` y `whatsapp: { texto, url }`. El formateo lo hace el backend.
 - Mientras el turno espera la seña, el estado se consulta cada 10 s si la pestaña está a la vista, y también al volver a ella.
 
+### Ajuste 2026-12-21 · La dirección lleva a Google Maps
+
+Pedido a partir de un email de reprogramación real: la dirección se leía pero no se podía tocar.
+
+- Columna `Sede.mapsUrl` (migración `202612280010_sede_maps_url`, aditiva). Se carga junto al resto del contacto, en «Contacto para clientas»: el enlace que da Google Maps en «Compartir».
+- `normalizarMapsUrl` solo acepta enlaces de Google Maps: `maps.app.goo.gl`, `goo.gl/maps`, `g.page`, `maps.google.*` y `google.*/maps`. Completa el `https://` si falta. Ese enlace va en un email a las clientas, así que otro dominio se rechaza.
+- `enlaceMaps` decide adónde lleva la dirección. Si la sede cargó la ficha, va a la ficha. Si no, a una búsqueda de «marca + sede + dirección», que cae en el local y no en un punto aproximado de la calle.
+- Emails: en la confirmación, la cancelación, la reprogramación y la gift card, la fila «Dirección» es un enlace. Si hay ficha pero no dirección escrita, aparece «Cómo llegar · Ver en Google Maps». El texto plano lleva el enlace entre paréntesis.
+- Portal: `ReservaPublicaEstado` suma `mapa`, que arma el backend. El portal ya enlazaba la dirección a una búsqueda armada en el navegador; ahora usa ese campo.
+- Queda para otro PR: el archivo de calendario (`.ics`) adjunto en los emails del turno.
+
 ## PR 2 · Email validado, perfil y preferencias
 
 **Validación.** Si el portal ofrece la cuenta (`cuentaClientePorEmail()`: siempre en desarrollo y con `CUENTA_CLIENTE_POR_EMAIL=true` en producción), «Tus datos» pide primero el código y después muestra el formulario. El backend lo exige igual:

@@ -49,6 +49,26 @@ test("confirmación con dirección y WhatsApp de la sede", () => {
   assert.ok(sin.texto.includes("comunicate con la sede"));
 });
 
+test("la dirección lleva a Google Maps: la ficha de la sede o una búsqueda", () => {
+  // Sin enlace cargado: búsqueda con la marca y la sede delante, para que caiga en el local.
+  const busqueda = emailReservaConfirmada({ ...base, direccion: "Av. Cabildo 1234" });
+  const url = "https://www.google.com/maps/search/?api=1&query=Sicurella%20Centro%2C%20Av.%20Cabildo%201234";
+  assert.ok(busqueda.html.includes(`<a href="${escaparHtml(url)}"`) && busqueda.html.includes(">Av. Cabildo 1234</a>"));
+  assert.ok(busqueda.texto.includes(`Dirección: Av. Cabildo 1234 (${url})`));
+  // Con la ficha cargada, se usa esa (en los tres emails del turno).
+  const ficha = "https://maps.app.goo.gl/AbC123";
+  for (const m of [emailReservaConfirmada, emailReservaCancelada].map(f => f({ ...base, direccion: "Av. Cabildo 1234", mapsUrl: ficha }))
+    .concat(emailReservaReprogramada({ ...base, direccion: "Av. Cabildo 1234", mapsUrl: ficha, anterior: inicio }))) {
+    assert.ok(m.html.includes(`<a href="${ficha}"`) && m.texto.includes(`(${ficha})`));
+  }
+  // Ficha sin dirección escrita: igual se ofrece cómo llegar.
+  const soloMapa = emailReservaConfirmada({ ...base, mapsUrl: ficha });
+  assert.ok(soloMapa.html.includes("Cómo llegar") && soloMapa.html.includes(">Ver en Google Maps</a>"));
+  // Un enlace que no es https no se pone en un href.
+  const raro = emailReservaConfirmada({ ...base, direccion: "Av. Cabildo 1234", mapsUrl: "javascript:alert(1)" });
+  assert.ok(!raro.html.includes("javascript:") && raro.html.includes("Av. Cabildo 1234"));
+});
+
 test("los datos del cliente se escapan y no rompen el asunto", () => {
   const m = emailReservaConfirmada({ ...base, cliente: `<img src=x onerror="alert(1)">`, sede: "Centro\r\nBcc: x@example.com", items: [{ servicio: "<b>Semi</b>", profesional: "Ana & Co", inicio }] });
   assert.ok(!m.html.includes("<img"), "sin HTML inyectado");

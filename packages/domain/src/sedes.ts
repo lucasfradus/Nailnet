@@ -43,6 +43,42 @@ export function slugLibre(nombre: string, ocupados: ReadonlySet<string>): string
 /** Largo máximo de la dirección del local (texto libre, una línea). */
 export const LARGO_MAXIMO_DIRECCION = 200;
 
+/** Largo máximo del enlace a Google Maps (los de «Compartir» rondan los 40 caracteres; los largos, unos cientos). */
+export const LARGO_MAXIMO_MAPS_URL = 500;
+
+/**
+ * Enlace a la ficha del local en Google Maps, como lo copia alguien desde «Compartir» (maps.app.goo.gl/…)
+ * o desde la barra del navegador (google.com/maps/…). Va en el email a las clientas, así que solo se aceptan
+ * enlaces https de Google Maps: nada de otro dominio detrás de un texto que dice «Dirección».
+ * Devuelve el enlace normalizado, o un mensaje de error.
+ */
+export function normalizarMapsUrl(url: string): { url: string } | { error: string } {
+  const texto = url.trim();
+  if (texto.length > LARGO_MAXIMO_MAPS_URL) return { error: `El enlace de Google Maps admite hasta ${LARGO_MAXIMO_MAPS_URL} caracteres` };
+  let u: URL;
+  try { u = new URL(/^https?:\/\//i.test(texto) ? texto : `https://${texto}`); } catch { return { error: "El enlace de Google Maps no es válido" }; }
+  const host = u.hostname.toLowerCase();
+  const esGoogle = /^(www\.)?google\.com(\.[a-z]{2})?$/.test(host);
+  const deMaps = host === "maps.app.goo.gl" || host === "g.page"
+    || ((host === "goo.gl" || esGoogle) && /^\/maps(\/|$)/.test(u.pathname))
+    || /^maps\.google\.com(\.[a-z]{2})?$/.test(host);
+  if (!deMaps || u.username || u.password || u.port) return { error: "Pegá el enlace que da Google Maps en «Compartir» (maps.app.goo.gl/…)" };
+  u.protocol = "https:";
+  return { url: u.toString() };
+}
+
+/**
+ * Adónde lleva la dirección de la sede: su ficha en Google Maps si la cargó, o si no una búsqueda de la
+ * dirección. `lugar` («Sicurella Distrito 57») va delante en la búsqueda para que Maps caiga en el local y
+ * no en un punto aproximado de la calle. null si la sede no cargó ni dirección ni enlace.
+ */
+export function enlaceMaps(sede: { mapsUrl?: string | null; direccion?: string | null; lugar?: string }): string | null {
+  if (sede.mapsUrl) return sede.mapsUrl;
+  if (!sede.direccion) return null;
+  const consulta = sede.lugar ? `${sede.lugar}, ${sede.direccion}` : sede.direccion;
+  return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(consulta)}`;
+}
+
 /**
  * WhatsApp de la sede en formato internacional, solo dígitos (lo que pide wa.me). Acepta el número como
  * lo escribe alguien en Argentina: con +54 / 54 adelante, o los 10 dígitos de área + número (se completa

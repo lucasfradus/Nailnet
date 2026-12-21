@@ -1,6 +1,30 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { enlaceWhatsapp, normalizarWhatsapp, problemaSlug, slugDesdeNombre, slugLibre, whatsappDeTelefono, whatsappLegible } from "../src/sedes.ts";
+import { enlaceMaps, enlaceWhatsapp, normalizarMapsUrl, normalizarWhatsapp, problemaSlug, slugDesdeNombre, slugLibre, whatsappDeTelefono, whatsappLegible } from "../src/sedes.ts";
+
+test("enlace de Google Maps de la sede: solo de Google Maps y en https", () => {
+  assert.deepEqual(normalizarMapsUrl(" https://maps.app.goo.gl/AbC123 "), { url: "https://maps.app.goo.gl/AbC123" });
+  assert.deepEqual(normalizarMapsUrl("maps.app.goo.gl/AbC123"), { url: "https://maps.app.goo.gl/AbC123" });
+  assert.deepEqual(normalizarMapsUrl("http://www.google.com/maps/place/Sicurella/@-34.4,-58.9,17z"), { url: "https://www.google.com/maps/place/Sicurella/@-34.4,-58.9,17z" });
+  assert.ok("url" in normalizarMapsUrl("https://www.google.com.ar/maps?cid=123"));
+  assert.ok("url" in normalizarMapsUrl("https://maps.google.com/?cid=123"));
+  assert.ok("url" in normalizarMapsUrl("https://goo.gl/maps/AbC123"));
+  assert.ok("url" in normalizarMapsUrl("https://g.page/sicurella"));
+  assert.ok("error" in normalizarMapsUrl("https://www.google.com/search?q=sicurella"), "Google, pero no Maps");
+  assert.ok("error" in normalizarMapsUrl("https://goo.gl/otra-cosa"), "acortador de Google fuera de Maps");
+  assert.ok("error" in normalizarMapsUrl("https://maps.app.goo.gl.example.com/x"), "otro dominio");
+  assert.ok("error" in normalizarMapsUrl("https://evil.com/maps.app.goo.gl"), "otro dominio");
+  assert.ok("error" in normalizarMapsUrl("https://user@maps.app.goo.gl/x"), "con usuario");
+  assert.ok("error" in normalizarMapsUrl("javascript:alert(1)"));
+  assert.ok("error" in normalizarMapsUrl(`https://maps.app.goo.gl/${"x".repeat(600)}`), "largo");
+});
+
+test("adónde lleva la dirección: la ficha o una búsqueda", () => {
+  assert.equal(enlaceMaps({ mapsUrl: "https://maps.app.goo.gl/AbC123", direccion: "Av. Cabildo 1234" }), "https://maps.app.goo.gl/AbC123");
+  assert.equal(enlaceMaps({ direccion: "Av. Cabildo 1234", lugar: "Sicurella Centro" }), "https://www.google.com/maps/search/?api=1&query=Sicurella%20Centro%2C%20Av.%20Cabildo%201234");
+  assert.equal(enlaceMaps({ direccion: "Av. Cabildo 1234" }), "https://www.google.com/maps/search/?api=1&query=Av.%20Cabildo%201234");
+  assert.equal(enlaceMaps({ direccion: null, mapsUrl: null }), null);
+});
 
 test("WhatsApp de la sede: formato internacional para wa.me", () => {
   assert.deepEqual(normalizarWhatsapp("+54 9 11 1234-5678"), { numero: "5491112345678" });

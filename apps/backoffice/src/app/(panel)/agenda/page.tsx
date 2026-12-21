@@ -14,8 +14,7 @@ import { requerirOrganizacion } from "@/lib/contexto";
 import { accionAtendida, accionAusente, accionCancelarReserva } from "../acciones";
 import { LineaDeTiempo } from "./linea-tiempo";
 import { FotoReferencia } from "@/components/foto-referencia";
-import { CambiarProfesional } from "@/components/cambiar-profesional";
-import { SumarServicio } from "@/components/sumar-servicio";
+import { AccionesTurno } from "@/components/acciones-turno";
 
 export const metadata: Metadata = { title: "Agenda · Sicurella" };
 type Params = { fecha?: string; vista?: string; profesional?: string; cerrados?: string; ok?: string };
@@ -46,12 +45,28 @@ export default async function Agenda({ searchParams }: { searchParams: Promise<P
   const linea = semana ? null : await agendaDia(db(), actorId, organizacion.id, { sedeId, fecha }, ahora);
   const horas = (m: number) => `${Math.floor(m / 60)} h${m % 60 ? ` ${m % 60}` : ""}`;
   // O01: los turnos atendidos se cobran desde aquí; si ya tienen venta, se enlaza.
-  const atendidas = agenda.items.filter(i => i.estado === "ATENDIDA" && i.posicion === 0).map(i => i.reservaId);
+  // Por reserva, no por su primer servicio: con el filtro de staff puede no verse el de la posición 0.
+  const atendidas = [...new Set(agenda.items.filter(i => i.estado === "ATENDIDA").map(i => i.reservaId))];
   const ventas = puede.verVentas ? await ventasDeReservas(db(), actorId, organizacion.id, sedeId, atendidas) : new Map<string, { ventaId: string; estado: string }>();
   const hora = (d: Date) => d.toLocaleTimeString("es-AR", { timeZone: tz, hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
   const dia = (d: Date) => d.toLocaleDateString("es-AR", { timeZone: tz, weekday: "long", day: "numeric", month: "long" });
   const porDia = new Map<string, typeof agenda.items>();
   for (const i of agenda.items) { const k = aLocal(i.inicio, tz).fecha; porDia.set(k, [...(porDia.get(k) ?? []), i]); }
+  type Item = (typeof agenda.items)[number];
+  // Doc 50: los servicios de una reserva van juntos, en el orden de la agenda (por el primero que aparece).
+  const porReserva = (items: Item[]) => { const m = new Map<string, Item[]>(); for (const i of items) m.set(i.reservaId, [...(m.get(i.reservaId) ?? []), i]); return [...m.values()]; };
+  // Doc 50: qué dice la columna de estado. Lo que está pendiente (cobrar, seña) va en ámbar; lo cerrado, atenuado.
+  const estadoDe = (i: Item): { texto: string; tono: "marca" | "ok" | "aviso" | "gris"; atenuar?: boolean } => {
+    if (i.estado === "ATENDIDA") {
+      if (!puede.verVentas) return { texto: "Atendido", tono: "ok", atenuar: true };
+      const v = ventas.get(i.reservaId);
+      if (v?.estado === "COMPLETADA") return { texto: "Cobrado", tono: "ok", atenuar: true };
+      return { texto: v ? "Venta pendiente de cobro" : "Atendido, sin cobrar", tono: "aviso" };
+    }
+    if (i.estado === "CONFIRMADA") return i.iniciadaEn ? { texto: "En atención", tono: "aviso" } : { texto: ESTADOS.CONFIRMADA!, tono: "marca" };
+    if (i.estado === "PENDIENTE_PAGO" || i.estado === "PAGO_EN_REVISION") return { texto: ESTADOS[i.estado]!, tono: "aviso" };
+    return { texto: ESTADOS[i.estado] ?? i.estado, tono: "gris", atenuar: i.estado === "AUSENTE" };
+  };
   const enlace = (extra: Record<string, string>) => `/agenda?${new URLSearchParams({ fecha, vista: semana ? "semana" : "dia", ...(q.profesional ? { profesional: q.profesional } : {}), ...extra })}`;
 
   return <section className="panel">
@@ -81,36 +96,52 @@ export default async function Agenda({ searchParams }: { searchParams: Promise<P
     {!agenda.items.length && <p className="intro">Sin turnos{semana ? " esta semana" : " este día"}.</p>}
     {[...porDia.entries()].map(([d, items]) => <div key={d}>
       {semana && <h2 className="subtitulo">{dia(new Date(`${d}T12:00:00Z`))}</h2>}
-      <div className="tabla">{items.map(i => <article key={i.itemId} id={`t-${i.itemId}`} className={["CANCELADA", "EXPIRADA"].includes(i.estado) ? "fila inactiva" : "fila"}>
-        <div className="fila-cabecera"><h2>{hora(i.inicio)} – {hora(i.fin)} · {i.servicio}</h2><span className={`tag estado-${i.estado.toLowerCase()}`}>{ESTADOS[i.estado]}</span></div>
-        <p>{i.cliente ? <Link href={`/clientes/${i.cliente.id}`}>{i.cliente.nombre} {i.cliente.apellido}</Link> : <>{i.clienteProvisional ?? "Clienta"} <span className="tag sin-ficha">sin ficha</span></>}{i.cliente?.telefono ? ` · ${i.cliente.telefono}` : ""}
-          {" · "}{i.profesional.nombre} {i.profesional.apellido}{i.recursos.length ? ` · ${i.recursos.join(", ")}` : ""}{i.canal === "ONLINE" ? " · online" : ""}{i.sinTurnoPrevio ? " · sin turno previo" : ""}
-          {i.estado === "PENDIENTE_PAGO" && i.expiraEn ? ` · vence ${hora(i.expiraEn)}` : ""}
-          {i.eligioCualquiera && <> <span className="tag cualquiera" title="La clienta reservó con «cualquier profesional»: se puede pasar a otra sin avisarle">Eligió cualquiera</span></>}</p>
-        {CAMBIABLE.includes(i.estado) && !i.iniciadaEn && <CambiarProfesional itemId={i.itemId} />}
-        {i.avisos.map(a => <p key={a} className="aviso-turno">{a}</p>)}
-        {i.fotoReferenciaId && <FotoReferencia imagenId={i.fotoReferenciaId} />}
-        {i.notas && i.posicion === 0 && <p className="ayuda">{i.notas}</p>}
-        {i.posicion === 0 && i.estado === "ATENDIDA" && puede.verVentas && <div className="acciones">
-          {ventas.get(i.reservaId)
-            ? <Link className="boton secundario" href={`/ventas/${ventas.get(i.reservaId)!.ventaId}`}>{ventas.get(i.reservaId)!.estado === "COMPLETADA" ? "Cobrado · ver venta" : "Venta pendiente de cobro"}</Link>
-            : <Link className="boton" href={`/ventas/nueva?reserva=${i.reservaId}`}>Cobrar</Link>}
-        </div>}
-        {i.posicion === 0 && ["CONFIRMADA", "PENDIENTE_PAGO", "PAGO_EN_REVISION"].includes(i.estado) && <div className="acciones">
-          {i.estado === "CONFIRMADA" && <>
-            <Formulario accion={accionAtendida} boton="Atendido" className="en-linea" secundario><input type="hidden" name="reservaId" value={i.reservaId} /></Formulario>
-            <Formulario accion={accionAusente} boton="Ausente" className="en-linea" secundario confirmar="¿Marcar ausente?"><input type="hidden" name="reservaId" value={i.reservaId} /></Formulario>
-            <Link className="boton secundario" href={`/agenda/nuevo?fecha=${aLocal(i.inicio, tz).fecha}&reprogramar=${i.reservaId}`}>Reprogramar</Link>
-            {!i.iniciadaEn && <SumarServicio reservaId={i.reservaId} />}
-          </>}
-          <details><summary>Cancelar</summary>
-            <Formulario accion={accionCancelarReserva} boton="Cancelar turno" className="en-linea" secundario confirmar="¿Cancelar el turno? El horario se libera en el acto.">
-              <input type="hidden" name="reservaId" value={i.reservaId} />
+      {/* Doc 50: una fila por reserva (sus servicios adentro), el botón que toca en ese momento y el resto en «Más». */}
+      <div className="tabla turnos">{porReserva(items).map(r => {
+        const p = r[0]!, estado = estadoDe(p), multiple = r.length > 1;
+        const confirmada = p.estado === "CONFIRMADA", sinEmpezar = !p.iniciadaEn;
+        const venta = ventas.get(p.reservaId);
+        const etiquetas = [...new Set(r.flatMap(i => i.recursos))];
+        const avisos = [...new Set(r.flatMap(i => i.avisos))];
+        const notas = r.find(i => i.notas)?.notas;
+        return <article key={p.reservaId} className={["turno", ["CANCELADA", "EXPIRADA"].includes(p.estado) ? "inactiva" : "", estado.atenuar ? "atenuada" : ""].filter(Boolean).join(" ")}>
+          {r.map(i => <span key={i.itemId} id={`t-${i.itemId}`} className="ancla" />)}
+          <div className="turno-hora">{hora(p.inicio)}<small>{hora(new Date(Math.max(...r.map(i => i.fin.getTime()))))}</small></div>
+          <div className="turno-cuerpo">
+            <h2>{multiple ? `${r.length} servicios` : p.servicio}</h2>
+            <p className="turno-quien">{p.cliente ? <Link href={`/clientes/${p.cliente.id}`}>{p.cliente.nombre} {p.cliente.apellido}</Link> : <>{p.clienteProvisional ?? "Clienta"} <span className="sin-ficha-texto">(sin ficha)</span></>}
+              {!multiple && <> · con {p.profesional.nombre} {p.profesional.apellido}</>}</p>
+            {multiple && <ul className="turno-servicios">{r.map((i, k) => <li key={i.itemId}>
+              <span>{hora(i.inicio)}–{hora(i.fin)}</span>
+              <span>{i.servicio}{k > 0 && i.inicio.getTime() === r[k - 1]!.inicio.getTime() && <span className="etiqueta">a la vez</span>}</span>
+              <span>{i.profesional.nombre} {i.profesional.apellido}</span>
+            </li>)}</ul>}
+            <div className="turno-etiquetas">
+              {etiquetas.map(e => <span key={e} className="etiqueta">{e}</span>)}
+              {p.canal === "ONLINE" && <span className="etiqueta">Online</span>}
+              {p.sinTurnoPrevio && <span className="etiqueta">Sin turno previo</span>}
+              {r.some(i => i.eligioCualquiera) && <span className="etiqueta" title="La clienta reservó con «cualquier profesional»: se puede pasar a otra sin avisarle">Eligió cualquiera</span>}
+              {p.estado === "PENDIENTE_PAGO" && p.expiraEn && <span className="etiqueta aviso">Vence {hora(p.expiraEn)}</span>}
+              {avisos.map(a => <span key={a} className="etiqueta aviso">{a}</span>)}
+            </div>
+            {r.map(i => i.fotoReferenciaId && <FotoReferencia key={i.itemId} imagenId={i.fotoReferenciaId} />)}
+            {notas && <p className="ayuda">{notas}</p>}
+          </div>
+          <div className={`turno-estado tono-${estado.tono}`}><i aria-hidden="true" />{estado.texto}</div>
+          <AccionesTurno reservaId={p.reservaId}
+            principal={p.estado === "ATENDIDA" && puede.verVentas
+              ? venta ? <Link className="boton fantasma" href={`/ventas/${venta.ventaId}`}>Ver venta</Link> : <Link className="boton" href={`/ventas/nueva?reserva=${p.reservaId}`}>Cobrar</Link>
+              : confirmada ? <Formulario accion={accionAtendida} boton="Atendido" className="en-linea" secundario><input type="hidden" name="reservaId" value={p.reservaId} /></Formulario> : null}
+            reprogramar={confirmada ? `/agenda/nuevo?fecha=${aLocal(p.inicio, tz).fecha}&reprogramar=${p.reservaId}` : null}
+            sumar={confirmada && sinEmpezar}
+            items={r.map(i => ({ itemId: i.itemId, servicio: `${i.servicio} (${hora(i.inicio)})`, cambiarServicio: confirmada && sinEmpezar, cambiarProfesional: CAMBIABLE.includes(i.estado) && sinEmpezar }))}
+            ausente={confirmada ? <Formulario accion={accionAusente} boton="Marcar ausente" className="menu-form" secundario confirmar="¿Marcar ausente?"><input type="hidden" name="reservaId" value={p.reservaId} /></Formulario> : null}
+            cancelar={CAMBIABLE.includes(p.estado) ? <Formulario accion={accionCancelarReserva} boton="Cancelar turno" className="en-linea" secundario confirmar="¿Cancelar el turno? El horario se libera en el acto.">
+              <input type="hidden" name="reservaId" value={p.reservaId} />
               <input name="motivo" placeholder="Motivo" required maxLength={300} aria-label="Motivo de la cancelación" />
-            </Formulario>
-          </details>
-        </div>}
-      </article>)}</div>
+            </Formulario> : null} />
+        </article>;
+      })}</div>
     </div>)}
   </section>;
 }

@@ -15,7 +15,8 @@ export function Refresco({ segundos }: { segundos: number }) {
       const foco = document.activeElement;
       if (foco instanceof HTMLInputElement || foco instanceof HTMLSelectElement || foco instanceof HTMLTextAreaElement) return;
       // Doc 48: un desplegable que se está usando (p. ej. «Cambiar profesional») se marca con data-pausa-refresco.
-      if (document.querySelector("[data-pausa-refresco][open]")) return;
+      // El menú «Más» y el panel de la Agenda (doc 51) son div: están en la página solo mientras están abiertos.
+      if (document.querySelector("details[data-pausa-refresco][open], div[data-pausa-refresco]")) return;
       router.refresh();
     }, segundos * 1000);
     return () => clearInterval(id);

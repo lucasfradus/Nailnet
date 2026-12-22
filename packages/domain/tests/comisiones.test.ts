@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { descontarAdelantos, validarMotivoAdelanto } from "../src/comisiones.ts";
+import { descontarAdelantos, validarMotivoAdelanto, validarPedidoAdelanto } from "../src/comisiones.ts";
 import { aPorcentajeComision, armarLiquidacion, diaSiguiente, periodosSeSuperponen, validarMotivoRechazoLiquidacion, validarPeriodoLiquidacion, comisionDe, comisionServicio, desdePorcentajeDecimal, estadoComision, periodosRapidos, porcentajeAplicable, porcentajeDecimal, porcentajeEditable, resumirComisiones, textoPorcentaje, validarMotivoBonificacion, validarPeriodo, type ServicioRealizado } from "../src/comisiones.ts";
 import { tienePermiso, type Asignacion } from "../src/access.ts";
 
@@ -131,4 +131,11 @@ test("adelantos: se descuentan del más viejo al más nuevo hasta dejar el total
   assert.deepEqual(validarMotivoAdelanto("  para   el alquiler "), { motivo: "para el alquiler" });
   assert.deepEqual(validarMotivoAdelanto(""), { motivo: null });
   assert.ok("error" in validarMotivoAdelanto("x".repeat(201)));
+});
+
+test("pedido de adelanto: monto mayor a cero y motivo opcional (doc 55)", () => {
+  assert.deepEqual(validarPedidoAdelanto({ monto: "20000,50", motivo: "  a  cuenta " }), { monto: 2000050n, motivo: "a cuenta" });
+  assert.deepEqual(validarPedidoAdelanto({ monto: "100", motivo: "" }), { monto: $(100), motivo: null });
+  for (const malo of ["", "0", "-5", "abc"]) assert.ok("error" in validarPedidoAdelanto({ monto: malo }), malo);
+  assert.ok("error" in validarPedidoAdelanto({ monto: "100", motivo: "x".repeat(201) }));
 });

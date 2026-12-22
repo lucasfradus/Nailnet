@@ -3,7 +3,8 @@ import { Svg, type Icono } from "@/components/iconos";
 import { contextoPanel } from "@/lib/contexto";
 import { ROLES } from "@/lib/etiquetas";
 import { incidenciasAbiertas } from "@/lib/incidencias";
-import { bandejaLiquidaciones } from "@nailnet/database/liquidaciones";
+import { bandejaLiquidaciones, miSaldo } from "@nailnet/database/liquidaciones";
+import { avisosAdelantos } from "@nailnet/database/solicitudes-adelanto";
 import { db } from "@/lib/db";
 import { ListaLiquidaciones, fechaCorta } from "./comisiones/vista";
 import { adelantosNoRecibidos, misAdelantos } from "@nailnet/database/adelantos";
@@ -27,6 +28,9 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ u
   // Adelantos (doc 42): los «no lo recibí» para la administración y el dueño; los que faltan confirmar, para el staff.
   const noRecibidos = organizacion ? await adelantosNoRecibidos(db(), sesion.usuario.id, organizacion.id) : null;
   const porConfirmar = organizacion && puede.misComisiones ? (await misAdelantos(db(), sesion.usuario.id, organizacion.id))?.porConfirmar ?? 0 : 0;
+  // Pedidos de adelanto (doc 55): al dueño, los que tiene que aprobar; a la administración, los que faltan aprobar y pagar.
+  const pedidos = organizacion ? await avisosAdelantos(db(), sesion.usuario.id, organizacion.id) : null;
+  const saldo = organizacion && puede.misComisiones && !puede.verComisiones ? await miSaldo(db(), sesion.usuario.id, organizacion.id) : null;
   const atajos: [href: string, icono: Icono, titulo: string, detalle: string, visible: boolean][] = [
     ["/recepcion", "recepcion", "Recepción", "Quién está libre, quién atiende y qué falta cobrar.", puede.verSedes],
     ["/agenda", "agenda", "Agenda", "Turnos del día y de la semana por sede.", puede.verSedes],
@@ -54,6 +58,15 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ u
 
     {porConfirmar > 0 && <p className="alerta aviso" role="status">
       {porConfirmar === 1 ? "Tenés un adelanto para confirmar" : `Tenés ${porConfirmar} adelantos para confirmar`}. <Link href="/comisiones#adelantos">Confirmar</Link>
+    </p>}
+    {!!saldo?.porSede.length && <div className="resumen indicadores">
+      <article className="fila"><p>Tu saldo a cobrar</p><strong>{formatoPesos(saldo.aCobrar)}</strong><small>{saldo.enLiquidacion > 0n ? `Más ${formatoPesos(saldo.enLiquidacion)} en liquidaciones sin pagar · ` : ""}<Link href="/comisiones">Ver el detalle</Link></small></article>
+    </div>}
+    {!!pedidos?.porAprobar && <p className="alerta aviso" role="status">
+      {pedidos.porAprobar === 1 ? "Hay 1 adelanto" : `Hay ${pedidos.porAprobar} adelantos`} {pedidos.aprueba ? "para aprobar" : pedidos.porAprobar === 1 ? "que espera la aprobación del dueño" : "que esperan la aprobación del dueño"}. <Link href="/comisiones/adelantos#por-aprobar">Ver adelantos</Link>
+    </p>}
+    {!!pedidos?.porPagar && <p className="alerta aviso" role="status">
+      {pedidos.porPagar === 1 ? "Hay 1 adelanto aprobado" : `Hay ${pedidos.porPagar} adelantos aprobados`} para pagar. <Link href="/comisiones/adelantos#por-pagar">Pagar</Link>
     </p>}
     {dashboard && sede && <Dashboard d={dashboard} timezone={sede.timezone} enlaceUniverso={u => (u ? `/?universo=${UNIVERSO_SLUG[u]}` : "/")} />}
 

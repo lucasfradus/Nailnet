@@ -10,13 +10,13 @@ import { db } from "@/lib/db";
 import { requerirOrganizacion } from "@/lib/contexto";
 import { listarLiquidaciones } from "@nailnet/database/liquidaciones";
 import { adelantosDeSede } from "@nailnet/database/adelantos";
+import { bandejaAdelantos } from "@nailnet/database/solicitudes-adelanto";
 import { modalidadesDeSede } from "@nailnet/database/sueldos";
 import { NOMBRE_MODALIDAD, TIPOS_MODALIDAD, type Modalidad } from "@nailnet/domain/sueldos";
 import { formatoPesos } from "@nailnet/domain/ventas";
-import { MEDIOS_PAGO_GASTO } from "@nailnet/domain/gastos";
 import { Formulario } from "@/components/formulario";
-import { MEDIOS } from "../../gastos/comun";
-import { accionAnularAdelanto, accionGuardarModalidad, accionRegistrarAdelanto } from "../acciones";
+import { accionAnularAdelanto, accionGuardarModalidad, accionPedirAdelanto } from "../acciones";
+import { CamposPedido, FilaPedido } from "../adelantos-vista";
 import { FilaAdelanto, ListaLiquidaciones, SelectorPeriodo, VistaComisiones, fechaCorta } from "../vista";
 
 /** «Sueldo mensual · $ 900.000», «Por hora · $ 5.000 la hora», «Comisión». */
@@ -43,6 +43,9 @@ export default async function ComisionesProfesional({ params, searchParams }: { 
   // Las de la sede elegida arriba, si el actor la administra (la profesional ve las suyas en Mis comisiones).
   // Adelantos en la sede elegida (doc 42): los registra quien carga liquidaciones.
   const adelantos = !c.propia && sede ? await adelantosDeSede(db(), sesion.usuario.id, organizacion.id, { sedeId: sede.id, profesionalId: c.profesional.id }).catch(e => { if (e instanceof AccesoDenegado) return null; throw e; }) : null;
+  // Su pedido sin pagar en la sede, si tiene (doc 55): hay a lo sumo uno, y hasta que se cierre no se carga otro.
+  const bandeja = adelantos && sede ? await bandejaAdelantos(db(), sesion.usuario.id, organizacion.id, { sedeId: sede.id }) : null;
+  const pedido = bandeja && [...bandeja.porAprobar, ...bandeja.porPagar].find(s => s.profesional.id === c.profesional.id);
   // Modalidad de pago en la sede (doc 42, etapa 5): la ve quien carga liquidaciones; la cambia el dueño.
   const modalidad = !c.propia && sede ? await modalidadesDeSede(db(), sesion.usuario.id, organizacion.id, { sedeId: sede.id, profesionalId: c.profesional.id }).catch(e => { if (e instanceof AccesoDenegado) return null; throw e; }) : null;
   const porDescontar = adelantos?.filter(a => a.estado === "CONFIRMADO").reduce((s, a) => s + a.saldo, 0n) ?? 0n;
@@ -84,18 +87,16 @@ export default async function ComisionesProfesional({ params, searchParams }: { 
     </>}
     {adelantos && sede && <>
       <h2 className="subtitulo" id="adelantos">Adelantos en {sede.nombre}</h2>
-      <details className="desplegable">
-        <summary>Registrar un adelanto</summary>
-        <Formulario accion={accionRegistrarAdelanto} boton="Registrar adelanto">
+      {pedido ? <div className="tabla"><FilaPedido s={pedido}><p><Link href={`/comisiones/adelantos#${pedido.estado === "PENDIENTE" ? "por-aprobar" : "por-pagar"}`}>Ver el pedido en Adelantos</Link></p></FilaPedido></div>
+      : <details className="desplegable">
+        <summary>Pedir un adelanto por esta persona</summary>
+        <Formulario accion={accionPedirAdelanto} boton="Pedir adelanto">
           <input type="hidden" name="sedeId" value={sede.id} />
           <input type="hidden" name="profesionalId" value={c.profesional.id} />
-          <label>Monto<input name="monto" inputMode="decimal" required placeholder="Ej.: 20000" /></label>
-          <label>Medio<select name="medioPago" defaultValue="EFECTIVO">{MEDIOS_PAGO_GASTO.map(m => <option key={m} value={m}>{MEDIOS[m]}</option>)}</select></label>
-          <label className="check"><input type="checkbox" name="desdeCaja" value="si" defaultChecked />En efectivo, sale de la caja abierta de la sede</label>
-          <label>Motivo (opcional)<input name="motivo" maxLength={200} placeholder="Ej.: a cuenta de la quincena" /></label>
-          <p className="ayuda">Se entrega hoy y queda como gasto «Comisiones» de la sede. {c.profesional.nombre.split(" ")[0]} tiene que confirmar desde su usuario que lo recibió: recién ahí se descuenta de su próxima liquidación.</p>
+          <CamposPedido />
+          <p className="ayuda">{c.profesional.nombre.split(" ")[0]} también lo puede pedir desde su usuario, si tiene. Lo aprueba el dueño de la sede y después se paga desde Adelantos.</p>
         </Formulario>
-      </details>
+      </details>}
       {!adelantos.length && <p className="intro">No tiene adelantos por descontar.</p>}
       <div className="tabla">{adelantos.map(a => <FilaAdelanto key={a.id} a={a}>
         {a.puedeAnular && <details className="desplegable">

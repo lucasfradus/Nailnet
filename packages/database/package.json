@@ -32,6 +32,7 @@
     "./comisiones": "./src/comisiones.ts",
     "./liquidaciones": "./src/liquidaciones.ts",
     "./adelantos": "./src/adelantos.ts",
+    "./solicitudes-adelanto": "./src/solicitudes-adelanto.ts",
     "./sueldos": "./src/sueldos.ts",
     "./caja": "./src/caja.ts",
     "./incidencias": "./src/incidencias.ts",

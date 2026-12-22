@@ -1,5 +1,6 @@
 // Adelantos a cuenta de las comisiones (doc 42, etapa 4). Definido con el usuario el 2026-12-16:
-// - el staff lo pide en persona o por WhatsApp y lo registra la administración (liquidacion:cargar en la sede);
+// - se paga un pedido ya aprobado por el dueño (doc 55, 2026-12-22; solicitudes-adelanto.ts): lo paga la
+//   administración (liquidacion:cargar en la sede). Antes se registraba directo, sin aprobación;
 // - sale en el momento, con su gasto «Comisiones» de la sede (en efectivo, de la caja abierta);
 // - el staff confirma que lo recibió o avisa que no; el aviso lo ven la administración y el dueño;
 // - solo los confirmados se descuentan en la liquidación (liquidaciones.ts), hasta dejar el total en 0;
@@ -32,31 +33,34 @@ async function bloquear(tx: Tx, organizacionId: string, id: string) {
 }
 
 /**
- * La administración registra un adelanto entregado hoy: queda esperando que el staff lo confirme. Se registra su
- * gasto «Comisiones» en la sede; en efectivo sale de la caja abierta (`desdeCaja` como en Gastos).
+ * Entrega de un adelanto, hoy, en la transacción que paga su pedido: queda esperando que el staff lo confirme. Se
+ * registra su gasto «Comisiones» en la sede; en efectivo sale de la caja abierta (`desdeCaja` como en Gastos).
+ * Quien no tiene usuario no puede confirmarlo: queda confirmado al pagarlo, para que se descuente.
  */
-export async function registrarAdelanto(db: Database, actorId: string, organizacionId: string, alta: AltaAdelanto) {
+export async function registrarAdelantoEn(tx: Tx, actorId: string, organizacionId: string, alta: AltaAdelanto) {
   exigirIds(alta.sedeId, alta.profesionalId);
   if (!(MEDIOS_PAGO_GASTO as readonly string[]).includes(alta.medioPago)) throw new DatosInvalidos("Elegí con qué medio se entregó");
   const m = validarMotivoAdelanto(alta.motivo);
   if ("error" in m) throw new DatosInvalidos(m.error);
-  return conReintento(() => db.$transaction(async tx => {
-    if (!await puedeEnSede(tx, actorId, organizacionId, alta.sedeId, "liquidacion:cargar")) throw new AccesoDenegado();
-    const p = await tx.profesional.findFirst({ where: { id: alta.profesionalId, organizacionId, sedes: { some: { sedeId: alta.sedeId } } }, select: { id: true, nombre: true, apellido: true } });
-    if (!p) throw new DatosInvalidos("Esa persona del staff no trabaja en la sede");
-    const fecha = await hoyEnSede(tx, alta.sedeId);
-    const gasto = await registrarGastoEn(tx, actorId, organizacionId, {
-      sedeId: alta.sedeId, categoriaId: await categoriaComisiones(tx, organizacionId), fecha, monto: alta.monto, medioPago: alta.medioPago,
-      descripcion: `Adelanto a ${nombreCompleto(p)}${m.motivo ? ` · ${m.motivo}` : ""}`, comprobante: null, desdeCaja: alta.desdeCaja,
-    });
-    const g = await tx.gasto.findUniqueOrThrow({ where: { id: gasto.id }, select: { monto: true } });
-    const a = await tx.adelanto.create({
-      data: { organizacionId, sedeId: alta.sedeId, profesionalId: p.id, fecha: fechaDb(fecha), monto: g.monto, medioPago: alta.medioPago as MedioPagoGasto, motivo: m.motivo, gastoId: gasto.id, entregadoPorId: actorId },
-      select: { id: true },
-    });
-    await auditar(tx, organizacionId, actorId, "comision.adelanto.registrar", "Adelanto", a.id, { profesional: nombreCompleto(p), sedeId: alta.sedeId, monto: g.monto.toFixed(2), medioPago: alta.medioPago, gastoId: gasto.id, egresoCaja: gasto.egresoCaja });
-    return { id: a.id, gastoId: gasto.id };
-  }));
+  if (!await puedeEnSede(tx, actorId, organizacionId, alta.sedeId, "liquidacion:cargar")) throw new AccesoDenegado();
+  const p = await tx.profesional.findFirst({ where: { id: alta.profesionalId, organizacionId, sedes: { some: { sedeId: alta.sedeId } } }, select: { id: true, nombre: true, apellido: true, usuarioId: true } });
+  if (!p) throw new DatosInvalidos("Esa persona del staff no trabaja en la sede");
+  const fecha = await hoyEnSede(tx, alta.sedeId);
+  const gasto = await registrarGastoEn(tx, actorId, organizacionId, {
+    sedeId: alta.sedeId, categoriaId: await categoriaComisiones(tx, organizacionId), fecha, monto: alta.monto, medioPago: alta.medioPago,
+    descripcion: `Adelanto a ${nombreCompleto(p)}${m.motivo ? ` · ${m.motivo}` : ""}`, comprobante: null, desdeCaja: alta.desdeCaja,
+  });
+  const g = await tx.gasto.findUniqueOrThrow({ where: { id: gasto.id }, select: { monto: true } });
+  const a = await tx.adelanto.create({
+    data: { organizacionId, sedeId: alta.sedeId, profesionalId: p.id, fecha: fechaDb(fecha), monto: g.monto, medioPago: alta.medioPago as MedioPagoGasto, motivo: m.motivo, gastoId: gasto.id, entregadoPorId: actorId },
+    select: { id: true },
+  });
+  await auditar(tx, organizacionId, actorId, "comision.adelanto.registrar", "Adelanto", a.id, { profesional: nombreCompleto(p), sedeId: alta.sedeId, monto: g.monto.toFixed(2), medioPago: alta.medioPago, gastoId: gasto.id, egresoCaja: gasto.egresoCaja });
+  if (!p.usuarioId) {
+    await tx.adelanto.update({ where: { id: a.id }, data: { estado: "CONFIRMADO", respondidoEn: new Date() } });
+    await auditar(tx, organizacionId, actorId, "comision.adelanto.confirmar", "Adelanto", a.id, { sinUsuario: true });
+  }
+  return { id: a.id, gastoId: gasto.id, confirmado: !p.usuarioId };
 }
 
 /**

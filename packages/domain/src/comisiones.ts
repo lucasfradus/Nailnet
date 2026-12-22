@@ -8,6 +8,7 @@
 //   clienta haya pagado con tarjeta o con descuento. Queda congelada en el ítem de la venta.
 // - Un servicio bonificado (trabajo mal hecho por otra profesional que se rehace sin cargo) no paga comisión.
 // - Solo suma lo que está cobrado por completo; lo pendiente de cobro se muestra aparte.
+import { aCentavos } from "./catalogo.ts";
 import { normalizarTexto } from "./gastos.ts";
 
 /** Porcentaje que se propone al agregar una regla: 30 %. */
@@ -245,6 +246,17 @@ export function descontarAdelantos(total: bigint, adelantos: readonly AdelantoDi
     quedan += a.saldo - parte;
   }
   return { lineas, descontado, quedan };
+}
+
+/**
+ * Un pedido de adelanto (doc 55): cuánto y, opcional, para qué. El monto, en pesos con hasta 2 decimales. No hay tope:
+ * el dueño lo aprueba viendo el saldo de la persona.
+ */
+export function validarPedidoAdelanto(d: { monto: string; motivo?: string | null }): { error: string } | { monto: bigint; motivo: string | null } {
+  const monto = aCentavos(d.monto ?? "");
+  if (monto === null || monto <= 0n || monto > 9_999_999_999_99n) return { error: "Monto inválido: mayor a cero, con hasta 2 decimales" };
+  const m = validarMotivoAdelanto(d.motivo);
+  return "error" in m ? m : { monto, motivo: m.motivo };
 }
 
 /** Motivo de un adelanto (opcional, hasta 200 caracteres): «para el alquiler», «a cuenta de la quincena». */

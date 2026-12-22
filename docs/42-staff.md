@@ -98,6 +98,8 @@ El detalle de estados, permisos y pantallas está en el doc 33 («Liquidación»
 
 ## 4 · Adelantos · 2026-12-16
 
+> Desde el 2026-12-22 la administración ya no registra un adelanto directo: se pide, lo aprueba el dueño y recién ahí se paga (55-adelantos-solicitud-saldo.md, D33). `registrarAdelanto` pasó a ser `registrarAdelantoEn`, dentro del pago del pedido. Lo demás de esta sección sigue vigente.
+
 - **Registro** (`registrarAdelanto`, `packages/database/src/adelantos.ts`): tabla `Adelanto` con staff, **sede**, fecha, monto, medio, motivo y quién lo entregó.
   - Lo registra quien carga liquidaciones en la sede (`liquidacion:cargar`), desde **Comisiones › persona › Adelantos**. La persona tiene que trabajar en esa sede.
   - Se entrega hoy (fecha local de la sede) y en la misma transacción se registra su gasto «Comisiones» («Adelanto a … · motivo»). En efectivo, con «sale de la caja», exige la caja abierta y genera el egreso.

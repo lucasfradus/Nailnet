@@ -41,13 +41,13 @@ test("estado y comisión de cada servicio", () => {
   assert.equal(comisionServicio(base), $(3_000));
   assert.equal(estadoComision({ ...base, estadoVenta: "PENDIENTE" }), "PENDIENTE");
   assert.equal(comisionServicio({ ...base, estadoVenta: "PENDIENTE" }), $(3_000), "se informa lo que va a cobrar");
-  assert.equal(estadoComision({ ...base, bonificado: true }), "BONIFICADO");
-  assert.equal(comisionServicio({ ...base, bonificado: true }), 0n, "un bonificado no paga comisión");
+  assert.equal(estadoComision({ ...base, bonificado: true }), "A_COBRAR");
+  assert.equal(comisionServicio({ ...base, bonificado: true }), $(3_000), "un bonificado paga la comisión normal a quien lo hizo");
   assert.equal(estadoComision({ ...base, porcentaje: null }), "SIN_COMISION");
   assert.equal(estadoComision({ ...base, base: null }), "SIN_COMISION", "ventas anteriores a las comisiones");
 });
 
-test("resumen del período: solo suma lo cobrado; pendientes y bonificados aparte", () => {
+test("resumen del período: solo suma lo cobrado; pendientes aparte y bonificados contados", () => {
   const r = resumirComisiones([
     { estadoVenta: "COMPLETADA", bonificado: false, base: $(10_000), porcentaje: 3000n },
     { estadoVenta: "COMPLETADA", bonificado: false, base: $(9_000), porcentaje: 3000n },
@@ -56,7 +56,7 @@ test("resumen del período: solo suma lo cobrado; pendientes y bonificados apart
     { estadoVenta: "COMPLETADA", bonificado: false, base: $(8_000), porcentaje: null },
   ]);
   assert.equal(r.realizados, 5);
-  assert.deepEqual(r.aCobrar, { servicios: 2, base: $(19_000), comision: $(5_700) });
+  assert.deepEqual(r.aCobrar, { servicios: 3, base: $(29_000), comision: $(8_700) });
   assert.deepEqual(r.pendientes, { servicios: 1, comision: $(1_500) });
   assert.equal(r.bonificados, 1);
   assert.equal(r.sinComision, 1);
@@ -104,8 +104,8 @@ test("liquidación: comisiones cobradas, pendientes aparte, ajustes por anuladas
     [s("a"), s("b", { base: 15_500_00n, porcentaje: 4000n }), s("pend", { estadoVenta: "PENDIENTE" }), s("bon", { bonificado: true }), s("sin", { porcentaje: null }), s("cero", { base: 0n })],
     [{ ventaItemId: "x", base: 10_000_00n, porcentaje: 3000n, monto: 3_000_00n }],
   );
-  assert.deepEqual(p.lineas.map(l => [l.ventaItemId, l.tipo, l.monto]), [["a", "COMISION", 3_000_00n], ["b", "COMISION", 6_200_00n], ["x", "AJUSTE", -3_000_00n]]);
-  assert.deepEqual([p.comisiones, p.ajustes, p.pendientes, p.total], [{ servicios: 2, monto: 9_200_00n }, { servicios: 1, monto: -3_000_00n }, { servicios: 1, comision: 3_000_00n }, 6_200_00n]);
+  assert.deepEqual(p.lineas.map(l => [l.ventaItemId, l.tipo, l.monto]), [["a", "COMISION", 3_000_00n], ["b", "COMISION", 6_200_00n], ["bon", "COMISION", 3_000_00n], ["x", "AJUSTE", -3_000_00n]]);
+  assert.deepEqual([p.comisiones, p.ajustes, p.pendientes, p.total], [{ servicios: 3, monto: 12_200_00n }, { servicios: 1, monto: -3_000_00n }, { servicios: 1, comision: 3_000_00n }, 9_200_00n]);
   assert.equal(armarLiquidacion([], [{ ventaItemId: "x", base: 1n, porcentaje: 3000n, monto: 500n }]).total, -500n, "el total negativo lo rechaza quien cierra");
 });
 

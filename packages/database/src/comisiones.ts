@@ -179,8 +179,8 @@ export type Congelado = { precioEfectivo: bigint | null; comisionPct: bigint | n
  * autorizó). Base: el precio en efectivo del servicio en la sede ahora (precio fijo del medio de efectivo
  * o la lista de la sede con su ajuste y redondeo); si el servicio no tiene lista en la sede, el precio
  * propuesto de la línea con el mismo ajuste. Porcentaje: la regla de la profesional para el servicio o su
- * categoría. Un bonificado guarda igual la base y el porcentaje (para mostrar qué se dejó de cobrar), pero
- * no paga comisión.
+ * categoría. Un bonificado (precio 0 para la clienta) guarda igual la base y el porcentaje: quien lo
+ * hizo cobra su comisión normal (2026-12-22).
  */
 export async function congelarComisiones(tx: Tx, organizacionId: string, sedeId: string, lineas: readonly LineaComisionable[]): Promise<Congelado[]> {
   if (!lineas.length) return [];
@@ -282,7 +282,7 @@ export async function comisionesProfesional(db: Database, actorId: string, organ
         fecha: fechaTexto(i.venta.fecha), sede: i.venta.sede.nombre, servicio: i.servicio?.nombre ?? "",
         clienta: clientaCorta(i.venta.reserva?.cliente, i.venta.reserva?.clienteProvisional),
         estado: estadoComision(r), base: r.base, porcentaje: r.porcentaje, comision: comisionServicio(r),
-        motivo: i.motivoBonificacion, trabajoDe: i.bonificaA ? nombreCompleto(i.bonificaA) : null,
+        bonificado: i.bonificado, motivo: i.motivoBonificacion, trabajoDe: i.bonificaA ? nombreCompleto(i.bonificaA) : null,
       };
     }),
   };

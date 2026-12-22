@@ -4,6 +4,7 @@ import type { Prisma } from "../generated/client/client.ts";
 import { redactar } from "@nailnet/domain/secretos";
 import { aHora, aLocal, aMinutos, aUtc, formatearRangos, parsearRangos, validarFecha, type Rango } from "@nailnet/domain/agenda";
 import { describirExcepcion } from "@nailnet/domain/disponibilidad";
+import { sumarDias, validarPeriodo } from "@nailnet/domain/gastos";
 import { aCentavos, importe, type Sena, type TipoSena, type Universo } from "@nailnet/domain/catalogo";
 import type { DatosCliente } from "@nailnet/domain/clientes";
 import { AJUSTE_MAX, AJUSTE_MIN, aAjuste, precioConAjuste, textoAjuste } from "@nailnet/domain/medios-pago";
@@ -77,6 +78,7 @@ export const TOOLS_LECTURA = {
   ver_profesional: "sede:leer",
   calendario_sede: "sede:leer",
   agenda_dia: "reserva:gestionar",
+  reservas_ingresadas: "reserva:gestionar",
   buscar_clientas: "cliente:leer",
   ver_clienta: "cliente:leer",
   reporte_sede: "reporte:leer",
@@ -196,6 +198,80 @@ export async function mcpAgendaDia(db: Database, usuarioId: string, organizacion
       clienta: t.cliente ? { clienteId: t.cliente.id, nombre: [t.cliente.nombre, t.cliente.apellido].filter(Boolean).join(" ") } : null,
       estado: ESTADOS[t.estado] ?? t.estado, reservoOnline: t.canal === "ONLINE", avisos: t.avisos, notas: libre(t.notas, 200),
     })),
+  };
+}
+
+const ESTADOS_RESERVA: Record<string, string> = {
+  PENDIENTE_PAGO: "esperando la seña", PAGO_EN_REVISION: "seña en revisión", CONFIRMADA: "confirmada", ATENDIDA: "atendida",
+  AUSENTE: "ausente", CANCELADA: "cancelada", EXPIRADA: "venció sin seña",
+};
+const MAX_DETALLE = 200;
+
+/**
+ * `reservas_ingresadas`: las reservas que se tomaron (se crearon) en un período, mirando el día y la hora de la
+ * sede en que se cargaron, no el día del turno. Sirve para medir la captación diaria. Las reprogramaciones (la
+ * reserva nueva que reemplaza a otra) y las atenciones sin turno previo («Atender ahora») se cuentan aparte: no son
+ * turnos nuevos tomados. Canceladas y vencidas sin seña sí entran (se tomaron) y se informan además por separado.
+ */
+export async function mcpReservasIngresadas(db: Database, usuarioId: string, organizacionId: string, filtro: { sedeId?: string | null; desde: string; hasta: string }) {
+  const error = validarPeriodo(filtro.desde, filtro.hasta);
+  if (error) throw new DatosInvalidos(error);
+  const sede = await sedeDeLaTool(db, usuarioId, organizacionId, "reserva:gestionar", filtro.sedeId);
+  const { timezone: tz } = await db.sede.findUniqueOrThrow({ where: { id: sede.id }, select: { timezone: true } });
+  const reservas = await db.reserva.findMany({
+    where: { organizacionId, sedeId: sede.id, createdAt: { gte: aUtc(filtro.desde, 0, tz), lt: aUtc(sumarDias(filtro.hasta, 1), 0, tz) } },
+    orderBy: { createdAt: "asc" },
+    select: {
+      canal: true, estado: true, createdAt: true, clienteId: true, clienteProvisional: true, reemplazaId: true, sinTurnoPrevio: true,
+      cliente: { select: { nombre: true, apellido: true } },
+      items: { orderBy: { posicion: "asc" }, select: { inicio: true, servicio: { select: { nombre: true } } } },
+    },
+  });
+
+  type Cuenta = { reservas: number; clientas: Set<string>; servicios: number; online: number; recepcion: number; canceladas: number; vencidasSinSena: number; reprogramaciones: number; atencionesSinTurno: number };
+  const nueva = (): Cuenta => ({ reservas: 0, clientas: new Set(), servicios: 0, online: 0, recepcion: 0, canceladas: 0, vencidasSinSena: 0, reprogramaciones: 0, atencionesSinTurno: 0 });
+  const total = nueva();
+  const porDia = new Map<string, Cuenta>();
+  for (let d = filtro.desde; d <= filtro.hasta; d = sumarDias(d, 1)) porDia.set(d, nueva());
+  const paraElDia = new Map<string, number>();
+  const detalle: object[] = [];
+
+  for (const r of reservas) {
+    const dia = aLocal(r.createdAt, tz).fecha;
+    const cuentas = [total, porDia.get(dia)].filter((c): c is Cuenta => !!c);
+    if (r.reemplazaId) { for (const c of cuentas) c.reprogramaciones++; continue; }
+    if (r.sinTurnoPrevio) { for (const c of cuentas) c.atencionesSinTurno++; continue; }
+    const clienta = r.clienteId ?? (r.clienteProvisional ? `provisional:${r.clienteProvisional.trim().toLowerCase()}` : null);
+    for (const c of cuentas) {
+      c.reservas++;
+      c.servicios += r.items.length;
+      if (clienta) c.clientas.add(clienta);
+      if (r.canal === "ONLINE") c.online++; else c.recepcion++;
+      if (r.estado === "CANCELADA") c.canceladas++;
+      if (r.estado === "EXPIRADA") c.vencidasSinSena++;
+    }
+    const primero = r.items[0];
+    const turno = primero ? aLocal(primero.inicio, tz).fecha : null;
+    if (turno) paraElDia.set(turno, (paraElDia.get(turno) ?? 0) + 1);
+    if (detalle.length < MAX_DETALLE) detalle.push({
+      tomada: fechaHoraLocal(r.createdAt, tz),
+      turno: primero ? fechaHoraLocal(primero.inicio, tz) : null,
+      clienta: r.cliente ? { clienteId: r.clienteId, nombre: [r.cliente.nombre, r.cliente.apellido].filter(Boolean).join(" ") } : r.clienteProvisional ? { nombre: r.clienteProvisional } : null,
+      servicios: r.items.map(i => i.servicio.nombre),
+      canal: r.canal === "ONLINE" ? "online" : "recepción",
+      estado: ESTADOS_RESERVA[r.estado] ?? r.estado,
+    });
+  }
+
+  const resumen = ({ clientas, ...c }: Cuenta) => ({ ...c, clientasUnicas: clientas.size });
+  return {
+    sede: sede.nombre, desde: filtro.desde, hasta: filtro.hasta, zonaHoraria: tz,
+    criterio: "Cuenta las reservas por el día y la hora de la sede en que se tomaron, no por el día del turno. «reservas» son turnos nuevos (online o en recepción), incluidas las que después se cancelaron o vencieron sin seña. Las reprogramaciones y las atenciones sin turno previo no son turnos nuevos y se cuentan aparte.",
+    total: resumen(total),
+    porDia: [...porDia].map(([fecha, c]) => ({ fecha, ...resumen(c) })),
+    paraQueDiaSonLosTurnos: [...paraElDia].sort(([a], [b]) => a.localeCompare(b)).map(([fecha, reservas]) => ({ fecha, reservas })),
+    reservas: detalle,
+    ...(total.reservas > MAX_DETALLE ? { aviso: `Hay ${total.reservas} reservas; el detalle muestra las primeras ${MAX_DETALLE}. Los totales son completos.` } : {}),
   };
 }
 
@@ -542,6 +618,7 @@ export const GRUPOS_ASISTENTE: readonly GrupoAsistente[] = [
   { texto: "Explicarte cómo se hace algo en el sistema, con el manual y la sección donde está", ejemplo: "Llega una clienta sin turno y no hay nadie libre, ¿qué hago?", escritura: false, tools: [] },
   { texto: "Consultar el catálogo y los precios de la sede, el staff con sus jornadas y francos, y los feriados", ejemplo: "¿Cuánto sale el kapping en la sede y cuánto dura?", escritura: false, tools: ["mis_sedes", "catalogo_sede", "listar_profesionales", "ver_profesional", "calendario_sede"] },
   { texto: "Ver la agenda de un día", ejemplo: "¿Quién tiene lugar mañana a la tarde?", escritura: false, tools: ["agenda_dia"] },
+  { texto: "Contar las reservas que entraron cada día, online y en recepción", ejemplo: "¿Cuántas reservas entraron hoy, sin importar para qué día son?", escritura: false, tools: ["reservas_ingresadas"] },
   { texto: "Buscar clientas y leer su ficha", ejemplo: "¿Qué observaciones tiene la ficha de Laura Gómez?", escritura: false, tools: ["buscar_clientas", "ver_clienta"] },
   { texto: "Ver el reporte de la sede", ejemplo: "¿Cuánto vendimos en noviembre y qué servicio se pidió más?", escritura: false, tools: ["reporte_sede"] },
   { texto: "Ver tus propias comisiones", ejemplo: "¿Cuánto llevo de comisiones este mes?", escritura: false, tools: ["mis_comisiones"], soloSiLoVe: true },

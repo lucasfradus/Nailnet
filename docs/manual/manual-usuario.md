@@ -2,7 +2,10 @@
 
 **Para:** la encargada del local y el equipo de recepción
 
-**Versión:** borrador 0.18 — 21 de diciembre de 2026. Completo: capítulos 1 a 16, referencia por pantalla y glosario.
+**Versión:** borrador 0.19 — 22 de diciembre de 2026. Completo: capítulos 1 a 16, referencia por pantalla y glosario.
+
+**Novedades de la 0.19:**
+- El asistente cuenta **cuántas reservas entraron** cada día (por el día en que se tomaron, no por el día del turno): online o en recepción, cuántas clientas y servicios, y cuántas ya se cancelaron. Preguntale, por ejemplo, «¿cuántas reservas entraron hoy?» (capítulo 1, «Conectar Claude o ChatGPT»).
 
 **Novedades de la 0.18:**
 - Los mails del turno traen un **archivo de calendario**: la clienta lo abre y el turno queda en su calendario, con aviso un día y dos horas antes. Si después movés o cancelás el turno, el mail nuevo lo actualiza o lo quita de su calendario (capítulo 4, «Dar un turno»).
@@ -134,6 +137,7 @@ Queda conectado también en la app de escritorio y en el celular, con la misma c
 - **Qué podés pedirle**, según tu rol:
   - Cómo se hace algo en el sistema: responde con este manual y te dice en qué sección está.
   - Consultar la agenda del día, el catálogo y los precios de la sede, el staff con sus jornadas y francos, los feriados y las fichas de las clientas.
+  - Cuántas reservas entraron cada día, sin importar para qué día es el turno: online o en recepción, clientas y servicios, cuántas se cancelaron o vencieron sin seña. Las reprogramaciones y las clientas que llegaron sin turno se cuentan aparte.
   - Administración: cambiar el precio, la duración o la seña de un servicio en la sede, aumentar varios precios juntos (primero te muestra la lista y después confirmás), crear servicios propios, cargar francos, licencias y vacaciones, cambiar jornadas y cargar feriados. También ver el reporte de la sede.
   - Recepción: corregir el teléfono o el email de una clienta y anotar en sus observaciones.
   - Staff: ver sus propias comisiones.

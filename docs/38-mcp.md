@@ -122,6 +122,7 @@ Claude puede reintentar una llamada. En lugar de pedirle una clave de idempotenc
 | `ver_profesional(profesionalId)` | `obtenerProfesional` | `sede:leer` |
 | `calendario_sede(sedeId)` | `calendarioSede` (horario, feriados, recursos) | `sede:leer` |
 | `agenda_dia(sedeId, fecha, universo?)` | `agendaDia` | `reserva:gestionar` |
+| `reservas_ingresadas(sedeId, desde, hasta)` | `mcpReservasIngresadas` (consulta propia sobre `Reserva.createdAt`) | `reserva:gestionar` (2026-12-22) |
 | `buscar_clientas(sedeId, texto)` | `listarClientes` | `cliente:leer` |
 | `ver_clienta(clienteId)` | `obtenerCliente` | `cliente:leer` |
 | `reporte_sede(sedeId, desde, hasta, universo?)` | `reporteSede` | `reporte:leer` (etapa 5) |
@@ -243,6 +244,17 @@ La matriz no agrega permisos: es lo que ya da `access.ts`, recortado a las tools
 - **`sedeDeLaTool`** ya no usa `sedesConPermiso`, que solo admite permisos de sede y comisiones: hace la misma cuenta con `cubreSede` para cualquier familia de permisos (hacía falta para `reporte:leer`).
 - **Manual 0.12:** «Conectar Claude» (capítulo 1) dice qué se le puede pedir según el rol, que confirma antes de cambiar algo y qué queda afuera.
 - **Pruebas:** en `mcp-lectura.test.ts`: tools visibles por rol (`reporte_sede` para master, franquiciado y admin; `mis_comisiones` solo para la profesional), reporte de sede ajena y de recepción denegados, comisiones solo propias.
+
+### Reservas que entraron (2026-12-22)
+
+Un franquiciado le preguntó al asistente cuántas reservas habían entrado el lunes, sin importar para qué día eran. Ninguna tool mostraba cuándo se tomó una reserva (`agenda_dia` busca por el día del turno), así que el asistente estimó comparando la agenda entre dos consultas: se le escapan las reservas que entraron y se cancelaron, y una reprogramación parece nueva.
+
+- **`reservas_ingresadas(sedeId, desde, hasta)`**: cuenta por `Reserva.createdAt` llevado al día de la sede (`aUtc`/`aLocal`, igual que los reportes). Período validado con `validarPeriodo` (el de los reportes). Mismo permiso que `agenda_dia` (`reserva:gestionar`): devuelve nombres de clientas.
+- **Qué es una reserva nueva.** Online o en recepción, incluidas las que después se cancelaron (`CANCELADA`) o vencieron sin seña (`EXPIRADA`): se tomaron ese día, y se informan además por separado. No cuentan como nuevas, y van aparte: la **reprogramación** (`reemplazaId`, la reserva nueva que reemplaza a otra) y la **atención sin turno previo** (`sinTurnoPrevio`, «Atender ahora»).
+- **Qué devuelve.** `total` y `porDia` (todos los días del período, con ceros): reservas, clientas únicas (por ficha, o por nombre si es provisional), servicios (ítems), online, recepción, canceladas, vencidas sin seña, reprogramaciones y atenciones sin turno. `paraQueDiaSonLosTurnos` (por el primer servicio) y el detalle de cada reserva nueva (hora en que se tomó, turno, clienta, servicios, canal, estado), hasta 200, con aviso si hay más.
+- **Página Asistente:** grupo nuevo «Contar las reservas que entraron cada día, online y en recepción».
+- **Pruebas:** en `mcp-lectura.test.ts`: una reserva de las 23:30 del domingo cuenta el domingo aunque en UTC sea lunes, y la de las 00:30 del martes queda fuera; reprogramación y «Atender ahora» aparte; cancelada y vencida cuentan; clientas únicas en el período; sede ajena y staff denegados; período al revés inválido.
+- **Manual 0.19:** «Conectar Claude o ChatGPT», qué podés pedirle.
 
 ### Página «Asistente (Claude)» (2026-12-17)
 

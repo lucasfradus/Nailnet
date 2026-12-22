@@ -4,7 +4,7 @@ import { AccesoDenegado } from "@nailnet/domain";
 import { DatosInvalidos } from "@nailnet/database/access";
 import {
   mcpAgendaDia, mcpBuscarClientas, mcpCalendarioSede, mcpCatalogoSede, mcpListarProfesionales, mcpMisSedes, mcpVerClienta,
-  mcpVerProfesional, misPermisos, toolsLecturaVisibles, mcpMisComisiones, mcpReporteSede,
+  mcpVerProfesional, misPermisos, toolsLecturaVisibles, mcpMisComisiones, mcpReporteSede, mcpReservasIngresadas,
   mcpActualizarContactoClienta, mcpActualizarObservacionesClienta, mcpActualizarServicioEnSede, mcpBloquearAgenda, mcpCambiarJornada,
   mcpCargarFeriado, mcpConfirmarCambioPrecios, mcpCrearServicio, mcpEditarServicio, mcpPrepararCambioPrecios, mcpQuitarBloqueo,
   mcpQuitarFeriado, toolsEscrituraVisibles, registrarLlamadaMcp, type ResultadoLlamada,
@@ -233,6 +233,13 @@ async function registrarLectura(server: McpServer, acceso: AccesoMcp) {
     desde: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).describe("Primer día, AAAA-MM-DD"),
     hasta: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).describe("Último día, AAAA-MM-DD (inclusive)"),
   };
+
+  if (visibles.has("reservas_ingresadas")) server.registerTool("reservas_ingresadas", {
+    title: "Reservas que entraron",
+    description: "Cuántas reservas se tomaron cada día del período (por el día en que se cargaron, no por el día del turno): reservas, clientas únicas y servicios, online o en recepción, cuántas ya se cancelaron o vencieron sin seña, reprogramaciones y atenciones sin turno aparte, para qué días son los turnos y el detalle de cada reserva. Usala para «¿cuántas reservas entraron hoy?» o para medir la captación diaria.",
+    inputSchema: { sedeId: sedeOpcional, ...periodo },
+    annotations: SOLO_LECTURA,
+  }, a => ejecutar(async () => json(`Reservas que entraron. ${LIBRE}`, await mcpReservasIngresadas(db(), u, o, a))));
 
   if (visibles.has("reporte_sede")) server.registerTool("reporte_sede", {
     title: "Reporte de la sede",

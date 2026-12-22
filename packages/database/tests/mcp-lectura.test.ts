@@ -7,7 +7,7 @@ import { crearFixture } from "../prisma/fixture.ts";
 import { DatosInvalidos } from "../src/access.ts";
 import {
   GRUPOS_ASISTENTE, TOOLS_ESCRITURA, TOOLS_LECTURA, capacidadesAsistente, enPesos, libre, mcpAgendaDia, mcpMisComisiones, mcpReporteSede, mcpBuscarClientas, mcpCalendarioSede, mcpCatalogoSede, mcpListarProfesionales,
-  mcpMisSedes, mcpVerClienta, mcpVerProfesional, toolsLecturaVisibles,
+  mcpMisSedes, mcpReservasIngresadas, mcpVerClienta, mcpVerProfesional, toolsLecturaVisibles,
 } from "../src/mcp.ts";
 
 // Conector MCP, etapa 3 (doc 38): cada tool de lectura aparece solo para quien tiene el permiso, y una sede
@@ -92,6 +92,49 @@ test("conector MCP: tools de lectura por rol", async (t) => {
       // La profesional no tiene lectura de sedes ni de clientas.
       await assert.rejects(mcpCatalogoSede(db, f.profesional.id, o), AccesoDenegado);
       await assert.rejects(mcpVerClienta(db, f.profesional.id, o, clientaCentro.id), AccesoDenegado);
+    });
+
+    await t.test("reservas_ingresadas cuenta por el día en que se tomaron, en la hora de la sede", async () => {
+      // Centro está en Buenos Aires (UTC-3). Servicio y clienta B solo para este caso.
+      const cat = await db.categoriaServicio.create({ data: { organizacionId: o, nombre: "Ingresadas" }, select: { id: true } });
+      const servicio = await db.servicio.create({ data: { organizacionId: o, categoriaId: cat.id, nombre: "Semi", duracionMinutos: 60 }, select: { id: true } });
+      const clientaB = await clienta("B", f.centro.id);
+      const item = (inicio: string, posicion = 0) => ({
+        posicion, servicioId: servicio.id, profesionalId: profCentro.id, inicio: new Date(inicio), fin: new Date(Date.parse(inicio) + 3_600_000),
+        ocupaDesde: new Date(inicio), ocupaHasta: new Date(Date.parse(inicio) + 3_600_000),
+        duracionMinutos: 60, bufferAntesMinutos: 0, bufferDespuesMinutos: 0, precio: "20000",
+      });
+      const reserva = (creada: string, datos: { canal?: "ONLINE" | "RECEPCION"; estado?: "CONFIRMADA" | "CANCELADA" | "EXPIRADA"; clienteId?: string; reemplazaId?: string; sinTurnoPrevio?: boolean; turnos?: string[] } = {}) =>
+        db.reserva.create({
+          data: {
+            organizacionId: o, sedeId: f.centro.id, canal: datos.canal ?? "ONLINE", estado: datos.estado ?? "CONFIRMADA", clienteId: datos.clienteId, reemplazaId: datos.reemplazaId,
+            sinTurnoPrevio: datos.sinTurnoPrevio ?? false, createdAt: new Date(creada),
+            items: { create: (datos.turnos ?? ["2026-12-22T13:00:00Z"]).map((x, i) => item(x, i)) },
+          },
+          select: { id: true },
+        });
+      const r1 = await reserva("2026-12-21T02:30:00Z", { clienteId: clientaCentro.id, turnos: ["2026-12-28T13:00:00Z"] }); // domingo 20, 23:30 en la sede
+      await reserva("2026-12-21T12:00:00Z", { canal: "RECEPCION", clienteId: clientaCentro.id, turnos: ["2026-12-22T13:00:00Z", "2026-12-22T14:00:00Z"] });
+      await reserva("2026-12-21T15:00:00Z", { clienteId: clientaCentro.id, estado: "CANCELADA" });
+      await reserva("2026-12-21T16:00:00Z", { clienteId: clientaB.id, estado: "EXPIRADA" });
+      await reserva("2026-12-21T17:00:00Z", { clienteId: clientaCentro.id, reemplazaId: r1.id }); // reprogramación: no es nueva
+      await reserva("2026-12-21T18:00:00Z", { canal: "RECEPCION", sinTurnoPrevio: true }); // Atender ahora: no es nueva
+      await reserva("2026-12-22T03:30:00Z", { clienteId: clientaB.id }); // martes 22, 00:30 en la sede: fuera del período
+
+      const r = await mcpReservasIngresadas(db, f.admin.id, o, { desde: "2026-12-20", hasta: "2026-12-21" });
+      assert.equal(r.sede, f.centro.nombre);
+      const [domingo, lunes] = r.porDia;
+      assert.deepEqual(domingo, { fecha: "2026-12-20", reservas: 1, servicios: 1, online: 1, recepcion: 0, canceladas: 0, vencidasSinSena: 0, reprogramaciones: 0, atencionesSinTurno: 0, clientasUnicas: 1 });
+      assert.deepEqual(lunes, { fecha: "2026-12-21", reservas: 3, servicios: 4, online: 2, recepcion: 1, canceladas: 1, vencidasSinSena: 1, reprogramaciones: 1, atencionesSinTurno: 1, clientasUnicas: 2 });
+      assert.equal(r.total.reservas, 4);
+      assert.equal(r.total.clientasUnicas, 2, "la misma clienta en dos días cuenta una vez");
+      assert.deepEqual(r.paraQueDiaSonLosTurnos, [{ fecha: "2026-12-22", reservas: 3 }, { fecha: "2026-12-28", reservas: 1 }]);
+      assert.equal(r.reservas.length, 4);
+      assert.deepEqual(r.reservas[0], { tomada: "2026-12-20 23:30", turno: "2026-12-28 10:00", clienta: { clienteId: clientaCentro.id, nombre: "Clienta Centro" }, servicios: ["Semi"], canal: "online", estado: "confirmada" });
+
+      await assert.rejects(mcpReservasIngresadas(db, f.admin.id, o, { sedeId: f.sur.id, desde: "2026-12-20", hasta: "2026-12-21" }), AccesoDenegado);
+      await assert.rejects(mcpReservasIngresadas(db, f.profesional.id, o, { desde: "2026-12-20", hasta: "2026-12-21" }), AccesoDenegado);
+      await assert.rejects(mcpReservasIngresadas(db, f.admin.id, o, { desde: "2026-12-21", hasta: "2026-12-20" }), DatosInvalidos);
     });
 
     await t.test("con una sola sede se usa sin pedirla; con varias, se pide", async () => {

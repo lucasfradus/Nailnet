@@ -5,9 +5,16 @@ import { AccesoDenegado } from "@nailnet/domain";
 import { listarCatalogo } from "@nailnet/database/catalogo";
 import { obtenerProfesional } from "@nailnet/database/profesionales";
 import { obtenerReglasComision } from "@nailnet/database/comisiones";
+import { obtenerLegajo } from "@nailnet/database/legajo-staff";
+import { modalidadesDeSede } from "@nailnet/database/sueldos";
+import { NOMBRE_PUESTO } from "@nailnet/domain/personal";
+import { NOMBRE_MODALIDAD } from "@nailnet/domain/sueldos";
+import { formatoPesos } from "@nailnet/domain/ventas";
 import { firmasDeProfesional } from "@nailnet/database/consentimiento-staff";
 import { fechaHora } from "@/lib/etiquetas";
 import { porcentajeEditable } from "@nailnet/domain/comisiones";
+import { CamposPuesto } from "../campos-puesto";
+import { SeccionLegajo } from "./seccion-legajo";
 import { SeccionComisiones } from "./seccion-comisiones";
 import { TablaServicios } from "./tabla-servicios";
 import { Formulario } from "@/components/formulario";
@@ -30,6 +37,12 @@ export default async function Profesional({ params }: { params: Promise<{ profes
   const comisiones = puede.verComisiones ? await obtenerReglasComision(db(), actorId, organizacion.id, p.id).catch(e => { if (e instanceof AccesoDenegado) return null; throw e; }) : null;
   // Null si no administra a esta persona o si la ficha no tiene usuario (no entra al sistema, no firma).
   const firmas = await firmasDeProfesional(db(), actorId, organizacion.id, p.id).catch(e => { if (e instanceof AccesoDenegado) return null; throw e; });
+  // Doc 56: legajo y fotos del DNI, y cómo cobra en cada sede (la modalidad se cambia desde Comisiones, el dueño).
+  const legajo = p.editable ? await obtenerLegajo(db(), actorId, organizacion.id, p.id) : null;
+  const pagos = (await Promise.all(p.sedes.filter(s => s.activo).map(async s => {
+    const m = await modalidadesDeSede(db(), actorId, organizacion.id, { sedeId: s.sedeId, profesionalId: p.id }).catch(e => { if (e instanceof AccesoDenegado) return null; throw e; });
+    return m && { sedeId: s.sedeId, sede: s.nombre, vigente: m.vigente, puedeCambiar: m.puedeCambiar };
+  }))).filter(x => x !== null);
   const sinVincular = sedes.filter(s => !p.sedes.some(v => v.sedeId === s.id));
   // Los bloqueos se cargan y muestran en la zona de la primera sede visible.
   const tz = sedes.find(s => s.id === p.sedes[0]?.sedeId)?.timezone ?? "America/Argentina/Buenos_Aires";
@@ -40,6 +53,7 @@ export default async function Profesional({ params }: { params: Promise<{ profes
   return <section className="panel">
     <p className="eyebrow"><Link href="/profesionales">STAFF</Link></p>
     <h1>{p.nombre} {p.apellido}</h1>
+    <p>{p.puesto ? NOMBRE_PUESTO[p.puesto] : "Puesto sin definir"}</p>
     {!p.activo && <p className="alerta error">Inactivo: no aparece en la agenda.</p>}
     {p.activo && !p.atiendeTurnos && <p className="ayuda"><span className="tag">No atiende turnos</span> No aparece en la agenda, la grilla, el tablero ni el portal. Recepción le marca la entrada y la salida, y su jornada sirve para comparar las horas.</p>}
     {p.otrasSedes > 0 && <p className="ayuda">También trabaja en {p.otrasSedes} {p.otrasSedes === 1 ? "sede" : "sedes"} fuera de tu alcance; su jornada allí bloquea esos horarios.</p>}
@@ -49,15 +63,29 @@ export default async function Profesional({ params }: { params: Promise<{ profes
     <p className="ayuda">La foto y el nombre con la inicial del apellido se muestran en el portal de reservas.</p>
 
     {p.editable && <details><summary>Editar datos</summary>
-      <Formulario accion={accionActualizarProfesional} boton="Guardar" className="en-linea">
+      <Formulario accion={accionActualizarProfesional} boton="Guardar">
         <input type="hidden" name="profesionalId" value={p.id} />
-        <input name="nombre" defaultValue={p.nombre} required maxLength={80} aria-label="Nombre" />
-        <input name="apellido" defaultValue={p.apellido ?? ""} maxLength={80} aria-label="Apellido" />
-        <label className="check"><input type="checkbox" name="activo" defaultChecked={p.activo} />Activo</label>
-        <label className="check"><input type="checkbox" name="atiendeTurnos" defaultChecked={p.atiendeTurnos} />Atiende turnos</label>
+        <div className="grilla">
+          <label>Nombre<input name="nombre" defaultValue={p.nombre} required maxLength={80} /></label>
+          <label>Apellido<input name="apellido" defaultValue={p.apellido ?? ""} maxLength={80} /></label>
+          <CamposPuesto key={`${p.puesto}-${p.atiendeTurnos}`} puesto={p.puesto} atiende={p.atiendeTurnos} />
+          <label className="check"><input type="checkbox" name="activo" defaultChecked={p.activo} />Activo</label>
+        </div>
       </Formulario>
-      <p className="ayuda">Sin «Atiende turnos» (administración, por ejemplo) no se le ofrecen ni asignan turnos. Si tiene turnos por delante, pasalos antes a otra persona.</p>
+      <p className="ayuda">Sin «Atiende turnos» (limpieza o administración, por ejemplo) no aparece en «libres» y no se le ofrecen ni asignan turnos. Si tiene turnos por delante, pasalos antes a otra persona.</p>
     </details>}
+
+    {legajo && <SeccionLegajo profesionalId={p.id} d={legajo} conUsuario={!!comisiones?.usuario} />}
+
+    {pagos.length > 0 && <>
+      <h2 className="subtitulo" id="pago">Cómo cobra</h2>
+      <div className="tabla">{pagos.map(x => <article key={x.sedeId} className="fila fila-cabecera">
+        <div><h2>{!x.vigente ? "Comisión" : NOMBRE_MODALIDAD[x.vigente.tipo]}{x.vigente?.sueldoMensual ? ` · ${formatoPesos(x.vigente.sueldoMensual)} por mes` : ""}{x.vigente?.tarifaHora ? ` · ${formatoPesos(x.vigente.tarifaHora)} la hora` : ""}</h2>
+          <p className="ayuda">{x.sede}{!x.vigente && !p.atiendeTurnos ? " · No atiende clientas: falta cargarle un sueldo o un valor por hora" : ""}</p></div>
+        <Link className="boton secundario" href={`/comisiones/${p.id}#modalidad`}>{x.puedeCambiar ? "Cambiar" : "Ver"}</Link>
+      </article>)}</div>
+      <p className="ayuda">Sueldo, por hora o comisión: lo define el dueño, por sede. No hace falta que tenga acceso al sistema para cobrar.</p>
+    </>}
 
     <h2 className="subtitulo">Jornada por sede</h2>
     <div className="tabla">{p.sedes.map(s => <article key={s.sedeId} className={s.activo ? "fila" : "fila inactiva"}>

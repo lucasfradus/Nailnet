@@ -4,7 +4,7 @@ import { redirect } from "next/navigation";
 import { AccesoDenegado, puedeCrearSede, tienePermiso } from "@nailnet/domain";
 import { asignacionesActor, listarSedes } from "@nailnet/database/access";
 import { resumenAcceso } from "@nailnet/database/auth";
-import { consentimientoStaffPendiente } from "@nailnet/database/consentimiento-staff";
+import { ingresoStaffPendiente } from "@nailnet/database/consentimiento-staff";
 import { db } from "./db";
 import { requerirSesion } from "./sesion";
 
@@ -34,9 +34,9 @@ export const contextoPanel = cache(async () => {
   const pedida = almacen.get(COOKIE_ORGANIZACION)?.value;
   const organizacion = (membresias.find(m => m.organizacion.id === pedida) ?? membresias[0])?.organizacion;
   if (!organizacion) return { sesion, organizaciones: [], organizacion: null, sedes: [], sede: null, puede: sinPermisos };
-  // Doc 47: el staff no usa el panel hasta firmar el consentimiento vigente. Va acá y no solo en el layout porque
+  // Doc 47: el staff no usa el panel hasta firmar el consentimiento vigente y subir las fotos del DNI (doc 56). Va acá y no solo en el layout porque
   // pantallas y Server Actions pasan todas por este contexto: un POST directo a una acción también queda frenado.
-  if (await consentimientoStaffPendiente(db(), usuarioId, organizacion.id)) redirect(RUTA_FIRMAR_CONSENTIMIENTO);
+  if (await ingresoStaffPendiente(db(), usuarioId, organizacion.id)) redirect(RUTA_FIRMAR_CONSENTIMIENTO);
 
   const actor = await asignacionesActor(db(), usuarioId, organizacion.id);
   const sedes = await listarSedes(db(), usuarioId, organizacion.id).catch(e => { if (e instanceof AccesoDenegado) return []; throw e; });

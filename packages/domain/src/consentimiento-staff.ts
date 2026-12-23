@@ -72,7 +72,7 @@ export function camposDelTexto(texto: string): CampoFirmante[] {
   return CAMPOS_FIRMANTE.filter(c => hay.has(c));
 }
 
-const soloDigitos = (v: string) => v.replace(/[\s.\-/]/g, "");
+export const soloDigitos = (v: string) => v.replace(/[\s.\-/]/g, "");
 const limpiar = (v: unknown) => (typeof v === "string" ? v : "").normalize("NFC").trim().replace(/\s+/g, " ");
 
 /** CUIT/CUIL: 11 dígitos con el verificador de AFIP (ARCA). */
@@ -97,10 +97,23 @@ export function cbuValido(v: string): boolean {
 /** Alias bancario: 6 a 20 caracteres, letras, números, puntos y guiones. */
 const aliasValido = (v: string) => /^[a-zA-Z0-9.\-]{6,20}$/.test(v) && !/^\d+$/.test(v);
 
+/** CBU o CVU de 22 números, o alias (en mayúsculas). */
+export function normalizarCuenta(v: string): { cuenta: string } | { error: string } {
+  const d = soloDigitos(v);
+  if (/^\d+$/.test(d)) return cbuValido(d) ? { cuenta: d } : { error: "El CBU o CVU no es válido: revisá los 22 números" };
+  return aliasValido(v) ? { cuenta: v.toUpperCase() } : { error: "Escribí un CBU o CVU de 22 números o un alias de 6 a 20 letras" };
+}
+
+/** El DNI tiene que estar dentro del CUIT, salvo los de persona jurídica (30/33/34). */
+export function dniDentroDelCuit(dni: string, cuit: string): boolean {
+  const d = soloDigitos(dni).padStart(8, "0"), c = soloDigitos(cuit);
+  return !["20", "23", "24", "27"].includes(c.slice(0, 2)) || c.slice(2, 10) === d;
+}
+
 /** Formato con guiones del CUIT (20-12345678-3), para que el texto firmado se lea bien. */
-const formatoCuit = (v: string) => { const d = soloDigitos(v); return `${d.slice(0, 2)}-${d.slice(2, 10)}-${d.slice(10)}`; };
+export const formatoCuit = (v: string) => { const d = soloDigitos(v); return `${d.slice(0, 2)}-${d.slice(2, 10)}-${d.slice(10)}`; };
 /** DNI con puntos de miles (12.345.678). */
-const formatoDni = (v: string) => soloDigitos(v).replace(/\B(?=(\d{3})+(?!\d))/g, ".");
+export const formatoDni = (v: string) => soloDigitos(v).replace(/\B(?=(\d{3})+(?!\d))/g, ".");
 
 /**
  * Valida y normaliza los datos de los campos pedidos. Los campos que el texto no pide se descartan. Devuelve el
@@ -129,19 +142,15 @@ export function validarDatosFirmante(campos: readonly CampoFirmante[], datos: Re
         if (!(CONDICIONES_FISCALES as readonly string[]).includes(v)) return { error: "Elegí tu condición fiscal" };
         r.condicion_fiscal = v; break;
       case "cuenta": {
-        const d = soloDigitos(v);
-        if (/^\d+$/.test(d)) { if (!cbuValido(d)) return { error: "El CBU o CVU no es válido: revisá los 22 números" }; r.cuenta = d; }
-        else if (aliasValido(v)) r.cuenta = v.toUpperCase();
-        else return { error: "Escribí un CBU o CVU de 22 números o un alias de 6 a 20 letras" };
+        const cuenta = normalizarCuenta(v);
+        if ("error" in cuenta) return cuenta;
+        r.cuenta = cuenta.cuenta;
         break;
       }
     }
   }
   // Si el texto pide DNI y CUIT, el DNI tiene que estar dentro del CUIT (salvo los CUIT de persona jurídica, 30/33/34).
-  if (r.dni && r.cuit) {
-    const dni = soloDigitos(r.dni).padStart(8, "0"), cuit = soloDigitos(r.cuit);
-    if (["20", "23", "24", "27"].includes(cuit.slice(0, 2)) && cuit.slice(2, 10) !== dni) return { error: "El CUIT no corresponde a ese DNI" };
-  }
+  if (r.dni && r.cuit && !dniDentroDelCuit(r.dni, r.cuit)) return { error: "El CUIT no corresponde a ese DNI" };
   return { datos: r };
 }
 

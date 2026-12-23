@@ -4,6 +4,7 @@ import {
   type CampoFirmante, type DatosFirmante, CONDICIONES_FISCALES, ETIQUETAS_CAMPO, completarTexto,
 } from "@nailnet/domain/consentimiento-staff";
 import type { Estado } from "./formulario";
+import { useFotosDni } from "./fotos-dni";
 
 type Accion = (estado: Estado, form: FormData) => Promise<Estado>;
 /** Largo mínimo del trazo (en px de pantalla) para que cuente como firma y no como un toque. */
@@ -24,9 +25,10 @@ const ENTRADA: Record<CampoFirmante, React.InputHTMLAttributes<HTMLInputElement>
  * y envío. La firma viaja como PNG (data URL) en un campo oculto; el servidor la vuelve a validar.
  * Doc 53: si el texto tiene marcadores ({{dni}}…), arriba se piden esos datos y el texto los muestra puestos a medida
  * que se escriben. El servidor los vuelve a validar y los guarda con la firma.
+ * Doc 56: con `ladosDni`, también las fotos del DNI que faltan, obligatorias para firmar.
  */
-export function FormularioFirma({ accion, versionId, texto, campos = [], inicial = {}, fecha }: {
-  accion: Accion; versionId: string; texto: string; campos?: CampoFirmante[]; inicial?: DatosFirmante; fecha: string;
+export function FormularioFirma({ accion, versionId, texto, campos = [], inicial = {}, fecha, ladosDni = [] }: {
+  accion: Accion; versionId: string; texto: string; campos?: CampoFirmante[]; inicial?: DatosFirmante; fecha: string; ladosDni?: ("FRENTE" | "DORSO")[];
 }) {
   const [estado, ejecutar, pendiente] = useActionState(accion, undefined);
   // Controlados: si el servidor rechaza (un CUIT mal tipeado), no se borra lo escrito.
@@ -36,6 +38,7 @@ export function FormularioFirma({ accion, versionId, texto, campos = [], inicial
   const [trazo, setTrazo] = useState(0);
   const [firma, setFirma] = useState("");
   const [acepta, setAcepta] = useState(false);
+  const fotos = useFotosDni(ladosDni);
 
   // Resolución interna según la pantalla (hasta 2x): nítida en el celular sin que el PNG pese de más.
   function preparar() {
@@ -87,6 +90,7 @@ export function FormularioFirma({ accion, versionId, texto, campos = [], inicial
   function enviar(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
     const datosForm = new FormData(e.currentTarget);
+    fotos.agregarA(datosForm);
     startTransition(() => ejecutar(datosForm));
   }
   return <form onSubmit={enviar} className="formulario formulario-firma">
@@ -102,6 +106,11 @@ export function FormularioFirma({ accion, versionId, texto, campos = [], inicial
           : <input name={`firmante_${c}`} value={datos[c] ?? ""} required {...ENTRADA[c]} onChange={e => setDatos(d => ({ ...d, [c]: e.target.value }))} />}
       </label>)}</div>
     </fieldset>}
+    {ladosDni.length > 0 && <fieldset className="datos-firmante">
+      <legend>Fotos de tu DNI</legend>
+      <p className="ayuda">Las ve solo la administración de tu sede. Que se lean bien los números.</p>
+      {fotos.campos}
+    </fieldset>}
     <div className="texto-legal texto-consentimiento" tabIndex={0}>{completarTexto(texto, datos, fecha)}</div>
     <input type="hidden" name="firma" value={firmo ? firma : ""} />
     <div className="lienzo-firma">
@@ -113,7 +122,8 @@ export function FormularioFirma({ accion, versionId, texto, campos = [], inicial
       <button type="button" className="secundario" onClick={preparar} disabled={!trazo || pendiente}>Borrar y firmar de nuevo</button>
     </div>
     <label className="check"><input type="checkbox" checked={acepta} onChange={e => setAcepta(e.target.checked)} /> Leí el texto completo y lo acepto</label>
-    <button disabled={!firmo || !acepta || pendiente}>{pendiente ? "Guardando…" : "Firmar y entrar"}</button>
+    {!fotos.completas && <p className="ayuda">Faltan las fotos de tu DNI, más arriba.</p>}
+    <button disabled={!firmo || !acepta || !fotos.completas || pendiente}>{pendiente ? "Guardando…" : "Firmar y entrar"}</button>
     {estado?.error && <p className="alerta error" role="alert">{estado.error}</p>}
   </form>;
 }

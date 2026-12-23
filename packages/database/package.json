@@ -13,6 +13,8 @@
     "./clientes": "./src/clientes.ts",
     "./catalogo": "./src/catalogo.ts",
     "./profesionales": "./src/profesionales.ts",
+    "./legajo-staff": "./src/legajo-staff.ts",
+    "./fotos-dni": "./src/fotos-dni.ts",
     "./disponibilidad": "./src/disponibilidad.ts",
     "./reservas": "./src/reservas.ts",
     "./publico": "./src/publico.ts",

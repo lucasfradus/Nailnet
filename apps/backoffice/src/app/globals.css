@@ -572,6 +572,10 @@ input.corto{flex:0 1 150px!important}
 /* L01 · Comisiones (doc 33). Pensado también para el celular de la profesional. */
 .comisiones .pestanas.periodo{margin-bottom:8px}
 .comisiones .desplegable{margin-bottom:16px}
+.fotos-dni{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(200px,100%),1fr));gap:12px;width:100%;min-width:0;max-width:640px;margin:8px 0}
+.foto-dni{position:relative;display:grid;gap:6px;margin:0;align-content:start}.foto-dni img,.foto-dni-vacia{width:100%;aspect-ratio:1.586;border-radius:var(--radius);border:1px solid var(--color-border);object-fit:contain;background:var(--color-muted)}
+.foto-dni-vacia{display:grid;place-items:center;border-style:dashed;color:var(--color-muted-foreground);font-weight:400;cursor:pointer}
+.foto-dni input[type=file]{position:absolute;width:1px;height:1px;min-height:0;padding:0;opacity:0;overflow:hidden}.foto-dni:focus-within .foto-dni-vacia,label.foto-dni:focus-within img{outline:2px solid var(--color-primary);outline-offset:2px}
 .comision-total{margin:8px 0 12px;padding:20px 22px;border-radius:var(--radius);background:var(--color-success-soft);border:1px solid #BFE3CF;color:var(--color-success)}
 .comision-total p{margin:0;font-size:14px;font-weight:500}
 .comision-total strong{display:block;margin:4px 0 2px;font-size:34px;line-height:1.15;font-weight:700;font-variant-numeric:tabular-nums;color:var(--color-foreground)}

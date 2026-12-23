@@ -66,7 +66,7 @@ Cada persona tiene su propio usuario: no compartas el tuyo. Todo lo que hacés e
 2. Te llega un email con un enlace para **elegir tu contraseña**. El enlace dura 72 horas; si se te venció, pedile a la encargada que te mande otro.
 3. Abrí el enlace, escribí la contraseña dos veces y tocá **Guardar contraseña**. Tiene que tener al menos 12 caracteres: una frase fácil de recordar funciona bien ("la clienta de las diez llega tarde").
 4. Tocá **Ir al ingreso** y entrá con tu email y la contraseña nueva.
-5. Si sos del **staff**, antes de ver el sistema te aparece el **consentimiento del staff**. Si el texto pide tus datos (nombre, DNI, CUIT, domicilio), completalos en **Tus datos**: aparecen en el texto a medida que los escribís; revisalos, porque después de firmar no se cambian. Leelo, firmá con el dedo en el recuadro (o con el mouse), tildá **Leí el texto completo y lo acepto** y tocá **Firmar y entrar**. Si la firma no te gustó, **Borrar y firmar de nuevo**. Hasta firmarlo no podés usar el sistema ni el asistente. Cuando la central cambia el texto, te lo vuelve a pedir la próxima vez que entres. Lo que firmaste lo podés releer o imprimir desde **Mi cuenta → Consentimiento firmado**.
+5. Si sos del **staff**, antes de ver el sistema te aparece el **consentimiento del staff**. Si el texto pide tus datos (nombre, DNI, CUIT, domicilio), completalos en **Tus datos**: aparecen en el texto a medida que los escribís; revisalos, porque después de firmar no se cambian. Subí las **fotos de tu DNI**, frente y dorso: tocá cada recuadro y sacá la foto o elegila. Leelo, firmá con el dedo en el recuadro (o con el mouse), tildá **Leí el texto completo y lo acepto** y tocá **Firmar y entrar**. Si la firma no te gustó, **Borrar y firmar de nuevo**. Hasta firmarlo no podés usar el sistema ni el asistente. Si ya lo habías firmado y faltan las fotos, te pide solo las fotos. Cuando la central cambia el texto, te lo vuelve a pedir la próxima vez que entres. Lo que firmaste lo podés releer o imprimir desde **Mi cuenta → Consentimiento firmado**.
 
 ### Ingresar
 
@@ -957,12 +957,23 @@ Igual que las clientas, la ficha de una persona del staff es de toda la organiza
 
 ### Sumar a alguien al staff
 
-1. Abajo de la lista, en **Sumar al staff**, escribí **Nombre** y **Apellido**.
-2. Tocá **Sumar**. Se abre su ficha, ya vinculada a tu sede.
-3. Cargale la jornada y los servicios que hace (ver abajo). Sin jornada no se le pueden dar turnos.
-4. Si querés, subile una **foto**: se muestra en la página de reservas online, junto con su nombre y la inicial del apellido.
+1. Abajo de la lista, abrí **Sumar una persona**. Completá **Nombre** y **Apellido** y elegí el **Puesto**. Teléfono, DNI e ingreso son opcionales.
+2. Fijate en **Atiende turnos**: se marca solo para manicura, masajista y cosmetología, y se desmarca para limpieza, recepción y administración. Lo podés cambiar.
+3. Tocá **Sumar al staff**. Se abre su ficha, ya vinculada a tu sede.
+4. Si atiende clientas, cargale la jornada y los servicios que hace (ver abajo). Sin jornada no se le pueden dar turnos.
+5. Si querés, subile una **foto**: se muestra en la página de reservas online, junto con su nombre y la inicial del apellido.
 
 ![La ficha de una persona del staff: foto, jornada en la sede y servicios que hace](img/92-profesional-ficha.png)
+
+No hace falta que tenga acceso al sistema: quien no lo necesita queda sin usuario y cobra igual (ver capítulo 16).
+
+### El legajo y las fotos del DNI
+
+En la ficha, **Legajo** guarda los datos personales y laborales: DNI, CUIL, nacimiento, teléfono, domicilio, contacto de emergencia, vínculo laboral, ingreso y egreso, CBU o alias y notas. Todo es opcional. Si la persona completó datos al firmar el consentimiento, aparecen propuestos: revisalos y tocá **Guardar legajo**.
+
+En **Fotos del DNI** están el frente y el dorso. Las sube cada persona cuando entra al sistema; por quien no tiene acceso, subilas vos. Con **Reemplazar una foto** cambiás una que no se lee.
+
+El legajo y las fotos los ven solo la encargada, el dueño y la central. Recepción no.
 
 ### La jornada de cada semana
 
@@ -1008,7 +1019,9 @@ En la misma tabla se cargan los porcentajes de **comisión** (ver capítulo 16).
 
 ### Staff que no atiende turnos
 
-Para alguien del staff que no atiende clientas (administración, por ejemplo): en su ficha, abrí **Editar datos**, desmarcá **Atiende turnos** y tocá **Guardar**.
+Para alguien del staff que no atiende clientas (limpieza o administración, por ejemplo): en su ficha, abrí **Editar datos**, elegí el **Puesto**, fijate que **Atiende turnos** quede desmarcado y tocá **Guardar**.
+
+En la lista, alguien con el aviso «No tiene ningún servicio habilitado y aparece en «libres»» probablemente es de este grupo.
 
 - Deja de aparecer en la agenda, la grilla, el tablero de atención y el portal de reservas, y no se le pueden dar turnos.
 - Recepción le sigue marcando la **Entrada** y la **Salida** (en **Staff sin turnos**, en el tablero).
@@ -1204,6 +1217,7 @@ Quien entra con el rol **Staff** firma un texto (por ejemplo, un compromiso de c
 - **Pedirle datos a quien firma**: si el texto es un acuerdo con blancos (nombre, DNI, CUIT, domicilio), escribí en cada blanco el marcador que corresponde: `{{nombre}}`, `{{dni}}`, `{{cuit}}`, `{{domicilio}}`, `{{condicion_fiscal}}` (Monotributista, Responsable inscripta o Exenta) o `{{cuenta}}` (CBU, CVU o alias). Antes de firmar, a la persona se le piden solo esos datos y ve el texto con sus datos puestos. `{{fecha}}` se completa solo con el día en que firma. Los datos quedan con la firma y no se pueden cambiar: si cambian, se publica una versión nueva.
 - **Cambiarlo** es publicar una versión nueva: todo el staff la firma de nuevo la próxima vez que entra. Lo ya firmado no se edita ni se borra.
 - **Mientras no lo firma**, esa persona no puede usar el sistema ni el asistente (Claude o ChatGPT): cada pantalla la lleva a firmar.
+- **Las fotos del DNI** se piden junto con la firma. A quien ya firmó se le piden solas la próxima vez que entra (ver capítulo 12).
 - **Quién firmó**: la central lo ve en **Configuración → Consentimientos** («Firmaron esta versión 3 de 5 personas»). La encargada lo ve en la ficha de cada persona (**Configuración → Staff → nombre**, sección **Consentimiento**). Si el staff no tiene usuario, no firma: no entra al sistema.
 - **La constancia** (**ver constancia**) muestra el texto firmado (con los datos que completó la persona, si los pedía), la firma, la fecha y hora, y desde qué conexión y navegador se firmó. Se imprime o se guarda como PDF con **Imprimir o guardar como PDF**.
 
@@ -1559,11 +1573,13 @@ Ver capítulo 15.
 **Para qué:** el equipo, sus horarios y lo que hace cada una.
 **Quién:** recepción lo consulta; la encargada lo administra.
 
-- La lista, con sedes y habilidades de cada una.
-- **Sumar al staff**.
+- La lista, separada en **Atienden clientas**, **Resto del equipo** e **Inactivos**, con el puesto y si tiene acceso al sistema.
+- **Sumar una persona**.
 - **Ficha**:
   - foto;
-  - **Editar datos** (con **Activo** y **Atiende turnos**);
+  - **Editar datos** (con **Puesto**, **Atiende turnos** y **Activo**);
+  - **Legajo** y **Fotos del DNI** (recepción no los ve);
+  - **Cómo cobra**, en cada sede;
   - **Jornada por sede**, con **Editar jornada** y **Desvincular de la sede**;
   - **Habilidades y servicios**, con las comisiones;
   - **Acceso a «Mis comisiones»**;

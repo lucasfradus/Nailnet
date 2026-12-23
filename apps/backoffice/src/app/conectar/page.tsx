@@ -4,7 +4,7 @@ import { redirect } from "next/navigation";
 import { resumenAcceso } from "@nailnet/database/auth";
 import { asistenteDeRedirect, revisarSolicitud } from "@nailnet/database/oauth";
 import { TarjetaAcceso } from "../acceso/tarjeta";
-import { consentimientoStaffPendiente } from "@nailnet/database/consentimiento-staff";
+import { ingresoStaffPendiente } from "@nailnet/database/consentimiento-staff";
 import { COOKIE_ORGANIZACION, RUTA_FIRMAR_CONSENTIMIENTO } from "@/lib/contexto";
 import { db } from "@/lib/db";
 import { emisorOAuth } from "@/lib/oauth";
@@ -48,9 +48,9 @@ export default async function Conectar({ searchParams }: { searchParams: Promise
 
   const asistente = asistenteDeRedirect(solicitud.redirectUri);
   // Doc 47: el staff conecta el asistente después de firmar el consentimiento.
-  if (await consentimientoStaffPendiente(db(), sesion.usuario.id, elegida.id)) return <TarjetaAcceso titulo={`Conectar con ${asistente}`}>
-    <p className="alerta" role="alert">Antes de conectar el asistente tenés que leer y firmar el consentimiento del staff.</p>
-    <p><a className="boton" href={RUTA_FIRMAR_CONSENTIMIENTO}>Ir a firmar</a></p>
+  if (await ingresoStaffPendiente(db(), sesion.usuario.id, elegida.id)) return <TarjetaAcceso titulo={`Conectar con ${asistente}`}>
+    <p className="alerta" role="alert">Antes de conectar el asistente tenés que completar tu ingreso: firmar el consentimiento del staff y subir las fotos de tu DNI.</p>
+    <p><a className="boton" href={RUTA_FIRMAR_CONSENTIMIENTO}>Completar mi ingreso</a></p>
     <p>Después volvé a {asistente} y empezá la conexión de nuevo.</p>
   </TarjetaAcceso>;
   return <TarjetaAcceso titulo={`Conectar con ${asistente}`}>

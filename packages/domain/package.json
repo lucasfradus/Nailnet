@@ -23,6 +23,7 @@
     "./medios-pago": "./src/medios-pago.ts",
     "./comisiones": "./src/comisiones.ts",
     "./sueldos": "./src/sueldos.ts",
+    "./personal": "./src/personal.ts",
     "./gift-cards": "./src/gift-cards.ts",
     "./caja": "./src/caja.ts",
     "./incidencias": "./src/incidencias.ts",

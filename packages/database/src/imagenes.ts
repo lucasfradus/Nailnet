@@ -14,10 +14,11 @@ const FORMATOS_ENTRADA = new Set(["jpeg", "png", "webp", "avif"]);
 /**
  * Uso de la imagen. Servicio: hasta 1200 px de lado, sin recorte (el portal encuadra). Referencia: igual que
  * servicio; es la foto que sube la clienta al reservar (doc 40), privada: solo la ve el personal.
+ * DNI: hasta 1600 px, para que se lean los números (doc 56); privada, en su propia tabla.
  * Retrato: cuadrado de 600 px tomado desde arriba, donde suele estar la cara. (La estrategia «attention»
  * de sharp elige la zona más contrastada y puede quedarse con la ropa y cortar la cabeza.)
  */
-export type UsoImagen = "SERVICIO" | "RETRATO" | "REFERENCIA";
+export type UsoImagen = "SERVICIO" | "RETRATO" | "REFERENCIA" | "DNI";
 export type ImagenProcesada = { datos: Uint8Array<ArrayBuffer>; ancho: number; alto: number; sha256: string };
 
 /**
@@ -34,7 +35,7 @@ export async function procesarImagen(entrada: Uint8Array, uso: UsoImagen): Promi
     if (!format || !FORMATOS_ENTRADA.has(format)) throw new DatosInvalidos("Formato no admitido: usá JPG, PNG, WebP o AVIF");
     const redimensionada = uso === "RETRATO"
       ? origen.rotate().resize(600, 600, { fit: "cover", position: "top" })
-      : origen.rotate().resize(1200, 1200, { fit: "inside", withoutEnlargement: true });
+      : origen.rotate().resize(uso === "DNI" ? 1600 : 1200, uso === "DNI" ? 1600 : 1200, { fit: "inside", withoutEnlargement: true });
     const { data, info } = await redimensionada.webp({ quality: 80 }).toBuffer({ resolveWithObject: true });
     const datos = new Uint8Array(data);
     return { datos, ancho: info.width, alto: info.height, sha256: createHash("sha256").update(datos).digest("hex") };

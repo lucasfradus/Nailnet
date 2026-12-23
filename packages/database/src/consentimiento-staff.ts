@@ -4,6 +4,7 @@ import {
 } from "@nailnet/domain/consentimiento-staff";
 import type { Database } from "./client.ts";
 import { Prisma } from "../generated/client/client.ts";
+import { type ArchivosDni, guardarFotosDniPropiasEn, ladosDniFaltantes, procesarFotosDni } from "./fotos-dni.ts";
 import { DatosInvalidos, asignacionesActor, auditar, bloquearOrganizacion, exigirIds, sedesConPermiso } from "./access.ts";
 
 /**
@@ -11,7 +12,8 @@ import { DatosInvalidos, asignacionesActor, auditar, bloquearOrganizacion, exigi
  * - un texto por organización, que publica el master; cambiarlo es publicar una versión nueva;
  * - lo firma con el dedo quien tiene el rol Staff, antes de usar el backoffice, y otra vez con cada versión nueva;
  * - textos y firmas son de solo inserción (triggers), así que lo firmado no cambia después.
- * El bloqueo lo aplica el backoffice con `consentimientoStaffPendiente` en cada request del panel.
+ * - con las dos fotos de su DNI (doc 56); a quien ya firmó se le piden solas.
+ * El bloqueo lo aplica el backoffice con `ingresoStaffPendiente` en cada request del panel.
  */
 
 type Cliente = Database | Prisma.TransactionClient;
@@ -40,6 +42,17 @@ export async function consentimientoStaffPendiente(db: Cliente, usuarioId: strin
   return firmada ? null : vigente;
 }
 
+/**
+ * Lo que le falta a la persona del staff para usar el sistema: firmar el consentimiento vigente, subir las fotos del
+ * DNI, o las dos cosas. null: nada. Las fotos se piden solo si la organización publicó un consentimiento.
+ */
+export async function ingresoStaffPendiente(db: Cliente, usuarioId: string, organizacionId: string) {
+  if (!esStaff(await asignacionesActor(db, usuarioId, organizacionId))) return null;
+  if (!await consentimientoStaffVigente(db, organizacionId)) return null;
+  const [consentimiento, dni] = [await consentimientoStaffPendiente(db, usuarioId, organizacionId), await ladosDniFaltantes(db, usuarioId, organizacionId)];
+  return consentimiento || dni.length ? { consentimiento, dni } : null;
+}
+
 /** Publica una versión nueva. Solo el master (`consentimiento:administrar`). Todo el staff vuelve a firmar. */
 export async function publicarConsentimientoStaff(db: Database, actorId: string, organizacionId: string, datos: { titulo: string; texto: string }) {
   const v = validarTextoConsentimientoStaff(datos);
@@ -63,10 +76,11 @@ export async function publicarConsentimientoStaff(db: Database, actorId: string,
  * La persona firma la versión que leyó. Si mientras la leía se publicó otra, no se firma: tiene que leer la nueva.
  * Firmar dos veces la misma versión (doble clic, dos pestañas) no es un error: queda la primera firma.
  */
-export async function firmarConsentimientoStaff(db: Database, usuarioId: string, organizacionId: string, datos: { versionId: string; firma: string; firmante?: Record<string, unknown>; ip?: string | null; userAgent?: string | null }) {
+export async function firmarConsentimientoStaff(db: Database, usuarioId: string, organizacionId: string, datos: { versionId: string; firma: string; firmante?: Record<string, unknown>; ip?: string | null; userAgent?: string | null; fotosDni?: ArchivosDni }) {
   exigirIds(datos.versionId);
   const f = validarFirmaDibujada(datos.firma);
   if ("error" in f) throw new DatosInvalidos(f.error);
+  const fotos = await procesarFotosDni(datos.fotosDni ?? {});
   try {
     return await db.$transaction(async tx => {
       const actor = await asignacionesActor(tx, usuarioId, organizacionId);
@@ -82,6 +96,8 @@ export async function firmarConsentimientoStaff(db: Database, usuarioId: string,
         if ("error" in d) throw new DatosInvalidos(d.error);
         firmante = d.datos;
       }
+      // Doc 56: sin las dos fotos del DNI no se firma. Con ellas ya cargadas, no se vuelven a pedir.
+      await guardarFotosDniPropiasEn(tx, usuarioId, organizacionId, fotos);
       const yaFirmada = await tx.consentimientoStaffFirma.findUnique({ where: { versionId_usuarioId: { versionId: vigente.id, usuarioId } }, select: { id: true } });
       if (yaFirmada) return yaFirmada;
       const usuario = await tx.usuario.findUniqueOrThrow({ where: { id: usuarioId }, select: { nombre: true, email: true } });

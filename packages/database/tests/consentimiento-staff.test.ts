@@ -1,20 +1,24 @@
 import "dotenv/config";
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import sharp from "sharp";
 import { AccesoDenegado } from "@nailnet/domain";
 import { PREFIJO_FIRMA } from "@nailnet/domain/consentimiento-staff";
 import { createDatabase } from "../src/client.ts";
 import { DatosInvalidos } from "../src/access.ts";
 import { vincularUsuarioProfesional } from "../src/comisiones.ts";
 import {
-  consentimientoStaffPendiente, firmarConsentimientoStaff, firmasDeProfesional, misFirmasStaff, obtenerFirmaStaff,
+  consentimientoStaffPendiente, firmarConsentimientoStaff, firmasDeProfesional, ingresoStaffPendiente, misFirmasStaff, obtenerFirmaStaff,
   publicarConsentimientoStaff, resumenConsentimientoStaff, ultimosDatosFirmante,
 } from "../src/consentimiento-staff.ts";
+import { fotoDni, ladosDniFaltantes, subirFotosDni, subirFotosDniPropias } from "../src/fotos-dni.ts";
+import { obtenerLegajo } from "../src/legajo-staff.ts";
 import { crearProfesional } from "../src/profesionales.ts";
 import { crearFixture } from "../prisma/fixture.ts";
 
 const CABECERA = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
 const firma = (relleno = 7) => { const b = Buffer.alloc(4000, relleno); Buffer.from(CABECERA).copy(b); return PREFIJO_FIRMA + b.toString("base64"); };
+const foto = async (color: string, lado = 2000) => new Uint8Array(await sharp({ create: { width: lado, height: Math.round(lado * 0.6), channels: 3, background: color } }).withExif({ IFD0: { Make: "Celular" } }).jpeg().toBuffer());
 const TEXTO = "Me comprometo a no compartir los datos de las clientas fuera del sistema.";
 
 test("consentimiento del staff (doc 47)", async (t) => {
@@ -88,7 +92,14 @@ test("consentimiento del staff (doc 47)", async (t) => {
       const ficha = (await crearProfesional(db, M, O, a.centro.id, { nombre: "Profesional", apellido: "Demo" })).id;
       await vincularUsuarioProfesional(db, M, O, ficha, a.profesional.email);
       const v3 = (await db.consentimientoStaffVersion.findFirst({ where: { organizacionId: O }, orderBy: { version: "desc" } }))!;
-      const f = await firmarConsentimientoStaff(db, P, O, { versionId: v3.id, firma: firma() });
+      // Doc 56: con ficha, sin las dos fotos del DNI no se firma, y no queda nada a medias.
+      assert.deepEqual((await ingresoStaffPendiente(db, P, O))?.dni, ["FRENTE", "DORSO"]);
+      await assert.rejects(firmarConsentimientoStaff(db, P, O, { versionId: v3.id, firma: firma() }), /dos fotos de tu DNI/);
+      await assert.rejects(firmarConsentimientoStaff(db, P, O, { versionId: v3.id, firma: firma(), fotosDni: { FRENTE: await foto("red") } }), /dos fotos/);
+      await assert.rejects(firmarConsentimientoStaff(db, P, O, { versionId: v3.id, firma: firma(), fotosDni: { FRENTE: await foto("red"), DORSO: new Uint8Array(500) } }), /No pudimos leer/);
+      assert.equal(await db.fotoDniStaff.count({ where: { profesionalId: ficha } }), 0);
+      const f = await firmarConsentimientoStaff(db, P, O, { versionId: v3.id, firma: firma(), fotosDni: { FRENTE: await foto("red"), DORSO: await foto("blue") } });
+      assert.equal(await ingresoStaffPendiente(db, P, O), null);
 
       const estado = await firmasDeProfesional(db, a.admin.id, O, ficha);
       assert.equal(estado?.firmoVigente, true);
@@ -122,7 +133,7 @@ test("consentimiento del staff (doc 47)", async (t) => {
       const datos = { nombre: "Ana Pérez", dni: "30123456", cuit: "27301234568", domicilio: "Av. Siempreviva 742, Pilar" };
       await assert.rejects(firmarConsentimientoStaff(db, P, O, { versionId: v4.id, firma: firma() }), /Completá: Nombre/);
       await assert.rejects(firmarConsentimientoStaff(db, P, O, { versionId: v4.id, firma: firma(), firmante: { ...datos, cuit: "27301234567" } }), /CUIT/);
-      assert.equal((await consentimientoStaffPendiente(db, P, O))?.id, v4.id);
+      assert.deepEqual(await ingresoStaffPendiente(db, P, O).then(x => [x?.consentimiento?.id, x?.dni]), [v4.id, []], "las fotos no se piden otra vez con cada versión");
       const f = await firmarConsentimientoStaff(db, P, O, { versionId: v4.id, firma: firma(), firmante: { ...datos, cuenta: "no se pide" } });
       const guardado = { nombre: "Ana Pérez", dni: "30.123.456", cuit: "27-30123456-8", domicilio: "Av. Siempreviva 742, Pilar" };
       assert.deepEqual((await obtenerFirmaStaff(db, M, O, f.id)).datos, guardado);
@@ -132,6 +143,41 @@ test("consentimiento del staff (doc 47)", async (t) => {
       // Las firmas de textos sin marcadores no guardan datos.
       const sinDatos = (await db.consentimientoStaffFirma.findMany({ where: { usuarioId: P, id: { not: f.id } }, select: { datos: true } }));
       assert.ok(sinDatos.length > 0 && sinDatos.every(x => x.datos === null));
+    });
+
+    await t.test("fotos del DNI: a quien ya firmó se le piden solas; privadas y sin metadatos (doc 56)", async () => {
+      const ficha = (await db.profesional.findFirstOrThrow({ where: { organizacionId: O, usuarioId: P } })).id;
+      // Como quien firmó antes de que se pidieran las fotos.
+      await db.fotoDniStaff.deleteMany({ where: { profesionalId: ficha } });
+      assert.deepEqual(await ingresoStaffPendiente(db, P, O), { consentimiento: null, dni: ["FRENTE", "DORSO"] });
+      for (const u of [M, a.admin.id, a.recepcion.id]) assert.equal(await ingresoStaffPendiente(db, u, O), null, "solo el staff");
+      await assert.rejects(subirFotosDniPropias(db, P, O, { FRENTE: await foto("red") }), /dorso/);
+      // La administración sube una por ella: a la persona le queda pendiente solo la otra.
+      await subirFotosDni(db, a.admin.id, O, ficha, { FRENTE: await foto("green") });
+      assert.deepEqual(await ladosDniFaltantes(db, P, O), ["DORSO"]);
+      await Promise.allSettled([subirFotosDniPropias(db, P, O, { DORSO: await foto("blue") }), subirFotosDniPropias(db, P, O, { DORSO: await foto("blue") })]);
+      assert.equal(await ingresoStaffPendiente(db, P, O), null);
+
+      const fotos = (await obtenerLegajo(db, a.admin.id, O, ficha)).fotos;
+      assert.deepEqual(fotos.map(f => f.lado), ["FRENTE", "DORSO"]);
+      const meta = await sharp(await fotoDni(db, P, O, fotos[0]!.id)).metadata();
+      assert.deepEqual([meta.format, meta.width, meta.exif], ["webp", 1600, undefined]);
+      for (const u of [M, a.franquiciado.id, a.admin.id]) assert.ok((await fotoDni(db, u, O, fotos[0]!.id)).byteLength > 100);
+      await assert.rejects(fotoDni(db, a.recepcion.id, O, fotos[0]!.id), AccesoDenegado);
+      await assert.rejects(subirFotosDni(db, a.recepcion.id, O, ficha, { FRENTE: await foto("red") }), AccesoDenegado);
+      await assert.rejects(subirFotosDni(db, a.admin.id, O, ficha, {}), /al menos una/);
+      // Reemplazar da otro id: el enlace viejo deja de valer.
+      await subirFotosDni(db, a.admin.id, O, ficha, { FRENTE: await foto("black") });
+      await assert.rejects(fotoDni(db, a.admin.id, O, fotos[0]!.id), AccesoDenegado);
+      await assert.rejects(db.fotoDniStaff.create({ data: { organizacionId: O, profesionalId: (await crearProfesional(db, M, O, a.centro.id, { nombre: "X" })).id, lado: "FRENTE", datos: new Uint8Array(500), subidaPorId: M } }), /FotoDniStaff_webp/);
+      const log = await db.auditLog.findFirstOrThrow({ where: { organizacionId: O, accion: "profesional.dni.fotos" } });
+      assert.equal(JSON.stringify(log).includes("RIFF"), false);
+    });
+
+    await t.test("legajo: sugiere lo que completó al firmar (doc 56)", async () => {
+      const ficha = (await db.profesional.findFirstOrThrow({ where: { organizacionId: O, usuarioId: P } })).id;
+      const { sugeridos } = await obtenerLegajo(db, a.admin.id, O, ficha);
+      assert.deepEqual(sugeridos, { dni: "30.123.456", cuil: "27-30123456-8", domicilio: "Av. Siempreviva 742, Pilar", email: a.profesional.email });
     });
   } finally {
     await db.$disconnect();

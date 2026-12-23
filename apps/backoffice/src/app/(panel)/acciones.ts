@@ -20,6 +20,10 @@ import { publicarConsentimientoStaff } from "@nailnet/database/consentimiento-st
 import type { Sena, TipoSena, Universo } from "@nailnet/domain/catalogo";
 import { guardarCategoria, guardarSkill, guardarTipoRecurso, guardarImagenServicio, guardarImagenServicioSede, guardarServicio, guardarServicioSede, guardarSimultaneos, renombrarServicio } from "@nailnet/database/catalogo";
 import { aMinutos, aUtc, validarFecha } from "@nailnet/domain/agenda";
+import { CAMPOS_LEGAJO } from "@nailnet/domain/personal";
+import { subirFotosDni } from "@nailnet/database/fotos-dni";
+import { guardarLegajo } from "@nailnet/database/legajo-staff";
+import { archivosDni } from "@/lib/fotos-dni";
 import { actualizarProfesional, guardarFotoProfesional, cambiarEstadoRecurso, crearBloqueo, crearProfesional, crearRecurso, eliminarBloqueo, guardarHabilidades, guardarHorarioProfesional, guardarHorarioSede, semanaDesdeTextos, vincularSede } from "@nailnet/database/profesionales";
 import { ConfiguracionIncompleta } from "@nailnet/database/disponibilidad";
 import { reemplazarReglasComision } from "@nailnet/database/comisiones";
@@ -358,15 +362,26 @@ function instante(f: FormData, k: string): Date {
   if (!fecha || !validarFecha(fecha) || minutos === null || !zonaHorariaValida(tz)) return new Date(NaN);
   return aUtc(fecha, minutos, tz);
 }
+const legajoDe = (form: FormData) => Object.fromEntries(CAMPOS_LEGAJO.map(c => [c, texto(form, c)]));
+export async function accionGuardarLegajo(_: Estado, form: FormData) {
+  const id = texto(form, "profesionalId");
+  return ejecutar(`/profesionales/${id}`, (actor, org) => guardarLegajo(db(), actor, org, id, legajoDe(form)), "Legajo guardado");
+}
+export async function accionSubirFotosDni(_: Estado, form: FormData) {
+  const id = texto(form, "profesionalId");
+  return ejecutar(`/profesionales/${id}`, async (actor, org) => subirFotosDni(db(), actor, org, id, await archivosDni(form)), "Fotos guardadas");
+}
 export async function accionCrearProfesional(_: Estado, form: FormData) {
   let id = "";
-  const r = await ejecutar("/profesionales", async (actor, org) => { id = (await crearProfesional(db(), actor, org, texto(form, "sedeId"), { nombre: texto(form, "nombre"), apellido: texto(form, "apellido") })).id; }, "Sumado al staff");
+  const r = await ejecutar("/profesionales", async (actor, org) => { id = (await crearProfesional(db(), actor, org, texto(form, "sedeId"), {
+    nombre: texto(form, "nombre"), apellido: texto(form, "apellido"), puesto: texto(form, "puesto"), atiendeTurnos: marcado(form, "atiendeTurnos"), legajo: legajoDe(form),
+  })).id; }, "Sumado al staff");
   if (r?.ok && id) redirect(`/profesionales/${id}`);
   return r;
 }
 export async function accionActualizarProfesional(_: Estado, form: FormData) {
   const id = texto(form, "profesionalId");
-  return ejecutar(`/profesionales/${id}`, (actor, org) => actualizarProfesional(db(), actor, org, id, { nombre: texto(form, "nombre"), apellido: texto(form, "apellido"), activo: marcado(form, "activo"), atiendeTurnos: marcado(form, "atiendeTurnos") }), "Datos guardados");
+  return ejecutar(`/profesionales/${id}`, (actor, org) => actualizarProfesional(db(), actor, org, id, { nombre: texto(form, "nombre"), apellido: texto(form, "apellido"), activo: marcado(form, "activo"), atiendeTurnos: marcado(form, "atiendeTurnos"), puesto: texto(form, "puesto") }), "Datos guardados");
 }
 export async function accionFotoProfesional(_: Estado, form: FormData) {
   const id = texto(form, "profesionalId"), quitar = texto(form, "quitar") === "1";

@@ -891,6 +891,10 @@ model Profesional {
   activo          Boolean                @default(true)
   // false: staff que no atiende clientas (administración). No se le ofrecen ni asignan turnos (doc 42).
   atiendeTurnos   Boolean                @default(true)
+  // Doc 56: qué hace en el local. null: sin definir.
+  puesto          PuestoStaff?
+  legajo          LegajoStaff?
+  fotosDni        FotoDniStaff[]
   createdAt       DateTime               @default(now())
   updatedAt       DateTime               @updatedAt
   organizacion    Organizacion           @relation(fields: [organizacionId], references: [id], onDelete: Restrict)
@@ -914,6 +918,66 @@ model Profesional {
 
   @@unique([organizacionId, id])
   @@unique([organizacionId, usuarioId])
+}
+
+// Doc 56 · Ficha del personal.
+enum PuestoStaff {
+  MANICURA
+  MASAJISTA
+  COSMETOLOGA
+  RECEPCION
+  ADMINISTRACION
+  LIMPIEZA
+  OTRO
+}
+
+enum VinculoStaff {
+  DEPENDENCIA
+  MONOTRIBUTO
+  OTRO
+}
+
+enum LadoDni {
+  FRENTE
+  DORSO
+}
+
+// Datos personales y laborales, aparte de Profesional para que ninguna lectura de la agenda los arrastre. Todo opcional.
+model LegajoStaff {
+  profesionalId      String        @id @db.Uuid
+  organizacionId     String        @db.Uuid
+  dni                String?
+  cuil               String?
+  fechaNacimiento    DateTime?     @db.Date
+  telefono           String?
+  email              String?
+  domicilio          String?
+  emergenciaNombre   String?
+  emergenciaTelefono String?
+  vinculo            VinculoStaff?
+  ingreso            DateTime?     @db.Date
+  egreso             DateTime?     @db.Date
+  cuenta             String?
+  notas              String?
+  createdAt          DateTime      @default(now())
+  updatedAt          DateTime      @updatedAt
+  profesional        Profesional   @relation(fields: [organizacionId, profesionalId], references: [organizacionId, id], onDelete: Restrict)
+
+  @@unique([organizacionId, profesionalId])
+}
+
+// Frente y dorso del DNI. Tabla propia y no Imagen, que se sirve por la API pública. Siempre WebP, sin metadatos.
+model FotoDniStaff {
+  id             String      @id @default(uuid()) @db.Uuid
+  organizacionId String      @db.Uuid
+  profesionalId  String      @db.Uuid
+  lado           LadoDni
+  datos          Bytes
+  subidaPorId    String      @db.Uuid
+  createdAt      DateTime    @default(now())
+  profesional    Profesional @relation(fields: [organizacionId, profesionalId], references: [organizacionId, id], onDelete: Restrict)
+
+  @@unique([profesionalId, lado])
 }
 
 // L01 · Comisión de una profesional (doc 33): qué porcentaje cobra por un servicio o por todos los de una

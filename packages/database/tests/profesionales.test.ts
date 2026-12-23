@@ -6,6 +6,7 @@ import { createDatabase } from "../src/client.ts";
 import { DatosInvalidos } from "../src/access.ts";
 import { crearCategoria, crearSkill, crearTipoRecurso, guardarServicio } from "../src/catalogo.ts";
 import { actualizarProfesional, calendarioSede, cambiarEstadoRecurso, crearBloqueo, crearExcepcion, crearProfesional, crearRecurso, eliminarBloqueo, eliminarExcepcion, guardarHabilidades, guardarHorarioProfesional, guardarHorarioSede, listarProfesionales, obtenerProfesional, semanaDesdeTextos, vincularSede } from "../src/profesionales.ts";
+import { guardarLegajo, obtenerLegajo } from "../src/legajo-staff.ts";
 import { crearFixture } from "../prisma/fixture.ts";
 
 test("profesionales, jornadas, calendario y recursos", async (t) => {
@@ -113,6 +114,52 @@ test("profesionales, jornadas, calendario y recursos", async (t) => {
       await actualizarProfesional(db, a.admin.id, a.org.id, profId, { nombre: "Carla", apellido: "Ruiz", activo: false });
       assert.equal((await listarProfesionales(db, a.admin.id, a.org.id)).find(p => p.id === profId)?.activo, false);
       await assert.rejects(actualizarProfesional(db, a.recepcion.id, a.org.id, profId, { nombre: "X", activo: true }), AccesoDenegado);
+    });
+  } finally { await db.$disconnect(); }
+});
+
+test("ficha del personal: puesto, legajo y quién no atiende turnos (doc 56)", async (t) => {
+  if (!process.env.TEST_DATABASE_URL) throw new Error("TEST_DATABASE_URL es obligatoria");
+  const db = createDatabase(process.env.TEST_DATABASE_URL);
+  try {
+    const a = await crearFixture(db), O = a.org.id, ADM = a.admin.id;
+    let laura = "";
+
+    await t.test("el puesto decide si atiende turnos, salvo que se indique otra cosa", async () => {
+      laura = (await crearProfesional(db, ADM, O, a.centro.id, { nombre: "Laura", puesto: "LIMPIEZA", legajo: { telefono: "11 5555-0000", ingreso: "2026-12-01" } })).id;
+      await crearProfesional(db, ADM, O, a.centro.id, { nombre: "Mara", puesto: "MASAJISTA" });
+      await crearProfesional(db, ADM, O, a.centro.id, { nombre: "Nadia", puesto: "RECEPCION", atiendeTurnos: true });
+      await crearProfesional(db, ADM, O, a.centro.id, { nombre: "Olga" });
+      await assert.rejects(crearProfesional(db, ADM, O, a.centro.id, { nombre: "P", puesto: "CHEF" }), DatosInvalidos);
+      await assert.rejects(crearProfesional(db, ADM, O, a.centro.id, { nombre: "Q", legajo: { dni: "1" } }), /DNI/);
+      const lista = await listarProfesionales(db, ADM, O);
+      assert.deepEqual(lista.map(p => [p.nombre, p.puesto, p.atiendeTurnos, p.conUsuario, p.servicios]),
+        [["Laura", "LIMPIEZA", false, false, 0], ["Mara", "MASAJISTA", true, false, 0], ["Nadia", "RECEPCION", true, false, 0], ["Olga", null, true, false, 0]], "un legajo inválido no deja la ficha creada");
+    });
+
+    await t.test("editar sin mandar el puesto no lo borra", async () => {
+      await actualizarProfesional(db, ADM, O, laura, { nombre: "Laura", activo: true });
+      assert.equal((await obtenerProfesional(db, ADM, O, laura)).puesto, "LIMPIEZA");
+      await actualizarProfesional(db, ADM, O, laura, { nombre: "Laura", activo: true, puesto: "OTRO" });
+      assert.equal((await obtenerProfesional(db, ADM, O, laura)).puesto, "OTRO");
+    });
+
+    await t.test("legajo: lo ve y lo edita quien administra la ficha; la auditoría no guarda los datos", async () => {
+      assert.deepEqual(await obtenerLegajo(db, ADM, O, laura).then(l => [l.legajo.telefono, l.legajo.ingreso, l.legajo.dni]), ["1155550000", "2026-12-01", null]);
+      await guardarLegajo(db, ADM, O, laura, { telefono: "1155550000", ingreso: "2026-12-01", dni: "30123456", notas: "Entra por la puerta de atrás" });
+      await assert.rejects(guardarLegajo(db, ADM, O, laura, { ingreso: "2026-12-01", egreso: "2026-11-01" }), /anterior/);
+      for (const u of [a.recepcion.id, a.profesional.id]) {
+        await assert.rejects(obtenerLegajo(db, u, O, laura), AccesoDenegado);
+        await assert.rejects(guardarLegajo(db, u, O, laura, {}), AccesoDenegado);
+      }
+      const otra = await crearFixture(db);
+      await assert.rejects(obtenerLegajo(db, otra.master.id, otra.org.id, laura), AccesoDenegado);
+      const logs = await db.auditLog.findMany({ where: { organizacionId: O, accion: "profesional.legajo" }, orderBy: { createdAt: "asc" } });
+      assert.equal(logs.length, 2);
+      assert.ok(JSON.stringify(logs[1]).includes("dni") && !JSON.stringify(logs).includes("30.123.456"));
+      // Vaciar un campo lo borra.
+      await guardarLegajo(db, ADM, O, laura, { telefono: "1155550000" });
+      assert.equal((await obtenerLegajo(db, ADM, O, laura)).legajo.dni, null);
     });
   } finally { await db.$disconnect(); }
 });

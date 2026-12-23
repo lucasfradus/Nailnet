@@ -1,9 +1,11 @@
 import { AccesoDenegado, tienePermiso, type Permiso } from "@nailnet/domain";
 import { aHora, aLocal, diaSemana, formatearRangos, fueraDe, parsearRangos, solapan, validarFecha, vigenciasSeCruzan, type Rango } from "@nailnet/domain/agenda";
+import { esPuesto, puestoAtiende, type CampoLegajo, type Puesto } from "@nailnet/domain/personal";
 import type { Database } from "./client.ts";
 import { Prisma } from "../generated/client/client.ts";
 import { DatosInvalidos, asignacionesActor, auditar, diferencias, exigirIds, sedesConPermiso } from "./access.ts";
 import { reservaActiva } from "./disponibilidad.ts";
+import { guardarLegajoEn } from "./legajo-staff.ts";
 import { borrarImagenHuerfana, insertarImagen, procesarImagen } from "./imagenes.ts";
 
 type Tx = Prisma.TransactionClient;
@@ -72,25 +74,35 @@ export async function listarProfesionales(db: Database, actorId: string, organiz
   const alcance = filtro.sedeId ? [filtro.sedeId] : [...ids];
   const profesionales = await db.profesional.findMany({
     where: { organizacionId, ...(organizacional && !filtro.sedeId ? {} : { sedes: { some: { sedeId: { in: alcance } } } }) },
-    include: { sedes: { where: { sedeId: { in: [...ids] } } }, skills: { include: { skill: true } } },
+    include: { sedes: { where: { sedeId: { in: [...ids] } } }, skills: { include: { skill: true } }, _count: { select: { servicios: true } } },
     orderBy: [{ activo: "desc" }, { nombre: "asc" }],
   });
   const nombres = new Map(sedes.map(s => [s.id, s.nombre]));
   return profesionales.map(p => ({
     id: p.id, nombre: p.nombre, apellido: p.apellido, activo: p.activo, atiendeTurnos: p.atiendeTurnos, fotoId: p.fotoId,
+    puesto: p.puesto, conUsuario: !!p.usuarioId, servicios: p._count.servicios,
     sedes: p.sedes.map(s => ({ nombre: nombres.get(s.sedeId)!, activo: s.activo })),
     skills: p.skills.map(s => s.skill.nombre),
   }));
 }
 
-export async function crearProfesional(db: Database, actorId: string, organizacionId: string, sedeId: string, datos: { nombre: string; apellido?: string | null }) {
+const puestoValido = (v: string | null | undefined): Puesto | null => {
+  if (!v) return null;
+  if (!esPuesto(v)) throw new DatosInvalidos("Elegí el puesto");
+  return v;
+};
+
+/** Sin `atiendeTurnos`, lo decide el puesto (limpieza, recepción y administración no atienden); sin puesto, atiende. */
+export async function crearProfesional(db: Database, actorId: string, organizacionId: string, sedeId: string, datos: { nombre: string; apellido?: string | null; puesto?: string | null; atiendeTurnos?: boolean; legajo?: Partial<Record<CampoLegajo, unknown>> }) {
   exigirIds(sedeId);
+  const puesto = puestoValido(datos.puesto), atiendeTurnos = datos.atiendeTurnos ?? (puesto ? puestoAtiende(puesto) : true);
   const n = nombre(datos.nombre), a = datos.apellido?.trim() ? nombre(datos.apellido, "Apellido") : null;
   return db.$transaction(async tx => {
     const { ids } = await sedesConPermiso(tx, actorId, organizacionId, "profesional:administrar");
     if (!ids.has(sedeId)) throw new AccesoDenegado();
-    const p = await tx.profesional.create({ data: { organizacionId, nombre: n, apellido: a, sedes: { create: { sedeId } } }, select: { id: true } });
-    await auditar(tx, organizacionId, actorId, "profesional.crear", "Profesional", p.id, { sedeId });
+    const p = await tx.profesional.create({ data: { organizacionId, nombre: n, apellido: a, puesto, atiendeTurnos, sedes: { create: { sedeId } } }, select: { id: true } });
+    await auditar(tx, organizacionId, actorId, "profesional.crear", "Profesional", p.id, { sedeId, ...(puesto ? { puesto, atiendeTurnos } : {}) });
+    if (datos.legajo) await guardarLegajoEn(tx, actorId, organizacionId, p.id, datos.legajo);
     return p;
   });
 }
@@ -108,7 +120,7 @@ export async function obtenerProfesional(db: Database, actorId: string, organiza
   const nombres = new Map(sedes.map(s => [s.id, s.nombre]));
   const editable = visibles.some(v => admin.ids.has(v.sedeId)) || admin.organizacional;
   return {
-    id: prof.id, nombre: prof.nombre, apellido: prof.apellido, activo: prof.activo, atiendeTurnos: prof.atiendeTurnos, fotoId: prof.fotoId, editable,
+    id: prof.id, nombre: prof.nombre, apellido: prof.apellido, activo: prof.activo, atiendeTurnos: prof.atiendeTurnos, puesto: prof.puesto, fotoId: prof.fotoId, editable,
     // Las sedes de otros alcances no se nombran: solo se informa que existen.
     otrasSedes: prof.sedes.length - visibles.length,
     sedes: visibles.map(v => {
@@ -129,19 +141,20 @@ export async function obtenerProfesional(db: Database, actorId: string, organiza
  * la grilla, el tablero y el portal, y el motor no le ofrece turnos. No se marca con turnos por delante:
  * primero se pasan a otra persona. Sin el dato, queda como está.
  */
-export async function actualizarProfesional(db: Database, actorId: string, organizacionId: string, profesionalId: string, datos: { nombre: string; apellido?: string | null; activo: boolean; atiendeTurnos?: boolean }, ahora = new Date()) {
+export async function actualizarProfesional(db: Database, actorId: string, organizacionId: string, profesionalId: string, datos: { nombre: string; apellido?: string | null; activo: boolean; atiendeTurnos?: boolean; /** Sin el dato, queda como está. */ puesto?: string | null }, ahora = new Date()) {
   const n = nombre(datos.nombre), a = datos.apellido?.trim() ? nombre(datos.apellido, "Apellido") : null;
   await db.$transaction(async tx => {
     const { prof } = await contextoProfesional(tx, actorId, organizacionId, profesionalId, "profesional:administrar");
     const atiende = datos.atiendeTurnos ?? prof.atiendeTurnos;
+    const puesto = datos.puesto === undefined ? prof.puesto : puestoValido(datos.puesto);
     if (!atiende && prof.atiendeTurnos) {
       // Mismo lock que toman los turnos: nadie le reserva uno mientras se marca.
       await bloquearProfesional(tx, profesionalId);
       const pendientes = await tx.reservaItem.count({ where: { organizacionId, profesionalId, terminadoEn: null, ocupaHasta: { gt: ahora }, reserva: { AND: [reservaActiva(ahora), { estado: { notIn: ["ATENDIDA", "AUSENTE"] } }] } } });
       if (pendientes) throw new DatosInvalidos(`Tiene ${pendientes === 1 ? "un turno" : `${pendientes} turnos`} por delante: pasalos a otra persona del staff antes de marcar que no atiende turnos`);
     }
-    await tx.profesional.update({ where: { id: profesionalId }, data: { nombre: n, apellido: a, activo: datos.activo, atiendeTurnos: atiende } });
-    await auditar(tx, organizacionId, actorId, "profesional.actualizar", "Profesional", profesionalId, { activo: datos.activo, ...(atiende !== prof.atiendeTurnos ? { atiendeTurnos: atiende } : {}) });
+    await tx.profesional.update({ where: { id: profesionalId }, data: { nombre: n, apellido: a, activo: datos.activo, atiendeTurnos: atiende, puesto } });
+    await auditar(tx, organizacionId, actorId, "profesional.actualizar", "Profesional", profesionalId, { activo: datos.activo, ...(atiende !== prof.atiendeTurnos ? { atiendeTurnos: atiende } : {}), ...(puesto !== prof.puesto ? { puesto } : {}) });
   });
 }
 

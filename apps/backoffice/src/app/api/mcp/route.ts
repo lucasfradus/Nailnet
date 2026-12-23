@@ -2,7 +2,7 @@ import { WebStandardStreamableHTTPServerTransport } from "@modelcontextprotocol/
 import { validarTokenAcceso } from "@nailnet/database/oauth";
 import { conOrigen } from "@nailnet/database/origen";
 import { db } from "@/lib/db";
-import { consentimientoStaffPendiente } from "@nailnet/database/consentimiento-staff";
+import { ingresoStaffPendiente } from "@nailnet/database/consentimiento-staff";
 import { servidorMcp, servidorMcpConsentimientoPendiente } from "@/lib/mcp";
 import { urlMetadataRecurso } from "@/lib/oauth";
 
@@ -21,8 +21,8 @@ export async function POST(req: Request) {
   const acceso = await validarTokenAcceso(db(), token);
   if (!token || !acceso) return noAutorizado(token ? "invalid_token" : undefined);
 
-  // Doc 47: el staff con el consentimiento sin firmar no opera desde el asistente.
-  const pendiente = await consentimientoStaffPendiente(db(), acceso.usuarioId, acceso.organizacionId);
+  // Doc 47: el staff con el consentimiento sin firmar (o sin las fotos del DNI, doc 56) no opera desde el asistente.
+  const pendiente = await ingresoStaffPendiente(db(), acceso.usuarioId, acceso.organizacionId);
   const server = pendiente ? servidorMcpConsentimientoPendiente() : await servidorMcp(acceso);
   const transporte = new WebStandardStreamableHTTPServerTransport({ sessionIdGenerator: undefined, enableJsonResponse: true });
   await server.connect(transporte);

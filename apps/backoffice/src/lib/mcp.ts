@@ -110,7 +110,7 @@ export function servidorMcpConsentimientoPendiente() {
     description: "Explica por qué NailNet no responde todavía: falta firmar el consentimiento del staff.",
     inputSchema: {},
     annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
-  }, async () => texto("Antes de usar NailNet desde el asistente tenés que firmar el consentimiento del staff. Entrá al backoffice desde el navegador: te va a aparecer el texto para leerlo y firmarlo. Después volvé a preguntar."));
+  }, async () => texto("Antes de usar NailNet desde el asistente tenés que completar tu ingreso como staff: firmar el consentimiento y subir las fotos de tu DNI. Entrá al backoffice desde el navegador: te va a aparecer lo que falta. Después volvé a preguntar."));
   return server;
 }
 

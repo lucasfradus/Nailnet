@@ -77,6 +77,10 @@ En Clicnet la clienta firma un HTML por sede con el dedo al entrar a la app. El 
 
 Desde el 2026-12-21 el texto puede pedirle datos a quien firma (nombre, DNI, CUIT, domicilio…) con marcadores como `{{dni}}`. Ver 53-datos-firmante-staff.md.
 
+## Fotos del DNI
+
+Desde el 2026-12-22 el ingreso pide también el frente y el dorso del DNI, y el bloqueo pasa por `ingresoStaffPendiente`. Ver 56-ficha-personal-dni.md.
+
 ## Pendiente
 
 - **El texto:** lo tiene que escribir y revisar el responsable legal de Sicurella antes de publicarlo. NailNet solo lo guarda, lo versiona y registra quién lo firmó.

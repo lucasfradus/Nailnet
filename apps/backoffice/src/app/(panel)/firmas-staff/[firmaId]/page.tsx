@@ -24,6 +24,7 @@ export default async function FirmaStaff({ params }: { params: Promise<{ firmaId
     <p className="eyebrow">CONSENTIMIENTO DEL STAFF · {organizacion.nombre.toUpperCase()}</p>
     <h1>{f.titulo}</h1>
     <p className="ayuda">Versión {f.version}, publicada el {fechaHora(f.publicadaEn)}.</p>
+    {f.anulada && <p className="alerta error"><strong>Firma anulada</strong> el {fechaHora(f.anulada.fecha)} por {f.anulada.por}. Motivo: {f.anulada.motivo}</p>}
     {/* Doc 53: el texto como lo vio al firmar, con sus datos y la fecha de la firma en los marcadores. */}
     <div className="texto-legal">{f.datos ? completarTexto(f.texto, f.datos, fechaDia(f.fecha)) : f.texto}</div>
     <h2 className="subtitulo">Firma</h2>

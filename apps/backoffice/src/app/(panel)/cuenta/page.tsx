@@ -54,7 +54,7 @@ export default async function MiCuenta() {
     {firmas.length > 0 && <>
       <h2 className="subtitulo">Consentimiento firmado</h2>
       <ul className="lista-simple">{firmas.map(f => <li key={f.id}>
-        {f.titulo} · versión {f.version} · {fechaHora(f.fecha)} · <Link href={`/firmas-staff/${f.id}`}>ver o imprimir</Link>
+        {f.titulo} · versión {f.version} · {fechaHora(f.fecha)}{f.anulada && " · anulada"} · <Link href={`/firmas-staff/${f.id}`}>ver o imprimir</Link>
       </li>)}</ul>
     </>}
 

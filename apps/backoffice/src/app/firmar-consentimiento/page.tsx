@@ -36,16 +36,21 @@ export default async function FirmarConsentimiento() {
       <form action={salir} className="salir-firma"><button className="secundario">Salir</button></form>
     </section>
   </main>;
-  const firmoAntes = (await misFirmasStaff(db(), sesion.usuario.id, organizacion.id)).firmas.length > 0;
+  const ultima = (await misFirmasStaff(db(), sesion.usuario.id, organizacion.id)).firmas[0];
+  const firmoAntes = !!ultima;
+  // Doc 58: la administración anuló su firma de esta misma versión.
+  const anulada = ultima?.version === pendiente.version ? ultima.anulada : null;
   const campos = camposDelTexto(pendiente.texto);
   // Doc 53: lo que completó la vez anterior; el nombre de la cuenta como punto de partida la primera vez.
   const inicial = campos.length ? { nombre: sesion.usuario.nombre, ...(await ultimosDatosFirmante(db(), sesion.usuario.id, organizacion.id)) } : {};
   return <main className="acceso acceso-ancho">
     <Marca />
     <section className="tarjeta">
-      <p className="eyebrow">{firmoAntes ? "SE ACTUALIZÓ EL TEXTO" : "ANTES DE EMPEZAR"}</p>
+      <p className="eyebrow">{anulada ? "HAY QUE FIRMAR DE NUEVO" : firmoAntes ? "SE ACTUALIZÓ EL TEXTO" : "ANTES DE EMPEZAR"}</p>
       <h1>{pendiente.titulo}</h1>
-      <p>Hola, {sesion.usuario.nombre}. {firmoAntes
+      <p>Hola, {sesion.usuario.nombre}. {anulada
+        ? `La administración anuló tu firma anterior para que la hagas de nuevo${campos.length ? ": completá tus datos otra vez, revisalos y firmá" : ""}. Motivo: ${anulada.motivo}`
+        : firmoAntes
         ? "El texto que firmaste cambió. Para seguir usando NailNet, leé la versión nueva y firmala."
         : campos.length ? "Para usar NailNet, completá tus datos, leé el texto y firmalo." : "Para usar NailNet, leé este texto y firmalo."}</p>
       <p className="ayuda">Versión {pendiente.version}. Al firmar queda registrada la fecha, tu firma, {campos.length ? "los datos que completaste" : "tu nombre"} y desde qué conexión y navegador firmaste.</p>

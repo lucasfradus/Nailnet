@@ -16,7 +16,7 @@ import { CifradoNoConfigurado } from "@nailnet/domain/secretos";
 import { PARAMETROS, type Parametro } from "@nailnet/domain/configuracion";
 import type { DatosCliente, TipoConsentimiento } from "@nailnet/domain/clientes";
 import { actualizarAlergias, actualizarCliente, actualizarObservaciones, crearCliente, publicarConsentimiento, registrarConsentimiento, vincularCliente } from "@nailnet/database/clientes";
-import { publicarConsentimientoStaff } from "@nailnet/database/consentimiento-staff";
+import { anularFirmaStaff, publicarConsentimientoStaff } from "@nailnet/database/consentimiento-staff";
 import type { Sena, TipoSena, Universo } from "@nailnet/domain/catalogo";
 import { guardarCategoria, guardarSkill, guardarTipoRecurso, guardarImagenServicio, guardarImagenServicioSede, guardarServicio, guardarServicioSede, guardarSimultaneos, renombrarServicio } from "@nailnet/database/catalogo";
 import { aMinutos, aUtc, validarFecha } from "@nailnet/domain/agenda";
@@ -405,6 +405,10 @@ export async function accionHabilidades(_: Estado, form: FormData) {
       revalidatePath("/comisiones", "layout");
     }
   }, "Guardado");
+}
+/** Doc 58: anula la firma del consentimiento para que la persona complete sus datos y firme de nuevo. */
+export async function accionAnularFirmaStaff(_: Estado, form: FormData) {
+  return ejecutar(`/profesionales/${texto(form, "profesionalId")}`, (actor, org) => anularFirmaStaff(db(), actor, org, texto(form, "firmaId"), texto(form, "motivo")), "Listo: la próxima vez que use el sistema le pide completar y firmar de nuevo");
 }
 export async function accionHorarioProfesional(_: Estado, form: FormData) {
   const id = texto(form, "profesionalId");

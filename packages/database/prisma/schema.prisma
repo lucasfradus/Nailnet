@@ -305,6 +305,7 @@ model Usuario {
   tokensOAuth           TokenOAuth[]
   cambiosPreciosMcp     CambioPreciosMcp[]
   firmasConsentimiento  ConsentimientoStaffFirma[]
+  firmasStaffAnuladas   ConsentimientoStaffAnulacion[]
 }
 
 // Solo se persiste el hash SHA-256 del token; el valor viaja una vez al navegador o al email.
@@ -685,7 +686,7 @@ model ConsentimientoStaffVersion {
   @@unique([organizacionId, id])
 }
 
-// Una firma por persona y versión. `firma` es el PNG del trazo. Nombre y email se copian del usuario al firmar: si
+// Una firma vigente por persona y versión (doc 58: si se anula, la siguiente es otro `intento`). `firma` es el PNG del trazo. Nombre y email se copian del usuario al firmar: si
 // después cambian, la firma sigue diciendo quién firmó.
 model ConsentimientoStaffFirma {
   id             String                     @id @default(uuid()) @db.Uuid
@@ -699,12 +700,28 @@ model ConsentimientoStaffFirma {
   userAgent      String?
   /// Doc 53: lo que completó quien firma (nombre, dni, cuit…), solo si el texto lo pedía con marcadores.
   datos          Json?
+  intento        Int                        @default(1)
   createdAt      DateTime                   @default(now())
   version        ConsentimientoStaffVersion @relation(fields: [organizacionId, versionId], references: [organizacionId, id], onDelete: Restrict)
   usuario        Usuario                    @relation(fields: [usuarioId], references: [id], onDelete: Restrict)
+  anulacion      ConsentimientoStaffAnulacion?
 
-  @@unique([versionId, usuarioId])
+  @@unique([versionId, usuarioId, intento])
+  @@unique([organizacionId, id])
   @@index([organizacionId, usuarioId])
+}
+
+// Doc 58: la administración anula una firma para que la persona la haga de nuevo. La firma queda como estaba.
+model ConsentimientoStaffAnulacion {
+  firmaId        String                   @id @db.Uuid
+  organizacionId String                   @db.Uuid
+  motivo         String
+  anuladaPorId   String                   @db.Uuid
+  createdAt      DateTime                 @default(now())
+  firma          ConsentimientoStaffFirma @relation(fields: [organizacionId, firmaId], references: [organizacionId, id], onDelete: Restrict)
+  anuladaPor     Usuario                  @relation(fields: [anuladaPorId], references: [id], onDelete: Restrict)
+
+  @@unique([organizacionId, firmaId])
 }
 
 // Catálogo global de la organización (propuesta D12); precio y habilitación son por sede.

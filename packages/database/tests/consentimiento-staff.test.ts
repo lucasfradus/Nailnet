@@ -8,7 +8,7 @@ import { createDatabase } from "../src/client.ts";
 import { DatosInvalidos } from "../src/access.ts";
 import { vincularUsuarioProfesional } from "../src/comisiones.ts";
 import {
-  consentimientoStaffPendiente, firmarConsentimientoStaff, firmasDeProfesional, ingresoStaffPendiente, misFirmasStaff, obtenerFirmaStaff,
+  anularFirmaStaff, consentimientoStaffPendiente, firmarConsentimientoStaff, firmasDeProfesional, ingresoStaffPendiente, misFirmasStaff, obtenerFirmaStaff,
   publicarConsentimientoStaff, resumenConsentimientoStaff, ultimosDatosFirmante,
 } from "../src/consentimiento-staff.ts";
 import { fotoDni, ladosDniFaltantes, subirFotosDni, subirFotosDniPropias } from "../src/fotos-dni.ts";
@@ -178,6 +178,43 @@ test("consentimiento del staff (doc 47)", async (t) => {
       const ficha = (await db.profesional.findFirstOrThrow({ where: { organizacionId: O, usuarioId: P } })).id;
       const { sugeridos } = await obtenerLegajo(db, a.admin.id, O, ficha);
       assert.deepEqual(sugeridos, { dni: "30.123.456", cuil: "27-30123456-8", domicilio: "Av. Siempreviva 742, Pilar", email: a.profesional.email });
+    });
+
+    await t.test("anular la firma: firma de nuevo desde cero y la anterior queda (doc 58)", async () => {
+      const ficha = (await db.profesional.findFirstOrThrow({ where: { organizacionId: O, usuarioId: P } })).id;
+      const [vieja, anterior] = (await misFirmasStaff(db, P, O)).firmas;
+      const f = vieja!.id;
+      for (const u of [a.recepcion.id, P]) await assert.rejects(anularFirmaStaff(db, u, O, f, "CUIT mal"), AccesoDenegado);
+      assert.equal((await firmasDeProfesional(db, P, O, ficha))?.puedeAnular, false);
+      await assert.rejects(anularFirmaStaff(db, a.admin.id, O, f, "  "), /motivo/);
+      await assert.rejects(anularFirmaStaff(db, a.admin.id, O, anterior!.id, "CUIT mal"), /versión anterior/);
+      assert.equal(await ingresoStaffPendiente(db, P, O), null);
+
+      const dos = await Promise.allSettled([anularFirmaStaff(db, a.admin.id, O, f, "CUIT mal"), anularFirmaStaff(db, a.admin.id, O, f, "CUIT mal")]);
+      assert.deepEqual(dos.map(x => x.status).sort(), ["fulfilled", "rejected"]);
+      const pendiente = (await ingresoStaffPendiente(db, P, O))!;
+      assert.equal(pendiente.consentimiento?.version, 4);
+      assert.deepEqual(pendiente.dni, [], "las fotos ya cargadas no se piden de nuevo");
+      assert.deepEqual(await ultimosDatosFirmante(db, P, O), {}, "el formulario arranca vacío");
+      assert.deepEqual((await obtenerLegajo(db, a.admin.id, O, ficha)).sugeridos, { email: a.profesional.email });
+      assert.deepEqual((await resumenConsentimientoStaff(db, M, O)).staff.map(s => s.firma), [null]);
+      const constancia = await obtenerFirmaStaff(db, a.admin.id, O, f);
+      assert.equal(constancia.anulada?.motivo, "CUIT mal");
+      assert.equal(constancia.datos?.dni, "30.123.456");
+      await assert.rejects(db.consentimientoStaffAnulacion.deleteMany({ where: { firmaId: f } }));
+
+      const datos = { nombre: "Ana Pérez", dni: "30123456", cuit: "27301234568", domicilio: "Calle Nueva 123, Pilar" };
+      const firmar = () => firmarConsentimientoStaff(db, P, O, { versionId: pendiente.consentimiento!.id, firma: firma(), firmante: datos });
+      const [x, y] = await Promise.all([firmar(), firmar()]);
+      assert.equal(x.id, y.id);
+      assert.notEqual(x.id, f);
+      assert.equal(await ingresoStaffPendiente(db, P, O), null);
+      assert.equal((await ultimosDatosFirmante(db, P, O)).domicilio, datos.domicilio);
+      const estado = (await firmasDeProfesional(db, a.admin.id, O, ficha))!;
+      assert.deepEqual([estado.firmoVigente, estado.puedeAnular, estado.firmas.filter(v => v.vigente).map(v => v.id)], [true, true, [x.id]]);
+      const log = await db.auditLog.findFirstOrThrow({ where: { organizacionId: O, accion: "consentimiento.staff.anular", entidadId: f } });
+      assert.equal(log.actorId, a.admin.id);
+      assert.equal(JSON.stringify(log).includes("CUIT"), false);
     });
   } finally {
     await db.$disconnect();

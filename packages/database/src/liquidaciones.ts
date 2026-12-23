@@ -19,7 +19,7 @@
 import { AccesoDenegado, cubreSede, tienePermiso, type PermisoLiquidacion } from "@nailnet/domain";
 import { aLocal } from "@nailnet/domain/agenda";
 import { importe } from "@nailnet/domain/catalogo";
-import { armarLiquidacion, descontarAdelantos, desdePorcentajeDecimal, diaSiguiente, periodosSeSuperponen, porcentajeDecimal, validarMotivoRechazoLiquidacion, validarPeriodoLiquidacion, type CandidatoLiquidacion, type ComisionAnulada } from "@nailnet/domain/comisiones";
+import { MAX_DIAS_PERIODO, armarLiquidacion, descontarAdelantos, desdePorcentajeDecimal, diaSiguiente, periodosSeSuperponen, porcentajeDecimal, validarMotivoRechazoLiquidacion, validarPeriodoLiquidacion, type CandidatoLiquidacion, type ComisionAnulada } from "@nailnet/domain/comisiones";
 import { MEDIOS_PAGO_GASTO, type MedioPagoGasto } from "@nailnet/domain/gastos";
 import { lineasHoras, lineasSueldo, modalidadDelDia, vaAComision, validarAjusteManual } from "@nailnet/domain/sueldos";
 import { horasDelPeriodo, modalidadesDe } from "./sueldos.ts";
@@ -248,6 +248,54 @@ export async function cargarLiquidacion(db: Database, actorId: string, organizac
     });
     return { id: liq.id, total: importe(generado - descuento.descontado) };
   }));
+}
+
+// ─── Saldo a cobrar (doc 55) ──────────────────────────────────────────────────
+
+/**
+ * Lo que se le debe hoy a la persona en la sede, con el mismo cálculo que la liquidación: lo generado desde el día
+ * siguiente a la última (o, si nunca se le liquidó, desde el primero del mes, como propone la pantalla de liquidar)
+ * hasta hoy, menos los adelantos confirmados. Aparte, lo que ya está en una liquidación sin pagar. No autoriza.
+ */
+export async function saldoEnSede(db: Cliente, organizacionId: string, profesionalId: string, sedeId: string) {
+  const hoy = await hoyEnSede(db, sedeId);
+  const sinPagar = await db.liquidacionComision.findMany({ where: { organizacionId, sedeId, profesionalId, estado: { in: ["PENDIENTE", "APROBADA"] } }, select: { total: true } });
+  const ultima = await db.liquidacionComision.findFirst({ where: { organizacionId, sedeId, profesionalId, estado: { not: "RECHAZADA" } }, orderBy: { hasta: "desc" }, select: { hasta: true } });
+  // Hasta un trimestre atrás, el máximo de una liquidación. Si la última llega a hoy, el tramo es solo hoy: lo ya
+  // liquidado no se repite (el sueldo y las horas de hoy ya están en ella, así que no se suman).
+  const tope = fechaDb(hoy); tope.setUTCDate(tope.getUTCDate() - (MAX_DIAS_PERIODO - 1));
+  const siguiente = ultima ? diaSiguiente(fechaTexto(ultima.hasta)) : `${hoy.slice(0, 8)}01`;
+  const liquidadoHoy = siguiente > hoy;
+  const desde = liquidadoHoy ? hoy : siguiente > fechaTexto(tope) ? siguiente : fechaTexto(tope);
+  const c = await calcular(db, organizacionId, { sedeId, profesionalId, desde, hasta: hoy });
+  const suma = (l: readonly { monto: bigint }[]) => l.reduce((s, x) => s + x.monto, 0n);
+  const sueldo = liquidadoHoy ? 0n : suma(c.sueldo), horas = liquidadoHoy ? 0n : suma(c.horas);
+  const generado = c.propuesta.total + sueldo + horas;
+  const adelantos = await adelantosConSaldo(db, organizacionId, { profesionalId, sedeId });
+  const porDescontar = adelantos.filter(a => a.estado === "CONFIRMADO").reduce((s, a) => s + a.saldo, 0n);
+  const sinConfirmar = adelantos.filter(a => a.estado !== "CONFIRMADO").reduce((s, a) => s + a.saldo, 0n);
+  return {
+    sedeId, desde, hasta: hoy,
+    comisiones: c.propuesta.comisiones, ajustes: c.propuesta.ajustes, pendientes: c.propuesta.pendientes,
+    sueldo, horas, minutos: liquidadoHoy ? 0 : c.horas.reduce((s, h) => s + h.minutos, 0), presenciasSinSalida: c.abiertas.length,
+    generado, porDescontar, sinConfirmar,
+    /** Lo que cobraría hoy: nunca menos de 0; lo que no entra de los adelantos queda para la próxima. */
+    aCobrar: generado > porDescontar ? generado - porDescontar : 0n,
+    enLiquidacion: { cantidad: sinPagar.length, monto: sinPagar.reduce((s, l) => s + centavos(l.total), 0n) },
+  };
+}
+
+/** El saldo de quien entra con su usuario, en cada una de sus sedes activas. null: sin ficha vinculada. */
+export async function miSaldo(db: Database, actorId: string, organizacionId: string) {
+  const propia = await profesionalPropia(db, actorId, organizacionId);
+  if (!propia) return null;
+  const sedes = await db.profesionalSede.findMany({ where: { organizacionId, profesionalId: propia.id, activo: true, sede: { activo: true } }, orderBy: { sede: { nombre: "asc" } }, select: { sede: { select: { id: true, nombre: true } } } });
+  const porSede = await Promise.all(sedes.map(async ({ sede }) => ({ sede: sede.nombre, ...await saldoEnSede(db, organizacionId, propia.id, sede.id) })));
+  return {
+    porSede,
+    aCobrar: porSede.reduce((s, x) => s + x.aCobrar, 0n),
+    enLiquidacion: porSede.reduce((s, x) => s + x.enLiquidacion.monto, 0n),
+  };
 }
 
 // ─── Aprobación, rechazo y pago ────────────────────────────────────────────────

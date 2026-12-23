@@ -8,7 +8,8 @@ import { CifradoNoConfigurado, type Llavero } from "@nailnet/domain/secretos";
 import { recuperacionPorEmail } from "@/lib/emails";
 import { urlBackoffice } from "@/lib/red";
 import { aprobarLiquidacion, cargarLiquidacion, pagarLiquidacion, rechazarLiquidacion } from "@nailnet/database/liquidaciones";
-import { anularAdelanto, registrarAdelanto, responderAdelanto } from "@nailnet/database/adelantos";
+import { anularAdelanto, responderAdelanto } from "@nailnet/database/adelantos";
+import { aprobarSolicitudAdelanto, cancelarSolicitudAdelanto, pagarSolicitudAdelanto, rechazarSolicitudAdelanto, solicitarAdelanto } from "@nailnet/database/solicitudes-adelanto";
 import { corregirSalida, guardarModalidad } from "@nailnet/database/sueldos";
 import { redirect } from "next/navigation";
 import { db } from "@/lib/db";
@@ -89,15 +90,32 @@ export async function accionCorregirSalida(_: Estado, form: FormData): Promise<E
   return ejecutar((actor, org) => corregirSalida(db(), actor, org, texto(form, "presenciaId"), texto(form, "hora")), "Salida corregida", texto(form, "profesionalId"));
 }
 
-// ─── Adelantos (doc 42, etapa 4) ───────────────────────────────────────────────
+// ─── Adelantos (doc 42, etapa 4; pedidos, doc 55) ──────────────────────────────
 
-/** La administración registra un adelanto entregado hoy (sale con su gasto; en efectivo, de la caja). */
-export async function accionRegistrarAdelanto(_: Estado, form: FormData): Promise<Estado> {
-  const profesionalId = texto(form, "profesionalId"), medioPago = texto(form, "medioPago");
-  return ejecutar((actor, org) => registrarAdelanto(db(), actor, org, {
-    sedeId: texto(form, "sedeId"), profesionalId, monto: texto(form, "monto"), medioPago, motivo: texto(form, "motivo"),
-    desdeCaja: medioPago === "EFECTIVO" ? form.get("desdeCaja") === "si" : undefined,
-  }), "Adelanto registrado: falta que lo confirme desde su usuario", profesionalId);
+/** Pide un adelanto: el staff para sí (sin `profesionalId`) o la administración por esa persona. Espera al dueño. */
+export async function accionPedirAdelanto(_: Estado, form: FormData): Promise<Estado> {
+  const profesionalId = texto(form, "profesionalId");
+  return ejecutar((actor, org) => solicitarAdelanto(db(), actor, org, { sedeId: texto(form, "sedeId"), profesionalId: profesionalId || null, monto: texto(form, "monto"), motivo: texto(form, "motivo") }),
+    "Pedido enviado: falta que lo apruebe el dueño", profesionalId);
+}
+
+export async function accionAprobarAdelanto(_: Estado, form: FormData): Promise<Estado> {
+  return ejecutar((actor, org) => aprobarSolicitudAdelanto(db(), actor, org, texto(form, "solicitudId")), "Aprobado: la administración ya lo puede pagar", texto(form, "profesionalId"));
+}
+
+export async function accionRechazarAdelanto(_: Estado, form: FormData): Promise<Estado> {
+  return ejecutar((actor, org) => rechazarSolicitudAdelanto(db(), actor, org, texto(form, "solicitudId"), texto(form, "motivo")), "Pedido rechazado", texto(form, "profesionalId"));
+}
+
+export async function accionCancelarAdelanto(_: Estado, form: FormData): Promise<Estado> {
+  return ejecutar((actor, org) => cancelarSolicitudAdelanto(db(), actor, org, texto(form, "solicitudId")), "Pedido cancelado", texto(form, "profesionalId"));
+}
+
+/** La administración paga un pedido aprobado: sale con su gasto; en efectivo, de la caja si se marca. */
+export async function accionPagarAdelanto(_: Estado, form: FormData): Promise<Estado> {
+  const medioPago = texto(form, "medioPago");
+  return ejecutar((actor, org) => pagarSolicitudAdelanto(db(), actor, org, texto(form, "solicitudId"), { medioPago, desdeCaja: medioPago === "EFECTIVO" ? form.get("desdeCaja") === "si" : undefined }),
+    "Adelanto pagado, con su gasto en la sede", texto(form, "profesionalId"));
 }
 
 export async function accionAnularAdelanto(_: Estado, form: FormData): Promise<Estado> {

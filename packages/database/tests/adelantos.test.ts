@@ -10,7 +10,7 @@ import { crearCategoria, guardarServicio, guardarServicioSede } from "../src/cat
 import { actualizarConfiguracionOrganizacion } from "../src/configuracion.ts";
 import { guardarReglaComision } from "../src/comisiones.ts";
 import { anularGasto } from "../src/gastos.ts";
-import { adelantosDeSede, adelantosNoRecibidos, anularAdelanto, misAdelantos, registrarAdelanto, responderAdelanto } from "../src/adelantos.ts";
+import { adelantosDeSede, adelantosNoRecibidos, anularAdelanto, misAdelantos, registrarAdelantoEn, responderAdelanto, type AltaAdelanto } from "../src/adelantos.ts";
 import { aprobarLiquidacion, cargarLiquidacion, obtenerLiquidacion, pagarLiquidacion, propuestaLiquidacion, rechazarLiquidacion } from "../src/liquidaciones.ts";
 import { crearProfesional, guardarHabilidades, guardarHorarioProfesional, guardarHorarioSede, semanaDesdeTextos } from "../src/profesionales.ts";
 import { marcarAtendida, tomarTurno } from "../src/reservas.ts";
@@ -23,6 +23,9 @@ const FECHA = "2100-05-11"; // martes: el día de los turnos (la venta se fecha 
 const en = (hhmm: string) => { const [h, m] = hhmm.split(":").map(Number); return aUtc(FECHA, h! * 60 + m!, TZ); };
 const ahora = new Date("2100-05-01T12:00:00Z");
 const $ = (pesos: number) => BigInt(pesos) * 100n;
+
+// La entrega sola; el pedido y su aprobación se prueban en solicitudes-adelanto.test.ts.
+const registrarAdelanto = (db: ReturnType<typeof createDatabase>, actor: string, org: string, alta: AltaAdelanto) => db.$transaction(tx => registrarAdelantoEn(tx, actor, org, alta));
 
 test("adelantos a cuenta de las comisiones (doc 42, etapa 4)", async (t) => {
   if (!process.env.TEST_DATABASE_URL) throw new Error("TEST_DATABASE_URL es obligatoria");

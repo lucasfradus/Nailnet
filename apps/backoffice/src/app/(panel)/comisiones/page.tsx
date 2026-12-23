@@ -7,10 +7,12 @@ import { periodosRapidos } from "@nailnet/domain/comisiones";
 import { formatoPesos } from "@nailnet/domain/ventas";
 import { DatosInvalidos } from "@nailnet/database/access";
 import { comisionesProfesional, resumenComisionesSede } from "@nailnet/database/comisiones";
-import { listarLiquidaciones } from "@nailnet/database/liquidaciones";
+import { listarLiquidaciones, miSaldo } from "@nailnet/database/liquidaciones";
 import { misAdelantos } from "@nailnet/database/adelantos";
+import { avisosAdelantos, misSolicitudesAdelanto } from "@nailnet/database/solicitudes-adelanto";
 import { Formulario } from "@/components/formulario";
-import { accionResponderAdelanto } from "./acciones";
+import { accionCancelarAdelanto, accionPedirAdelanto, accionResponderAdelanto } from "./acciones";
+import { CamposPedido, FilaPedido, TarjetaSaldo } from "./adelantos-vista";
 import { db } from "@/lib/db";
 import { requerirOrganizacion } from "@/lib/contexto";
 import { FilaAdelanto, ListaLiquidaciones, SelectorPeriodo, VistaComisiones, fechaCorta } from "./vista";
@@ -46,17 +48,30 @@ export default async function Comisiones({ searchParams }: { searchParams: Promi
       if (e instanceof AccesoDenegado) return null;
       throw e;
     });
-    const adelantos = consulta ? await misAdelantos(db(), actorId, organizacion.id) : null;
+    const [adelantos, saldo, pedidos] = consulta ? await Promise.all([misAdelantos(db(), actorId, organizacion.id), miSaldo(db(), actorId, organizacion.id), misSolicitudesAdelanto(db(), actorId, organizacion.id)]) : [null, null, null];
     return <section className="panel comisiones">
       <p className="eyebrow">MIS COMISIONES</p>
       <h1>{consulta ? `Hola, ${consulta.r.profesional.nombre.split(" ")[0]}` : "Mis comisiones"}</h1>
       {!consulta ? <p className="alerta aviso">Tu usuario todavía no está vinculado a tu ficha del staff. Pedíselo a la administración del local.</p> : <>
-        <SelectorPeriodo ruta="/comisiones" hoy={hoy} desde={consulta.r.desde} hasta={consulta.r.hasta} />
-        {consulta.error && <p className="alerta error" role="alert">{consulta.error}. Se muestra el mes en curso.</p>}
-        {!!adelantos?.porConfirmar && <p className="alerta aviso" role="status">{adelantos.porConfirmar === 1 ? "Tenés un adelanto para confirmar" : `Tenés ${adelantos.porConfirmar} adelantos para confirmar`}: más abajo, en «Mis adelantos».</p>}
-        <VistaComisiones c={consulta.r} adelantos={adelantos?.porDescontar ?? 0n} />
-        {!!adelantos?.lista.length && <>
-          <h2 className="subtitulo" id="adelantos">Mis adelantos</h2>
+        {!!saldo?.porSede.length && <TarjetaSaldo saldo={saldo} />}
+        {!!adelantos?.porConfirmar && <p className="alerta aviso" role="status">{adelantos.porConfirmar === 1 ? "Tenés un adelanto para confirmar" : `Tenés ${adelantos.porConfirmar} adelantos para confirmar`}: acá abajo, en «Mis adelantos».</p>}
+
+        <h2 className="subtitulo" id="adelantos">Mis adelantos</h2>
+        {!!pedidos?.sedesLibres.length && <details className="desplegable">
+          <summary>Pedir un adelanto</summary>
+          <Formulario accion={accionPedirAdelanto} boton="Pedir adelanto">
+            {pedidos.sedesLibres.length === 1 ? <input type="hidden" name="sedeId" value={pedidos.sedesLibres[0]!.id} />
+              : <label>Sede<select name="sedeId">{pedidos.sedesLibres.map(s => <option key={s.id} value={s.id}>{s.nombre}</option>)}</select></label>}
+            <CamposPedido />
+            <p className="ayuda">Lo aprueba el dueño de la sede y te lo paga la administración. Se descuenta de tu próxima liquidación.</p>
+          </Formulario>
+        </details>}
+        {!!pedidos && pedidos.abiertas.length + pedidos.cerradas.length > 0 && <div className="tabla">{[...pedidos.abiertas, ...pedidos.cerradas].map(s => <FilaPedido key={s.id} s={s} propio mostrarSede>
+          {(s.estado === "PENDIENTE" || s.estado === "APROBADA") && <Formulario accion={accionCancelarAdelanto} boton="Cancelar el pedido" secundario className="en-linea" confirmar="¿Cancelar este pedido de adelanto?">
+            <input type="hidden" name="solicitudId" value={s.id} />
+          </Formulario>}
+        </FilaPedido>)}</div>}
+        {!adelantos?.lista.length ? !pedidos?.abiertas.length && <p className="intro">No tenés adelantos por descontar.</p> : <>
           <div className="tabla">{adelantos.lista.map(a => <FilaAdelanto key={a.id} a={a} propia mostrarSede>
             {a.estado !== "CONFIRMADO" && <div className="acciones">
               <Formulario accion={accionResponderAdelanto} boton={a.estado === "NO_RECIBIDO" ? "Sí, lo recibí" : "Lo recibí"} className="en-linea">
@@ -69,6 +84,11 @@ export default async function Comisiones({ searchParams }: { searchParams: Promi
           </FilaAdelanto>)}</div>
           <p className="ayuda pie-tabla">Los adelantos que confirmaste se descuentan de tu próxima liquidación, hasta dejarla en 0; lo que no entra queda para la siguiente.</p>
         </>}
+
+        <h2 className="subtitulo" id="servicios">Mis servicios</h2>
+        <SelectorPeriodo ruta="/comisiones" hoy={hoy} desde={consulta.r.desde} hasta={consulta.r.hasta} />
+        {consulta.error && <p className="alerta error" role="alert">{consulta.error}. Se muestra el mes en curso.</p>}
+        <VistaComisiones c={consulta.r} />
         <h2 className="subtitulo">Mis liquidaciones</h2>
         <ListaLiquidaciones liquidaciones={await listarLiquidaciones(db(), actorId, organizacion.id)} mostrar="sede" />
       </>}
@@ -83,10 +103,12 @@ export default async function Comisiones({ searchParams }: { searchParams: Promi
   });
   const r = consulta.r;
   const periodo = new URLSearchParams({ desde: r.desde, hasta: r.hasta }).toString();
+  const avisos = await avisosAdelantos(db(), actorId, organizacion.id);
 
   return <section className="panel comisiones">
     <p className="eyebrow">COMISIONES · {sede.nombre.toUpperCase()}</p>
-    <h1>Comisiones</h1>
+    <div className="fila-cabecera"><h1>Comisiones</h1>
+      {avisos && <Link className="boton secundario" href="/comisiones/adelantos">Adelantos{avisos.porAprobar + avisos.porPagar > 0 ? ` (${avisos.porAprobar + avisos.porPagar})` : ""}</Link>}</div>
     <SelectorPeriodo ruta="/comisiones" hoy={hoy} desde={r.desde} hasta={r.hasta} />
     {consulta.error && <p className="alerta error" role="alert">{consulta.error}. Se muestra el mes en curso.</p>}
 

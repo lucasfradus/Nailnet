@@ -1307,20 +1307,26 @@ También podés sumar un **ajuste manual** al liquidar: un premio (importe posit
 
 ### Adelantos
 
-Cuando alguien del staff pide plata a cuenta (en persona o por WhatsApp), la encargada lo registra:
+Un adelanto pasa por tres manos: **lo pide el staff, lo aprueba el dueño y lo paga la encargada**.
 
-1. En **Comisiones**, tocá el nombre de esa persona y bajá hasta **Adelantos**.
-2. Abrí **Registrar un adelanto**: monto, medio y, si querés, el motivo. En efectivo, dejá marcado **sale de la caja** (la caja tiene que estar abierta).
-3. Tocá **Registrar adelanto**. Queda como gasto «Comisiones» de la sede, con fecha de hoy.
+1. **Pedirlo.** Cada persona entra a **Mis comisiones → Mis adelantos → Pedir un adelanto**, y pone el monto y, si quiere, el motivo. Si no tiene acceso al sistema (limpieza, por ejemplo), lo carga la encargada en **Comisiones → Adelantos → Pedir un adelanto por alguien del staff**.
+2. **Aprobarlo.** El dueño ve el aviso en el Inicio. En **Comisiones → Adelantos** tiene cada pedido con el saldo a cobrar de esa persona, y toca **Aprobar** o **Rechazar** (con un motivo, que la persona ve). La encargada ve los mismos pedidos, pero no los puede aprobar.
+3. **Pagarlo.** Ya aprobado, la encargada abre **Pagar** en esa misma pantalla y elige el medio. En efectivo, deja marcado **sale de la caja abierta** (la caja tiene que estar abierta). Queda como gasto «Comisiones» de la sede, con fecha de hoy.
 
-La persona tiene que **confirmar que lo recibió** desde su usuario: le aparece en el Inicio y en **Mis comisiones → Mis adelantos**, con **Lo recibí** y **No lo recibí**. Si toca **No lo recibí**, la encargada y el dueño lo ven en el Inicio («Adelantos que dicen no haber recibido»).
+Se puede tener un solo pedido abierto por sede. Mientras no se haya pagado, quien lo pidió lo puede cancelar.
+
+La persona tiene que **confirmar que lo recibió** desde su usuario: le aparece en el Inicio y en **Mis comisiones → Mis adelantos**, con **Lo recibí** y **No lo recibí**. Si toca **No lo recibí**, la encargada y el dueño lo ven en el Inicio («Adelantos que dicen no haber recibido»). Quien no tiene acceso al sistema no confirma nada: queda confirmado al pagarlo.
 
 - Solo los adelantos **confirmados** se descuentan, en la próxima liquidación de esa sede. Si el adelanto es más grande que lo que se le debe, la liquidación queda en $0 y el resto se descuenta en la siguiente.
 - Los que todavía no confirmó no se descuentan: al liquidar y al aprobar se ven aparte.
 - Un adelanto cargado por error se **anula** desde la misma lista (con motivo), mientras no se haya descontado. Se anula también su gasto y, si salió de la caja, el efectivo vuelve a la caja abierta.
 - Uno ya descontado no se anula: el dueño rechaza esa liquidación (si no está pagada), se anula el adelanto y se vuelve a cargar.
 
-En **Mis comisiones**, cada persona ve «Generaste $… · adelantos por descontar $… · vas a cobrar $…».
+#### Tu saldo a cobrar
+
+Arriba de todo en **Mis comisiones** (y en el Inicio), cada persona ve **Tu saldo a cobrar**: lo que generó hasta hoy y todavía no se liquidó, menos sus adelantos. En **Cómo se calcula** está la cuenta: comisiones, sueldo u horas y adelantos por descontar. Lo que ya está en una liquidación sin pagar se muestra aparte.
+
+Es una cuenta al día: el importe final es el de la liquidación.
 
 ---
 
@@ -1338,7 +1344,8 @@ Una ficha corta por pantalla, en el orden del menú: para qué sirve, quién la 
 - Recepción y la encargada: el aviso "Hay N incidencias sin revisar" de su sede.
 - Solo el dueño (franquiciado o master): **Liquidaciones para aprobar** y **Liquidaciones aprobadas sin pagar** de sus sedes.
 - La encargada y el dueño: **Adelantos que dicen no haber recibido**.
-- El staff: el aviso "Tenés un adelanto para confirmar".
+- El dueño: los adelantos **para aprobar**. La encargada: los que esperan al dueño y los aprobados **para pagar**.
+- El staff: **Tu saldo a cobrar** y el aviso "Tenés un adelanto para confirmar".
 
 Ver capítulo 2.
 
@@ -1485,7 +1492,7 @@ Ver capítulo 16.
 
 - Período: **Esta semana**, **Esta quincena**, **Este mes**, **Mes anterior** y **Otras fechas**.
 - **A pagar**, **Pendiente de cobro** y **Bonificados**.
-- **Por persona del staff**: una fila por persona, con **Liquidar**. Tocando el nombre, su **Modalidad de pago** (comisión, sueldo o por hora; la cambia el dueño) y sus **Adelantos**: registrar, ver lo que falta descontar y anular.
+- **Por persona del staff**: una fila por persona, con **Liquidar**. Tocando el nombre, su **Modalidad de pago** (comisión, sueldo o por hora; la cambia el dueño) y sus **Adelantos**: pedir uno por esa persona, ver lo que falta descontar y anular.
 - **Liquidaciones de la sede**: cada liquidación con su estado (**Para aprobar**, **A pagar**, **Pagada** o **Rechazada**). En el detalle, el dueño tiene **Aprobar**, **Marcar pagada** y **Rechazar**; todos, **Imprimir** y **Descargar CSV**.
 
 Ver capítulo 16.

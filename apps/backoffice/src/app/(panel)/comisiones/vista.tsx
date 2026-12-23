@@ -104,7 +104,7 @@ export function VistaComisiones({ c, adelantos = 0n }: { c: Comisiones; adelanto
 
   return <>
     <div className="comision-total">
-      <p>{c.propia ? "Vas a cobrar" : "A cobrar"}</p>
+      <p>{c.propia ? "Tus comisiones del período" : "A cobrar"}</p>
       <strong>{formatoPesos(r.porCobrar.comision)}</strong>
       <small>{r.pagado.servicios && !r.porCobrar.servicios
         ? `Del ${fechaCorta(c.desde)} al ${fechaCorta(c.hasta)} no queda nada por cobrar`

@@ -65,6 +65,7 @@ Período: por la **fecha de la venta** (el día en que se hizo el servicio), amb
 - **Mis comisiones** (la profesional con su usuario): «Vas a cobrar $…» (sin lo que ya se le pagó en una liquidación, doc 42), servicios realizados, pendiente, bonificados y el detalle por día, con el porcentaje y la base de cada servicio. Pensada para el celular. No abre las ventas: ve el nombre de la clienta con la inicial del apellido.
 - **Profesionales › (profesional) › Comisiones**: reglas (agregar, editar el porcentaje, quitar) y el acceso a «Mis comisiones». Con su email se crea el usuario con el rol Profesional (o se le suma ese rol si ya está en la organización) y se vincula a su ficha. Después, «Mandar invitación» le envía el enlace para elegir la contraseña. «Quitar acceso» desvincula la ficha y le revoca el rol Profesional; si el usuario tiene otros roles, los conserva.
 - **Cobrar turno**: cada servicio de la comanda tiene «Bonificado». Al marcarlo aparecen el motivo y «Trabajo original de…», y el precio queda tachado.
+- **Cobrar a nombre de otra persona** (doc 57): si no es quien figura en el turno, se avisa, se pide el motivo y queda en la auditoría.
 - **Detalle de la venta**: el servicio bonificado lleva la etiqueta, el motivo y quién hizo el trabajo original.
 
 ## Permisos

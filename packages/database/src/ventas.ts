@@ -20,7 +20,7 @@ import { congelarComisiones } from "./comisiones.ts";
 import { emitirGiftCard } from "./gift-cards.ts";
 import { facturarCobroMercadoPago, revertirFacturasDeVenta } from "./facturacion.ts";
 import { validarGiftCard, type DatosGiftCard, type GiftCardValida } from "@nailnet/domain/gift-cards";
-import { porcentajeDecimal, validarMotivoBonificacion } from "@nailnet/domain/comisiones";
+import { porcentajeDecimal, validarMotivoBonificacion, validarMotivoCambioProfesional } from "@nailnet/domain/comisiones";
 import { ajusteDecimal, precioDelMedio, totalesConMedio, type LineaPrecio, type Redondeo } from "@nailnet/domain/medios-pago";
 
 type Tx = Prisma.TransactionClient;
@@ -105,6 +105,8 @@ async function completarSiCorresponde(tx: Tx, venta: VentaBloqueada) {
  */
 export type ServicioComanda = {
   servicioId: string; profesionalId: string; precio?: string | null; reservaItemId?: string | null;
+  /** Doc 57: obligatorio si `profesionalId` no es quien figura en el ítem del turno. Queda en la auditoría de la venta. */
+  motivoCambioProfesional?: string | null;
   /**
    * Bonificado (doc 33): no se le cobra a la clienta (precio 0, lo escrito en precio se ignora) y no paga
    * comisión. Motivo obligatorio; opcional, la profesional que hizo el trabajo que se rehízo.
@@ -152,9 +154,12 @@ type Linea = LineaVenta & {
   reservaItemId?: string | null; servicioId?: string; profesionalId?: string; productoId?: string;
   bonificacion?: { motivo: string; profesionalId: string | null } | null;
   giftCardItemId?: string | null;
+  cambioProfesional?: { servicio: string; deProfesionalId: string; de: string; aProfesionalId: string; a: string; motivo: string } | null;
 };
 /** La gift card que se vende: datos validados y el precio de cada servicio (con el medio) al venderla. */
 type GiftCardAEmitir = GiftCardValida & { items: { servicioId: string; nombre: string; precio: bigint }[] };
+
+type ItemTurno = { id: string; servicioId: string; profesionalId: string; precio: Prisma.Decimal; servicio: { nombre: string }; profesional: { nombre: string; apellido: string | null } };
 
 /**
  * Arma las líneas de servicio de la comanda. Cada servicio tiene que estar habilitado en la sede y la
@@ -162,7 +167,7 @@ type GiftCardAEmitir = GiftCardValida & { items: { servicioId: string; nombre: s
  * del turno con el mismo servicio; si no, el de lista de la sede. El cobrado es editable. Agregar un
  * servicio no reserva agenda: ya se hizo.
  */
-async function lineasDeComanda(tx: Tx, organizacionId: string, sedeId: string, itemsTurno: { id: string; servicioId: string; precio: Prisma.Decimal }[], comanda: ServicioComanda[], conMedio: (lista: bigint | null, servicioId: string) => bigint | null): Promise<Linea[]> {
+async function lineasDeComanda(tx: Tx, organizacionId: string, sedeId: string, itemsTurno: ItemTurno[], comanda: ServicioComanda[], conMedio: (lista: bigint | null, servicioId: string) => bigint | null): Promise<Linea[]> {
   if (comanda.length > MAX_SERVICIOS_COMANDA) throw new DatosInvalidos(`Hasta ${MAX_SERVICIOS_COMANDA} servicios por comanda`);
   if (!comanda.length) return [];
   const servicios = await tx.servicio.findMany({
@@ -199,6 +204,14 @@ async function lineasDeComanda(tx: Tx, organizacionId: string, sedeId: string, i
     // El ítem del turno se usa una vez y solo si el servicio coincide; si se cambió el servicio, es uno agregado.
     let item = c.reservaItemId ? delTurno.get(c.reservaItemId) : undefined;
     if (c.reservaItemId && !item) throw new AccesoDenegado();
+    // Doc 57: la comisión va a quien figura acá. Si no es quien dice el turno, se pide el motivo (también si
+    // además se cambió el servicio) y queda en la auditoría.
+    let cambioProfesional: Linea["cambioProfesional"] = null;
+    if (item && item.profesionalId !== p.id) {
+      const motivo = validarMotivoCambioProfesional(c.motivoCambioProfesional);
+      if ("error" in motivo) throw new DatosInvalidos(`«${s.nombre}» estaba a nombre de ${nombreCompleto(item.profesional)}. ${motivo.error}`);
+      cambioProfesional = { servicio: s.nombre, deProfesionalId: item.profesionalId, de: nombreCompleto(item.profesional), aProfesionalId: p.id, a: nombreCompleto(p), motivo: motivo.motivo };
+    }
     if (item && (item.servicioId !== c.servicioId || usados.has(item.id))) item = undefined;
     if (item) usados.add(item.id);
     else if (!s.activo || !enSede?.habilitado) throw new DatosInvalidos(`«${s.nombre}» no está habilitado en la sede`);
@@ -232,7 +245,7 @@ async function lineasDeComanda(tx: Tx, organizacionId: string, sedeId: string, i
     // Doc 49: un servicio con precio que se cobra $0 a mano no deja rastro de por qué. Si no se le cobra,
     // es una bonificación (doc 33), con su motivo. Un servicio sin precio (lista 0) sigue pudiendo ir en 0.
     if (precio.precio === 0n && !bonificacion && !canje && (medio ?? 0n) > 0n) throw new DatosInvalidos(`«${s.nombre}» quedó en $0: si no se le cobra, usá «Bonificar» y poné el motivo`);
-    return { tipo: "SERVICIO" as const, reservaItemId: item?.id ?? null, servicioId: s.id, profesionalId: p.id, cantidad: 1000n, precioLista: lista, precioMedio: medio, precioUnitario: precio.precio, descripcion: `${s.nombre} · ${nombreCompleto(p)}${canje ? " · gift card" : ""}`, bonificacion, giftCardItemId: canje };
+    return { tipo: "SERVICIO" as const, reservaItemId: item?.id ?? null, servicioId: s.id, profesionalId: p.id, cantidad: 1000n, precioLista: lista, precioMedio: medio, precioUnitario: precio.precio, descripcion: `${s.nombre} · ${nombreCompleto(p)}${canje ? " · gift card" : ""}`, bonificacion, giftCardItemId: canje, cambioProfesional };
   });
 }
 
@@ -312,17 +325,25 @@ async function registrarVentaEn(tx: Tx, actorId: string, organizacionId: string,
 
   const lineas: Linea[] = [];
   let anticipo: Awaited<ReturnType<typeof anticipoDe>> = null;
+  // Doc 57: en qué difiere la comanda del turno. Sin esto, quitar una línea y agregarla a otro nombre no dejaría rastro.
+  let diferencias: Prisma.InputJsonObject = {};
   if (datos.reservaId) {
     const reserva = await tx.reserva.findFirst({
       where: { id: datos.reservaId, organizacionId },
-      select: { sedeId: true, estado: true, items: { orderBy: { posicion: "asc" }, select: { id: true, servicioId: true, profesionalId: true, precio: true } } },
+      select: { sedeId: true, estado: true, items: { orderBy: { posicion: "asc" }, select: { id: true, servicioId: true, profesionalId: true, precio: true, servicio: { select: { nombre: true } }, profesional: { select: { nombre: true, apellido: true } } } } },
     });
     // Una reserva de otra sede es, para esta venta, inexistente.
     if (!reserva || reserva.sedeId !== datos.sedeId) throw new AccesoDenegado();
     if (reserva.estado !== "ATENDIDA") throw new DatosInvalidos("Solo se cobra un turno atendido: marcalo como atendido en la agenda");
     if (await tx.venta.count({ where: { organizacionId, reservaId: datos.reservaId, estado: { not: "ANULADA" } } })) throw new DatosInvalidos("El turno ya tiene una venta registrada");
     const comanda = datos.servicios ?? reserva.items.map(i => ({ servicioId: i.servicioId, profesionalId: i.profesionalId, reservaItemId: i.id, precio: null }));
-    lineas.push(...await lineasDeComanda(tx, organizacionId, datos.sedeId, reserva.items, comanda, conMedio));
+    const hechos = await lineasDeComanda(tx, organizacionId, datos.sedeId, reserva.items, comanda, conMedio);
+    lineas.push(...hechos);
+    const cambios = hechos.flatMap(l => l.cambioProfesional ? [l.cambioProfesional] : []);
+    const agregados = hechos.filter(l => !l.reservaItemId).map(l => ({ servicioId: l.servicioId!, profesionalId: l.profesionalId!, descripcion: l.descripcion }));
+    const cobrados = new Set(hechos.map(l => l.reservaItemId));
+    const quitados = reserva.items.filter(i => !cobrados.has(i.id)).map(i => ({ servicioId: i.servicioId, profesionalId: i.profesionalId, descripcion: `${i.servicio.nombre} · ${nombreCompleto(i.profesional)}` }));
+    diferencias = { ...cambios.length ? { cambiosProfesional: cambios } : {}, ...agregados.length ? { serviciosAgregados: agregados } : {}, ...quitados.length ? { serviciosQuitados: quitados } : {} };
     anticipo = await anticipoDe(tx, organizacionId, datos.sedeId, datos.reservaId);
   } else if (datos.servicios?.length) throw new DatosInvalidos("Los servicios se cobran desde un turno: usá «Atender ahora» para un cliente sin turno");
   // Gift card (doc 35): una venta propia, sin turno ni productos, que cuesta lo que sus servicios en la sede.
@@ -410,7 +431,7 @@ async function registrarVentaEn(tx: Tx, actorId: string, organizacionId: string,
   const estado = await completarSiCorresponde(tx, venta);
   await auditar(tx, organizacionId, actorId, "venta.registrar", "Venta", creada.id, {
     sedeId: datos.sedeId, reservaId: datos.reservaId ?? null, total: importe(totales.total), anticipo: importe(totales.anticipo),
-    cobros: cobros.cobros.map(c => ({ medio: c.medio, medioPagoId: c.medioPagoId, monto: importe(c.monto) })), estado,
+    cobros: cobros.cobros.map(c => ({ medio: c.medio, medioPagoId: c.medioPagoId, monto: importe(c.monto) })), estado, ...diferencias,
   });
   return { id: creada.id, estado, saldo: importe(saldoVenta(venta.total, venta.anticipo, venta.cobrado)), repetida: false };
 }
@@ -588,6 +609,8 @@ export async function cambiarPrecioVenta(db: Database, actorId: string, organiza
       servicios: original.reservaId ? original.items.filter(i => i.tipo === "SERVICIO").map(i => ({
         servicioId: i.servicioId!, profesionalId: i.profesionalId!, reservaItemId: i.reservaItemId, precio: !i.bonificado && editado(i) ? i.precioUnitario.toFixed(2) : null,
         bonificado: i.bonificado, motivoBonificacion: i.motivoBonificacion, bonificaProfesionalId: i.bonificaProfesionalId,
+        // Si ya se había cobrado a otro nombre, el motivo está en la auditoría de la venta que se reemplaza.
+        motivoCambioProfesional: `Viene de la venta ${ventaId}, rehecha por cambio de precio`,
       })) : undefined,
       productos: original.items.filter(i => i.tipo === "PRODUCTO").map(i => ({ productoId: i.productoId!, cantidad: i.cantidad.toFixed(3) })),
       cobros: [], claveIdempotencia: datos.claveIdempotencia,
@@ -647,7 +670,7 @@ export async function prepararVenta(db: Database, actorId: string, organizacionI
   // Sin el staff que no atiende turnos (doc 42), salvo que ya figure en el turno.
   const profesionales = turno ? await db.profesional.findMany({
     where: { organizacionId, activo: true, sedes: { some: { sedeId, activo: true } }, OR: [{ atiendeTurnos: true }, { id: { in: turno.items.map(i => i.profesionalId) } }] },
-    select: { id: true, nombre: true, apellido: true }, orderBy: [{ nombre: "asc" }, { apellido: "asc" }],
+    select: { id: true, nombre: true, apellido: true, servicios: { select: { servicioId: true } } }, orderBy: [{ nombre: "asc" }, { apellido: "asc" }],
   }) : [];
   return {
     puedeAnular: puede("venta:anular"),
@@ -658,7 +681,8 @@ export async function prepararVenta(db: Database, actorId: string, organizacionI
     turno,
     // Precios fijos por medio (id del medio → importe), para que la pantalla calcule como el repositorio.
     servicios: servicios.map(s => ({ id: s.id, nombre: s.nombre, categoria: s.categoria.nombre, duracionMinutos: s.duracionMinutos, precioLista: s.sedes[0]?.precio?.toFixed(2) ?? null, fijos: Object.fromEntries((s.sedes[0]?.preciosMedio ?? []).map(f => [f.medioPagoId, f.precio.toFixed(2)])) })),
-    profesionales: profesionales.map(p => ({ id: p.id, nombre: nombreCompleto(p) })),
+    // `servicioIds`: los que tiene habilitados; la pantalla los ofrece primero y avisa si se elige a otra persona (doc 57).
+    profesionales: profesionales.map(p => ({ id: p.id, nombre: nombreCompleto(p), servicioIds: p.servicios.map(s => s.servicioId) })),
     productos: productos.map(p => ({ id: p.id, nombre: p.nombre, unidad: p.unidad, precio: p.sedes[0]!.precio!.toFixed(2), stock: cantidadTexto(desdeDecimal(p.saldos[0]?.cantidad.toFixed(3) ?? "0")) })),
   };
 }

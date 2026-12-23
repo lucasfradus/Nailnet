@@ -65,6 +65,8 @@ function servicios(form: FormData) {
     lista.push({
       servicioId, profesionalId: texto(form, `profesional_${i}`), precio: texto(form, `precio_${i}`), reservaItemId: texto(form, `reservaItem_${i}`) || null,
       ...bonificado ? { bonificado, motivoBonificacion: texto(form, `motivoBonif_${i}`), bonificaProfesionalId: texto(form, `trabajoDe_${i}`) || null } : {},
+      // Doc 57: por qué lo hizo alguien distinto del turno (el repositorio lo exige solo si cambió).
+      motivoCambioProfesional: texto(form, `motivoCambio_${i}`) || null,
       // Doc 35: el servicio de la gift card que se canjea en esta línea.
       giftCardItemId: texto(form, `giftCard_${i}`) || null,
     });

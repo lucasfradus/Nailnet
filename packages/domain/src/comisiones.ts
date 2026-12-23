@@ -130,6 +130,14 @@ export function validarMotivoBonificacion(texto: string | null | undefined): { e
   return m.length >= 3 && m.length <= 200 ? { motivo: m } : { error: "Indicá el motivo de la bonificación (de 3 a 200 caracteres)" };
 }
 
+export const MOTIVOS_CAMBIO_PROFESIONAL = ["La atendió otra persona y no se tocó «Pasar»", "El turno estaba a nombre de otra persona"] as const;
+
+/** Motivo de cobrar un servicio a nombre de alguien distinto del turno (doc 57): de 3 a 200 caracteres. */
+export function validarMotivoCambioProfesional(texto: string | null | undefined): { error: string } | { motivo: string } {
+  const m = normalizarTexto(texto);
+  return m.length >= 3 && m.length <= 200 ? { motivo: m } : { error: "Indicá por qué cambia quién lo hizo (de 3 a 200 caracteres)" };
+}
+
 /** Período de consulta: fechas locales AAAA-MM-DD, desde ≤ hasta, hasta 93 días (un trimestre). */
 export function validarPeriodo(desde: string, hasta: string): { error: string } | { desde: string; hasta: string } {
   const valida = (f: string) => /^\d{4}-\d{2}-\d{2}$/.test(f) && !Number.isNaN(Date.parse(`${f}T00:00:00Z`)) && new Date(`${f}T00:00:00Z`).toISOString().startsWith(f);

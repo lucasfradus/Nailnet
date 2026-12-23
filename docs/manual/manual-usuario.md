@@ -663,7 +663,7 @@ Compará con la comanda en papel y corregí lo que haga falta:
 
 - **Se hizo algo más:** **+ Agregar servicio**, buscalo por nombre y elegí quién lo hizo. No ocupa lugar en la agenda: ya está hecho.
 - **No se hizo algo del turno:** tocá la **×** de esa línea.
-- **Lo hizo otra persona:** cambiala en la lista de esa línea. Esto define a quién le corresponde la comisión.
+- **Lo hizo otra persona:** cambiala en la lista de esa línea. Esto define a quién le corresponde la comisión, así que el sistema te muestra de quién era el turno y te pide el motivo; queda registrado. Si la cambiaste sin querer, tocá **Volver a** (el nombre). Primero aparecen quienes hacen ese servicio; si elegís a alguien que no lo tiene habilitado, te avisa.
 - **Un precio distinto, por excepción:** **Cambiar precio** y escribilo. Ese precio queda fijo y no se ajusta según el medio de pago. Para volver al calculado, **Usar el calculado**.
 - **No se le cobra** (un retoque, una cortesía): **Bonificar**. Pide un motivo y, si es el arreglo de un trabajo anterior, de quién era. Quien lo hizo cobra su comisión igual que por cualquier otro servicio. Un servicio con precio no se puede dejar en $0 con **Cambiar precio**: el sistema te pide que uses **Bonificar**, así siempre queda el motivo.
 

@@ -22,7 +22,7 @@ import { EditorImagen } from "@/components/imagen";
 import { CamposSemana, textoSemana } from "@/components/semana";
 import { db } from "@/lib/db";
 import { requerirOrganizacion } from "@/lib/contexto";
-import { accionActualizarProfesional, accionFotoProfesional, accionCrearBloqueo, accionEliminarBloqueo, accionHabilidades, accionHorarioProfesional, accionVincularSedeProfesional } from "../../acciones";
+import { accionActualizarProfesional, accionAnularFirmaStaff, accionFotoProfesional, accionCrearBloqueo, accionEliminarBloqueo, accionHabilidades, accionHorarioProfesional, accionVincularSedeProfesional } from "../../acciones";
 
 export const metadata: Metadata = { title: "Staff · Sicurella" };
 
@@ -133,8 +133,17 @@ export default async function Profesional({ params }: { params: Promise<{ profes
         : firmas.firmoVigente ? <p>Firmó la versión vigente ({firmas.vigente.version}).</p>
           : <p className="alerta aviso">Todavía no firmó la versión {firmas.vigente.version}: la va a firmar la próxima vez que entre.</p>}
       {firmas.firmas.length > 0 && <ul className="lista-simple">{firmas.firmas.map(f => <li key={f.id}>
-        Versión {f.version} · firmada el {fechaHora(f.fecha)} · <Link href={`/firmas-staff/${f.id}`}>ver constancia</Link>
+        Versión {f.version} · firmada el {fechaHora(f.fecha)}{f.anulada && <> · <strong>anulada</strong> ({f.anulada.motivo})</>} · <Link href={`/firmas-staff/${f.id}`}>ver constancia</Link>
       </li>)}</ul>}
+      {/* Doc 58: si completó mal los datos, se anula la firma y la hace de nuevo. */}
+      {firmas.puedeAnular && firmas.firmas.filter(f => f.vigente).map(f => <details key={f.id}><summary>Pedir que firme de nuevo</summary>
+        <Formulario accion={accionAnularFirmaStaff} boton="Anular y pedir otra firma" secundario
+          confirmar={`¿Anular la firma de ${p.nombre}? No va a poder usar el sistema hasta completar sus datos y firmar otra vez. No se puede deshacer.`}>
+          <input type="hidden" name="profesionalId" value={p.id} /><input type="hidden" name="firmaId" value={f.id} />
+          <label>Motivo<input name="motivo" required minLength={3} maxLength={200} placeholder="Completó mal el CUIT" /></label>
+          <p className="ayuda">Para cuando se equivocó al completar sus datos. El formulario le aparece vacío, junto con este motivo. La firma anterior no se borra: queda como anulada.</p>
+        </Formulario>
+      </details>)}
     </>}
 
     <h2 className="subtitulo">Ausencias</h2>

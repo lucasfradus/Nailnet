@@ -24,7 +24,7 @@ En Clicnet la clienta firma un HTML por sede con el dedo al entrar a la app. El 
 
 - **`ConsentimientoStaffVersion`**: `version` (1, 2, …), `titulo`, `texto`, `creadoPor`. La vigente es la de número más alto.
   - Va separado de `ConsentimientoVersion` (el de clientas) para que el texto del staff no aparezca en la ficha de la clienta, en el portal ni en los servicios que exigen consentimiento.
-- **`ConsentimientoStaffFirma`**: una por persona y versión (`UNIQUE (versionId, usuarioId)`). Guarda:
+- **`ConsentimientoStaffFirma`**: una vigente por persona y versión (`UNIQUE (versionId, usuarioId, intento)`; una firma se puede anular para que la haga de nuevo, ver 58-anular-firma-staff.md). Guarda:
   - `firma`: el PNG del trazo en bytes;
   - `nombre` y `email`, copiados del usuario al firmar, así la constancia sigue diciendo quién firmó aunque después cambien;
   - `ip` y `userAgent`.

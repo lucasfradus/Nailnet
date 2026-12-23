@@ -22,7 +22,7 @@ El usuario lo pidió el 2026-12-21: sumar al consentimiento del staff (doc 47) u
   - El servidor valida otra vez lo que pide la versión vigente. Si el DNI y el CUIT de persona humana (20, 23, 24, 27) no coinciden, lo rechaza.
   - Si el servidor rechaza un dato, no se borra nada de lo escrito ni la firma.
   - **Con una versión nueva**, el formulario viene completo con lo que puso la vez anterior. La primera vez, el nombre arranca con el de su cuenta.
-- **Los datos quedan con la firma**, en la columna `datos` (JSONB) de `ConsentimientoStaffFirma`. La tabla ya es de solo inserción (doc 47), así que no se pueden editar después. Si cambian (otro domicilio, otro CBU), se publica una versión nueva y la persona firma otra vez.
+- **Los datos quedan con la firma**, en la columna `datos` (JSONB) de `ConsentimientoStaffFirma`. La tabla ya es de solo inserción (doc 47), así que no se pueden editar después. Si están mal o cambian (otro domicilio, otro CBU), la administración anula la firma y la persona firma otra vez (58-anular-firma-staff.md).
 - **La constancia** (`/firmas-staff/[id]`) muestra el texto con los datos y la fecha puestos (como lo vio al firmar) y además cada dato en la lista de abajo. La ven los mismos que ya veían la constancia: la persona, el master y la administración de sus sedes. Recepción no.
 
 ## Qué no hace

@@ -1,8 +1,9 @@
 import { AccesoDenegado } from "@nailnet/domain";
-import { CAMPOS_LEGAJO, validarLegajo, type CampoLegajo, type Legajo } from "@nailnet/domain/personal";
 import type { DatosFirmante } from "@nailnet/domain/consentimiento-staff";
+import { CAMPOS_LEGAJO, validarLegajo, type CampoLegajo, type Legajo } from "@nailnet/domain/personal";
 import type { Database } from "./client.ts";
-import { Prisma } from "../generated/client/client.ts";
+import { ultimosDatosFirmante } from "./consentimiento-staff.ts";
+import type { Prisma } from "../generated/client/client.ts";
 import { DatosInvalidos, auditar, exigirIds, sedesConPermiso } from "./access.ts";
 
 // Legajo del personal (doc 56): datos personales y laborales de cada persona del staff, con o sin usuario. Lo ve y lo
@@ -34,14 +35,13 @@ async function leer(db: Cliente, profesionalId: string): Promise<Legajo | null> 
 /** El legajo, las fotos del DNI y, para los campos vacíos, lo que la persona completó al firmar el consentimiento (doc 53). */
 export async function obtenerLegajo(db: Database, actorId: string, organizacionId: string, profesionalId: string) {
   const { usuarioId } = await exigirFicha(db, actorId, organizacionId, profesionalId);
-  const [guardado, fotos, usuario, firma] = await Promise.all([
+  const [guardado, fotos, usuario, d] = await Promise.all([
     leer(db, profesionalId),
     db.fotoDniStaff.findMany({ where: { profesionalId }, orderBy: { lado: "asc" }, select: { id: true, lado: true, createdAt: true } }),
     usuarioId ? db.usuario.findUnique({ where: { id: usuarioId }, select: { email: true } }) : null,
-    usuarioId ? db.consentimientoStaffFirma.findFirst({ where: { organizacionId, usuarioId, datos: { not: Prisma.DbNull } }, orderBy: { createdAt: "desc" }, select: { datos: true } }) : null,
+    usuarioId ? ultimosDatosFirmante(db, usuarioId, organizacionId) : ({} as DatosFirmante),
   ]);
   const legajo = guardado ?? VACIO;
-  const d = (firma?.datos ?? {}) as DatosFirmante;
   const posibles: Partial<Record<CampoLegajo, string | undefined>> = {
     dni: d.dni, cuil: d.cuit, domicilio: d.domicilio, cuenta: d.cuenta, email: usuario?.email, vinculo: d.condicion_fiscal === "Monotributista" ? "MONOTRIBUTO" : undefined,
   };

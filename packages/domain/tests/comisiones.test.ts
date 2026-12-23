@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { descontarAdelantos, validarMotivoAdelanto, validarPedidoAdelanto } from "../src/comisiones.ts";
-import { aPorcentajeComision, armarLiquidacion, diaSiguiente, periodosSeSuperponen, validarMotivoRechazoLiquidacion, validarPeriodoLiquidacion, comisionDe, comisionServicio, desdePorcentajeDecimal, estadoComision, periodosRapidos, porcentajeAplicable, porcentajeDecimal, porcentajeEditable, resumirComisiones, textoPorcentaje, validarMotivoBonificacion, validarPeriodo, type ServicioRealizado } from "../src/comisiones.ts";
+import { aPorcentajeComision, armarLiquidacion, diaSiguiente, periodosSeSuperponen, validarMotivoRechazoLiquidacion, validarPeriodoLiquidacion, comisionDe, comisionServicio, desdePorcentajeDecimal, estadoComision, periodosRapidos, porcentajeAplicable, porcentajeDecimal, porcentajeEditable, resumirComisiones, textoPorcentaje, validarMotivoBonificacion, validarMotivoCambioProfesional, validarPeriodo, type ServicioRealizado } from "../src/comisiones.ts";
 import { tienePermiso, type Asignacion } from "../src/access.ts";
 
 const $ = (pesos: number) => BigInt(pesos) * 100n;
@@ -66,6 +66,8 @@ test("motivo de la bonificación y período de consulta", () => {
   assert.deepEqual(validarMotivoBonificacion("  Trabajo mal   hecho  "), { motivo: "Trabajo mal hecho" });
   assert.ok("error" in validarMotivoBonificacion("no"));
   assert.ok("error" in validarMotivoBonificacion(null));
+  assert.deepEqual(validarMotivoCambioProfesional("  La atendió   Bea "), { motivo: "La atendió Bea" });
+  for (const m of ["no", "   ", null, "x".repeat(201)]) assert.ok("error" in validarMotivoCambioProfesional(m));
   assert.deepEqual(validarPeriodo("2026-11-01", "2026-11-30"), { desde: "2026-11-01", hasta: "2026-11-30" });
   assert.ok("error" in validarPeriodo("2026-11-30", "2026-11-01"));
   assert.ok("error" in validarPeriodo("2026-02-30", "2026-03-01"));

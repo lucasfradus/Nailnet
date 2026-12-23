@@ -613,6 +613,8 @@ button.quitar:hover{background:var(--fondo-error);color:var(--texto-error)}
 .comanda-precio input{width:100%;text-align:right}
 .comanda-acciones{display:flex;align-items:center;gap:2px;justify-content:flex-end}
 .comanda-linea.bonificada .comanda-precio strong{color:#5925DC}
+.cambio-detalle{grid-column:1/-1;display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:8px 10px;border-radius:var(--radius-md);background:#FFFAEB;border:1px solid #FEDF89;color:#93370D}
+.cambio-detalle p{flex:1 1 100%;margin:0}.cambio-detalle input{flex:1 1 260px}
 .bonif-detalle{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:8px;padding:8px 10px;border-radius:var(--radius-md);background:#F4F3FF;border:1px solid #D9D6FE}
 .bonif-detalle input{flex:1 1 260px}.bonif-detalle select{flex:0 1 240px}
 /* Servicios y comisiones de la profesional, por categoría (doc 34) */

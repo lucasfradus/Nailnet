@@ -13,7 +13,7 @@ import { comisionesProfesional, desvincularUsuarioProfesional, eliminarReglaComi
 import { guardarMediosPago, listarMediosPago } from "../src/medios-pago.ts";
 import { crearProfesional, guardarHabilidades, guardarHorarioProfesional, guardarHorarioSede, semanaDesdeTextos, vincularSede } from "../src/profesionales.ts";
 import { marcarAtendida, tomarTurno } from "../src/reservas.ts";
-import { anularVenta, cambiarPrecioVenta, obtenerVenta, registrarCobro, registrarVenta } from "../src/ventas.ts";
+import { anularVenta, cambiarPrecioVenta, obtenerVenta, prepararVenta, registrarCobro, registrarVenta } from "../src/ventas.ts";
 import { crearFixture } from "../prisma/fixture.ts";
 
 const TZ = "America/Argentina/Buenos_Aires";
@@ -235,6 +235,40 @@ test("comisiones de las profesionales (L01, doc 33)", async (t) => {
       const l = await obtenerVenta(db, R, O, otra.id);
       assert.deepEqual(l.items.map(i => [i.precioUnitario, !!i.bonificacion]), [["10000.00", false], ["15500.00", false], ["0.00", true]]);
       assert.equal(l.items[2]!.bonificacion!.motivo, "Retoque en garantía");
+    });
+
+    await t.test("cobrar a nombre de alguien distinto del turno pide el motivo y queda en la auditoría (doc 57)", async () => {
+      const auditoria = async (ventaId: string) => (await db.auditLog.findFirstOrThrow({ where: { organizacionId: O, accion: "venta.registrar", entidadId: ventaId } })).datos as Record<string, unknown>;
+      const r = await turno("16:00", [{ servicioId: semi, profesionalId: ana }]);
+      const item = (await db.reservaItem.findFirstOrThrow({ where: { reservaId: r } })).id;
+      const base = { sedeId: centro, reservaId: r, productos: [], cobros: [], claveIdempotencia: randomUUID() };
+      const conBea = { servicioId: semi, profesionalId: bea, reservaItemId: item };
+      await assert.rejects(registrarVenta(db, R, O, { ...base, servicios: [conBea] }), /«Semi» estaba a nombre de Ana Pérez\. Indicá por qué cambia/);
+      await assert.rejects(registrarVenta(db, R, O, { ...base, servicios: [{ ...conBea, motivoCambioProfesional: "  a " }] }), /Indicá por qué cambia/);
+      await assert.rejects(registrarVenta(db, R, O, { ...base, servicios: [{ ...conBea, servicioId: kapping }] }), /estaba a nombre de Ana Pérez/, "cambiar también el servicio no lo evita");
+      assert.equal(await db.venta.count({ where: { reservaId: r } }), 0);
+
+      const v = await registrarVenta(db, R, O, { ...base, servicios: [{ ...conBea, motivoCambioProfesional: "La atendió Bea" }] });
+      assert.equal((await db.ventaItem.findFirstOrThrow({ where: { ventaId: v.id } })).profesionalId, bea);
+      const cambio = { servicio: "Semi", deProfesionalId: ana, de: "Ana Pérez", aProfesionalId: bea, a: "Bea" };
+      assert.deepEqual((await auditoria(v.id)).cambiosProfesional, [{ ...cambio, motivo: "La atendió Bea" }]);
+      // Rehacer la venta con otro precio conserva a quien lo hizo y apunta a la venta anterior.
+      const otra = await cambiarPrecioVenta(db, R, O, v.id, { medioPrecio: efectivo, claveIdempotencia: randomUUID() });
+      assert.deepEqual((await auditoria(otra.id)).cambiosProfesional, [{ ...cambio, motivo: `Viene de la venta ${v.id}, rehecha por cambio de precio` }]);
+
+      // Quitar la línea y agregarla a otro nombre no pide motivo, pero también queda registrado.
+      const r2 = await turno("17:00", [{ servicioId: semi, profesionalId: ana }]);
+      const w = await registrarVenta(db, R, O, { ...base, reservaId: r2, claveIdempotencia: randomUUID(), servicios: [{ servicioId: semi, profesionalId: bea }] });
+      const datos = await auditoria(w.id);
+      assert.deepEqual(datos.serviciosAgregados, [{ servicioId: semi, profesionalId: bea, descripcion: "Semi · Bea" }]);
+      assert.deepEqual(datos.serviciosQuitados, [{ servicioId: semi, profesionalId: ana, descripcion: "Semi · Ana Pérez" }]);
+      // Sin diferencias con el turno no se agrega nada.
+      const r3 = await turno("14:00", [{ servicioId: semi, profesionalId: ana }]);
+      const igual = await auditoria((await registrarVenta(db, R, O, { ...base, reservaId: r3, claveIdempotencia: randomUUID() })).id);
+      assert.ok(!("cambiosProfesional" in igual) && !("serviciosAgregados" in igual) && !("serviciosQuitados" in igual));
+
+      const datosCobro = await prepararVenta(db, R, O, centro, await turno("09:00", [{ servicioId: semi, profesionalId: ana }]));
+      assert.deepEqual(datosCobro.profesionales.find(p => p.id === bea)!.servicioIds.sort(), [semi, kapping].sort());
     });
   } finally {
     await db.$disconnect();

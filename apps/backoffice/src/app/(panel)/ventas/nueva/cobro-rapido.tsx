@@ -1,7 +1,7 @@
 "use client";
 import { useActionState, useMemo, useRef, useState } from "react";
 import { aCentavos, importe } from "@nailnet/domain/catalogo";
-import { MOTIVOS_BONIFICACION } from "@nailnet/domain/comisiones";
+import { MOTIVOS_BONIFICACION, MOTIVOS_CAMBIO_PROFESIONAL } from "@nailnet/domain/comisiones";
 import { totalesConMedio, preciosConMedio, textoAjuste, type LineaPrecio, type MedioCalculo, type Redondeo } from "@nailnet/domain/medios-pago";
 import { aMilesimas } from "@nailnet/domain/stock";
 import type { Estado } from "@/components/formulario";
@@ -25,7 +25,8 @@ type Props = {
   turnoItems: ItemTurno[];
   /** `fijos`: precio fijo del servicio por medio (id del medio → importe). */
   servicios: { id: string; nombre: string; categoria: string; duracionMinutos: number; precioLista: string | null; fijos: Record<string, string> }[];
-  profesionales: { id: string; nombre: string }[];
+  /** `servicioIds`: los servicios que tiene habilitados (doc 57). */
+  profesionales: { id: string; nombre: string; servicioIds: string[] }[];
   productos: { id: string; nombre: string; precio: string; stock: string }[];
   medios: MedioCobroRapido[]; redondeo: Redondeo; anticipo: string; cajaAbierta: boolean;
   maxServicios: number; maxProductos: number;
@@ -37,6 +38,8 @@ type FilaServicio = {
   /** Precio escrito a mano (la excepción). `editando`: se muestra el campo. */
   precio: string; editando: boolean;
   bonificado: boolean; motivo: string; trabajoDe: string;
+  /** Doc 57: por qué lo hizo alguien distinto del turno. */
+  motivoCambio: string;
   /** Doc 35: el servicio de la gift card que se canjea en esta línea (vacío = se cobra). */
   giftCardItemId: string;
 };
@@ -53,7 +56,7 @@ export function CobroRapido(p: Props) {
   const [estado, enviar, pendiente] = useActionState(p.accion, undefined);
   const contador = useRef(0);
   const nueva = () => ++contador.current;
-  const filaServicio = (x: Partial<FilaServicio> = {}): FilaServicio => ({ clave: nueva(), servicioId: "", profesionalId: "", reservaItemId: null, precio: "", editando: false, bonificado: false, motivo: "", trabajoDe: "", giftCardItemId: "", ...x });
+  const filaServicio = (x: Partial<FilaServicio> = {}): FilaServicio => ({ clave: nueva(), servicioId: "", profesionalId: "", reservaItemId: null, precio: "", editando: false, bonificado: false, motivo: "", trabajoDe: "", motivoCambio: "", giftCardItemId: "", ...x });
   const [servicios, setServicios] = useState<FilaServicio[]>(() => p.turnoItems.map(i => filaServicio({ servicioId: i.servicioId, profesionalId: i.profesionalId, reservaItemId: i.reservaItemId })));
   const [productos, setProductos] = useState<FilaProducto[]>(() => p.reservaId ? [] : [{ clave: nueva(), productoId: "", cantidad: "1" }]);
   const [descuento, setDescuento] = useState("");
@@ -122,6 +125,7 @@ export function CobroRapido(p: Props) {
     : elegido?.tipo === "EFECTIVO");
   const nombreAplicado = dividir ? (medioPrecio ? `precio de ${medioPorId.get(medioPrecio)?.nombre}` : "lista") : elegido ? `con ${elegido.nombre}` : "lista";
 
+  const nombreDe = (id: string | undefined) => p.profesionales.find(x => x.id === id)?.nombre ?? "";
   const cambiarServicio = (clave: number, cambio: Partial<FilaServicio>) => setServicios(s => s.map(f => f.clave === clave ? { ...f, ...cambio } : f));
   const cambiarProducto = (clave: number, cambio: Partial<FilaProducto>) => setProductos(s => s.map(f => f.clave === clave ? { ...f, ...cambio } : f));
   const textoBoton = pendiente ? "Registrando…" : aCobrar === 0n ? "Registrar venta" : aCobrar === null ? "Cobrar" : dividir || elegido ? `Cobrar ${$(aCobrar)}` : "Elegí cómo paga";
@@ -142,7 +146,13 @@ export function CobroRapido(p: Props) {
           const conMedio = n >= 0 && precios && !("error" in precios) ? precios.medio[n] ?? null : null;
           const cobrado = f.bonificado || f.giftCardItemId ? 0n : f.precio.trim() ? aCentavos(f.precio) : conMedio;
           const canje = f.servicioId && !f.bonificado ? canjePara(f) : undefined;
-          return <div key={f.clave} className={`comanda-linea${f.bonificado ? " bonificada" : ""}`}>
+          // Doc 57: la comisión va a quien figure acá; si no es quien dice el turno, se avisa y se pide el motivo.
+          const delTurno = f.reservaItemId ? itemTurno.get(f.reservaItemId)?.profesionalId : undefined;
+          const cambio = !!delTurno && !!f.profesionalId && f.profesionalId !== delTurno;
+          const hacen = p.profesionales.filter(x => x.servicioIds.includes(f.servicioId));
+          const otras = p.profesionales.filter(x => !x.servicioIds.includes(f.servicioId));
+          const noLoHace = !!f.servicioId && otras.some(x => x.id === f.profesionalId);
+          return <div key={f.clave} className={`comanda-linea${f.bonificado ? " bonificada" : ""}${cambio ? " cambiada" : ""}`}>
             {f.reservaItemId && <input type="hidden" name={`reservaItem_${i}`} value={f.reservaItemId} />}
             {/* Reunión con Sicurella (2026-12-02): buscador en vez de un desplegable largo. */}
             <BuscadorServicio id={`servicio_${i}`} servicios={p.servicios} valor={f.servicioId} placeholder="Buscá el servicio"
@@ -150,7 +160,12 @@ export function CobroRapido(p: Props) {
               onElegir={id => cambiarServicio(f.clave, { servicioId: id, precio: "", editando: false })} />
             <select name={`profesional_${i}`} aria-label={`Staff del servicio ${i + 1}`} value={f.profesionalId} onChange={e => cambiarServicio(f.clave, { profesionalId: e.target.value })} required>
               <option value="">Elegí quién lo hizo</option>
-              {p.profesionales.map(x => <option key={x.id} value={x.id}>{x.nombre}</option>)}
+              {f.servicioId && hacen.length > 0 && otras.length > 0
+                ? <>
+                  <optgroup label="Hacen este servicio">{hacen.map(x => <option key={x.id} value={x.id}>{x.nombre}</option>)}</optgroup>
+                  <optgroup label="No lo tienen habilitado">{otras.map(x => <option key={x.id} value={x.id}>{x.nombre}</option>)}</optgroup>
+                </>
+                : p.profesionales.map(x => <option key={x.id} value={x.id}>{x.nombre}</option>)}
             </select>
             <div className="comanda-precio">
               {f.editando && !f.bonificado
@@ -178,6 +193,14 @@ export function CobroRapido(p: Props) {
               {f.giftCardItemId && <input type="hidden" name={`giftCard_${i}`} value={f.giftCardItemId} />}
               <button type="button" className="quitar" aria-label={`Quitar el servicio ${i + 1}`} title={f.reservaItemId ? "No se hizo: quitar" : "Quitar"} onClick={() => setServicios(s => s.filter(x => x.clave !== f.clave))}>×</button>
             </div>
+            {(cambio || noLoHace) && <div className="cambio-detalle" role="group" aria-label={`Quién hizo el servicio ${i + 1}`}>
+              {cambio && <p role="status">Turno: <strong>{nombreDe(delTurno)}</strong> → Cobra la comisión: <strong>{nombreDe(f.profesionalId)}</strong></p>}
+              {noLoHace && <p>{nombreDe(f.profesionalId)} no tiene habilitado este servicio: revisá que sea quien lo hizo.</p>}
+              {cambio && <>
+                <input name={`motivoCambio_${i}`} list="motivos-cambio" maxLength={200} value={f.motivoCambio} onChange={e => cambiarServicio(f.clave, { motivoCambio: e.target.value })} placeholder="¿Por qué cambia? (obligatorio)" aria-label={`Motivo del cambio de staff del servicio ${i + 1}`} required minLength={3} />
+                <button type="button" className="enlace" onClick={() => cambiarServicio(f.clave, { profesionalId: delTurno, motivoCambio: "" })}>Volver a {nombreDe(delTurno)}</button>
+              </>}
+            </div>}
             {f.bonificado && <div className="bonif-detalle" role="group" aria-label={`Bonificación del servicio ${i + 1}`}>
               <input type="hidden" name={`bonificado_${i}`} value="on" />
               <input name={`motivoBonif_${i}`} list="motivos-bonificacion" maxLength={200} value={f.motivo} onChange={e => cambiarServicio(f.clave, { motivo: e.target.value })} placeholder="Motivo (obligatorio)" aria-label={`Motivo de la bonificación del servicio ${i + 1}`} required minLength={3} />
@@ -190,6 +213,7 @@ export function CobroRapido(p: Props) {
         })}
       </div> : <p className="ayuda">No hay servicios en la comanda.</p>}
       {servicios.length < p.maxServicios && <button type="button" className="secundario agregar" onClick={() => setServicios(s => [...s, filaServicio()])}>+ Agregar servicio</button>}
+      <datalist id="motivos-cambio">{MOTIVOS_CAMBIO_PROFESIONAL.map(m => <option key={m} value={m} />)}</datalist>
       <datalist id="motivos-bonificacion">{MOTIVOS_BONIFICACION.map(m => <option key={m} value={m} />)}</datalist>
       {p.buscarGiftCard && <div className="gift-card-canje">
         <label className="en-linea sin-margen">¿Trae gift card?

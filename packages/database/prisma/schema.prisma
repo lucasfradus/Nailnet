@@ -2126,7 +2126,7 @@ model VentaItem {
   // comisionPct: el porcentaje de la regla de la profesional en ese momento; null = no va a comisión.
   precioEfectivo        Decimal?           @db.Decimal(12, 2)
   comisionPct           Decimal?           @db.Decimal(5, 2)
-  // Servicio bonificado: no se le cobró a la clienta (precio 0) y no paga comisión. Motivo obligatorio y,
+  // Servicio bonificado: no se le cobró a la clienta (precio 0); quien lo hizo cobra su comisión igual. Motivo obligatorio y,
   // opcional, la profesional que hizo el trabajo que se rehízo.
   bonificado            Boolean            @default(false)
   motivoBonificacion    String?

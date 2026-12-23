@@ -6,7 +6,8 @@
 // - Va a comisión la combinación profesional + servicio (o categoría): cada profesional tiene sus reglas.
 // - La base es siempre el precio en efectivo del servicio en la sede al momento de la venta, aunque la
 //   clienta haya pagado con tarjeta o con descuento. Queda congelada en el ítem de la venta.
-// - Un servicio bonificado (trabajo mal hecho por otra profesional que se rehace sin cargo) no paga comisión.
+// - Un servicio bonificado (sin cargo para la clienta) paga la comisión normal a quien lo hizo: lo cambió el usuario
+//   el 2026-12-22; hasta entonces no pagaba. La marca queda, para contarlos aparte.
 // - Solo suma lo que está cobrado por completo; lo pendiente de cobro se muestra aparte.
 import { normalizarTexto } from "./gastos.ts";
 
@@ -73,13 +74,13 @@ export function comisionDe(base: bigint, porcentaje: bigint): bigint {
  * Cómo queda un servicio para la profesional:
  * - A_COBRAR: va a comisión y la venta está cobrada por completo.
  * - PENDIENTE: va a comisión pero la clienta todavía debe parte (se cobra cuando se complete).
- * - BONIFICADO: no se le cobró a la clienta; no paga comisión.
  * - SIN_COMISION: ese servicio no va a comisión para ella.
  */
-export type EstadoComision = "A_COBRAR" | "PENDIENTE" | "BONIFICADO" | "SIN_COMISION";
+export type EstadoComision = "A_COBRAR" | "PENDIENTE" | "SIN_COMISION";
 
 export type ServicioRealizado = {
   estadoVenta: "PENDIENTE" | "COMPLETADA";
+  /** No se le cobró a la clienta. No cambia la comisión: solo se cuenta aparte en el resumen. */
   bonificado: boolean;
   /** Precio en efectivo congelado en la venta (null en ventas anteriores a las comisiones). */
   base: bigint | null;
@@ -88,12 +89,11 @@ export type ServicioRealizado = {
 };
 
 export function estadoComision(s: ServicioRealizado): EstadoComision {
-  if (s.bonificado) return "BONIFICADO";
   if (s.porcentaje === null || s.base === null) return "SIN_COMISION";
   return s.estadoVenta === "COMPLETADA" ? "A_COBRAR" : "PENDIENTE";
 }
 
-/** Lo que la profesional cobra por el servicio (0 si es bonificado o no va a comisión). */
+/** Lo que la profesional cobra por el servicio (0 si no va a comisión); un bonificado paga igual. */
 export function comisionServicio(s: ServicioRealizado): bigint {
   const estado = estadoComision(s);
   return estado === "A_COBRAR" || estado === "PENDIENTE" ? comisionDe(s.base!, s.porcentaje!) : 0n;
@@ -104,6 +104,7 @@ export type ResumenComisiones = {
   realizados: number;
   aCobrar: { servicios: number; base: bigint; comision: bigint };
   pendientes: { servicios: number; comision: bigint };
+  /** Cuántos de los realizados fueron sin cargo para la clienta: ya están contados en los otros grupos. */
   bonificados: number;
   sinComision: number;
 };
@@ -111,10 +112,10 @@ export type ResumenComisiones = {
 export function resumirComisiones(servicios: readonly ServicioRealizado[]): ResumenComisiones {
   const r: ResumenComisiones = { realizados: servicios.length, aCobrar: { servicios: 0, base: 0n, comision: 0n }, pendientes: { servicios: 0, comision: 0n }, bonificados: 0, sinComision: 0 };
   for (const s of servicios) {
+    if (s.bonificado) r.bonificados++;
     const estado = estadoComision(s);
     if (estado === "A_COBRAR") { r.aCobrar.servicios++; r.aCobrar.base += s.base!; r.aCobrar.comision += comisionServicio(s); }
     else if (estado === "PENDIENTE") { r.pendientes.servicios++; r.pendientes.comision += comisionServicio(s); }
-    else if (estado === "BONIFICADO") r.bonificados++;
     else r.sinComision++;
   }
   return r;

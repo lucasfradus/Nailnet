@@ -665,7 +665,7 @@ Compará con la comanda en papel y corregí lo que haga falta:
 - **No se hizo algo del turno:** tocá la **×** de esa línea.
 - **Lo hizo otra persona:** cambiala en la lista de esa línea. Esto define a quién le corresponde la comisión.
 - **Un precio distinto, por excepción:** **Cambiar precio** y escribilo. Ese precio queda fijo y no se ajusta según el medio de pago. Para volver al calculado, **Usar el calculado**.
-- **No se le cobra** (un retoque, una cortesía): **Bonificar**. Pide un motivo y, si es el arreglo de un trabajo anterior, de quién era. Quien lo hizo no cobra comisión por un servicio bonificado. Un servicio con precio no se puede dejar en $0 con **Cambiar precio**: el sistema te pide que uses **Bonificar**, así siempre queda el motivo.
+- **No se le cobra** (un retoque, una cortesía): **Bonificar**. Pide un motivo y, si es el arreglo de un trabajo anterior, de quién era. Quien lo hizo cobra su comisión igual que por cualquier otro servicio. Un servicio con precio no se puede dejar en $0 con **Cambiar precio**: el sistema te pide que uses **Bonificar**, así siempre queda el motivo.
 
 Si la clienta compra algo más, sumalo en **Productos**.
 
@@ -1236,7 +1236,7 @@ En **Comisiones** está lo que se le debe a cada persona del staff.
 
 **Cómo se configuran.** En la ficha de cada persona del staff, tabla **Habilidades y servicios**: un porcentaje por categoría ("Comisión de la categoría") y, si algún servicio paga distinto, un porcentaje propio en ese servicio, que pisa al de la categoría. Un servicio sin porcentaje no va a comisión (para quien está a sueldo). Un cambio de porcentaje rige para las ventas que se registren desde ese momento.
 
-**Cómo se calculan.** La base es el **precio en efectivo** del servicio al momento de la venta, sin importar con qué medio pagó la clienta. Solo cuentan las ventas **cobradas completas**; los servicios rehechos sin cargo (bonificados) no pagan comisión, y si una venta se anula, deja de contar.
+**Cómo se calculan.** La base es el **precio en efectivo** del servicio al momento de la venta, sin importar con qué medio pagó la clienta. Solo cuentan las ventas **cobradas completas**; los servicios bonificados pagan comisión igual a quien los hizo, aunque a la clienta no se le cobren, y si una venta se anula, deja de contar.
 
 ![Comisiones de la sede: a pagar, pendiente de cobro y una fila por persona del staff](img/99-comisiones.png)
 
@@ -1627,7 +1627,7 @@ Ver capítulo 1.
 - **Ajuste por conteo físico:** corrección del stock cuando lo que hay en el depósito no coincide con el sistema.
 - **Ausencia:** un período en que alguien del staff no trabaja (franco puntual, licencia, vacaciones). No se le dan turnos.
 - **Base comisionable:** el precio en efectivo del servicio al momento de la venta. Sobre eso se calcula la comisión.
-- **Bonificado:** un servicio rehecho sin cargo. No se cobra ni paga comisión.
+- **Bonificado:** un servicio sin cargo para la clienta. Quien lo hizo cobra su comisión igual.
 - **Caja:** el efectivo de la sede, desde que se abre a la mañana hasta que se cierra a la noche. Hay una sola por sede.
 - **Cierre de caja:** contar el efectivo al final del día y compararlo con lo que el sistema espera. La diferencia queda registrada.
 - **Comanda:** el detalle de servicios que se le hacen a una clienta en una visita.

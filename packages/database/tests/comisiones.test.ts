@@ -95,7 +95,7 @@ test("comisiones de las profesionales (L01, doc 33)", async (t) => {
       assert.equal(items[0]!.comisionPct!.toFixed(2), "30.00");
     });
 
-    await t.test("bonificado: precio 0 con motivo, no paga comisión; la profesional sin regla no va a comisión", async () => {
+    await t.test("bonificado: precio 0 con motivo; la profesional sin regla no va a comisión", async () => {
       const r2 = await turno("12:00", [{ servicioId: kapping, profesionalId: ana }, { servicioId: semi, profesionalId: bea }]);
       const base = { sedeId: centro, reservaId: r2, productos: [], cobros: [], claveIdempotencia: randomUUID() };
       await assert.rejects(registrarVenta(db, R, O, { ...base, servicios: [{ servicioId: kapping, profesionalId: ana }, { servicioId: semi, profesionalId: ana, bonificado: true, motivoBonificacion: "" }] }), /motivo de la bonificación/);
@@ -118,9 +118,9 @@ test("comisiones de las profesionales (L01, doc 33)", async (t) => {
       const c = await comisionesProfesional(db, ADM, O, { profesionalId: ana, ...periodo });
       assert.equal(c.resumen.realizados, 3);
       assert.deepEqual(c.resumen.aCobrar, { servicios: 1, base: $(13_900), comision: $(4_170) });
-      assert.deepEqual(c.resumen.pendientes, { servicios: 1, comision: $(3_200) }, "Kapping: fijo en efectivo 8.000 × 40 %");
+      assert.deepEqual(c.resumen.pendientes, { servicios: 2, comision: $(7_370) }, "Kapping: fijo en efectivo 8.000 × 40 %; el bonificado: 13.900 × 30 %");
       assert.equal(c.resumen.bonificados, 1);
-      assert.deepEqual(c.servicios.map(s => [s.servicio, s.estado, s.comision]).sort(), [["Kapping", "PENDIENTE", $(3_200)], ["Semi", "A_COBRAR", $(4_170)], ["Semi", "BONIFICADO", 0n]]);
+      assert.deepEqual(c.servicios.map(s => [s.servicio, s.estado, s.comision]).sort(), [["Kapping", "PENDIENTE", $(3_200)], ["Semi", "A_COBRAR", $(4_170)], ["Semi", "PENDIENTE", $(4_170)]]);
       assert.ok(c.servicios.every(s => s.ventaId), "la administración ve el vínculo a la venta");
       const b = await comisionesProfesional(db, ADM, O, { profesionalId: bea, ...periodo });
       assert.deepEqual([b.resumen.realizados, b.resumen.sinComision, b.resumen.aCobrar.comision], [1, 1, 0n]);
@@ -128,19 +128,19 @@ test("comisiones de las profesionales (L01, doc 33)", async (t) => {
 
     await t.test("cobrar el saldo pasa lo pendiente a cobrar; anular la saca", async () => {
       await registrarCobro(db, R, O, pendiente, { medio: "TARJETA_CREDITO", monto: "25500", claveIdempotencia: randomUUID() });
-      assert.equal((await comisionesProfesional(db, ADM, O, { profesionalId: ana, ...periodo })).resumen.aCobrar.comision, $(7_370));
+      assert.equal((await comisionesProfesional(db, ADM, O, { profesionalId: ana, ...periodo })).resumen.aCobrar.comision, $(11_540));
       // Cambiar la regla no toca lo ya vendido.
       await guardarReglaComision(db, ADM, O, ana, { objetivo: `categoria:${nails}`, porcentaje: "50" });
-      assert.equal((await comisionesProfesional(db, ADM, O, { profesionalId: ana, ...periodo })).resumen.aCobrar.comision, $(7_370));
+      assert.equal((await comisionesProfesional(db, ADM, O, { profesionalId: ana, ...periodo })).resumen.aCobrar.comision, $(11_540));
       await anularVenta(db, R, O, cobrada, { motivo: "Cargada por error", reponerStock: false });
       const c = await comisionesProfesional(db, ADM, O, { profesionalId: ana, ...periodo });
-      assert.deepEqual([c.resumen.realizados, c.resumen.aCobrar.comision], [2, $(3_200)]);
+      assert.deepEqual([c.resumen.realizados, c.resumen.aCobrar.comision], [2, $(7_370)]);
     });
 
     await t.test("resumen de la sede", async () => {
       const r = await resumenComisionesSede(db, ADM, O, { sedeId: centro, ...periodo });
-      assert.deepEqual(r.profesionales.map(p => [p.nombre, p.resumen.aCobrar.comision, p.resumen.bonificados]), [["Ana Pérez", $(3_200), 1], ["Bea", 0n, 0]]);
-      assert.equal(r.total.aCobrar, $(3_200));
+      assert.deepEqual(r.profesionales.map(p => [p.nombre, p.resumen.aCobrar.comision, p.resumen.bonificados]), [["Ana Pérez", $(7_370), 1], ["Bea", 0n, 0]]);
+      assert.equal(r.total.aCobrar, $(7_370));
       await assert.rejects(resumenComisionesSede(db, R, O, { sedeId: centro, ...periodo }), AccesoDenegado, "recepción no ve comisiones");
       await assert.rejects(resumenComisionesSede(db, ADM, O, { sedeId: a.norte.id, ...periodo }), AccesoDenegado, "admin de Centro en Norte");
       await assert.rejects(resumenComisionesSede(db, ADM, O, { sedeId: centro, desde: hoy, hasta: "2000-01-01" }), DatosInvalidos);

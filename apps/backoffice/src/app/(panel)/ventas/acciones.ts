@@ -60,7 +60,7 @@ function servicios(form: FormData) {
   for (let i = 0; i < FILAS_SERVICIO; i++) {
     const servicioId = texto(form, `servicio_${i}`);
     if (!servicioId) continue;
-    // Doc 33: un bonificado no se cobra y no paga comisión; lleva motivo y, opcional, quién hizo el trabajo original.
+    // Doc 33: un bonificado no se le cobra a la clienta; lleva motivo y, opcional, quién hizo el trabajo original.
     const bonificado = form.get(`bonificado_${i}`) === "on";
     lista.push({
       servicioId, profesionalId: texto(form, `profesional_${i}`), precio: texto(form, `precio_${i}`), reservaItemId: texto(form, `reservaItem_${i}`) || null,

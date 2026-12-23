@@ -17,7 +17,6 @@ const plural = (n: number, uno: string, varios: string) => `${n} ${n === 1 ? uno
 const ESTADO: Record<EstadoComision, { etiqueta: string; clase: string }> = {
   A_COBRAR: { etiqueta: "Cobrado", clase: "estado-completada" },
   PENDIENTE: { etiqueta: "Pendiente de cobro", clase: "estado-pendiente" },
-  BONIFICADO: { etiqueta: "Bonificado", clase: "bonificado" },
   SIN_COMISION: { etiqueta: "Sin comisión", clase: "sin-comision" },
 };
 
@@ -116,7 +115,7 @@ export function VistaComisiones({ c, adelantos = 0n }: { c: Comisiones; adelanto
     <div className="resumen indicadores comision-datos">
       <article className="fila"><p>Servicios realizados</p><strong>{r.realizados}</strong><small>En el período, sin las ventas anuladas</small></article>
       <article className="fila"><p>Pendiente de cobro</p><strong>{formatoPesos(r.pendientes.comision)}</strong><small>{r.pendientes.servicios ? `${plural(r.pendientes.servicios, "servicio", "servicios")}: la clienta todavía debe parte. Se suma cuando se cobre.` : "Nada pendiente"}</small></article>
-      <article className="fila"><p>Bonificados</p><strong>{r.bonificados}</strong><small>Rehechos sin cargo para la clienta: no suman comisión</small></article>
+      <article className="fila"><p>Bonificados</p><strong>{r.bonificados}</strong><small>Sin cargo para la clienta: la comisión se suma igual</small></article>
       {r.sinComision > 0 && <article className="fila"><p>Sin comisión</p><strong>{r.sinComision}</strong><small>Servicios que no van a comisión</small></article>}
     </div>
 
@@ -126,15 +125,16 @@ export function VistaComisiones({ c, adelantos = 0n }: { c: Comisiones; adelanto
       const delDia = servicios.reduce((s, x) => s + (x.estado === "A_COBRAR" ? x.comision : 0n), 0n);
       return <section key={fecha} className="comision-dia" aria-label={diaLargo(fecha)}>
         <div className="fila-cabecera comision-dia-titulo"><h3>{diaLargo(fecha)}</h3><span>{formatoPesos(delDia)}</span></div>
-        <div className="tabla">{servicios.map(s => <article key={s.id} className={`fila comision-servicio${s.estado === "BONIFICADO" || s.estado === "SIN_COMISION" ? " apagada" : ""}`}>
+        <div className="tabla">{servicios.map(s => <article key={s.id} className={`fila comision-servicio${s.estado === "SIN_COMISION" ? " apagada" : ""}`}>
           <div>
             <h2>{s.ventaId ? <Link href={`/ventas/${s.ventaId}`}>{s.servicio}</Link> : s.servicio}</h2>
             <p>{s.clienta}{variasSedes ? ` · ${s.sede}` : ""}</p>
-            {s.estado === "BONIFICADO" && <p className="ayuda">{s.motivo}{s.trabajoDe ? ` · trabajo original de ${s.trabajoDe}` : ""}</p>}
+            {s.bonificado && <p className="ayuda">{s.motivo}{s.trabajoDe ? ` · trabajo original de ${s.trabajoDe}` : ""}</p>}
           </div>
           <div className="comision-importe">
             <strong>{formatoPesos(s.comision)}</strong>
-            {s.porcentaje !== null && s.base !== null && s.estado !== "BONIFICADO" && <small>{textoPorcentaje(s.porcentaje)} de {formatoPesos(s.base)}</small>}
+            {s.porcentaje !== null && s.base !== null && <small>{textoPorcentaje(s.porcentaje)} de {formatoPesos(s.base)}</small>}
+            {s.bonificado && <span className="tag bonificado">Bonificado</span>}
             <span className={`tag ${ESTADO[s.estado].clase}`}>{ESTADO[s.estado].etiqueta}</span>
             {s.estado === "A_COBRAR" && s.liquidacion && s.liquidacion !== "RECHAZADA" && <span className={`tag ${s.liquidacion === "PAGADA" ? "estado-completada" : "estado-pendiente"}`}>{s.liquidacion === "PAGADA" ? "Pagado en liquidación" : "En liquidación"}</span>}
           </div>

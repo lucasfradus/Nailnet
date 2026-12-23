@@ -134,7 +134,7 @@ El detalle de estados, permisos y pantallas está en el doc 33 («Liquidación»
   - Al liquidar se muestra la jornada de ese día (horario del staff en la sede) y se marcan las diferencias de 15 minutos o más, o los días sin jornada.
   - Una presencia **sin salida** en un día por hora frena la carga. Se corrige desde la misma pantalla con la hora de salida (`corregirSalida`, quien carga liquidaciones): mismo día de la entrada, después de ella, no en el futuro, sin pisar otra entrada. Queda auditado con lo que había.
 - **Ajuste manual** (línea `AJUSTE_MANUAL`): premio (positivo) o descuento (con «-»), con motivo de 3 a 200 caracteres, al cargar la liquidación. Sirve también para corregir en la próxima un error de una liquidación ya pagada.
-- **Total:** comisiones + ajustes por ventas anuladas + sueldo + horas + ajuste manual; después se descuentan los adelantos. Si da negativo, no se carga.
+- **Total:** comisiones + ajustes de lo ya liquidado (ventas anuladas o servicios corregidos, doc 57) + sueldo + horas + ajuste manual; después se descuentan los adelantos. Si da negativo, no se carga.
 - **Resumen de Comisiones:** también aparece, con **Liquidar**, quien tiene modalidad de pago en la sede aunque no tenga reglas de comisión.
 - **Base:** `TipoLineaLiquidacion` suma `SUELDO`, `HORAS` y `AJUSTE_MANUAL`; `LineaLiquidacion` suma `desde`, `hasta`, `cantidad` (días o minutos) y `motivo`, con un `CHECK` por tipo (un tramo de sueldo es de un solo mes y no paga más que el sueldo; las horas son de un día; el ajuste manual lleva motivo).
 - **Auditoría:** `staff.modalidad.guardar` y `staff.presencia.corregir_salida`; la carga suma sueldo, horas y ajuste manual.

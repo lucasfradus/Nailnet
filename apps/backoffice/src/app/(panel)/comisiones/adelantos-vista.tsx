@@ -57,7 +57,7 @@ export function TarjetaSaldo({ saldo }: { saldo: Saldo }) {
       {saldo.porSede.map(s => {
         const lineas: [string, bigint][] = [
           ["Comisiones de servicios cobrados", s.comisiones.monto],
-          ["Descuentos por servicios anulados", s.ajustes.monto],
+          ["Descuentos de lo ya liquidado (servicios anulados o corregidos)", s.ajustes.monto],
           ["Sueldo", s.sueldo],
           [`Horas trabajadas (${Math.floor(s.minutos / 60)} h ${s.minutos % 60} min)`, s.horas],
           ["Adelantos por descontar", -s.porDescontar],
@@ -68,7 +68,8 @@ export function TarjetaSaldo({ saldo }: { saldo: Saldo }) {
             {lineas.filter(([, monto], i) => i === 0 || monto !== 0n).map(([texto, monto]) => <div key={texto}><dt>{texto}</dt><dd>{monto < 0n ? `− ${formatoPesos(-monto)}` : formatoPesos(monto)}</dd></div>)}
             <div className="cuenta-total"><dt>A cobrar</dt><dd>{formatoPesos(s.aCobrar)}</dd></div>
           </dl>
-          {s.porDescontar > s.generado && <p className="ayuda">Tus adelantos superan lo que generaste: {formatoPesos(s.porDescontar - (s.generado > 0n ? s.generado : 0n))} quedan para descontar más adelante.</p>}
+          {s.generado < 0n && <p className="ayuda">Los descuentos superan lo que generaste: {formatoPesos(-s.generado)} quedan para la próxima.</p>}
+          {s.porDescontar > 0n && s.porDescontar > s.generado && <p className="ayuda">Tus adelantos superan lo que generaste: {formatoPesos(s.porDescontar - (s.generado > 0n ? s.generado : 0n))} quedan para descontar más adelante.</p>}
           {s.pendientes.comision > 0n && <p className="ayuda">Hay {formatoPesos(s.pendientes.comision)} más de servicios que la clienta todavía no terminó de pagar.</p>}
           {s.sinConfirmar > 0n && <p className="ayuda">Tenés {formatoPesos(s.sinConfirmar)} en adelantos sin confirmar: cuando los confirmes, se restan.</p>}
           {s.presenciasSinSalida > 0 && <p className="ayuda">Hay {s.presenciasSinSalida === 1 ? "un día" : `${s.presenciasSinSalida} días`} sin la salida marcada: esas horas todavía no suman.</p>}

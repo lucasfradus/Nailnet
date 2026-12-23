@@ -6,6 +6,7 @@ import { DatosInvalidos } from "@nailnet/database/access";
 import { crearCliente } from "@nailnet/database/clientes";
 import { asignarClienteReserva } from "@nailnet/database/reservas";
 import { anularVenta, cambiarPrecioVenta, registrarCobro, registrarVenta, type ServicioComanda } from "@nailnet/database/ventas";
+import { corregirProfesionalVenta } from "@nailnet/database/correcciones-profesional";
 import { buscarGiftCard, giftCardDeVenta } from "@nailnet/database/gift-cards";
 import { MAX_SERVICIOS_GIFT_CARD } from "@nailnet/domain/gift-cards";
 import { emitirRecibo, enviarComprobantePorEmail, enviarReciboPorEmail, facturarVenta, reintentarComprobante } from "@nailnet/database/facturacion";
@@ -154,6 +155,22 @@ export async function accionCambiarPrecio(_: Estado, form: FormData): Promise<Es
   const r = await ejecutar((actor, org) => cambiarPrecioVenta(db(), actor, org, texto(form, "ventaId"), { medioPrecio: texto(form, "medioPrecio") || null, claveIdempotencia: texto(form, "clave") }));
   if ("error" in r) return r;
   redirect(`/ventas/${r.ok.id}?precio=1`);
+}
+
+/** Doc 57: la administración corrige quién hizo un servicio ya cobrado. */
+export async function accionCorregirProfesional(_: Estado, form: FormData): Promise<Estado> {
+  const profesionalId = texto(form, "profesionalId");
+  if (!profesionalId) return { error: "Elegí quién lo hizo" };
+  const r = await ejecutar((actor, org) => corregirProfesionalVenta(db(), actor, org, { ventaItemId: texto(form, "ventaItemId"), profesionalId, figuraId: texto(form, "figura"), motivo: texto(form, "motivo") }));
+  if ("error" in r) return r;
+  revalidatePath("/comisiones", "layout");
+  const { de, a, conComision, liquidacion } = r.ok;
+  return { ok: [
+    `Corregido: pasó de ${de} a ${a}.`,
+    conComision ? "" : `${a} no va a comisión por este servicio.`,
+    liquidacion === "PAGADA" ? `Ya se le había pagado a ${de}: se le descuenta en su próxima liquidación.` : "",
+    liquidacion === "PENDIENTE" || liquidacion === "APROBADA" ? `Está en una liquidación de ${de} sin pagar: el dueño puede rechazarla para cargarla de nuevo o, si la paga, se descuenta en la próxima.` : "",
+  ].filter(Boolean).join(" ") };
 }
 
 // ─── Facturación y recibos (doc 36) ───────────────────────────────────────────

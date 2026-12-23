@@ -7,6 +7,7 @@ import { periodosRapidos } from "@nailnet/domain/comisiones";
 import { formatoPesos } from "@nailnet/domain/ventas";
 import { DatosInvalidos } from "@nailnet/database/access";
 import { comisionesProfesional, resumenComisionesSede } from "@nailnet/database/comisiones";
+import { cambiosProfesionalSede } from "@nailnet/database/correcciones-profesional";
 import { listarLiquidaciones, miSaldo } from "@nailnet/database/liquidaciones";
 import { misAdelantos } from "@nailnet/database/adelantos";
 import { avisosAdelantos, misSolicitudesAdelanto } from "@nailnet/database/solicitudes-adelanto";
@@ -15,6 +16,7 @@ import { accionCancelarAdelanto, accionPedirAdelanto, accionResponderAdelanto } 
 import { CamposPedido, FilaPedido, TarjetaSaldo } from "./adelantos-vista";
 import { db } from "@/lib/db";
 import { requerirOrganizacion } from "@/lib/contexto";
+import { CambiosProfesional } from "./cambios-profesional";
 import { FilaAdelanto, ListaLiquidaciones, SelectorPeriodo, VistaComisiones, fechaCorta } from "./vista";
 
 export const metadata: Metadata = { title: "Comisiones · Sicurella" };
@@ -103,7 +105,10 @@ export default async function Comisiones({ searchParams }: { searchParams: Promi
   });
   const r = consulta.r;
   const periodo = new URLSearchParams({ desde: r.desde, hasta: r.hasta }).toString();
-  const avisos = await avisosAdelantos(db(), actorId, organizacion.id);
+  const [avisos, cambios] = await Promise.all([
+    avisosAdelantos(db(), actorId, organizacion.id),
+    cambiosProfesionalSede(db(), actorId, organizacion.id, { sedeId: sede.id, desde: r.desde, hasta: r.hasta }).catch(e => { if (e instanceof AccesoDenegado) return null; throw e; }),
+  ]);
 
   return <section className="panel comisiones">
     <p className="eyebrow">COMISIONES · {sede.nombre.toUpperCase()}</p>
@@ -138,6 +143,8 @@ export default async function Comisiones({ searchParams }: { searchParams: Promi
         <td>{(p.reglas > 0 || p.conModalidad) && <Link className="boton secundario" href={`/comisiones/${p.id}/liquidar`}>Liquidar</Link>}</td>
       </tr>)}</tbody>
     </table></div> : <p className="intro">Nadie hizo servicios en el período y nadie del staff de la sede tiene reglas de comisión. Configuralas desde la ficha de cada persona del staff.</p>}
+
+    {cambios && <CambiosProfesional c={cambios} />}
 
     <h2 className="subtitulo">Liquidaciones de la sede</h2>
     <ListaLiquidaciones liquidaciones={(await listarLiquidaciones(db(), actorId, organizacion.id, { sedeId: sede.id }).catch(e => { if (e instanceof AccesoDenegado) return []; throw e; })).slice(0, 20)} mostrar="profesional" />

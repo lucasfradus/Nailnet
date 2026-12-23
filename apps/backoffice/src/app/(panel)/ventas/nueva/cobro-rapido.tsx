@@ -226,7 +226,7 @@ export function CobroRapido(p: Props) {
           <strong>{gc.tarjeta.codigo}</strong>{gc.tarjeta.para ? ` · para ${gc.tarjeta.para}` : ""}: {gc.tarjeta.problema ?? `disponible ${usables.map(i => i.servicio).join(", ") || "nada"}. Tocá «Con gift card» en la línea del servicio.`}
         </p>}
       </div>}
-      <p className="ayuda">El precio sale de cómo paga. «Cambiar precio» es para una excepción: ese precio no se ajusta. «Bonificar»: no se le cobra a la clienta y no se paga comisión. Agregar un servicio no ocupa agenda.</p>
+      <p className="ayuda">El precio sale de cómo paga. «Cambiar precio» es para una excepción: ese precio no se ajusta. «Bonificar»: no se le cobra a la clienta; quien lo hizo cobra su comisión igual. Agregar un servicio no ocupa agenda.</p>
     </section>}
 
     <section className="cobro-bloque" aria-labelledby="c-productos">

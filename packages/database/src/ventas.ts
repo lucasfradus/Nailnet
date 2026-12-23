@@ -12,6 +12,7 @@ import { MAX_SERVICIOS_COMANDA, calcularVenta, claveValida, descuentoDe, esEfect
 import type { Database } from "./client.ts";
 import { Prisma } from "../generated/client/client.ts";
 import { DatosInvalidos, auditar, exigirIds } from "./access.ts";
+import { asignacion, conCorrecciones, nombrePersona } from "./asignacion-venta.ts";
 import { SIN_CAJA, asentarMovimiento, cajaAbiertaBloqueada, centavos, exigirSedeVenta, hayCajaAbierta } from "./caja.ts";
 import { conReintento } from "./reservas.ts";
 import { egresarPorVenta, reponerPorAnulacionVenta, type ItemCantidad } from "./stock.ts";
@@ -24,6 +25,8 @@ import { porcentajeDecimal, validarMotivoBonificacion, validarMotivoCambioProfes
 import { ajusteDecimal, precioDelMedio, totalesConMedio, type LineaPrecio, type Redondeo } from "@nailnet/domain/medios-pago";
 
 type Tx = Prisma.TransactionClient;
+/** Así empieza el motivo del cambio de profesional en una venta rehecha por cambio de precio (doc 57). */
+export const MOTIVO_VENTA_REHECHA = "Viene de la venta ";
 const esUnico = (e: unknown) => e instanceof Prisma.PrismaClientKnownRequestError && e.code === "P2002";
 const fechaDb = (f: string) => new Date(`${f}T00:00:00Z`);
 const fechaTexto = (d: Date) => d.toISOString().slice(0, 10);
@@ -108,8 +111,8 @@ export type ServicioComanda = {
   /** Doc 57: obligatorio si `profesionalId` no es quien figura en el ítem del turno. Queda en la auditoría de la venta. */
   motivoCambioProfesional?: string | null;
   /**
-   * Bonificado (doc 33): no se le cobra a la clienta (precio 0, lo escrito en precio se ignora) y no paga
-   * comisión. Motivo obligatorio; opcional, la profesional que hizo el trabajo que se rehízo.
+   * Bonificado (doc 33): no se le cobra a la clienta (precio 0, lo escrito en precio se ignora); quien lo
+   * hizo cobra su comisión igual. Motivo obligatorio; opcional, la profesional que hizo el trabajo que se rehízo.
    */
   bonificado?: boolean; motivoBonificacion?: string | null; bonificaProfesionalId?: string | null;
   /**
@@ -593,7 +596,7 @@ export async function cambiarPrecioVenta(db: Database, actorId: string, organiza
     if (await tx.cobroVenta.count({ where: { organizacionId, ventaId } })) throw new DatosInvalidos("La venta ya tiene cobros: el precio ya no se cambia. Ajustá con el descuento al cobrar o anulala");
     const original = await tx.venta.findUniqueOrThrow({
       where: { id: ventaId },
-      select: { reservaId: true, descuento: true, medioPrecioId: true, items: { orderBy: { posicion: "asc" }, select: { tipo: true, servicioId: true, profesionalId: true, reservaItemId: true, productoId: true, cantidad: true, precioLista: true, precioMedio: true, precioUnitario: true, bonificado: true, motivoBonificacion: true, bonificaProfesionalId: true } } },
+      select: { reservaId: true, descuento: true, medioPrecioId: true, items: { orderBy: { posicion: "asc" }, select: { tipo: true, servicioId: true, profesionalId: true, comisionPct: true, correcciones: conCorrecciones, reservaItemId: true, productoId: true, cantidad: true, precioLista: true, precioMedio: true, precioUnitario: true, bonificado: true, motivoBonificacion: true, bonificaProfesionalId: true } } },
     });
     if ((original.medioPrecioId ?? null) === (datos.medioPrecio ?? null)) throw new DatosInvalidos("La venta ya tiene ese precio");
     // Gift cards (doc 35): volver a registrar emitiría otra tarjeta o perdería el canje.
@@ -607,10 +610,11 @@ export async function cambiarPrecioVenta(db: Database, actorId: string, organiza
     const nueva = await registrarVentaEn(tx, actorId, organizacionId, {
       sedeId: venta.sedeId, reservaId: original.reservaId, medioPrecio: datos.medioPrecio, descuento: original.descuento.toFixed(2),
       servicios: original.reservaId ? original.items.filter(i => i.tipo === "SERVICIO").map(i => ({
-        servicioId: i.servicioId!, profesionalId: i.profesionalId!, reservaItemId: i.reservaItemId, precio: !i.bonificado && editado(i) ? i.precioUnitario.toFixed(2) : null,
+        // Quien lo hizo: si la administración lo corrigió (doc 57), la venta nueva sale con esa persona.
+        servicioId: i.servicioId!, profesionalId: asignacion(i).profesionalId!, reservaItemId: i.reservaItemId, precio: !i.bonificado && editado(i) ? i.precioUnitario.toFixed(2) : null,
         bonificado: i.bonificado, motivoBonificacion: i.motivoBonificacion, bonificaProfesionalId: i.bonificaProfesionalId,
         // Si ya se había cobrado a otro nombre, el motivo está en la auditoría de la venta que se reemplaza.
-        motivoCambioProfesional: `Viene de la venta ${ventaId}, rehecha por cambio de precio`,
+        motivoCambioProfesional: `${MOTIVO_VENTA_REHECHA}${ventaId}, rehecha por cambio de precio`,
       })) : undefined,
       productos: original.items.filter(i => i.tipo === "PRODUCTO").map(i => ({ productoId: i.productoId!, cantidad: i.cantidad.toFixed(3) })),
       cobros: [], claveIdempotencia: datos.claveIdempotencia,
@@ -689,7 +693,7 @@ export async function prepararVenta(db: Database, actorId: string, organizacionI
 
 const incluirVenta = {
   medioPrecio: { select: { nombre: true } },
-  items: { orderBy: { posicion: "asc" as const }, select: { tipo: true, servicioId: true, descripcion: true, cantidad: true, precioLista: true, precioMedio: true, precioUnitario: true, profesionalId: true, subtotal: true, productoId: true, producto: { select: { unidad: true } }, bonificado: true, motivoBonificacion: true, bonificaA: { select: { nombre: true, apellido: true } }, canjeGiftCard: { select: { giftCard: { select: { id: true, codigo: true } } } } } },
+  items: { orderBy: { posicion: "asc" as const }, select: { tipo: true, servicioId: true, descripcion: true, cantidad: true, precioLista: true, precioMedio: true, precioUnitario: true, profesionalId: true, comisionPct: true, subtotal: true, productoId: true, producto: { select: { unidad: true } }, bonificado: true, motivoBonificacion: true, bonificaA: { select: { nombre: true, apellido: true } }, correcciones: conCorrecciones, canjeGiftCard: { select: { giftCard: { select: { id: true, codigo: true } } } } } },
   cobros: { orderBy: { createdAt: "asc" as const }, select: { id: true, tipo: true, medio: true, medioNombre: true, monto: true, referencia: true, motivo: true, revierteId: true, registradoPorId: true, createdAt: true } },
   reserva: { select: { id: true, clienteProvisional: true, cliente: { select: { id: true, nombre: true, apellido: true } } } },
 } satisfies Prisma.VentaInclude;
@@ -707,6 +711,8 @@ function presentar(v: VentaConDetalle, nombre: Map<string, string>) {
     cobrado: importe(cobrado), saldo: importe(v.estado === "ANULADA" ? 0n : saldoVenta(centavos(v.total), centavos(v.anticipo), cobrado)),
     items: v.items.map(i => ({ tipo: i.tipo, descripcion: i.descripcion, cantidad: cantidadTexto(desdeDecimal(i.cantidad.toFixed(3))), unidad: i.producto?.unidad ?? null, precioLista: i.precioLista?.toFixed(2) ?? null, precioMedio: i.precioMedio?.toFixed(2) ?? null, precioUnitario: i.precioUnitario.toFixed(2), profesionalId: i.profesionalId, subtotal: i.subtotal.toFixed(2),
       bonificacion: i.bonificado ? { motivo: i.motivoBonificacion ?? "", trabajoDe: i.bonificaA ? nombreCompleto(i.bonificaA) : null } : null,
+      // Doc 57: la descripción es la de la venta; si se corrigió quién lo hizo, esta persona.
+      loHizo: asignacion(i).profesionalId === i.profesionalId ? null : nombrePersona(i.correcciones.at(-1)!.aProfesional),
       // Doc 35: servicio canjeado con gift card (se cobró 0) y la tarjeta.
       giftCard: i.canjeGiftCard?.giftCard ?? null })),
     cobros: v.cobros.map(c => ({ id: c.id, tipo: c.tipo, medio: MEDIO(c.medio), medioNombre: c.medioNombre, monto: c.monto.toFixed(2), referencia: c.referencia, motivo: c.motivo, por: nombre.get(c.registradoPorId) ?? (c.registradoPorId === ACTOR_SISTEMA ? "compra online" : "—"), en: c.createdAt, revertido: revertidos.has(c.id) })),

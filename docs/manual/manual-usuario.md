@@ -693,6 +693,7 @@ Se abre la venta, con el estado **Cobrada**, el total, lo cobrado y el saldo.
 
 - **Saldo pendiente**: si quedó algo por cobrar, abajo está **+ Registrar cobro** para cargar el resto.
 - **Cambiar el precio**: en una venta que quedó registrada sin cobrar, si la clienta al final paga con otro medio, se pasa al precio de ese medio. El sistema anula la venta y la vuelve a registrar igual con el precio nuevo. Una vez que hay un cobro cargado ya no se puede: hay que anular la venta y cargarla de nuevo.
+- **Corregir quién lo hizo** (la administración): si un servicio quedó a nombre de otra persona, no hace falta anular la venta. Abrí la venta, tocá **Corregir quién lo hizo** en ese servicio, elegí a la persona y escribí el motivo. Los cobros, la caja y la factura no cambian; la comisión pasa a quien lo hizo (ver «Corregir a quién le corresponde una comisión», en el capítulo de Comisiones).
 - **Anular venta**: si algo se cargó mal (por ejemplo, el medio de pago equivocado), se anula con un motivo y se vuelve a cargar. Los cobros en efectivo salen de la caja abierta; los de tarjeta o transferencia se devuelven por fuera del sistema. La seña de Mercado Pago queda libre para volver a cobrar el turno.
 
 ⚠️ **Atención:** Una venta no se edita ni se borra, y la anulación no se puede deshacer. Para anular un cobro en efectivo la caja tiene que estar abierta.
@@ -1293,7 +1294,7 @@ Con **Imprimir** sale el comprobante para que esa persona lo firme.
 Qué pasa en los casos especiales:
 
 - Los servicios **pendientes de cobro** no entran: quedan para la próxima liquidación, cuando se terminen de cobrar.
-- Si una venta ya liquidada se **anula** después, se descuenta sola en la próxima liquidación ("Ajustes por ventas anuladas").
+- Si una venta ya liquidada se **anula** después, se descuenta sola en la próxima liquidación ("Ajustes de lo ya liquidado"). Lo mismo si se corrige quién hizo el servicio.
 - Si una liquidación tiene un error y **todavía no se pagó**, el dueño abre **Rechazar**, escribe el motivo y toca **Rechazar liquidación**. Sus servicios quedan libres y la administración la vuelve a cargar corregida (la ve como **Rechazada**, con el motivo). Una liquidación cargada no se edita.
 
 ⚠️ **Atención:** Una liquidación **pagada no se rechaza**. Si hubo un error, anulá su gasto en **Gastos** y corregí la diferencia en la próxima liquidación.
@@ -1301,6 +1302,28 @@ Qué pasa en los casos especiales:
 Cada persona del staff ve lo mismo desde su usuario, en **Mis comisiones**: lo que va a cobrar, el detalle por día y sus liquidaciones ya aprobadas o pagadas.
 
 **Vas a cobrar** cuenta solo lo que todavía no se le pagó. Lo que ya entró en una liquidación pagada aparece aparte, como «Ya cobraste $… en liquidaciones pagadas», y en el detalle cada servicio dice **Pagado en liquidación** o **En liquidación** (cargada o aprobada, todavía sin pagar).
+
+### Corregir a quién le corresponde una comisión
+
+Si un servicio ya cobrado quedó a nombre de otra persona, lo corrige la **administración de la sede** (también el franquiciado y el master). Recepción no puede.
+
+1. Abrí la venta (desde **Ventas**, o tocando el servicio en **Comisiones → nombre**).
+2. En **Quién hizo cada servicio**, tocá **Corregir quién lo hizo**.
+3. Elegí a la persona, escribí el motivo y tocá **Corregir**.
+
+La comisión se calcula con el porcentaje que tiene hoy esa persona para el servicio. Si el servicio ya se había liquidado, no hay que rehacer nada: en la próxima liquidación se le **descuenta** a quien figuraba y se le **suma** a quien lo hizo, con el motivo a la vista de quien aprueba.
+
+- Si está en una liquidación **sin pagar**, el dueño puede rechazarla para que se cargue de nuevo ya corregida.
+- Si los descuentos superan lo que la persona generó, la liquidación no se puede cargar todavía: hay que tomar un período más largo.
+- Te equivocaste al corregir: corregilo otra vez. No se borra nada; queda la lista completa en la venta.
+
+Las dos personas lo ven en **Mis comisiones → Servicios corregidos**, con el motivo.
+
+En **Comisiones**, **Cambios de quién hizo el servicio** junta todo lo que cambió de persona en el período, quién lo cambió y por qué:
+
+- **Al cobrar**: recepción cobró a nombre de alguien distinto del turno.
+- **Quitado y agregado**: se quitó el servicio del turno y se agregó a nombre de otra persona. No pide motivo, así que conviene preguntarlo.
+- **Corregido después**: lo corrigió la administración.
 
 ### Sueldo y horas
 

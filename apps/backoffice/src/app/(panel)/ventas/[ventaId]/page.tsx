@@ -7,7 +7,9 @@ import { AccesoDenegado } from "@nailnet/domain";
 import { obtenerVenta } from "@nailnet/database/ventas";
 import { giftCardDeVenta } from "@nailnet/database/gift-cards";
 import { comprobantesDeVenta } from "@nailnet/database/facturacion";
+import { quienHizoVenta } from "@nailnet/database/correcciones-profesional";
 import { Comprobantes } from "./comprobantes";
+import { QuienLoHizo } from "./quien-lo-hizo";
 import { Formulario } from "@/components/formulario";
 import { db } from "@/lib/db";
 import { requerirOrganizacion } from "@/lib/contexto";
@@ -31,6 +33,7 @@ export default async function Venta({ params, searchParams }: { params: Promise<
   const tz = sede?.timezone ?? "America/Argentina/Buenos_Aires";
   // Doc 36: facturas, notas de crédito y recibo.
   const comprobantes = await comprobantesDeVenta(db(), sesion.usuario.id, organizacion.id, v.id);
+  const quien = await quienHizoVenta(db(), sesion.usuario.id, organizacion.id, v.id);
 
   return <section className="panel">
     <p className="eyebrow"><Link href={`/ventas?fecha=${v.fecha}`}>VENTAS</Link> · {sede?.nombre.toUpperCase() ?? ""}</p>
@@ -41,6 +44,7 @@ export default async function Venta({ params, searchParams }: { params: Promise<
     <div className="tabla">
       {v.items.map((i, n) => <article key={n} className="fila fila-cabecera">
         <span>{i.descripcion}{i.tipo === "PRODUCTO" && i.unidad ? ` × ${cantidad(i.cantidad, i.unidad)} a ${pesos(i.precioUnitario)}` : ""}{!i.bonificacion && !i.giftCard && i.precioLista && i.precioLista !== i.precioUnitario ? ` (lista ${pesos(i.precioLista)}${i.precioMedio && i.precioMedio !== i.precioUnitario ? `, con ${v.precioAplicado?.nombre ?? "el medio"} ${pesos(i.precioMedio)}: precio editado` : ""})` : ""}
+          {i.loHizo && <> <span className="tag">Lo hizo {i.loHizo}</span></>}
           {i.bonificacion && <> <span className="tag bonificado">Bonificado</span> <small className="ayuda">{i.bonificacion.motivo}{i.bonificacion.trabajoDe ? ` · trabajo de ${i.bonificacion.trabajoDe}` : ""}</small></>}
           {i.giftCard && <> <span className="tag bonificado">Gift card</span> <small className="ayuda">Canjeado con <Link href={`/ventas/gift-cards/${i.giftCard.id}`}>{i.giftCard.codigo}</Link>: no se le cobra</small></>}
           {i.tipo === "GIFT_CARD" && giftCard && <> <small className="ayuda"><Link href={`/ventas/gift-cards/${giftCard.id}`}>{giftCard.codigo}</Link></small></>}</span>
@@ -54,6 +58,8 @@ export default async function Venta({ params, searchParams }: { params: Promise<
       <article className="fila"><p>Cobrado en recepción</p><strong>{pesos(v.cobrado)}</strong><small>Neto de reversos</small></article>
       <article className="fila"><p>Saldo</p><strong>{pesos(v.saldo)}</strong><small>{v.estado === "COMPLETADA" ? "Cobrada por completo" : v.estado === "ANULADA" ? "Venta anulada" : "Falta cobrar"}</small></article>
     </div>
+
+    <QuienLoHizo datos={quien} tz={tz} />
 
     <h2 className="subtitulo">Cobros</h2>
     <div className="tabla">

@@ -17,6 +17,7 @@ import { ABREVIATURAS, desdeDecimal } from "@nailnet/domain/stock";
 import type { MedioCobro } from "@nailnet/domain/ventas";
 import type { Database } from "./client.ts";
 import { DatosInvalidos, asignacionesActor, exigirIds, mapaSedes } from "./access.ts";
+import { conCorrecciones, type Correccion } from "./asignacion-venta.ts";
 import { centavos } from "./caja.ts";
 import { semanal } from "./disponibilidad.ts";
 
@@ -109,7 +110,12 @@ const conServicioDe = (universo: Universo | null) => (universo ? [{ items: { som
 
 // ─── Ventas: por fecha de venta, netas de descuento ───────────────────────────
 
-const conItems = { items: { orderBy: { posicion: "asc" }, include: { servicio: { select: { nombre: true, categoria: { select: { universo: true } } } }, profesional: { select: { nombre: true, apellido: true } } } } } as const;
+const conItems = { items: { orderBy: { posicion: "asc" }, include: { servicio: { select: { nombre: true, categoria: { select: { universo: true } } } }, profesional: { select: { nombre: true, apellido: true } }, correcciones: conCorrecciones } } } as const;
+/** Quién hizo el servicio: el de la venta o el de su última corrección (doc 57). */
+const quienLoHizo = (item: { profesionalId: string | null; profesional: { nombre: string; apellido: string | null } | null; correcciones: readonly Correccion[] }) => {
+  const p = item.correcciones.at(-1)?.aProfesional;
+  return { id: p?.id ?? item.profesionalId!, nombre: p ? nombre(p) : item.profesional ? nombre(item.profesional) : "—" };
+};
 
 /** Líneas de una venta con su parte del descuento ya restada. */
 function lineasNetas<T extends { subtotal: Parameters<typeof centavos>[0] }>(v: { descuento: Parameters<typeof centavos>[0]; items: T[] }) {
@@ -140,8 +146,9 @@ async function ventas(db: Database, base: Base, desde: string, hasta: string, un
     servicios += neto;
     const s = porServicio.get(item.servicioId!) ?? { nombre: item.servicio?.nombre ?? item.descripcion, cantidad: 0, neto: 0n };
     porServicio.set(item.servicioId!, { ...s, cantidad: s.cantidad + 1, neto: s.neto + neto });
-    const p = porProfesional.get(item.profesionalId!) ?? { nombre: item.profesional ? nombre(item.profesional) : "—", servicios: 0, neto: 0n };
-    porProfesional.set(item.profesionalId!, { ...p, servicios: p.servicios + 1, neto: p.neto + neto });
+    const quien = quienLoHizo(item);
+    const p = porProfesional.get(quien.id) ?? { nombre: quien.nombre, servicios: 0, neto: 0n };
+    porProfesional.set(quien.id, { ...p, servicios: p.servicios + 1, neto: p.neto + neto });
   }
   const totalCompletadas = total(completadas);
   // Desglose por día (doc 48, dashboard): vendido neto de las vigentes por fecha de la venta. Con universo,
@@ -350,8 +357,9 @@ async function comisiones(db: Database, base: Base, periodo: { gte: Date; lt: Da
   const porProfesional = new Map<string, { nombre: string; servicios: number; bruto: bigint; descuento: bigint; base: bigint }>();
   for (const v of filas) for (const { item, bruto, descuento, neto } of lineasNetas(v)) {
     if (item.tipo !== "SERVICIO" || !delUniverso(item)) continue;
-    const p = porProfesional.get(item.profesionalId!) ?? { nombre: item.profesional ? nombre(item.profesional) : "—", servicios: 0, bruto: 0n, descuento: 0n, base: 0n };
-    porProfesional.set(item.profesionalId!, { ...p, servicios: p.servicios + 1, bruto: p.bruto + bruto, descuento: p.descuento + descuento, base: p.base + neto });
+    const quien = quienLoHizo(item);
+    const p = porProfesional.get(quien.id) ?? { nombre: quien.nombre, servicios: 0, bruto: 0n, descuento: 0n, base: 0n };
+    porProfesional.set(quien.id, { ...p, servicios: p.servicios + 1, bruto: p.bruto + bruto, descuento: p.descuento + descuento, base: p.base + neto });
   }
   const profesionales = [...porProfesional.values()].sort((a, b) => a.nombre.localeCompare(b.nombre, "es"));
   return { profesionales, base: profesionales.reduce((m, p) => m + p.base, 0n), servicios: profesionales.reduce((m, p) => m + p.servicios, 0) };

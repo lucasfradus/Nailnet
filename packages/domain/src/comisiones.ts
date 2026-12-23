@@ -173,12 +173,13 @@ export function periodosRapidos(hoy: string): { clave: string; etiqueta: string;
 // descuenta con un ajuste (doc 02: lo cerrado no se reescribe).
 
 export type TipoLineaLiquidacion = "COMISION" | "AJUSTE";
-export type LineaLiquidacion = { ventaItemId: string; tipo: TipoLineaLiquidacion; base: bigint; porcentaje: bigint; monto: bigint };
+/** `correccionId`: la corrección que le asignó el servicio (null o ausente: la venta original, doc 57). */
+export type LineaLiquidacion = { ventaItemId: string; correccionId?: string | null; tipo: TipoLineaLiquidacion; base: bigint; porcentaje: bigint; monto: bigint };
 
 /** Un servicio de la profesional en la sede que todavía no se liquidó (venta no anulada). */
-export type CandidatoLiquidacion = ServicioRealizado & { ventaItemId: string };
-/** Una comisión ya liquidada cuya venta se anuló después y todavía no se ajustó. */
-export type ComisionAnulada = { ventaItemId: string; base: bigint; porcentaje: bigint; monto: bigint };
+export type CandidatoLiquidacion = ServicioRealizado & { ventaItemId: string; correccionId?: string | null };
+/** Una comisión ya liquidada que dejó de corresponderle (se anuló la venta o se corrigió quién lo hizo) y todavía no se ajustó. */
+export type ComisionAnulada = { ventaItemId: string; correccionId?: string | null; base: bigint; porcentaje: bigint; monto: bigint };
 
 export type PropuestaLiquidacion = {
   lineas: LineaLiquidacion[];
@@ -189,7 +190,7 @@ export type PropuestaLiquidacion = {
   total: bigint;
 };
 
-/** Lo que entra en la liquidación: una COMISION por servicio cobrado y un AJUSTE negativo por cada anulada. */
+/** Lo que entra en la liquidación: una COMISION por servicio cobrado y un AJUSTE negativo por cada una que dejó de corresponderle. */
 export function armarLiquidacion(candidatos: readonly CandidatoLiquidacion[], anuladas: readonly ComisionAnulada[]): PropuestaLiquidacion {
   const p: PropuestaLiquidacion = { lineas: [], comisiones: { servicios: 0, monto: 0n }, ajustes: { servicios: 0, monto: 0n }, pendientes: { servicios: 0, comision: 0n }, total: 0n };
   for (const c of candidatos) {
@@ -198,12 +199,12 @@ export function armarLiquidacion(candidatos: readonly CandidatoLiquidacion[], an
     if (estado === "PENDIENTE") { p.pendientes.servicios++; p.pendientes.comision += monto; continue; }
     // Una base 0 (servicio sin precio) no genera nada que pagar.
     if (estado !== "A_COBRAR" || monto <= 0n) continue;
-    p.lineas.push({ ventaItemId: c.ventaItemId, tipo: "COMISION", base: c.base!, porcentaje: c.porcentaje!, monto });
+    p.lineas.push({ ventaItemId: c.ventaItemId, ...c.correccionId ? { correccionId: c.correccionId } : {}, tipo: "COMISION", base: c.base!, porcentaje: c.porcentaje!, monto });
     p.comisiones.servicios++; p.comisiones.monto += monto;
   }
   for (const a of anuladas) {
     if (a.monto <= 0n) continue;
-    p.lineas.push({ ventaItemId: a.ventaItemId, tipo: "AJUSTE", base: a.base, porcentaje: a.porcentaje, monto: -a.monto });
+    p.lineas.push({ ventaItemId: a.ventaItemId, ...a.correccionId ? { correccionId: a.correccionId } : {}, tipo: "AJUSTE", base: a.base, porcentaje: a.porcentaje, monto: -a.monto });
     p.ajustes.servicios++; p.ajustes.monto -= a.monto;
   }
   p.total = p.comisiones.monto + p.ajustes.monto;

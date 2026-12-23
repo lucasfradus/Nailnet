@@ -324,6 +324,8 @@ export async function mcpMisComisiones(db: Database, usuarioId: string, organiza
     profesional: c.profesional.nombre, desde: c.desde, hasta: c.hasta, importes: "en pesos",
     resumen: enPesos(c.resumen),
     servicios: c.servicios.slice(0, 200).map(s => enPesos({ fecha: s.fecha, sede: s.sede, servicio: s.servicio, clienta: s.clienta, estado: s.estado, base: s.base, porcentaje: s.porcentaje, comision: s.comision, motivo: libre(s.motivo, 200) })),
+    // Doc 57: servicios que la administración corrigió a su nombre o al de otra persona.
+    ...(c.correcciones.length ? { correcciones: c.correcciones.slice(0, 50).map(x => ({ corregidaEl: x.corregidaEl, fecha: x.fecha, servicio: x.servicio, clienta: x.clienta, cambio: x.suma ? `pasó a tu nombre (figuraba ${x.de})` : `pasó a ${x.a}`, motivo: libre(x.motivo, 200) })) } : {}),
     ...(c.servicios.length > 200 ? { aviso: `Hay ${c.servicios.length} servicios; se muestran los primeros 200. Pedí un período más corto para verlos todos.` } : {}),
   };
 }

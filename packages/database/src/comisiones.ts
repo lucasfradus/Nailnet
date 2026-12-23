@@ -7,11 +7,13 @@
 // (`comision:propia`) ve las suyas en todas las sedes, por la ficha vinculada a su usuario.
 import { AccesoDenegado, administraAccesoProfesional, cubreSede, tienePermiso, type PermisoComision } from "@nailnet/domain";
 import type { Llavero } from "@nailnet/domain/secretos";
+import { aLocal } from "@nailnet/domain/agenda";
 import { MAX_REGLAS_PROFESIONAL, aPorcentajeComision, comisionServicio, desdePorcentajeDecimal, estadoComision, porcentajeAplicable, porcentajeDecimal, resumirComisiones, validarPeriodo, type ReglaComision, type ServicioRealizado } from "@nailnet/domain/comisiones";
 import { aAjuste, precioDelMedio } from "@nailnet/domain/medios-pago";
 import type { Database } from "./client.ts";
 import { Prisma } from "../generated/client/client.ts";
 import { DatosInvalidos, asignacionesActor, auditar, bloquearOrganizacion, exigirIds, mapaSedes, sedesConPermiso } from "./access.ts";
+import { asignacion, conCorrecciones, leCorresponde, nombrePersona } from "./asignacion-venta.ts";
 import { centavos } from "./caja.ts";
 import { redondeoSede } from "./medios-pago.ts";
 import { crearUsuarioEn, emitirInvitacionEn, otorgarRolEn, solicitarRestablecimientoEn, validarEmail } from "./usuarios.ts";
@@ -216,20 +218,53 @@ export async function congelarComisiones(tx: Tx, organizacionId: string, sedeId:
 
 // ─── Consultas del período ────────────────────────────────────────────────────
 
-function itemsDelPeriodo(db: Cliente, organizacionId: string, filtro: { profesionalIds?: string[]; sedes: Set<string> | null; desde: string; hasta: string }) {
-  return db.ventaItem.findMany({
+/** Servicios de ventas no anuladas del período, a nombre de quien los hizo (con las correcciones, doc 57). */
+async function itemsDelPeriodo(db: Cliente, organizacionId: string, filtro: { profesionalIds?: string[]; sedes: Set<string> | null; desde: string; hasta: string }) {
+  const items = await db.ventaItem.findMany({
     where: {
       organizacionId, tipo: "SERVICIO",
-      ...filtro.profesionalIds ? { profesionalId: { in: filtro.profesionalIds } } : {},
+      ...filtro.profesionalIds ? leCorresponde(filtro.profesionalIds) : {},
       venta: { estado: { in: ["PENDIENTE", "COMPLETADA"] }, fecha: { gte: fechaDb(filtro.desde), lte: fechaDb(filtro.hasta) }, ...filtro.sedes ? { sedeId: { in: [...filtro.sedes] } } : {} },
     },
     orderBy: [{ venta: { fecha: "desc" } }, { venta: { createdAt: "desc" } }, { posicion: "asc" }],
     select: {
       id: true, profesionalId: true, precioEfectivo: true, comisionPct: true, bonificado: true, motivoBonificacion: true,
-      servicio: { select: { nombre: true } }, bonificaA: { select: { nombre: true, apellido: true } },
+      servicio: { select: { nombre: true } }, bonificaA: { select: { nombre: true, apellido: true } }, correcciones: conCorrecciones,
       venta: { select: { id: true, fecha: true, estado: true, sede: { select: { nombre: true } }, reserva: { select: { clienteProvisional: true, cliente: { select: { nombre: true, apellido: true } } } } } },
     },
   });
+  return items.map(i => ({ ...i, ...asignacion(i) }));
+}
+
+const DIA_MS = 86_400_000;
+
+/**
+ * Las correcciones (doc 57) que le sumaron o le sacaron un servicio a la persona, si la venta o la corrección son del
+ * período: quien lo perdió ya no lo ve entre los suyos y tiene que saber por qué.
+ */
+async function correccionesDe(db: Cliente, organizacionId: string, filtro: { profesionalId: string; sedes: Set<string> | null; desde: string; hasta: string }) {
+  const filas = await db.correccionProfesional.findMany({
+    where: {
+      organizacionId, ...filtro.sedes ? { sedeId: { in: [...filtro.sedes] } } : {},
+      AND: [
+        { OR: [{ deProfesionalId: filtro.profesionalId }, { aProfesionalId: filtro.profesionalId }] },
+        // Un día de margen: la fecha local de la corrección se compara abajo, con la zona de la sede.
+        { OR: [{ createdAt: { gte: new Date(fechaDb(filtro.desde).getTime() - DIA_MS), lte: new Date(fechaDb(filtro.hasta).getTime() + 2 * DIA_MS) } }, { ventaItem: { venta: { fecha: { gte: fechaDb(filtro.desde), lte: fechaDb(filtro.hasta) } } } }] },
+      ],
+    },
+    orderBy: [{ createdAt: "desc" }, { numero: "desc" }], take: 200,
+    select: {
+      id: true, createdAt: true, motivo: true, aProfesionalId: true, deProfesional: { select: { nombre: true, apellido: true } }, aProfesional: { select: { nombre: true, apellido: true } }, sede: { select: { nombre: true, timezone: true } },
+      ventaItem: { select: { descripcion: true, servicio: { select: { nombre: true } }, venta: { select: { id: true, fecha: true, reserva: { select: { clienteProvisional: true, cliente: { select: { nombre: true, apellido: true } } } } } } } },
+    },
+  });
+  const dentro = (f: string) => f >= filtro.desde && f <= filtro.hasta;
+  return filas.map(c => ({
+    id: c.id, corregidaEl: aLocal(c.createdAt, c.sede.timezone).fecha, fecha: fechaTexto(c.ventaItem.venta.fecha), sede: c.sede.nombre, ventaId: c.ventaItem.venta.id,
+    servicio: c.ventaItem.servicio?.nombre ?? c.ventaItem.descripcion, clienta: clientaCorta(c.ventaItem.venta.reserva?.cliente, c.ventaItem.venta.reserva?.clienteProvisional),
+    /** true: el servicio pasó a ser suyo; false: pasó a otra persona. */
+    suma: c.aProfesionalId === filtro.profesionalId, de: nombrePersona(c.deProfesional), a: nombrePersona(c.aProfesional), motivo: c.motivo,
+  })).filter(c => dentro(c.fecha) || dentro(c.corregidaEl));
 }
 
 const comoRealizado = (i: { precioEfectivo: Prisma.Decimal | null; comisionPct: Prisma.Decimal | null; bonificado: boolean; venta: { estado: string } }): ServicioRealizado => ({
@@ -253,14 +288,19 @@ function periodo(desde: string, hasta: string) {
 export async function comisionesProfesional(db: Database, actorId: string, organizacionId: string, filtro: { profesionalId?: string | null; desde: string; hasta: string }) {
   const { desde, hasta } = periodo(filtro.desde, filtro.hasta);
   const a = await alcanceProfesional(db, actorId, organizacionId, filtro.profesionalId ?? null, "comision:leer");
-  const items = await itemsDelPeriodo(db, organizacionId, { profesionalIds: [a.profesional.id], sedes: a.sedes, desde, hasta });
+  const [items, correcciones] = await Promise.all([
+    itemsDelPeriodo(db, organizacionId, { profesionalIds: [a.profesional.id], sedes: a.sedes, desde, hasta }),
+    correccionesDe(db, organizacionId, { profesionalId: a.profesional.id, sedes: a.sedes, desde, hasta }),
+  ]);
   const realizados = items.map(comoRealizado);
   // Doc 42: la liquidación vigente de cada servicio. Lo que ya se pagó en una liquidación no se vuelve a «cobrar».
   const lineas = items.length ? await db.lineaLiquidacion.findMany({
     where: { organizacionId, tipo: "COMISION", vigente: true, ventaItemId: { in: items.map(i => i.id) } },
-    select: { ventaItemId: true, liquidacion: { select: { estado: true } } },
+    select: { ventaItemId: true, correccionId: true, liquidacion: { select: { estado: true } } },
   }) : [];
-  const liquidacionDe = new Map(lineas.map(l => [l.ventaItemId!, l.liquidacion.estado]));
+  // Solo la liquidación de quien lo tiene hoy: si se corrigió, la anterior es de otra persona.
+  const vigente = new Map(items.map(i => [i.id, i.correccion?.id ?? null]));
+  const liquidacionDe = new Map(lineas.filter(l => l.correccionId === vigente.get(l.ventaItemId!)).map(l => [l.ventaItemId!, l.liquidacion.estado]));
   const resumen = resumirComisiones(realizados);
   const pagado = { servicios: 0, comision: 0n };
   items.forEach((i, n) => {
@@ -285,6 +325,8 @@ export async function comisionesProfesional(db: Database, actorId: string, organ
         bonificado: i.bonificado, motivo: i.motivoBonificacion, trabajoDe: i.bonificaA ? nombreCompleto(i.bonificaA) : null,
       };
     }),
+    // El detalle de la venta es de la administración.
+    correcciones: correcciones.map(c => ({ ...c, ventaId: a.propia ? null : c.ventaId })),
   };
 }
 

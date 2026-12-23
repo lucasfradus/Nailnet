@@ -45,6 +45,16 @@ export function ListaLiquidaciones({ liquidaciones, mostrar }: { liquidaciones: 
   </article>)}</div>;
 }
 
+type Corregido = { de: string; a: string; motivo: string } | null;
+/**
+ * Por qué una línea de liquidación cambió de persona (doc 57), para sumar a su detalle. En un ajuste, `reemplazo` es el
+ * motivo del descuento; sin él, se anuló la venta.
+ */
+export const notaCorreccion = (l: { tipo: string; ventaAnulada: boolean; recibido: Corregido; reemplazo: Corregido }) =>
+  l.tipo === "AJUSTE" ? l.reemplazo ? ` · se había liquidado antes; se corrigió: lo hizo ${l.reemplazo.a} (${l.reemplazo.motivo})` : " · se había liquidado antes y la venta se anuló"
+  : [l.recibido ? ` · corregido: figuraba ${l.recibido.de} (${l.recibido.motivo})` : "",
+    l.reemplazo ? ` · se corrigió después: lo hizo ${l.reemplazo.a} (se descuenta en la próxima)` : l.ventaAnulada ? " · venta anulada después (se descuenta en la próxima)" : ""].join("");
+
 type Adelanto = Awaited<ReturnType<typeof adelantosConSaldo>>[number];
 
 /** Cómo está un adelanto (doc 42): esperando que el staff responda, confirmado (con lo que falta descontar) o «no lo recibí». */
@@ -118,6 +128,19 @@ export function VistaComisiones({ c, adelantos = 0n }: { c: Comisiones; adelanto
       <article className="fila"><p>Bonificados</p><strong>{r.bonificados}</strong><small>Sin cargo para la clienta: la comisión se suma igual</small></article>
       {r.sinComision > 0 && <article className="fila"><p>Sin comisión</p><strong>{r.sinComision}</strong><small>Servicios que no van a comisión</small></article>}
     </div>
+
+    {c.correcciones.length > 0 && <>
+      <h2 className="subtitulo" id="correcciones">Servicios corregidos</h2>
+      <div className="tabla">{c.correcciones.map(x => <article key={x.id} className="fila comision-servicio">
+        <div>
+          <h2>{x.ventaId ? <Link href={`/ventas/${x.ventaId}`}>{x.servicio}</Link> : x.servicio}</h2>
+          <p>{fechaCorta(x.fecha)} · {x.clienta}{variasSedes ? ` · ${x.sede}` : ""}</p>
+          <p className="ayuda">{x.motivo} · corregido el {fechaCorta(x.corregidaEl)}</p>
+        </div>
+        <div className="comision-importe"><span className={`tag ${x.suma ? "estado-completada" : "estado-anulada"}`}>{x.suma ? `Se sumó: figuraba ${x.de}` : `Pasó a ${x.a}`}</span></div>
+      </article>)}</div>
+      <p className="ayuda pie-tabla">La administración corrigió quién hizo estos servicios. Lo que ya se había liquidado se descuenta o se suma en la próxima liquidación.</p>
+    </>}
 
     <h2 className="subtitulo">Detalle por día</h2>
     {!c.servicios.length && <p className="intro">No hay servicios en el período.</p>}

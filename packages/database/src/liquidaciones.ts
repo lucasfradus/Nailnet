@@ -15,7 +15,8 @@
 // Qué entra: cada servicio cobrado del período que va a comisión, una sola vez (índice único parcial). También
 // los de períodos ya liquidados que entonces estaban pendientes de cobro y se cobraron después. Si se anula la
 // venta de un servicio ya liquidado, la liquidación siguiente lo descuenta con un AJUSTE: lo cerrado no se
-// reescribe (doc 02).
+// reescribe (doc 02). Lo mismo si se corrigió quién hizo el servicio (doc 57): cada línea guarda con qué asignación
+// se liquidó (correccionId; null = la de la venta), se le descuenta a quien ya no le corresponde y se le suma a la otra.
 import { AccesoDenegado, cubreSede, tienePermiso, type PermisoLiquidacion } from "@nailnet/domain";
 import { aLocal } from "@nailnet/domain/agenda";
 import { importe } from "@nailnet/domain/catalogo";
@@ -26,6 +27,7 @@ import { horasDelPeriodo, modalidadesDe } from "./sueldos.ts";
 import type { Database } from "./client.ts";
 import { Prisma } from "../generated/client/client.ts";
 import { DatosInvalidos, asignacionesActor, auditar, exigirIds, mapaSedes, sedesConPermiso } from "./access.ts";
+import { asignacion, conCorrecciones, nombrePersona, reemplazoDe, type Correccion } from "./asignacion-venta.ts";
 import { centavos } from "./caja.ts";
 import { registrarGastoEn } from "./gastos.ts";
 import { conReintento } from "./reservas.ts";
@@ -94,7 +96,9 @@ export async function adelantosConSaldo(db: Cliente, organizacionId: string, fil
 
 /**
  * Lo que entraría hoy en la liquidación de la profesional en la sede para el período: los servicios sin liquidar
- * del período y los arrastrados de períodos ya liquidados, más los ajustes de las anuladas. Devuelve también las
+ * del período y los arrastrados de períodos ya liquidados, más los ajustes de lo ya liquidado que se anuló o que se
+ * corrigió a nombre de otra persona (doc 57). Un servicio que se le corrigió a ella entra siempre, aunque sea de antes
+ * del período: si no, nadie lo cobraría. Devuelve también las
  * liquidaciones vigentes (para la superposición y el período sugerido).
  */
 async function calcular(db: Cliente, organizacionId: string, sel: SeleccionLiquidacion) {
@@ -104,21 +108,24 @@ async function calcular(db: Cliente, organizacionId: string, sel: SeleccionLiqui
   })).map(l => ({ id: l.id, desde: fechaTexto(l.desde), hasta: fechaTexto(l.hasta) }));
   // Solo se arrastra lo de períodos ya liquidados: lo anterior a la primera liquidación no entra solo.
   const inicio = [sel.desde, ...previas.map(p => p.desde)].sort()[0]!;
-  const items = await db.ventaItem.findMany({
+  const items = (await db.ventaItem.findMany({
     where: {
-      organizacionId, tipo: "SERVICIO", profesionalId: sel.profesionalId,
-      venta: { sedeId: sel.sedeId, estado: { in: ["PENDIENTE", "COMPLETADA"] }, fecha: { gte: fechaDb(inicio), lte: fechaDb(sel.hasta) } },
-      lineasLiquidacion: { none: { vigente: true, tipo: "COMISION" } },
+      organizacionId, tipo: "SERVICIO",
+      venta: { sedeId: sel.sedeId, estado: { in: ["PENDIENTE", "COMPLETADA"] }, fecha: { lte: fechaDb(sel.hasta) } },
+      OR: [
+        { profesionalId: sel.profesionalId, correcciones: { none: {} }, venta: { fecha: { gte: fechaDb(inicio) } }, lineasLiquidacion: { none: { vigente: true, tipo: "COMISION" } } },
+        { correcciones: { some: { vigente: true, aProfesionalId: sel.profesionalId, lineasLiquidacion: { none: { vigente: true, tipo: "COMISION" } } } } },
+      ],
     },
     orderBy: [{ venta: { fecha: "asc" } }, { venta: { createdAt: "asc" } }, { posicion: "asc" }],
-    select: { id: true, precioEfectivo: true, comisionPct: true, bonificado: true, venta: { select: { fecha: true, estado: true } } },
-  });
+    select: { id: true, profesionalId: true, precioEfectivo: true, comisionPct: true, bonificado: true, correcciones: conCorrecciones, venta: { select: { fecha: true, estado: true } } },
+  })).map(i => ({ ...i, ...asignacion(i) }));
   const cubierto = (f: string) => f >= sel.desde || previas.some(p => p.desde <= f && f <= p.hasta);
   // Modalidad de pago de cada día: los días a sueldo o por hora no suman comisión.
   const modalidades = await modalidadesDe(db, organizacionId, sel.profesionalId, sel.sedeId);
   const conComision = (f: string) => vaAComision(modalidadDelDia(modalidades, f));
-  const candidatos: CandidatoLiquidacion[] = items.filter(i => cubierto(fechaTexto(i.venta.fecha)) && conComision(fechaTexto(i.venta.fecha))).map(i => ({
-    ventaItemId: i.id, estadoVenta: i.venta.estado as "PENDIENTE" | "COMPLETADA", bonificado: i.bonificado,
+  const candidatos: CandidatoLiquidacion[] = items.filter(i => (i.correccion || cubierto(fechaTexto(i.venta.fecha))) && conComision(fechaTexto(i.venta.fecha))).map(i => ({
+    ventaItemId: i.id, correccionId: i.correccion?.id ?? null, estadoVenta: i.venta.estado as "PENDIENTE" | "COMPLETADA", bonificado: i.bonificado,
     base: i.precioEfectivo === null ? null : centavos(i.precioEfectivo),
     porcentaje: i.comisionPct === null ? null : desdePorcentajeDecimal(i.comisionPct.toFixed(2)),
   }));
@@ -126,11 +133,11 @@ async function calcular(db: Cliente, organizacionId: string, sel: SeleccionLiqui
     where: {
       organizacionId, vigente: true, tipo: "COMISION",
       liquidacion: { sedeId: sel.sedeId, profesionalId: sel.profesionalId, estado: { not: "RECHAZADA" } },
-      ventaItem: { venta: { estado: "ANULADA" }, lineasLiquidacion: { none: { vigente: true, tipo: "AJUSTE" } } },
+      OR: [{ ventaItem: { venta: { estado: "ANULADA" } } }, { correccionId: null, ventaItem: { correcciones: { some: {} } } }, { correccion: { vigente: false } }],
     },
     orderBy: { createdAt: "asc" },
-    select: { ventaItemId: true, base: true, porcentaje: true, monto: true },
-  })).map(l => ({ ventaItemId: l.ventaItemId!, base: centavos(l.base), porcentaje: desdePorcentajeDecimal(l.porcentaje!.toFixed(2)), monto: centavos(l.monto) }));
+    select: { ventaItemId: true, correccionId: true, base: true, porcentaje: true, monto: true, ventaItem: { select: { lineasLiquidacion: { where: { vigente: true, tipo: "AJUSTE" }, select: { correccionId: true } } } } },
+  })).filter(l => !l.ventaItem!.lineasLiquidacion.some(a => a.correccionId === l.correccionId)).map(l => ({ ventaItemId: l.ventaItemId!, correccionId: l.correccionId, base: centavos(l.base), porcentaje: desdePorcentajeDecimal(l.porcentaje!.toFixed(2)), monto: centavos(l.monto) }));
   const propuesta = armarLiquidacion(candidatos, anuladas);
   // Sueldo del período y horas en el local de los días por hora (con lo que decía la jornada, para comparar).
   const sueldo = lineasSueldo(sel.desde, sel.hasta, modalidades);
@@ -158,14 +165,30 @@ async function detalleServicios(db: Cliente, ids: string[]) {
   const items = await db.ventaItem.findMany({
     where: { id: { in: ids } },
     select: {
-      id: true, servicio: { select: { nombre: true } }, descripcion: true,
+      id: true, servicio: { select: { nombre: true } }, descripcion: true, correcciones: conCorrecciones,
       venta: { select: { id: true, fecha: true, estado: true, reserva: { select: { clienteProvisional: true, cliente: { select: { nombre: true, apellido: true } } } } } },
     },
   });
   return new Map(items.map(i => [i.id, {
     fecha: fechaTexto(i.venta.fecha), ventaId: i.venta.id, ventaAnulada: i.venta.estado === "ANULADA",
     servicio: i.servicio?.nombre ?? i.descripcion, clienta: clientaCorta(i.venta.reserva?.cliente, i.venta.reserva?.clienteProvisional),
+    correcciones: i.correcciones,
   }]));
+}
+
+/**
+ * De una línea, la corrección que le dio el servicio a la persona (`recibido`) y la que después se lo pasó a otra
+ * (`reemplazo`: en un AJUSTE, el porqué del descuento; si es null, se anuló la venta). Doc 57.
+ */
+function correccionesDeLinea(correcciones: readonly Correccion[], correccionId: string | null) {
+  const texto = (c: Correccion | null | undefined) => c ? { de: nombrePersona(c.deProfesional), a: nombrePersona(c.aProfesional), motivo: c.motivo } : null;
+  return { recibido: texto(correccionId ? correcciones.find(c => c.id === correccionId) : null), reemplazo: texto(reemplazoDe(correcciones, correccionId)) };
+}
+
+/** Un lock por persona y sede: serializa las cargas entre sí y con las correcciones de quién hizo un servicio. */
+export async function bloquearLiquidacionesDe(tx: Tx, sedeId: string, profesionalIds: string[]) {
+  // Siempre en el mismo orden, para que dos correcciones cruzadas no se traben.
+  for (const id of [...profesionalIds].sort()) await tx.$queryRaw`SELECT 1 AS ok FROM (SELECT pg_advisory_xact_lock(hashtextextended(${`liquidacion:${id}:${sedeId}`}, 0))) AS l`;
 }
 
 function periodo(sel: SeleccionLiquidacion, hoy: string) {
@@ -198,7 +221,10 @@ export async function propuestaLiquidacion(db: Database, actorId: string, organi
   const superpuesta = previas.find(p => periodosSeSuperponen(p, sel)) ?? null;
   return {
     profesional: { id: profesional.id, nombre: nombreCompleto(profesional) }, desde: sel.desde, hasta: sel.hasta, hoy,
-    lineas: propuesta.lineas.map(l => ({ ...l, ...detalle.get(l.ventaItemId)! })),
+    lineas: propuesta.lineas.map(l => {
+      const { correcciones, ...d } = detalle.get(l.ventaItemId)!;
+      return { ...l, ...d, ...correccionesDeLinea(correcciones, l.correccionId ?? null) };
+    }),
     comisiones: propuesta.comisiones, ajustes: propuesta.ajustes, pendientes: propuesta.pendientes,
     // generado: comisiones, ajustes, sueldo, horas y ajuste manual; total: lo que se paga, después de los adelantos.
     generado, total: generado - descuento.descontado,
@@ -221,7 +247,7 @@ export async function cargarLiquidacion(db: Database, actorId: string, organizac
     await exigirEnSede(tx, actorId, organizacionId, seleccion.sedeId, "liquidacion:cargar");
     const sel = periodo(seleccion, await hoyEnSede(tx, seleccion.sedeId));
     const profesional = await profesionalDe(tx, organizacionId, sel.profesionalId);
-    await tx.$queryRaw`SELECT 1 AS ok FROM (SELECT pg_advisory_xact_lock(hashtextextended(${`liquidacion:${sel.profesionalId}:${sel.sedeId}`}, 0))) AS l`;
+    await bloquearLiquidacionesDe(tx, sel.sedeId, [sel.profesionalId]);
     const { propuesta, previas, descuento, sueldo, horas, abiertas, ajuste, generado } = await calcular(tx, organizacionId, sel);
     const pisada = previas.find(p => periodosSeSuperponen(p, sel));
     if (pisada) throw new DatosInvalidos(`Se pisa con la liquidación del ${fechaCorta(pisada.desde)} al ${fechaCorta(pisada.hasta)}: elegí fechas desde el ${fechaCorta(diaSiguiente(previas[0]!.hasta))}`);
@@ -234,7 +260,7 @@ export async function cargarLiquidacion(db: Database, actorId: string, organizac
     });
     await tx.lineaLiquidacion.createMany({ data: [
       ...propuesta.lineas.map(l => ({
-        organizacionId, liquidacionId: liq.id, ventaItemId: l.ventaItemId, tipo: l.tipo, base: importe(l.base), porcentaje: porcentajeDecimal(l.porcentaje), monto: importe(l.monto),
+        organizacionId, liquidacionId: liq.id, ventaItemId: l.ventaItemId, correccionId: l.correccionId ?? null, tipo: l.tipo, base: importe(l.base), porcentaje: porcentajeDecimal(l.porcentaje), monto: importe(l.monto),
       })),
       ...sueldo.map(l => ({ organizacionId, liquidacionId: liq.id, tipo: "SUELDO" as const, base: importe(l.base), porcentaje: null, monto: importe(l.monto), desde: fechaDb(l.desde), hasta: fechaDb(l.hasta), cantidad: l.dias })),
       ...horas.map(l => ({ organizacionId, liquidacionId: liq.id, tipo: "HORAS" as const, base: importe(l.base), porcentaje: null, monto: importe(l.monto), desde: fechaDb(l.fecha), hasta: fechaDb(l.fecha), cantidad: l.minutos })),
@@ -404,7 +430,7 @@ export async function obtenerLiquidacion(db: Database, actorId: string, organiza
   const l = await db.liquidacionComision.findFirst({
     where: { id: liquidacionId, organizacionId },
     // Las líneas que tuvo: las vigentes, o todas si la liquidación se rechazó (para ver qué se había cargado).
-    select: { ...selResumen, motivoRechazo: true, rechazadaEn: true, cargadaPorId: true, aprobadaPorId: true, rechazadaPorId: true, gastoId: true, lineas: { orderBy: { createdAt: "asc" }, select: { ventaItemId: true, tipo: true, base: true, porcentaje: true, monto: true, desde: true, hasta: true, cantidad: true, motivo: true, adelanto: { select: { fecha: true, motivo: true } } } } },
+    select: { ...selResumen, motivoRechazo: true, rechazadaEn: true, cargadaPorId: true, aprobadaPorId: true, rechazadaPorId: true, gastoId: true, lineas: { orderBy: { createdAt: "asc" }, select: { ventaItemId: true, correccionId: true, tipo: true, base: true, porcentaje: true, monto: true, desde: true, hasta: true, cantidad: true, motivo: true, adelanto: { select: { fecha: true, motivo: true } } } } },
   });
   if (!l) throw new AccesoDenegado();
   const admin = await puedeEnSede(db, actorId, organizacionId, l.sedeId, "comision:configurar");
@@ -421,7 +447,9 @@ export async function obtenerLiquidacion(db: Database, actorId: string, organiza
   const quien = (id: string | null) => id ? nombres.get(id) ?? null : null;
   const detalle = await detalleServicios(db, l.lineas.flatMap(x => x.ventaItemId ? [x.ventaItemId] : []));
   const orden = { SUELDO: 0, HORAS: 1, COMISION: 2, AJUSTE: 3, AJUSTE_MANUAL: 4, ADELANTO: 5 } as const;
-  const extra = { hasta: null as string | null, cantidad: null as number | null };
+  type Corregido = ReturnType<typeof correccionesDeLinea>;
+  const sinCorreccion: Corregido = { recibido: null, reemplazo: null };
+  const extra = { hasta: null as string | null, cantidad: null as number | null, ...sinCorreccion };
   const lineas = l.lineas.map(x => {
     if (x.tipo === "ADELANTO") {
       // Un adelanto: la fecha en que se entregó y su motivo.
@@ -429,7 +457,7 @@ export async function obtenerLiquidacion(db: Database, actorId: string, organiza
     }
     if (x.tipo === "SUELDO" || x.tipo === "HORAS") {
       // Un tramo de sueldo (días) o un día por hora (minutos): base = sueldo mensual o tarifa.
-      return { tipo: x.tipo, base: centavos(x.base), porcentaje: null, monto: centavos(x.monto), fecha: fechaTexto(x.desde!), servicio: x.tipo === "SUELDO" ? "Sueldo" : "Horas", clienta: "", ventaAnulada: false, ventaId: null, hasta: fechaTexto(x.hasta!), cantidad: x.cantidad };
+      return { tipo: x.tipo, base: centavos(x.base), porcentaje: null, monto: centavos(x.monto), fecha: fechaTexto(x.desde!), servicio: x.tipo === "SUELDO" ? "Sueldo" : "Horas", clienta: "", ventaAnulada: false, ventaId: null, hasta: fechaTexto(x.hasta!), cantidad: x.cantidad, ...sinCorreccion };
     }
     if (x.tipo === "AJUSTE_MANUAL") {
       return { tipo: x.tipo, base: centavos(x.base), porcentaje: null, monto: centavos(x.monto), fecha: fechaTexto(l.hasta), servicio: x.monto.isNegative() ? "Descuento" : "Premio", clienta: x.motivo ?? "", ventaAnulada: false, ventaId: null, ...extra };
@@ -439,7 +467,7 @@ export async function obtenerLiquidacion(db: Database, actorId: string, organiza
       tipo: x.tipo, base: centavos(x.base), porcentaje: x.porcentaje === null ? null : desdePorcentajeDecimal(x.porcentaje.toFixed(2)), monto: centavos(x.monto),
       fecha: d.fecha, servicio: d.servicio, clienta: d.clienta, ventaAnulada: d.ventaAnulada,
       // El detalle de la venta es de la administración; la profesional no lo abre.
-      ventaId: admin ? d.ventaId : null, ...extra,
+      ventaId: admin ? d.ventaId : null, ...extra, ...correccionesDeLinea(d.correcciones, x.correccionId),
     };
   }).sort((a, b) => a.tipo === b.tipo ? a.fecha.localeCompare(b.fecha) : orden[a.tipo] - orden[b.tipo]);
   // Para el dueño al aprobar: los adelantos de esa persona en la sede que todavía no confirmó (no se descontaron).

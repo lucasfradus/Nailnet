@@ -65,6 +65,7 @@ Período: por la **fecha de la venta** (el día en que se hizo el servicio), amb
 - **Mis comisiones** (la profesional con su usuario): «Vas a cobrar $…» (sin lo que ya se le pagó en una liquidación, doc 42), servicios realizados, pendiente, bonificados y el detalle por día, con el porcentaje y la base de cada servicio. Pensada para el celular. No abre las ventas: ve el nombre de la clienta con la inicial del apellido.
 - **Profesionales › (profesional) › Comisiones**: reglas (agregar, editar el porcentaje, quitar) y el acceso a «Mis comisiones». Con su email se crea el usuario con el rol Profesional (o se le suma ese rol si ya está en la organización) y se vincula a su ficha. Después, «Mandar invitación» le envía el enlace para elegir la contraseña. «Quitar acceso» desvincula la ficha y le revoca el rol Profesional; si el usuario tiene otros roles, los conserva.
 - **Cobrar turno**: cada servicio de la comanda tiene «Bonificado». Al marcarlo aparecen el motivo y «Trabajo original de…», y el precio queda tachado.
+- **Corregir quién lo hizo después de cobrar** (doc 57): la comisión le corresponde a la persona de la corrección vigente, con su porcentaje. Quien reparta comisiones o servicios por persona lee la asignación de `asignacion-venta.ts`, no `VentaItem.profesionalId`.
 - **Cobrar a nombre de otra persona** (doc 57): si no es quien figura en el turno, se avisa, se pide el motivo y queda en la auditoría.
 - **Detalle de la venta**: el servicio bonificado lleva la etiqueta, el motivo y quién hizo el trabajo original.
 
@@ -117,10 +118,10 @@ Migración `202612050020_liquidacion_comisiones`. Código:
 | Línea | Cuándo | Importe |
 |---|---|---|
 | Comisión | Servicio de la profesional en la sede, que va a comisión, con la venta cobrada por completo y todavía sin liquidar. Puede ser del período o de un período ya liquidado en el que estaba pendiente de cobro y se cobró después | La comisión congelada en la venta (base × %) |
-| Ajuste | Servicio ya liquidado (en una liquidación que no fue rechazada) cuya venta se anuló después. Se descuenta en la liquidación siguiente; lo cerrado no se reescribe (doc 02) | − la comisión que se había liquidado |
+| Ajuste | Servicio ya liquidado (en una liquidación que no fue rechazada) cuya venta se anuló después o que la administración corrigió a nombre de otra persona (doc 57). Se descuenta en la liquidación siguiente; lo cerrado no se reescribe (doc 02) | − la comisión que se había liquidado |
 
 - **Pendiente de cobro:** no entra y se avisa. Entra en la próxima liquidación, cuando la clienta termine de pagar.
-- **Lo anterior a la primera liquidación no se arrastra solo:** para incluirlo hay que liquidar un período que lo contenga. Un período anterior se puede liquidar después, si no se pisa con otro.
+- **Lo anterior a la primera liquidación no se arrastra solo** (salvo un servicio corregido a su nombre, doc 57, que entra siempre): para incluirlo hay que liquidar un período que lo contenga. Un período anterior se puede liquidar después, si no se pisa con otro.
 - **El período** dura hasta 93 días, como las consultas, y termina hoy como mucho.
 - **Al liquidar**, la pantalla propone desde el día siguiente a la última liquidación hasta hoy (o el mes en curso, si es la primera).
 - **No se carga** una liquidación sin servicios, ni una con total negativo (si los ajustes superan lo generado, hay que tomar un período más largo).

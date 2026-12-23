@@ -13,7 +13,7 @@ import { requerirOrganizacion } from "@/lib/contexto";
 import { MEDIOS } from "../../../gastos/comun";
 import { Imprimir } from "../../../ventas/gift-cards/[giftCardId]/imprimir";
 import { accionAprobarLiquidacion, accionPagarLiquidacion, accionRechazarLiquidacion } from "../../acciones";
-import { ESTADO_LIQUIDACION, fechaCorta } from "../../vista";
+import { ESTADO_LIQUIDACION, fechaCorta, notaCorreccion } from "../../vista";
 
 export const metadata: Metadata = { title: "Liquidación de comisiones · Sicurella" };
 
@@ -72,13 +72,13 @@ export default async function Liquidacion({ params }: { params: Promise<{ liquid
 
     {(comisiones.length > 0 || (!sueldo.length && !horas.length)) && <h2 className="subtitulo">Servicios</h2>}
     <div className="tabla">{comisiones.map((x, i) => <article key={i} className="fila comision-servicio">
-      <div><h2>{x.ventaId ? <Link href={`/ventas/${x.ventaId}`}>{x.servicio}</Link> : x.servicio}</h2><p>{fechaCorta(x.fecha)} · {x.clienta}{x.ventaAnulada ? " · venta anulada después (se descuenta en la próxima)" : ""}</p></div>
+      <div><h2>{x.ventaId ? <Link href={`/ventas/${x.ventaId}`}>{x.servicio}</Link> : x.servicio}</h2><p>{fechaCorta(x.fecha)} · {x.clienta}{notaCorreccion(x)}</p></div>
       <div className="comision-importe"><strong>{formatoPesos(x.monto)}</strong>{x.porcentaje !== null && <small>{textoPorcentaje(x.porcentaje)} de {formatoPesos(x.base)}</small>}</div>
     </article>)}</div>
     {ajustes.length > 0 && <>
-      <h2 className="subtitulo">Ajustes por ventas anuladas</h2>
+      <h2 className="subtitulo">Ajustes de lo ya liquidado</h2>
       <div className="tabla">{ajustes.map((x, i) => <article key={i} className="fila comision-servicio apagada">
-        <div><h2>{x.ventaId ? <Link href={`/ventas/${x.ventaId}`}>{x.servicio}</Link> : x.servicio}</h2><p>{fechaCorta(x.fecha)} · {x.clienta} · se había liquidado antes</p></div>
+        <div><h2>{x.ventaId ? <Link href={`/ventas/${x.ventaId}`}>{x.servicio}</Link> : x.servicio}</h2><p>{fechaCorta(x.fecha)} · {x.clienta}{notaCorreccion(x)}</p></div>
         <div className="comision-importe"><strong>{formatoPesos(x.monto)}</strong></div>
       </article>)}</div>
     </>}

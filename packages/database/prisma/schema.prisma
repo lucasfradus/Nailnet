@@ -282,6 +282,7 @@ model Sede {
   esperas                 EsperaRecepcion[]
   giftCards               GiftCard[]
   comprasGiftCard         CompraGiftCard[]
+  correccionesProfesional CorreccionProfesional[]
 
   @@unique([organizacionId, id])
   @@unique([organizacionId, slug])
@@ -915,6 +916,9 @@ model Profesional {
   adelantos       Adelanto[]
   solicitudesAdelanto SolicitudAdelanto[]
   modalidadesPago ModalidadPagoStaff[]
+  // Servicios vendidos que la administración pasó de o a esta persona (doc 57).
+  correccionesDe  CorreccionProfesional[] @relation("CorreccionDe")
+  correccionesA   CorreccionProfesional[] @relation("CorreccionA")
 
   @@unique([organizacionId, id])
   @@unique([organizacionId, usuarioId])
@@ -1117,6 +1121,8 @@ model LineaLiquidacion {
   /// El servicio (COMISION y AJUSTE) o el adelanto (ADELANTO): uno de los dos (CHECK).
   ventaItemId    String?              @db.Uuid
   adelantoId     String?              @db.Uuid
+  /// COMISION y AJUSTE: la corrección que se lo asignó a esta persona (null: la venta original, doc 57).
+  correccionId   String?              @db.Uuid
   tipo           TipoLineaLiquidacion
   /// Base (precio en efectivo) y porcentaje congelados en la venta, y lo que suma (negativo en un AJUSTE).
   /// En un ADELANTO: base = lo entregado, sin porcentaje, y monto = lo que se descuenta en esta liquidación.
@@ -1135,10 +1141,13 @@ model LineaLiquidacion {
   ventaItem      VentaItem?           @relation(fields: [ventaItemId], references: [id], onDelete: Restrict)
   adelanto       Adelanto?            @relation(fields: [organizacionId, adelantoId], references: [organizacionId, id], onDelete: Restrict)
 
+  correccion     CorreccionProfesional? @relation(fields: [correccionId], references: [id], onDelete: Restrict)
+
   @@unique([liquidacionId, adelantoId])
   @@index([liquidacionId])
   @@index([ventaItemId])
   @@index([adelantoId])
+  @@index([correccionId])
 }
 
 /// Adelanto a cuenta de las comisiones (doc 42, etapa 4). Lo registra la administración y sale en el momento, con su
@@ -2240,6 +2249,7 @@ model VentaItem {
   // Servicio canjeado con gift card (doc 35): se cobra 0 a la clienta, pero la profesional cobra su comisión.
   canjeGiftCard         GiftCardItem?
   lineasLiquidacion     LineaLiquidacion[]
+  correcciones          CorreccionProfesional[]
   venta                 Venta              @relation(fields: [organizacionId, ventaId], references: [organizacionId, id], onDelete: Restrict)
   reservaItem           ReservaItem?       @relation(fields: [organizacionId, reservaItemId], references: [organizacionId, id], onDelete: Restrict)
   servicio              Servicio?          @relation(fields: [organizacionId, servicioId], references: [organizacionId, id], onDelete: Restrict)
@@ -2249,6 +2259,35 @@ model VentaItem {
 
   @@unique([ventaId, posicion])
   @@index([profesionalId])
+}
+
+/// Doc 57, etapa 2: la administración corrigió quién hizo un servicio ya vendido. La venta no se edita: la corrección
+/// vigente (una por ítem, índice parcial) dice a quién le corresponde. Solo inserción, salvo `vigente` a false.
+model CorreccionProfesional {
+  id                String             @id @default(uuid()) @db.Uuid
+  organizacionId    String             @db.Uuid
+  sedeId            String             @db.Uuid
+  ventaItemId       String             @db.Uuid
+  /// 1, 2, 3… por ítem: el orden en que se corrigió.
+  numero            Int
+  deProfesionalId   String             @db.Uuid
+  aProfesionalId    String             @db.Uuid
+  /// Porcentaje de quien lo hizo, congelado al corregir (null: no va a comisión). La base es la del ítem.
+  comisionPct       Decimal?           @db.Decimal(5, 2)
+  motivo            String
+  corregidaPorId    String             @db.Uuid
+  vigente           Boolean            @default(true)
+  createdAt         DateTime           @default(now())
+  lineasLiquidacion LineaLiquidacion[]
+  sede              Sede               @relation(fields: [organizacionId, sedeId], references: [organizacionId, id], onDelete: Restrict)
+  ventaItem         VentaItem          @relation(fields: [ventaItemId], references: [id], onDelete: Restrict)
+  deProfesional     Profesional        @relation("CorreccionDe", fields: [organizacionId, deProfesionalId], references: [organizacionId, id], onDelete: Restrict)
+  aProfesional      Profesional        @relation("CorreccionA", fields: [organizacionId, aProfesionalId], references: [organizacionId, id], onDelete: Restrict)
+
+  @@unique([ventaItemId, numero])
+  @@index([organizacionId, sedeId, createdAt])
+  @@index([aProfesionalId])
+  @@index([deProfesionalId])
 }
 
 // Cobro manual de una venta, solo inserción. Un COBRO en efectivo lleva la caja abierta en que entró;

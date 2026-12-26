@@ -5,7 +5,7 @@ import { CambiosSinGuardar } from "@/components/cambios-sin-guardar";
 import { Pestanas } from "@/components/pestanas";
 import { cargarFicha, enlaceFicha, RUTA } from "./datos";
 
-const NOMBRE: Record<PestanaFicha, string> = { datos: "Datos y legajo", jornada: "Jornada y ausencias", servicios: "Servicios y comisiones", pagos: "Pagos y accesos" };
+const NOMBRE: Record<PestanaFicha, string> = { datos: "Datos y legajo", jornada: "Jornada y ausencias", servicios: "Servicios y comisiones", pagos: "Pagos y accesos", uniformes: "Uniformes" };
 
 /** La cabecera de la ficha (doc 59): quién es, en qué estado está y qué le falta. El resto va en pestañas con su URL. */
 export default async function FichaStaff({ params, children }: { params: Promise<{ profesionalId: string }>; children: React.ReactNode }) {

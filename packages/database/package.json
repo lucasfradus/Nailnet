@@ -34,6 +34,7 @@
     "./comisiones": "./src/comisiones.ts",
     "./liquidaciones": "./src/liquidaciones.ts",
     "./recibos-staff": "./src/recibos-staff.ts",
+    "./uniformes": "./src/uniformes.ts",
     "./correcciones-profesional": "./src/correcciones-profesional.ts",
     "./adelantos": "./src/adelantos.ts",
     "./solicitudes-adelanto": "./src/solicitudes-adelanto.ts",

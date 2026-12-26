@@ -26,6 +26,7 @@
     "./personal": "./src/personal.ts",
     "./ficha-staff": "./src/ficha-staff.ts",
     "./recibos-staff": "./src/recibos-staff.ts",
+    "./uniformes": "./src/uniformes.ts",
     "./gift-cards": "./src/gift-cards.ts",
     "./caja": "./src/caja.ts",
     "./incidencias": "./src/incidencias.ts",

@@ -5,7 +5,7 @@ export type UnidadMedida = "UNIDAD" | "MILILITRO" | "LITRO" | "GRAMO" | "KILOGRA
 export const UNIDADES: readonly UnidadMedida[] = ["UNIDAD", "MILILITRO", "LITRO", "GRAMO", "KILOGRAMO"];
 export const ABREVIATURAS: Record<UnidadMedida, string> = { UNIDAD: "u.", MILILITRO: "ml", LITRO: "l", GRAMO: "g", KILOGRAMO: "kg" };
 
-export type TipoMovimiento = "COMPRA" | "CONSUMO_INTERNO" | "AJUSTE" | "VENTA" | "TRANSFERENCIA_SALIDA" | "TRANSFERENCIA_ENTRADA" | "REVERSO";
+export type TipoMovimiento = "COMPRA" | "CONSUMO_INTERNO" | "AJUSTE" | "VENTA" | "TRANSFERENCIA_SALIDA" | "TRANSFERENCIA_ENTRADA" | "REVERSO" | "UNIFORME_ENTREGA" | "UNIFORME_DEVOLUCION";
 
 /** Tope de una cantidad cargada a mano: 999.999.999,999 de la unidad (cabe holgado en Decimal(14,3)). */
 export const CANTIDAD_MAXIMA = 999_999_999_999n;
@@ -54,14 +54,14 @@ export function validarCantidad(milesimas: bigint | null): string | null {
 export function signoValido(tipo: TipoMovimiento, cantidad: bigint): boolean {
   if (cantidad === 0n) return false;
   switch (tipo) {
-    case "COMPRA": case "TRANSFERENCIA_ENTRADA": return cantidad > 0n;
-    case "CONSUMO_INTERNO": case "VENTA": case "TRANSFERENCIA_SALIDA": return cantidad < 0n;
+    case "COMPRA": case "TRANSFERENCIA_ENTRADA": case "UNIFORME_DEVOLUCION": return cantidad > 0n;
+    case "CONSUMO_INTERNO": case "VENTA": case "TRANSFERENCIA_SALIDA": case "UNIFORME_ENTREGA": return cantidad < 0n;
     case "AJUSTE": case "REVERSO": return true;
     default: return false;
   }
 }
 
-/** Movimientos que se corrigen con un reverso. Ventas y transferencias se corrigen por su propio circuito. */
+/** Movimientos que se corrigen con un reverso. Ventas, transferencias y uniformes se corrigen por su propio circuito. */
 export function reversible(tipo: TipoMovimiento): boolean {
   return tipo === "COMPRA" || tipo === "CONSUMO_INTERNO" || tipo === "AJUSTE";
 }

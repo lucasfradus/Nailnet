@@ -2,7 +2,10 @@
 
 **Para:** la encargada del local y el equipo de recepción
 
-**Versión:** borrador 0.22 — 26 de diciembre de 2026. Completo: capítulos 1 a 16, referencia por pantalla y glosario.
+**Versión:** borrador 0.23 — 26 de diciembre de 2026. Completo: capítulos 1 a 16, referencia por pantalla y glosario.
+
+**Novedades de la 0.23:**
+- **Uniformes**: qué ambos y pantalones tiene cada persona, con su talle, y cuántos quedan en la sede. Se entregan desde la ficha, descuentan stock y la persona firma el recibo (capítulo 12, «Uniformes»). El staff ve lo suyo en **Mi uniforme**.
 
 **Novedades de la 0.22:**
 - **Recibo de pago firmado**: cuando se paga una liquidación, la persona firma el recibo desde su celular, en lugar del papel. Si algo no está bien, avisa desde ahí. Quien no tiene usuario lo firma a mano y la encargada lo marca (capítulo 16, «El recibo de pago»).
@@ -984,6 +987,7 @@ Arriba ves la foto, el nombre, el puesto y si está activa. Si le falta algo, ap
 - **Jornada y ausencias**: qué días y horarios trabaja en cada sede, y sus francos y vacaciones.
 - **Servicios y comisiones**: qué hace y con qué porcentaje.
 - **Pagos y accesos**: cómo cobra, su usuario y el consentimiento firmado.
+- **Uniformes**: qué tiene, y las entregas y devoluciones.
 
 Recepción ve solo la jornada y las ausencias.
 
@@ -1035,6 +1039,35 @@ En la pestaña **Servicios y comisiones** se marca qué puede hacer cada persona
 - Tocá **Guardar**.
 
 Ahí mismo, al abrir la categoría, se cargan los porcentajes de **comisión** (ver capítulo 16).
+
+### Uniformes
+
+Un juego son 2 ambos y 2 pantalones. Cada prenda tiene su talle, de XS a XXL: alguien puede usar ambo M y pantalón L. Lo maneja la encargada; recepción no lo ve.
+
+**Ver cómo está la sede:** en **Uniformes** (menú de la izquierda) está cuánto hay de cada talle, con lo que está en 0 en rojo, y qué tiene cada persona. **Sin uniforme** muestra a quién le falta. Quien dejó la sede sigue en la lista hasta que devuelve todo.
+
+**Cargar stock:** los uniformes se compran, ajustan y transfieren como cualquier producto (ver capítulo 14). El botón **Cargar una compra** te lleva ahí: elegí, por ejemplo, «Ambo M».
+
+**Entregar:**
+
+1. Abrí la ficha de la persona, pestaña **Uniformes**, y tocá **+ Entregar uniforme**.
+2. Revisá la sede y la fecha.
+3. Elegí los talles. Ya viene un juego completo: cambiá las cantidades si hace falta, o tocá **+ Otra prenda o talle**. Al lado de cada talle dice cuántos hay.
+4. Tocá **Registrar entrega**. Se descuenta del stock. Si no alcanza, avisa y no entrega nada.
+
+**Cargar lo que ya tienen:** en el mismo formulario elegí **Lo que ya tiene: no descuenta stock** y poné la fecha en que lo recibió.
+
+**El recibo:** cada entrega genera uno. Se firma igual que el de pago (ver capítulo 16, «El recibo de pago»): la persona, desde su celular; si no tiene usuario, lo imprimís y lo marcás **Firmado en papel**.
+
+**Cuando devuelve, rompe o pierde algo:** en el historial, abrí **Devolución, rotura o pérdida** en esa entrega y elegí:
+
+- **La devolvió: vuelve al stock**, si sirve para otra persona;
+- **La devolvió: se descarta**, si no;
+- **Se rompió** o **La perdió**, con el motivo.
+
+**Si cargaste mal una entrega:** abrí **Anular: está mal cargada**, escribí el motivo y confirmá. Las prendas vuelven al stock y el recibo queda anulado. No se puede si ya registraste una devolución, rotura o pérdida de esa entrega.
+
+⚠️ **Atención:** Una devolución, rotura o pérdida no se puede deshacer. Revisala antes de confirmar.
 
 ### Dejar de trabajar en la sede
 
@@ -1141,6 +1174,8 @@ En **Configuración → Productos** están todos los productos en una tabla, con
 
 ![Stock de la sede: cada producto con su saldo](img/97-stock.png)
 
+Los **uniformes** del staff también son productos, uno por prenda y talle. En Stock se ve el total; el detalle está en **Uniformes** (ver capítulo 12).
+
 ### Cómo funciona
 
 El saldo es la suma de los movimientos: entra con las compras, sale con las ventas y el consumo interno. **Nada se edita ni se borra**: un error se corrige con un movimiento inverso. Y **el stock nunca queda negativo**: si no alcanza, el sistema no deja registrar la salida ("No hay stock suficiente…").
@@ -1234,6 +1269,10 @@ De cada turno ve:
 - **Seña pendiente**, si el turno todavía espera la seña.
 
 No ve el apellido, el teléfono, el email ni las notas del turno. Tampoco los turnos de otras personas del staff. Un turno que se canceló, que pasó a otra persona o que ya marcaste **Terminó** desaparece de la lista al actualizar la página.
+
+### Lo que ve el staff: «Mi uniforme»
+
+Muestra qué prendas tiene, con su talle, y el historial de entregas y devoluciones. Desde ahí abre y firma sus recibos. No puede cambiar nada: si algo no coincide, avisa desde el recibo o a la encargada.
 
 ### El consentimiento del staff
 
@@ -1344,7 +1383,7 @@ Si algo no está bien, no firmes todavía: abrí **Algo no está bien**, elegí 
 **Si administrás la sede:**
 
 - En **Comisiones → Recibos** ves los que faltan firmar. En **Todos** están también los firmados.
-- Si alguien avisó un problema, aparece en tu Inicio, en **Pagos con un aviso del staff**, con lo que escribió. Sale de ahí cuando esa persona firma.
+- Si alguien avisó un problema, aparece en tu Inicio, en **Recibos con un aviso del staff**, con lo que escribió. Sale de ahí cuando esa persona firma.
 - **Si la persona no tiene usuario:** abrí su recibo, tocá **Imprimir** y hacé que lo firme. Después, en **Firma en papel**, sacale una foto si querés y tocá **Marcar «Firmado en papel»**. Queda registrado que lo acreditaste vos, con la fecha y la hora.
 
 ⚠️ **Atención:** ni la firma ni **Firmado en papel** se pueden deshacer.
@@ -1431,8 +1470,8 @@ Una ficha corta por pantalla, en el orden del menú: para qué sirve, quién la 
 - La encargada y el dueño: **Adelantos que dicen no haber recibido**.
 - El dueño: los adelantos **para aprobar**. La encargada: los que esperan al dueño y los aprobados **para pagar**.
 - El staff: **Tu saldo a cobrar** y el aviso "Tenés un adelanto para confirmar".
-- A quien le pagaron: **Tenés un recibo para firmar**.
-- La encargada y el dueño: **Pagos con un aviso del staff**.
+- A quien le pagaron o le entregaron un uniforme: **Tenés un recibo para firmar**.
+- La encargada y el dueño: **Recibos con un aviso del staff**.
 
 Ver capítulo 2.
 
@@ -1548,6 +1587,24 @@ Ver capítulo 9.
 
 Ver capítulo 14.
 
+## Uniformes
+
+**Para qué:** cuánto hay de cada talle y qué tiene cada persona.
+**Quién:** la encargada y el dueño.
+
+- **Stock** por prenda y talle. Cada número abre la ficha del producto.
+- **Cargar una compra**.
+- **Staff**: lo que tiene cada persona, su última entrega y sus recibos sin firmar. Filtro **Sin uniforme**.
+
+Ver capítulo 12.
+
+## Mi uniforme
+
+**Para qué:** lo que tenés y tus recibos de entrega.
+**Quién:** cualquiera que tenga una ficha del staff con su usuario.
+
+Ver capítulo 15.
+
 ## Configuración → Productos
 
 **Para qué:** la lista de productos y su precio de venta en la sede.
@@ -1653,7 +1710,8 @@ Ver capítulo 15.
   - **Datos y legajo**: **Editar datos** (con **Puesto**, **Atiende turnos** y **Activo**), **Foto**, **Legajo** y **Fotos del DNI**;
   - **Jornada y ausencias**: **Jornada por sede**, con **Editar jornada** y **Desvincular de la sede**, y **Ausencias**;
   - **Servicios y comisiones**: habilidades, servicios y porcentajes, con **Buscar un servicio** y **Solo habilitados**;
-  - **Pagos y accesos**: **Cómo cobra**, en cada sede; **Acceso a «Mis comisiones»**; y **Consentimiento**, con la constancia de cada firma y **Pedir que firme de nuevo**.
+  - **Pagos y accesos**: **Cómo cobra**, en cada sede; **Acceso a «Mis comisiones»**; y **Consentimiento**, con la constancia de cada firma y **Pedir que firme de nuevo**;
+  - **Uniformes**: **+ Entregar uniforme**, qué tiene hoy y el historial.
 
 Ver capítulos 12 y 16.
 

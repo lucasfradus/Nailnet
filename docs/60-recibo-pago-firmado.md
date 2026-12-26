@@ -46,7 +46,7 @@ No firmar no bloquea nada: ni el uso del sistema ni el próximo pago. Las liquid
 
 - `/recibos/[id]`: el recibo, con la firma, los avisos, la acreditación y **Imprimir**. Pensado para el celular.
 - `/comisiones/recibos`: los de la sede elegida. Abre en **Sin firmar**, con la cantidad; **Todos** muestra los últimos 200. Se llega con el botón **Recibos** de Comisiones.
-- **Inicio:** «Tenés un recibo para firmar» y, para la administración y el dueño, «Pagos con un aviso del staff».
+- **Inicio:** «Tenés un recibo para firmar» y, para la administración y el dueño, «Recibos con un aviso del staff».
 - La lista y el detalle de liquidaciones muestran el estado del recibo y lo enlazan.
 - El recuadro de firma pasó a `components/lienzo-firma.tsx` y lo usan el consentimiento y el recibo.
 
@@ -57,9 +57,9 @@ No firmar no bloquea nada: ni el uso del sistema ni el próximo pago. Las liquid
 - Nadie acredita su propio recibo, pero sin usuario vinculado solo se detecta por el email del legajo. Quién lo acreditó queda siempre a la vista.
 - No se manda ningún email ni WhatsApp: la persona se entera al entrar.
 
-## Para el próximo cambio (uniformes)
+## Recibo de uniforme
 
-`ReciboStaff` tiene un `tipo` y un `CHECK` que ata cada tipo a su origen. La entrega de uniformes suma su tipo y su contenido, y usa la misma firma, los mismos avisos y el mismo «Firmado en papel».
+`ReciboStaff` tiene un `tipo` y un `CHECK` que ata cada tipo a su origen. Desde el 2026-12-26 también cada entrega de uniforme genera su recibo, con la misma firma y el mismo «Firmado en papel»; cambian los avisos, el permiso y el estado **Anulado** (61-uniformes-staff.md).
 
 ## Verificación
 

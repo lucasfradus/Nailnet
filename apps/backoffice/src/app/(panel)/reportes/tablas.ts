@@ -78,8 +78,8 @@ export const TABLAS = {
   }),
   stock: (r: ReporteSede): Tabla => ({
     titulo: "Stock por producto",
-    encabezados: ["Producto", "Unidad", "Comprado", "Costo de compras", "Consumo interno", "Vendido", "Ajustes", "Transferencias", "Saldo actual"],
-    filas: (r.operacion?.stock.productos ?? []).map(p => [p.nombre, p.unidad, cantidad(p.comprado), p.costoCompras, cantidad(p.consumido), cantidad(p.vendido), cantidad(p.ajustes), cantidad(p.transferencias), cantidad(p.saldo)]),
+    encabezados: ["Producto", "Unidad", "Comprado", "Costo de compras", "Consumo interno", "Vendido", "Ajustes", "Transferencias", "Uniformes entregados", "Saldo actual"],
+    filas: (r.operacion?.stock.productos ?? []).map(p => [p.nombre, p.unidad, cantidad(p.comprado), p.costoCompras, cantidad(p.consumido), cantidad(p.vendido), cantidad(p.ajustes), cantidad(p.transferencias), cantidad(p.uniformes), cantidad(p.saldo)]),
   }),
 } satisfies Record<string, (r: ReporteSede) => Tabla>;
 

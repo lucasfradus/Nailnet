@@ -30,7 +30,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ u
   // Adelantos (doc 42): los «no lo recibí» para la administración y el dueño; los que faltan confirmar, para el staff.
   const noRecibidos = organizacion ? await adelantosNoRecibidos(db(), sesion.usuario.id, organizacion.id) : null;
   const porConfirmar = organizacion && puede.misComisiones ? (await misAdelantos(db(), sesion.usuario.id, organizacion.id))?.porConfirmar ?? 0 : 0;
-  // Recibos de pago (doc 60): los que tiene que firmar quien entra; los avisados, a la administración y el dueño.
+  // Recibos de pago (doc 60) y de uniforme (doc 61): los que tiene que firmar quien entra; los avisados, a la administración y el dueño.
   const [porFirmar, observados] = organizacion ? await Promise.all([misRecibosSinFirmar(db(), sesion.usuario.id, organizacion.id), recibosObservados(db(), sesion.usuario.id, organizacion.id)]) : [[], null];
   // Pedidos de adelanto (doc 55): al dueño, los que tiene que aprobar; a la administración, los que faltan aprobar y pagar.
   const pedidos = organizacion ? await avisosAdelantos(db(), sesion.usuario.id, organizacion.id) : null;
@@ -43,9 +43,11 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ u
     ["/ventas", "ventas", "Ventas", "Cobros del día, turnos atendidos y productos.", puede.verVentas],
     ["/caja", "caja", "Caja", "Apertura, movimientos de efectivo y cierres.", puede.verCaja],
     ["/stock", "stock", "Stock", "Productos, compras y consumo interno por sede.", puede.verStock],
+    ["/uniformes", "uniformes", "Uniformes", "Stock por talle y qué tiene cada persona.", puede.verUniformes],
     ["/comisiones", "comisiones", "Comisiones", "Lo que cobra cada persona del staff por sus servicios.", puede.verComisiones],
     ["/mis-turnos", "agenda", "Mis turnos", "Tus turnos de la próxima semana.", puede.misTurnos],
     ["/comisiones", "comisiones", "Mis comisiones", "Tus servicios del período y lo que vas a cobrar.", puede.misComisiones && !puede.verComisiones],
+    ["/mi-uniforme", "uniformes", "Mi uniforme", "Lo que tenés y tus recibos.", puede.miUniforme],
     ["/sedes", "sedes", "Sedes", "Datos, horarios e integraciones.", puede.verSedes],
     ["/catalogo", "catalogo", "Catálogo", "Servicios, precios y señas.", puede.verSedes],
     ["/profesionales", "profesionales", "Staff", "Equipo, habilidades y disponibilidad.", puede.verSedes],
@@ -79,7 +81,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ u
     {dashboard && sede && <Dashboard d={dashboard} timezone={sede.timezone} enlaceUniverso={u => (u ? `/?universo=${UNIVERSO_SLUG[u]}` : "/")} />}
 
     {!!observados?.length && <>
-      <h2 className="subtitulo">Pagos con un aviso del staff</h2>
+      <h2 className="subtitulo">Recibos con un aviso del staff</h2>
       <ListaRecibos recibos={observados} mostrarSede />
       <p className="ayuda pie-tabla">Revisalo con esa persona. El aviso sale de acá cuando firma el recibo.</p>
     </>}

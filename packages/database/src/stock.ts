@@ -40,6 +40,7 @@ async function exigirSede(db: Tx | Database, actorId: string, organizacionId: st
 type Movimiento = Delta & {
   tipo: TipoMovimiento; motivo?: string | null;
   compraItemId?: string; transferenciaId?: string; ventaId?: string | null; revierteId?: string;
+  entregaItemId?: string; bajaUniformeId?: string;
 };
 
 /**
@@ -80,7 +81,7 @@ async function escribirMovimientos(tx: Tx, organizacionId: string, actorId: stri
   }
   await tx.movimientoStock.createMany({ data: movimientos.map((m, i) => ({
     organizacionId, sedeId: m.sedeId, productoId: m.productoId, tipo: m.tipo, cantidad: decimal(m.cantidad), saldoResultante: decimal(resultado.resultantes[i]!),
-    motivo: m.motivo?.trim() || null, compraItemId: m.compraItemId, transferenciaId: m.transferenciaId, ventaId: m.ventaId ?? null, revierteId: m.revierteId, actorId,
+    motivo: m.motivo?.trim() || null, compraItemId: m.compraItemId, transferenciaId: m.transferenciaId, ventaId: m.ventaId ?? null, revierteId: m.revierteId, entregaItemId: m.entregaItemId, bajaUniformeId: m.bajaUniformeId, actorId,
   })) });
 }
 
@@ -119,15 +120,21 @@ function items<T extends { productoId: string }>(lista: T[]): T[] {
  * Productos de la organización que se ven en la sede: los globales y los propios de esa sede (doc 39). Un ID
  * ajeno, inexistente o propio de otra sede es acceso denegado.
  */
-async function productosDe(tx: Tx, organizacionId: string, sedeId: string, ids: string[], opciones: { activos?: boolean; vendibles?: boolean } = {}) {
+async function productosDe(tx: Tx, organizacionId: string, sedeId: string, ids: string[], opciones: { activos?: boolean; vendibles?: boolean; /** Un uniforme sale solo por una entrega (doc 61). */ sinUniformes?: boolean } = {}) {
   const unicos = [...new Set(ids)];
-  const productos = await tx.producto.findMany({ where: { organizacionId, id: { in: unicos }, OR: [{ sedeId: null }, { sedeId }] }, select: { id: true, nombre: true, activo: true, vendible: true, sedeId: true } });
+  const productos = await tx.producto.findMany({ where: { organizacionId, id: { in: unicos }, OR: [{ sedeId: null }, { sedeId }] }, select: { id: true, nombre: true, activo: true, vendible: true, sedeId: true, prenda: true } });
   if (productos.length !== unicos.length) throw new AccesoDenegado();
   for (const p of productos) {
     if (opciones.activos && !p.activo) throw new DatosInvalidos(`«${p.nombre}» está inactivo`);
+    if (opciones.sinUniformes && p.prenda) throw new DatosInvalidos(`«${p.nombre}» es un uniforme: se entrega desde Uniformes`);
     if (opciones.vendibles && !p.vendible) throw new DatosInvalidos(`«${p.nombre}» es de consumo interno: no se vende`);
   }
   return new Map(productos.map(p => [p.id, p]));
+}
+
+/** Los uniformes van de a uno: medio ambo no existe. El trigger `movimiento_de_prenda` es el respaldo. */
+function exigirEnteros(productos: Map<string, { nombre: string; prenda: unknown }>, lineas: { productoId: string; cantidad: bigint }[]) {
+  for (const l of lineas) { const p = productos.get(l.productoId); if (p?.prenda && l.cantidad % 1000n) throw new DatosInvalidos(`«${p.nombre}» va en unidades enteras`); }
 }
 
 // ─── Productos: globales (master, D12) y propios de sede (doc 39) ─────────────
@@ -176,10 +183,11 @@ export async function guardarProducto(db: Database, actorId: string, organizacio
       let p: { id: string }, sedeId: string | null;
       if (productoId) {
         // Lock de la fila: un movimiento concurrente no se cuela entre la verificación y el cambio de unidad.
-        const [actual] = await tx.$queryRaw<{ unidad: UnidadMedida; sedeId: string | null }[]>`SELECT "unidad"::text AS unidad, "sedeId"::text AS "sedeId" FROM "Producto" WHERE id = ${productoId}::uuid AND "organizacionId" = ${organizacionId}::uuid FOR UPDATE`;
+        const [actual] = await tx.$queryRaw<{ unidad: UnidadMedida; sedeId: string | null; uniforme: boolean }[]>`SELECT "unidad"::text AS unidad, "sedeId"::text AS "sedeId", "prenda" IS NOT NULL AS uniforme FROM "Producto" WHERE id = ${productoId}::uuid AND "organizacionId" = ${organizacionId}::uuid FOR UPDATE`;
         if (!actual) throw new AccesoDenegado();
         sedeId = actual.sedeId;
         if (!editaProducto(actor, franquiciadoDe, sedeId)) throw new AccesoDenegado();
+        if (actual.uniforme) throw new DatosInvalidos("Los uniformes son fijos: una prenda por talle. Su stock se carga con compras y ajustes");
         await exigirProductoLibre(tx, organizacionId, sedeId, nombre, sku, productoId);
         if (actual.unidad !== datos.unidad && await tx.movimientoStock.count({ where: { organizacionId, productoId } })) {
           throw new DatosInvalidos("La unidad no se puede cambiar: el producto ya tiene movimientos. Creá un producto nuevo.");
@@ -223,7 +231,7 @@ export async function stockSede(db: Database, actorId: string, organizacionId: s
   const { puede, actor, franquiciadoDe } = await exigirSede(db, actorId, organizacionId, sedeId, "stock:leer");
   const productos = await db.producto.findMany({
     where: { organizacionId, OR: [{ sedeId: null }, { sedeId }] },
-    select: { id: true, nombre: true, sku: true, unidad: true, vendible: true, activo: true, sedeId: true, saldos: { where: { sedeId }, select: { cantidad: true } }, sedes: { where: { sedeId }, select: { precio: true } } },
+    select: { id: true, nombre: true, sku: true, unidad: true, vendible: true, activo: true, sedeId: true, prenda: true, talle: true, saldos: { where: { sedeId }, select: { cantidad: true } }, sedes: { where: { sedeId }, select: { precio: true } } },
     orderBy: [{ activo: "desc" }, { nombre: "asc" }],
   });
   return {
@@ -235,7 +243,9 @@ export async function stockSede(db: Database, actorId: string, organizacionId: s
     },
     productos: productos.map(p => ({
       id: p.id, nombre: p.nombre, sku: p.sku, unidad: p.unidad, vendible: p.vendible, activo: p.activo,
-      propio: p.sedeId !== null, editable: editaProducto(actor, franquiciadoDe, p.sedeId),
+      propio: p.sedeId !== null, editable: !p.prenda && editaProducto(actor, franquiciadoDe, p.sedeId),
+      /** Prenda y talle si es un uniforme (doc 61). */
+      uniforme: p.prenda && p.talle ? { prenda: p.prenda, talle: p.talle } : null,
       cantidad: cantidadTexto(desdeDecimal(p.saldos[0]?.cantidad.toFixed(3) ?? "0")), precio: p.sedes[0]?.precio?.toFixed(2) ?? null,
     })),
   };
@@ -247,23 +257,25 @@ export async function fichaProducto(db: Database, actorId: string, organizacionI
   const { puede, actor, franquiciadoDe } = await exigirSede(db, actorId, organizacionId, sedeId, "stock:leer");
   const producto = await db.producto.findFirst({
     where: { id: productoId, organizacionId, OR: [{ sedeId: null }, { sedeId }] },
-    select: { id: true, nombre: true, sku: true, unidad: true, vendible: true, activo: true, sedeId: true, sedes: { where: { sedeId }, select: { precio: true } }, saldos: { select: { sedeId: true, cantidad: true, sede: { select: { nombre: true, activo: true } } } } },
+    select: { id: true, nombre: true, sku: true, unidad: true, vendible: true, activo: true, sedeId: true, prenda: true, sedes: { where: { sedeId }, select: { precio: true } }, saldos: { select: { sedeId: true, cantidad: true, sede: { select: { nombre: true, activo: true } } } } },
   });
   if (!producto) throw new AccesoDenegado();
   const visibles = producto.saldos.filter(s => s.sede.activo && actor.some(a => tienePermiso(a, "stock:leer") && cubreSede(a, s.sedeId, franquiciadoDe)));
   const movimientos = await db.movimientoStock.findMany({
     where: { organizacionId, productoId, sedeId }, orderBy: { orden: "desc" }, take: 200,
     select: { id: true, tipo: true, cantidad: true, saldoResultante: true, motivo: true, createdAt: true, actorId: true, ventaId: true, transferenciaId: true, revierteId: true,
-      revertidoPor: { select: { id: true } }, compraItem: { select: { compra: { select: { proveedor: true, comprobante: true, fecha: true } }, costoUnitario: true } } },
+      revertidoPor: { select: { id: true } }, compraItem: { select: { compra: { select: { proveedor: true, comprobante: true, fecha: true } }, costoUnitario: true } },
+      entregaItem: { select: { entrega: { select: { profesional: { select: { nombre: true, apellido: true } } } } } }, bajaUniforme: { select: { entregaItem: { select: { entrega: { select: { profesional: { select: { nombre: true, apellido: true } } } } } } } } },
   });
   const transferencias = [...new Set(movimientos.map(m => m.transferenciaId).filter((t): t is string => !!t))];
   const contrapartes = transferencias.length ? await db.movimientoStock.findMany({ where: { organizacionId, transferenciaId: { in: transferencias }, NOT: { sedeId } }, select: { transferenciaId: true, sede: { select: { nombre: true } } } }) : [];
   const actores = await db.usuario.findMany({ where: { id: { in: [...new Set(movimientos.map(m => m.actorId))] } }, select: { id: true, nombre: true } });
   const nombreActor = new Map(actores.map(u => [u.id, u.nombre]));
+  const persona = (p?: { nombre: string; apellido: string | null }) => p ? [p.nombre, p.apellido].filter(Boolean).join(" ") : null;
   const otraSede = new Map(contrapartes.map(c => [c.transferenciaId!, c.sede.nombre]));
   return {
-    puede: { consumir: puede("stock:consumir"), gestionar: puede("stock:gestionar"), precio: puede("catalogo:precios"), administrar: editaProducto(actor, franquiciadoDe, producto.sedeId) },
-    producto: { id: producto.id, nombre: producto.nombre, sku: producto.sku, unidad: producto.unidad, vendible: producto.vendible, activo: producto.activo, propio: producto.sedeId !== null, precio: producto.sedes[0]?.precio?.toFixed(2) ?? null },
+    puede: { consumir: !producto.prenda && puede("stock:consumir"), gestionar: puede("stock:gestionar"), precio: puede("catalogo:precios"), administrar: !producto.prenda && editaProducto(actor, franquiciadoDe, producto.sedeId) },
+    producto: { id: producto.id, nombre: producto.nombre, sku: producto.sku, unidad: producto.unidad, vendible: producto.vendible, activo: producto.activo, propio: producto.sedeId !== null, uniforme: !!producto.prenda, precio: producto.sedes[0]?.precio?.toFixed(2) ?? null },
     cantidad: cantidadTexto(desdeDecimal(producto.saldos.find(s => s.sedeId === sedeId)?.cantidad.toFixed(3) ?? "0")),
     otrasSedes: visibles.filter(s => s.sedeId !== sedeId).map(s => ({ sedeId: s.sedeId, sede: s.sede.nombre, cantidad: cantidadTexto(desdeDecimal(s.cantidad.toFixed(3))) })),
     movimientos: movimientos.map(m => ({
@@ -271,6 +283,8 @@ export async function fichaProducto(db: Database, actorId: string, organizacionI
       motivo: m.motivo, fecha: m.createdAt, actor: nombreActor.get(m.actorId) ?? null, ventaId: m.ventaId, revierteId: m.revierteId,
       revertido: !!m.revertidoPor, reversible: reversible(m.tipo) && !m.revertidoPor,
       compra: m.compraItem ? { proveedor: m.compraItem.compra.proveedor, comprobante: m.compraItem.compra.comprobante, fecha: m.compraItem.compra.fecha.toISOString().slice(0, 10), costoUnitario: m.compraItem.costoUnitario.toFixed(2) } : null,
+      /** A quién se le entregó, o quién devolvió, el uniforme. */
+      persona: persona(m.entregaItem?.entrega.profesional ?? m.bajaUniforme?.entregaItem.entrega.profesional),
       otraSede: m.transferenciaId ? otraSede.get(m.transferenciaId) ?? null : null,
     })),
   };
@@ -308,7 +322,7 @@ export async function registrarCompra(db: Database, actorId: string, organizacio
   const total = lineas.reduce((s, l) => s + l.subtotal, 0n);
   return conReintento(() => db.$transaction(async tx => {
     await exigirSede(tx, actorId, organizacionId, datos.sedeId, "stock:gestionar");
-    await productosDe(tx, organizacionId, datos.sedeId, lineas.map(l => l.productoId), { activos: true });
+    exigirEnteros(await productosDe(tx, organizacionId, datos.sedeId, lineas.map(l => l.productoId), { activos: true }), lineas);
     const compra = await tx.compra.create({ data: { organizacionId, sedeId: datos.sedeId, proveedor, comprobante, fecha: new Date(`${datos.fecha}T00:00:00Z`), total: importe(total), actorId }, select: { id: true } });
     const creados = await tx.compraItem.createManyAndReturn({
       data: lineas.map((l, posicion) => ({ organizacionId, compraId: compra.id, posicion, productoId: l.productoId, cantidad: decimal(l.cantidad), costoUnitario: importe(l.costo), subtotal: importe(l.subtotal) })),
@@ -327,7 +341,7 @@ export async function registrarConsumo(db: Database, actorId: string, organizaci
   const lineas = items(datos.items).map(i => ({ productoId: i.productoId, cantidad: cantidadDe(i.cantidad) }));
   await conReintento(() => db.$transaction(async tx => {
     await exigirSede(tx, actorId, organizacionId, datos.sedeId, "stock:consumir");
-    await productosDe(tx, organizacionId, datos.sedeId, lineas.map(l => l.productoId));
+    await productosDe(tx, organizacionId, datos.sedeId, lineas.map(l => l.productoId), { sinUniformes: true });
     await aplicarMovimientos(tx, organizacionId, actorId, lineas.map(l => ({ sedeId: datos.sedeId, productoId: l.productoId, tipo: "CONSUMO_INTERNO", cantidad: -l.cantidad, motivo })));
     await auditar(tx, organizacionId, actorId, "stock.consumo", "Sede", datos.sedeId, { motivo, items: lineas.map(l => ({ productoId: l.productoId, cantidad: cantidadTexto(l.cantidad) })) });
   }));
@@ -344,7 +358,7 @@ export async function ajustarStock(db: Database, actorId: string, organizacionId
   if (contado === null || contado > 999_999_999_999n) throw new DatosInvalidos("Cantidad contada inválida: hasta 3 decimales");
   return conReintento(() => db.$transaction(async tx => {
     await exigirSede(tx, actorId, organizacionId, datos.sedeId, "stock:gestionar");
-    await productosDe(tx, organizacionId, datos.sedeId, [datos.productoId]);
+    exigirEnteros(await productosDe(tx, organizacionId, datos.sedeId, [datos.productoId]), [{ productoId: datos.productoId, cantidad: contado }]);
     const saldos = await bloquearSaldos(tx, organizacionId, [datos]);
     const anterior = saldos.get(claveSaldo(datos.sedeId, datos.productoId)) ?? 0n;
     const delta = deltaAjuste(anterior, contado);
@@ -370,6 +384,7 @@ export async function transferirStock(db: Database, actorId: string, organizacio
     await exigirSede(tx, actorId, organizacionId, datos.destinoId, "stock:gestionar");
     if (!await tx.sede.count({ where: { id: datos.destinoId, organizacionId, activo: true } })) throw new DatosInvalidos("La sede de destino está inactiva");
     const productos = await productosDe(tx, organizacionId, datos.origenId, lineas.map(l => l.productoId));
+    exigirEnteros(productos, lineas);
     const propio = [...productos.values()].find(p => p.sedeId !== null);
     if (propio) throw new DatosInvalidos(`«${propio.nombre}» es un producto propio de la sede: no se transfiere a otra`);
     await aplicarMovimientos(tx, organizacionId, actorId, [
@@ -393,7 +408,7 @@ export async function revertirMovimiento(db: Database, actorId: string, organiza
       const original = await tx.movimientoStock.findFirst({ where: { id: movimientoId, organizacionId }, select: { sedeId: true, productoId: true, tipo: true, cantidad: true, revertidoPor: { select: { id: true } } } });
       if (!original) throw new AccesoDenegado();
       await exigirSede(tx, actorId, organizacionId, original.sedeId, "stock:gestionar");
-      if (!reversible(original.tipo)) throw new DatosInvalidos("Solo se revierten compras, consumos y ajustes. Las ventas se anulan desde la venta y las transferencias con otra transferencia");
+      if (!reversible(original.tipo)) throw new DatosInvalidos("Solo se revierten compras, consumos y ajustes. Las ventas se anulan desde la venta, las transferencias con otra transferencia y las entregas de uniforme desde la ficha de la persona");
       if (original.revertidoPor) throw new DatosInvalidos("Ese movimiento ya fue revertido");
       await aplicarMovimientos(tx, organizacionId, actorId, [{ sedeId: original.sedeId, productoId: original.productoId, tipo: "REVERSO", cantidad: -desdeDecimal(original.cantidad.toFixed(3)), motivo: m, revierteId: movimientoId }]);
       await auditar(tx, organizacionId, actorId, "stock.reverso", "MovimientoStock", movimientoId, { motivo: m, sedeId: original.sedeId, productoId: original.productoId, tipo: original.tipo, cantidad: cantidadTexto(-desdeDecimal(original.cantidad.toFixed(3))) });
@@ -431,4 +446,22 @@ export async function reponerPorAnulacionVenta(tx: Tx, actorId: string, organiza
   if (!egresos.length) return 0;
   await aplicarMovimientos(tx, organizacionId, actorId, egresos.map(m => ({ sedeId: datos.sedeId, productoId: m.productoId, tipo: "REVERSO" as const, cantidad: -desdeDecimal(m.cantidad.toFixed(3)), motivo, revierteId: m.id })));
   return egresos.length;
+}
+
+// ─── Uniformes (doc 61) ───────────────────────────────────────────────────────
+// Para usar dentro de la transacción de src/uniformes.ts, que ya autorizó al actor en la sede: entrega quien administra
+// la ficha, aunque no tenga permisos de stock. Quien llama envuelve su transacción con conReintento.
+
+/** Una entrega saca del stock de la sede cada prenda. Todo o nada: SinStock si alguna no alcanza. */
+export async function egresarUniformes(tx: Tx, actorId: string, organizacionId: string, sedeId: string, lineas: { productoId: string; cantidad: number; entregaItemId: string }[]) {
+  await aplicarMovimientos(tx, organizacionId, actorId, lineas.map(l => ({ sedeId, productoId: l.productoId, tipo: "UNIFORME_ENTREGA", cantidad: BigInt(-l.cantidad) * 1000n, entregaItemId: l.entregaItemId })));
+}
+/** Una prenda devuelta en condiciones vuelve al stock de la sede que la entregó. */
+export async function ingresarUniforme(tx: Tx, actorId: string, organizacionId: string, sedeId: string, l: { productoId: string; cantidad: number; bajaUniformeId: string; motivo: string | null }) {
+  await aplicarMovimientos(tx, organizacionId, actorId, [{ sedeId, productoId: l.productoId, tipo: "UNIFORME_DEVOLUCION", cantidad: BigInt(l.cantidad) * 1000n, bajaUniformeId: l.bajaUniformeId, motivo: l.motivo }]);
+}
+/** Anular una entrega: un REVERSO por cada prenda que había salido. Una «entrega anterior» no sacó nada. */
+export async function reponerUniformes(tx: Tx, actorId: string, organizacionId: string, entregaId: string, motivo: string) {
+  const egresos = await tx.movimientoStock.findMany({ where: { organizacionId, tipo: "UNIFORME_ENTREGA", entregaItem: { entregaId }, revertidoPor: null }, select: { id: true, sedeId: true, productoId: true, cantidad: true } });
+  if (egresos.length) await aplicarMovimientos(tx, organizacionId, actorId, egresos.map(m => ({ sedeId: m.sedeId, productoId: m.productoId, tipo: "REVERSO" as const, cantidad: -desdeDecimal(m.cantidad.toFixed(3)), motivo, revierteId: m.id })));
 }

@@ -428,8 +428,8 @@ async function stock(db: Database, base: Base, desde: string, hasta: string, per
     db.compraItem.findMany({ where: { organizacionId: base.organizacionId, compra: { sedeId: base.sedeId, fecha: { gte: new Date(`${desde}T00:00:00Z`), lte: new Date(`${hasta}T00:00:00Z`) } }, OR: [{ movimiento: null }, { movimiento: { revertidoPor: null } }] }, select: { productoId: true, subtotal: true, compraId: true } }),
     db.stockSede.findMany({ where: base, select: { productoId: true, cantidad: true } }),
   ]);
-  type Fila = { comprado: bigint; consumido: bigint; vendido: bigint; ajustes: bigint; transferencias: bigint; costoCompras: bigint };
-  const vacia = (): Fila => ({ comprado: 0n, consumido: 0n, vendido: 0n, ajustes: 0n, transferencias: 0n, costoCompras: 0n });
+  type Fila = { comprado: bigint; consumido: bigint; vendido: bigint; ajustes: bigint; transferencias: bigint; uniformes: bigint; costoCompras: bigint };
+  const vacia = (): Fila => ({ comprado: 0n, consumido: 0n, vendido: 0n, ajustes: 0n, transferencias: 0n, uniformes: 0n, costoCompras: 0n });
   const porProducto = new Map<string, Fila>();
   const fila = (id: string) => porProducto.get(id) ?? porProducto.set(id, vacia()).get(id)!;
   for (const m of movs) {
@@ -440,6 +440,8 @@ async function stock(db: Database, base: Base, desde: string, hasta: string, per
     else if (tipo === "CONSUMO_INTERNO") f.consumido -= q;
     else if (tipo === "VENTA") f.vendido -= q;
     else if (tipo === "TRANSFERENCIA_SALIDA" || tipo === "TRANSFERENCIA_ENTRADA") f.transferencias += q;
+    // Entregados al staff, menos lo que volvió (doc 61).
+    else if (tipo === "UNIFORME_ENTREGA" || tipo === "UNIFORME_DEVOLUCION") f.uniformes -= q;
     else f.ajustes += q;
   }
   for (const i of items) fila(i.productoId).costoCompras += centavos(i.subtotal);

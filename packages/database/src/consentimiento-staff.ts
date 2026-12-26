@@ -104,8 +104,8 @@ export async function firmarConsentimientoStaff(db: Database, usuarioId: string,
       await guardarFotosDniPropiasEn(tx, usuarioId, organizacionId, fotos);
       const yaFirmada = await firmaVigente(tx, vigente.id, usuarioId);
       if (yaFirmada) return yaFirmada;
-      // Doc 58: las que hay de esta versión están todas anuladas.
-      const anuladas = await tx.consentimientoStaffFirma.count({ where: { versionId: vigente.id, usuarioId } });
+      // Doc 58: cuenta solo las anuladas. Si otro envío firmó recién, no suma: los dos chocan por el mismo intento.
+      const anuladas = await tx.consentimientoStaffFirma.count({ where: { versionId: vigente.id, usuarioId, anulacion: { isNot: null } } });
       const usuario = await tx.usuario.findUniqueOrThrow({ where: { id: usuarioId }, select: { nombre: true, email: true } });
       const firma = await tx.consentimientoStaffFirma.create({
         data: {

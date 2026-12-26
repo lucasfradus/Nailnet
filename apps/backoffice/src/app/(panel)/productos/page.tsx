@@ -30,6 +30,8 @@ export default async function Productos({ searchParams }: { searchParams: Promis
   if (!sede) return <section className="panel"><p className="eyebrow">PRODUCTOS</p><h1>Productos</h1><p className="intro">No tenés sedes asignadas.</p></section>;
   const stock = await stockSede(db(), sesion.usuario.id, organizacion.id, sede.id).catch(e => { if (e instanceof AccesoDenegado) return null; throw e; });
   if (!stock) notFound();
+  // Los uniformes son fijos y no se venden: van en su pantalla (doc 61).
+  stock.productos = stock.productos.filter(p => !p.uniforme);
 
   const productos = stock.productos.filter(p => vista === "todos" || (vista === "venta" ? p.vendible : !p.vendible));
   const sinPrecio = stock.productos.filter(p => p.vendible && p.activo && p.precio === null).length;

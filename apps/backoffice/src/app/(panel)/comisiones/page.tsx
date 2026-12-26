@@ -52,7 +52,7 @@ export default async function Comisiones({ searchParams }: { searchParams: Promi
       if (e instanceof AccesoDenegado) return null;
       throw e;
     });
-    const recibos = await misRecibosSinFirmar(db(), actorId, organizacion.id);
+    const recibos = await misRecibosSinFirmar(db(), actorId, organizacion.id, "PAGO");
     const [adelantos, saldo, pedidos] = consulta ? await Promise.all([misAdelantos(db(), actorId, organizacion.id), miSaldo(db(), actorId, organizacion.id), misSolicitudesAdelanto(db(), actorId, organizacion.id)]) : [null, null, null];
     return <section className="panel comisiones">
       <p className="eyebrow">MIS COMISIONES</p>

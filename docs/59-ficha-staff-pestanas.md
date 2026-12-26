@@ -12,6 +12,7 @@ La cabecera (`layout.tsx`) muestra foto, nombre, puesto, sedes, estado y **Falta
 | Jornada y ausencias | `/jornada` | Jornada por sede, vincular y desvincular, ausencias |
 | Servicios y comisiones | `/servicios` | Habilidades, servicios habilitados y sus % |
 | Pagos y accesos | `/pagos` | Cómo cobra, acceso a «Mis comisiones» y consentimiento (docs 47 y 58) |
+| Uniformes | `/uniformes` | Qué tiene, entregas y devoluciones (61-uniformes-staff.md) |
 
 - **Recepción** consulta lo mismo que antes, la jornada y las ausencias: no ve pestañas, y las otras URL le dan 404 (la de datos la lleva a la jornada).
 - **Falta completar** (`pendientesFicha`, dominio) lo ve quien administra la ficha: puesto, foto del portal, DNI y fotos del DNI, jornada, servicios, cómo cobra y consentimiento sin firmar. A quien no atiende turnos no se le pide foto, jornada ni servicios. De alguien inactivo no se avisa nada.

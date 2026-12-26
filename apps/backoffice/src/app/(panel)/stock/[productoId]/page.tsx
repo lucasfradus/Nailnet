@@ -26,7 +26,7 @@ export default async function Producto({ params }: { params: Promise<{ productoI
   return <section className="panel">
     <p className="eyebrow"><Link href="/stock">STOCK</Link> · {sede.nombre.toUpperCase()}</p>
     <div className="fila-cabecera"><h1>{p.nombre}</h1><span className="tag estado-confirmada">{cantidad(ficha.cantidad, p.unidad)}</span></div>
-    <p className="intro">{[p.sku, UNIDADES_ETIQUETA[p.unidad], p.propio ? `Propio de ${sede.nombre}` : null, p.vendible ? `Vendible · ${pesos(p.precio)} en esta sede` : "Solo consumo interno", p.activo ? null : "Inactivo"].filter(Boolean).join(" · ")}</p>
+    <p className="intro">{[p.sku, UNIDADES_ETIQUETA[p.unidad], p.propio ? `Propio de ${sede.nombre}` : null, p.vendible ? `Vendible · ${pesos(p.precio)} en esta sede` : p.uniforme ? "Uniforme del staff" : "Solo consumo interno", p.activo ? null : "Inactivo"].filter(Boolean).join(" · ")}</p>
 
     {ficha.otrasSedes.length > 0 && <p className="ayuda">En otras sedes: {ficha.otrasSedes.map(s => `${s.sede} ${cantidad(s.cantidad, p.unidad)}`).join(" · ")}</p>}
 
@@ -86,7 +86,7 @@ export default async function Producto({ params }: { params: Promise<{ productoI
         </div>
         <p>{[fechaHora(m.fecha, sede.timezone), m.actor,
           m.compra && `${m.compra.proveedor}${m.compra.comprobante ? ` (${m.compra.comprobante})` : ""} · ${pesos(m.compra.costoUnitario)} c/u`,
-          m.otraSede && (m.tipo === "TRANSFERENCIA_SALIDA" ? `a ${m.otraSede}` : `desde ${m.otraSede}`), m.motivo].filter(Boolean).join(" · ")}</p>
+          m.otraSede && (m.tipo === "TRANSFERENCIA_SALIDA" ? `a ${m.otraSede}` : `desde ${m.otraSede}`), m.persona, m.motivo].filter(Boolean).join(" · ")}</p>
         {ficha.puede.gestionar && m.reversible && <details><summary>Revertir</summary>
           <Formulario accion={accionRevertir} boton="Revertir movimiento" className="en-linea" secundario confirmar="¿Registrar un movimiento inverso que anule este?">
             <input type="hidden" name="movimientoId" value={m.id} />

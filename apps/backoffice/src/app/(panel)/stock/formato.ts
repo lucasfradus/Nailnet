@@ -4,6 +4,7 @@ export const UNIDADES_ETIQUETA: Record<UnidadMedida, string> = { UNIDAD: "Unidad
 export const TIPOS_MOVIMIENTO: Record<TipoMovimiento, string> = {
   COMPRA: "Compra", CONSUMO_INTERNO: "Consumo interno", AJUSTE: "Ajuste de inventario", VENTA: "Venta",
   TRANSFERENCIA_SALIDA: "Transferencia enviada", TRANSFERENCIA_ENTRADA: "Transferencia recibida", REVERSO: "Reverso",
+  UNIFORME_ENTREGA: "Uniforme entregado", UNIFORME_DEVOLUCION: "Uniforme devuelto",
 };
 
 /** «1234.5» → «1.234,5 ml». Solo presentación: el valor exacto viene como cadena del repositorio. */

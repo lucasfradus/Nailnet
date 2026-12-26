@@ -39,6 +39,7 @@ Sigue el mismo criterio que el catálogo (D12, todavía sin confirmar; ver 13-ca
 | `VENTA` | − | `egresarPorVenta`, dentro de la transacción de la venta (O01). Guarda `ventaId` sin FK hasta que exista Venta | `stock:consumir` |
 | `TRANSFERENCIA_SALIDA` / `_ENTRADA` | − / + | Transferencia inmediata entre dos sedes, con un `transferenciaId` compartido | `stock:gestionar` en ambas sedes |
 | `REVERSO` | ± | Anula una compra, un consumo o un ajuste con el movimiento inverso. Motivo obligatorio | `stock:gestionar` |
+| `UNIFORME_ENTREGA` / `_DEVOLUCION` | − / + | Uniforme entregado al staff, o devuelto en condiciones (desde el 2026-12-26, 61-uniformes-staff.md). Se corrige anulando la entrega | `profesional:administrar` |
 
 - **Corrección por reverso:** un movimiento se revierte una sola vez (índice único sobre `revierteId`, también en paralelo). Un reverso no se revierte. Ventas y transferencias no se revierten desde stock: la venta se anulará desde O01 y una transferencia se corrige con otra en sentido contrario.
 - **Compras:** también son de solo inserción. Una compra mal cargada se corrige revirtiendo sus ingresos desde la ficha del producto y cargándola de nuevo. Si el stock ya se consumió, el reverso se rechaza porque dejaría el saldo negativo: en ese caso corresponde un ajuste.

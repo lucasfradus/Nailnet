@@ -15,6 +15,7 @@ Mismo patrón que los servicios propios (D23, doc 37). El usuario lo eligió el 
 - `guardarProducto` acepta `sedeId` en el alta: sin `sedeId` exige `producto:administrar`, y con `sedeId` exige `producto:sede` sobre esa sede, que tiene que estar activa. En la edición el permiso sale del alcance del producto, que no cambia nunca.
 - **Nombre y código únicos entre lo que ve cada sede.** Un propio no repite el nombre ni el código de un global ni de otro propio de su sede. Un global no repite el de ningún propio, y el mensaje dice en qué sede está. Dos sedes sí pueden tener propios con el mismo nombre. Hay validación en el código y, de respaldo, índices parciales más el trigger `producto_alcance`.
 - **Aislamiento.** Stock, ficha, compras, consumos, ajustes, precio y cobro muestran y aceptan los globales más los propios de la sede. Un propio de otra sede es acceso denegado. De respaldo, el trigger `producto_en_su_sede` impide precio, saldo o movimientos de un propio en otra sede.
+- **Uniformes** (desde el 2026-12-26, 61-uniformes-staff.md): son productos globales fijos. No los edita nadie, ni el master.
 - **Transferencias.** Un propio no se transfiere: en la otra sede no existe. El panel oculta la opción y el repositorio la rechaza.
 
 | Acción | Master | Franquiciado | Admin de sede | Recepción |

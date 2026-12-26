@@ -19,14 +19,16 @@ export default async function Stock() {
   if (!sede) return <section className="panel"><p className="eyebrow">STOCK</p><h1>Stock</h1><p className="intro">No tenés sedes asignadas.</p></section>;
   const stock = await stockSede(db(), sesion.usuario.id, organizacion.id, sede.id).catch(e => { if (e instanceof AccesoDenegado) return null; throw e; });
   if (!stock) notFound();
-  const activos = stock.productos.filter(p => p.activo);
+  // Los uniformes tienen su pantalla (doc 61): acá solo se resumen, y no se registran como consumo interno.
+  const productos = stock.productos.filter(p => !p.uniforme), uniformes = stock.productos.filter(p => p.uniforme);
+  const activos = productos.filter(p => p.activo);
 
   return <section className="panel">
     <p className="eyebrow">STOCK · {sede.nombre.toUpperCase()}</p>
     <div className="fila-cabecera"><h1>Stock</h1><Link href="/stock/compras" className="boton secundario">Compras</Link></div>
 
     <div className="tabla">
-      {stock.productos.map(p => <Link key={p.id} href={`/stock/${p.id}`} className={p.activo ? "fila fila-enlace" : "fila fila-enlace inactiva"}>
+      {productos.map(p => <Link key={p.id} href={`/stock/${p.id}`} className={p.activo ? "fila fila-enlace" : "fila fila-enlace inactiva"}>
         <div className="fila-enlace-texto">
           <h2>{p.nombre}{p.sku && <span className="tag">{p.sku}</span>}</h2>
           <p>{p.vendible ? `Vendible · ${pesos(p.precio)}` : "Consumo interno"}{p.activo ? "" : " · inactivo"}</p>
@@ -34,9 +36,10 @@ export default async function Stock() {
         <span className={p.cantidad === "0" ? "tag" : "tag estado-confirmada"}>{cantidad(p.cantidad, p.unidad)}</span>
         <span className="boton secundario">Ver ficha</span>
       </Link>)}
-      {!stock.productos.length && <p>La organización todavía no cargó productos.</p>}
+      {!productos.length && <p>La organización todavía no cargó productos.</p>}
     </div>
     <p className="ayuda pie-tabla">El saldo de cada sede es la suma de sus movimientos. Nada se edita ni se borra: los errores se corrigen con un reverso desde la ficha del producto.</p>
+    {uniformes.length > 0 && <p>Uniformes del staff: {uniformes.reduce((t, p) => t + Number(p.cantidad), 0)} en stock.{puede.verUniformes && <> <Link href="/uniformes">Ver por talle</Link></>}</p>}
 
     {stock.puede.consumir && activos.length > 0 && <details className="desplegable">
       <summary>+ Registrar consumo interno</summary>

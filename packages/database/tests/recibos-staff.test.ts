@@ -44,6 +44,8 @@ test("recibo de pago firmado (doc 60)", async (t) => {
     };
     const pagada = async (profesionalId: string, n: number) => pagarLiquidacion(db, F, O, await aprobada(profesionalId, n), { medioPago: "TRANSFERENCIA" });
 
+    const dePago = async (u: string, id: string) => { const r = await obtenerRecibo(db, u, O, id); assert.ok(r.tipo === "PAGO"); return r; };
+
     let recibo = "", liquidacion = "";
     await t.test("se genera al pagar, no antes, con lo que dice la liquidación", async () => {
       const id = liquidacion = await aprobada(ana, 20);
@@ -53,7 +55,7 @@ test("recibo de pago firmado (doc 60)", async (t) => {
       await assert.rejects(pagarLiquidacion(db, F, O, id, { medioPago: "EFECTIVO", desdeCaja: true }), /caja/);
       assert.equal(await db.reciboStaff.count({ where: { organizacionId: O } }), 0);
       recibo = (await pagarLiquidacion(db, F, O, id, { medioPago: "TRANSFERENCIA" })).reciboId;
-      const r = await obtenerRecibo(db, P, O, recibo);
+      const r = await dePago(P, recibo);
       assert.deepEqual([r.contenido.nombre, r.contenido.sede, r.contenido.desde, r.contenido.pagadoEl, r.contenido.medioPago, r.contenido.total], ["Ana Pérez", "Centro", dia(20), hoy, "TRANSFERENCIA", "1000000"]);
       assert.deepEqual(r.contenido.lineas, [{ concepto: "Premio", detalle: "Reemplazo del sábado", monto: "1000000" }]);
       assert.deepEqual([r.estado, r.dni, r.puede], ["PENDIENTE", null, { firmar: true, acreditar: false }]);
@@ -141,7 +143,7 @@ test("recibo de pago firmado (doc 60)", async (t) => {
       await db.adelanto.updateMany({ where: { profesionalId: bea }, data: { estado: "CONFIRMADO", respondidoEn: new Date() } });
       const r2 = await pagada(bea, 0);
       assert.equal(r2.gastoId, null);
-      const c = (await obtenerRecibo(db, OTRA, O, r2.reciboId)).contenido;
+      const c = (await dePago(OTRA, r2.reciboId)).contenido;
       assert.deepEqual([c.generado, c.descontado, c.total, c.medioPago, c.adelantos.length], ["1000000", "-1000000", "0", null, 1]);
       const lista = await recibosDeSede(db, ADM, O, { sedeId: centro, sinFirmar: true });
       assert.deepEqual([lista.sinFirmar, lista.lista.map(r => r.id).sort()], [2, [r1.reciboId, r2.reciboId].sort()]);

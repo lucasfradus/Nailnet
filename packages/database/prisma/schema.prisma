@@ -181,36 +181,36 @@ enum EstadoPago {
 }
 
 model Organizacion {
-  id              String                     @id @default(uuid()) @db.Uuid
-  nombre          String
+  id                   String                       @id @default(uuid()) @db.Uuid
+  nombre               String
   // Identificador público para el portal (URL). Opcional hasta publicar la organización.
-  slug            String?                    @unique
-  activo          Boolean                    @default(true)
-  createdAt       DateTime                   @default(now())
-  updatedAt       DateTime                   @updatedAt
-  franquiciados   Franquiciado[]
-  membresias      MembresiaOrganizacion[]
-  emisores        EmisorFiscal[]
-  auditoria       AuditLog[]
-  codigosOAuth    CodigoOAuth[]
-  tokensOAuth     TokenOAuth[]
-  cambiosPrecios  CambioPreciosMcp[]
-  llamadasMcp     LlamadaMcp[]
-  configuracion   ConfiguracionOrganizacion?
-  clientes        Cliente[]
-  consentimientos ConsentimientoVersion[]
+  slug                 String?                      @unique
+  activo               Boolean                      @default(true)
+  createdAt            DateTime                     @default(now())
+  updatedAt            DateTime                     @updatedAt
+  franquiciados        Franquiciado[]
+  membresias           MembresiaOrganizacion[]
+  emisores             EmisorFiscal[]
+  auditoria            AuditLog[]
+  codigosOAuth         CodigoOAuth[]
+  tokensOAuth          TokenOAuth[]
+  cambiosPrecios       CambioPreciosMcp[]
+  llamadasMcp          LlamadaMcp[]
+  configuracion        ConfiguracionOrganizacion?
+  clientes             Cliente[]
+  consentimientos      ConsentimientoVersion[]
   consentimientosStaff ConsentimientoStaffVersion[]
-  categorias      CategoriaServicio[]
-  servicios       Servicio[]
-  skills          Skill[]
-  tiposRecurso    TipoRecurso[]
-  profesionales   Profesional[]
-  excepciones     ExcepcionHorario[]
-  imagenes        Imagen[]
-  categoriasGasto CategoriaGasto[]
-  productos       Producto[]
-  codigosCliente  CodigoAccesoCliente[]
-  sesionesCliente SesionCliente[]
+  categorias           CategoriaServicio[]
+  servicios            Servicio[]
+  skills               Skill[]
+  tiposRecurso         TipoRecurso[]
+  profesionales        Profesional[]
+  excepciones          ExcepcionHorario[]
+  imagenes             Imagen[]
+  categoriasGasto      CategoriaGasto[]
+  productos            Producto[]
+  codigosCliente       CodigoAccesoCliente[]
+  sesionesCliente      SesionCliente[]
 }
 
 model Franquiciado {
@@ -267,8 +267,9 @@ model Sede {
   gastos                  Gasto[]
   liquidaciones           LiquidacionComision[]
   recibosStaff            ReciboStaff[]
+  entregasUniforme        EntregaUniforme[]
   adelantos               Adelanto[]
-  solicitudesAdelanto SolicitudAdelanto[]
+  solicitudesAdelanto     SolicitudAdelanto[]
   modalidadesPago         ModalidadPagoStaff[]
   productos               ProductoSede[]
   stock                   StockSede[]
@@ -291,14 +292,14 @@ model Sede {
 }
 
 model Usuario {
-  id                    String                  @id @default(uuid()) @db.Uuid
-  email                 String                  @unique
+  id                    String                         @id @default(uuid()) @db.Uuid
+  email                 String                         @unique
   nombre                String
   passwordHash          String?
   passwordActualizadaEn DateTime?
-  activo                Boolean                 @default(true)
-  createdAt             DateTime                @default(now())
-  updatedAt             DateTime                @updatedAt
+  activo                Boolean                        @default(true)
+  createdAt             DateTime                       @default(now())
+  updatedAt             DateTime                       @updatedAt
   membresias            MembresiaOrganizacion[]
   sesiones              Sesion[]
   tokensRecuperacion    TokenRecuperacion[]
@@ -691,10 +692,10 @@ model ConsentimientoStaffVersion {
 // Una firma vigente por persona y versión (doc 58: si se anula, la siguiente es otro `intento`). `firma` es el PNG del trazo. Nombre y email se copian del usuario al firmar: si
 // después cambian, la firma sigue diciendo quién firmó.
 model ConsentimientoStaffFirma {
-  id             String                     @id @default(uuid()) @db.Uuid
-  organizacionId String                     @db.Uuid
-  versionId      String                     @db.Uuid
-  usuarioId      String                     @db.Uuid
+  id             String                        @id @default(uuid()) @db.Uuid
+  organizacionId String                        @db.Uuid
+  versionId      String                        @db.Uuid
+  usuarioId      String                        @db.Uuid
   nombre         String
   email          String
   firma          Bytes
@@ -702,10 +703,10 @@ model ConsentimientoStaffFirma {
   userAgent      String?
   /// Doc 53: lo que completó quien firma (nombre, dni, cuit…), solo si el texto lo pedía con marcadores.
   datos          Json?
-  intento        Int                        @default(1)
-  createdAt      DateTime                   @default(now())
-  version        ConsentimientoStaffVersion @relation(fields: [organizacionId, versionId], references: [organizacionId, id], onDelete: Restrict)
-  usuario        Usuario                    @relation(fields: [usuarioId], references: [id], onDelete: Restrict)
+  intento        Int                           @default(1)
+  createdAt      DateTime                      @default(now())
+  version        ConsentimientoStaffVersion    @relation(fields: [organizacionId, versionId], references: [organizacionId, id], onDelete: Restrict)
+  usuario        Usuario                       @relation(fields: [usuarioId], references: [id], onDelete: Restrict)
   anulacion      ConsentimientoStaffAnulacion?
 
   @@unique([versionId, usuarioId, intento])
@@ -901,44 +902,45 @@ model ServicioSedePrecioMedio {
 
 // Profesional de la organización; puede trabajar en varias sedes. Usuario opcional (agenda propia, más adelante).
 model Profesional {
-  id              String                 @id @default(uuid()) @db.Uuid
-  organizacionId  String                 @db.Uuid
-  nombre          String
-  apellido        String?
-  usuarioId       String?                @db.Uuid
+  id                  String                  @id @default(uuid()) @db.Uuid
+  organizacionId      String                  @db.Uuid
+  nombre              String
+  apellido            String?
+  usuarioId           String?                 @db.Uuid
   // Foto pública (portal). Reemplazarla crea otra Imagen y borra la anterior.
-  fotoId          String?                @db.Uuid
-  activo          Boolean                @default(true)
+  fotoId              String?                 @db.Uuid
+  activo              Boolean                 @default(true)
   // false: staff que no atiende clientas (administración). No se le ofrecen ni asignan turnos (doc 42).
-  atiendeTurnos   Boolean                @default(true)
+  atiendeTurnos       Boolean                 @default(true)
   // Doc 56: qué hace en el local. null: sin definir.
-  puesto          PuestoStaff?
-  legajo          LegajoStaff?
-  fotosDni        FotoDniStaff[]
-  createdAt       DateTime               @default(now())
-  updatedAt       DateTime               @updatedAt
-  organizacion    Organizacion           @relation(fields: [organizacionId], references: [id], onDelete: Restrict)
-  foto            Imagen?                @relation(fields: [organizacionId, fotoId], references: [organizacionId, id], onDelete: Restrict)
-  sedes           ProfesionalSede[]
-  skills          ProfesionalSkill[]
-  servicios       ProfesionalServicio[]
-  horarios        HorarioProfesional[]
-  bloqueos        BloqueoAgenda[]
-  reservaItems    ReservaItem[]
-  ventaItems      VentaItem[]            @relation("VentaItemProfesional")
+  puesto              PuestoStaff?
+  legajo              LegajoStaff?
+  fotosDni            FotoDniStaff[]
+  createdAt           DateTime                @default(now())
+  updatedAt           DateTime                @updatedAt
+  organizacion        Organizacion            @relation(fields: [organizacionId], references: [id], onDelete: Restrict)
+  foto                Imagen?                 @relation(fields: [organizacionId, fotoId], references: [organizacionId, id], onDelete: Restrict)
+  sedes               ProfesionalSede[]
+  skills              ProfesionalSkill[]
+  servicios           ProfesionalServicio[]
+  horarios            HorarioProfesional[]
+  bloqueos            BloqueoAgenda[]
+  reservaItems        ReservaItem[]
+  ventaItems          VentaItem[]             @relation("VentaItemProfesional")
   // Servicios que otra profesional rehízo sin cargo por un trabajo suyo (bonificados, doc 33).
-  bonificados     VentaItem[]            @relation("VentaItemBonifica")
-  presencias      PresenciaProfesional[]
-  esperas         EsperaRecepcion[]
-  reglasComision  ReglaComision[]
-  liquidaciones   LiquidacionComision[]
-  recibos         ReciboStaff[]
-  adelantos       Adelanto[]
+  bonificados         VentaItem[]             @relation("VentaItemBonifica")
+  presencias          PresenciaProfesional[]
+  esperas             EsperaRecepcion[]
+  reglasComision      ReglaComision[]
+  liquidaciones       LiquidacionComision[]
+  recibos             ReciboStaff[]
+  uniformes           EntregaUniforme[]
+  adelantos           Adelanto[]
   solicitudesAdelanto SolicitudAdelanto[]
-  modalidadesPago ModalidadPagoStaff[]
+  modalidadesPago     ModalidadPagoStaff[]
   // Servicios vendidos que la administración pasó de o a esta persona (doc 57).
-  correccionesDe  CorreccionProfesional[] @relation("CorreccionDe")
-  correccionesA   CorreccionProfesional[] @relation("CorreccionA")
+  correccionesDe      CorreccionProfesional[] @relation("CorreccionDe")
+  correccionesA       CorreccionProfesional[] @relation("CorreccionA")
 
   @@unique([organizacionId, id])
   @@unique([organizacionId, usuarioId])
@@ -1007,6 +1009,7 @@ model FotoDniStaff {
 // Doc 60 · Recibos que firma el staff. Todo de solo inserción: el recibo, su firma y los avisos no se editan.
 enum TipoReciboStaff {
   PAGO
+  UNIFORME
 }
 
 enum TipoFirmaRecibo {
@@ -1017,6 +1020,7 @@ enum TipoFirmaRecibo {
 enum TipoObservacionRecibo {
   NO_RECIBIDO
   MONTO_NO_COINCIDE
+  PRENDAS_NO_COINCIDEN
 }
 
 model ReciboStaff {
@@ -1025,19 +1029,22 @@ model ReciboStaff {
   sedeId         String                   @db.Uuid
   profesionalId  String                   @db.Uuid
   tipo           TipoReciboStaff
-  /// Lo que da origen al recibo: en PAGO, la liquidación pagada (CHECK).
+  /// Lo que da origen al recibo (CHECK): en PAGO, la liquidación pagada; en UNIFORME, la entrega (doc 61).
   liquidacionId  String?                  @unique @db.Uuid
+  entregaId      String?                  @unique @db.Uuid
   /// Lo que dice el recibo, escrito al generarlo. El DNI no está: se copia en la firma.
   contenido      Json
   createdAt      DateTime                 @default(now())
   sede           Sede                     @relation(fields: [organizacionId, sedeId], references: [organizacionId, id], onDelete: Restrict)
   profesional    Profesional              @relation(fields: [organizacionId, profesionalId], references: [organizacionId, id], onDelete: Restrict)
   liquidacion    LiquidacionComision?     @relation(fields: [organizacionId, liquidacionId], references: [organizacionId, id], onDelete: Restrict)
+  entrega        EntregaUniforme?         @relation(fields: [organizacionId, entregaId], references: [organizacionId, id], onDelete: Restrict)
   firma          ReciboStaffFirma?
   observaciones  ReciboStaffObservacion[]
 
   @@unique([organizacionId, id])
   @@unique([organizacionId, liquidacionId])
+  @@unique([organizacionId, entregaId])
   @@index([sedeId, createdAt])
   @@index([profesionalId, createdAt])
 }
@@ -1075,6 +1082,94 @@ model ReciboStaffObservacion {
   recibo         ReciboStaff           @relation(fields: [organizacionId, reciboId], references: [organizacionId, id], onDelete: Restrict)
 
   @@index([reciboId, createdAt])
+}
+
+// Doc 61 · Uniformes del staff. Todo de solo inserción: una entrega mal cargada se anula, no se edita.
+enum PrendaUniforme {
+  AMBO
+  PANTALON
+}
+
+enum TalleUniforme {
+  XS
+  S
+  M
+  L
+  XL
+  XXL
+}
+
+/// Solo DEVOLUCION vuelve al stock. DESCARTE: la devolvió, pero no sirve para otra persona.
+enum TipoBajaUniforme {
+  DEVOLUCION
+  DESCARTE
+  ROTURA
+  PERDIDA
+}
+
+/// anterior: ya lo tenía. No descuenta stock.
+model EntregaUniforme {
+  id             String                    @id @default(uuid()) @db.Uuid
+  organizacionId String                    @db.Uuid
+  sedeId         String                    @db.Uuid
+  profesionalId  String                    @db.Uuid
+  fecha          DateTime                  @db.Date
+  anterior       Boolean                   @default(false)
+  nota           String?
+  actorId        String                    @db.Uuid
+  createdAt      DateTime                  @default(now())
+  sede           Sede                      @relation(fields: [organizacionId, sedeId], references: [organizacionId, id], onDelete: Restrict)
+  profesional    Profesional               @relation(fields: [organizacionId, profesionalId], references: [organizacionId, id], onDelete: Restrict)
+  items          EntregaUniformeItem[]
+  anulacion      AnulacionEntregaUniforme?
+  recibo         ReciboStaff?
+
+  @@unique([organizacionId, id])
+  @@index([profesionalId, fecha])
+  @@index([sedeId, fecha])
+}
+
+model EntregaUniformeItem {
+  id             String           @id @default(uuid()) @db.Uuid
+  organizacionId String           @db.Uuid
+  entregaId      String           @db.Uuid
+  productoId     String           @db.Uuid
+  cantidad       Int
+  entrega        EntregaUniforme  @relation(fields: [organizacionId, entregaId], references: [organizacionId, id], onDelete: Restrict)
+  producto       Producto         @relation(fields: [organizacionId, productoId], references: [organizacionId, id], onDelete: Restrict)
+  bajas          BajaUniforme[]
+  movimiento     MovimientoStock?
+
+  @@unique([organizacionId, id])
+  @@unique([entregaId, productoId])
+}
+
+model AnulacionEntregaUniforme {
+  entregaId      String          @id @db.Uuid
+  organizacionId String          @db.Uuid
+  motivo         String
+  actorId        String          @db.Uuid
+  createdAt      DateTime        @default(now())
+  entrega        EntregaUniforme @relation(fields: [organizacionId, entregaId], references: [organizacionId, id], onDelete: Restrict)
+
+  @@unique([organizacionId, entregaId])
+}
+
+model BajaUniforme {
+  id             String              @id @default(uuid()) @db.Uuid
+  organizacionId String              @db.Uuid
+  entregaItemId  String              @db.Uuid
+  tipo           TipoBajaUniforme
+  cantidad       Int
+  fecha          DateTime            @db.Date
+  motivo         String?
+  actorId        String              @db.Uuid
+  createdAt      DateTime            @default(now())
+  entregaItem    EntregaUniformeItem @relation(fields: [organizacionId, entregaItemId], references: [organizacionId, id], onDelete: Restrict)
+  movimiento     MovimientoStock?
+
+  @@unique([organizacionId, id])
+  @@index([entregaItemId])
 }
 
 // L01 · Comisión de una profesional (doc 33): qué porcentaje cobra por un servicio o por todos los de una
@@ -1236,7 +1331,7 @@ model LineaLiquidacion {
   ventaItem      VentaItem?           @relation(fields: [ventaItemId], references: [id], onDelete: Restrict)
   adelanto       Adelanto?            @relation(fields: [organizacionId, adelantoId], references: [organizacionId, id], onDelete: Restrict)
 
-  correccion     CorreccionProfesional? @relation(fields: [correccionId], references: [id], onDelete: Restrict)
+  correccion CorreccionProfesional? @relation(fields: [correccionId], references: [id], onDelete: Restrict)
 
   @@unique([liquidacionId, adelantoId])
   @@index([liquidacionId])
@@ -1989,33 +2084,40 @@ enum TipoMovimientoStock {
   TRANSFERENCIA_SALIDA
   TRANSFERENCIA_ENTRADA
   REVERSO
+  UNIFORME_ENTREGA
+  UNIFORME_DEVOLUCION
 }
 
 // vendible = puede venderse en recepción (O01); si no, es solo de consumo interno.
 // La unidad no cambia una vez que hay movimientos: reinterpretaría las cantidades ya registradas.
 model Producto {
-  id             String            @id @default(uuid()) @db.Uuid
-  organizacionId String            @db.Uuid
+  id             String                @id @default(uuid()) @db.Uuid
+  organizacionId String                @db.Uuid
   // Productos propios de sede (doc 39): null = global (master); con valor = propio de esa sede, que solo
   // existe ahí. No cambia después del alta (trigger). Nombre y código únicos entre lo que ve cada sede
   // (índices parciales y trigger en la migración 202612170010).
-  sedeId         String?           @db.Uuid
+  sedeId         String?               @db.Uuid
   nombre         String
   sku            String?
   unidad         UnidadMedida
-  vendible       Boolean           @default(false)
-  activo         Boolean           @default(true)
-  createdAt      DateTime          @default(now())
-  updatedAt      DateTime          @updatedAt
-  organizacion   Organizacion      @relation(fields: [organizacionId], references: [id], onDelete: Restrict)
-  sede           Sede?             @relation(fields: [organizacionId, sedeId], references: [organizacionId, id], onDelete: Restrict)
+  vendible       Boolean               @default(false)
+  activo         Boolean               @default(true)
+  // Uniformes (doc 61): cada prenda y talle es un producto global fijo (CHECK y trigger). null en el resto.
+  prenda         PrendaUniforme?
+  talle          TalleUniforme?
+  createdAt      DateTime              @default(now())
+  updatedAt      DateTime              @updatedAt
+  organizacion   Organizacion          @relation(fields: [organizacionId], references: [id], onDelete: Restrict)
+  sede           Sede?                 @relation(fields: [organizacionId, sedeId], references: [organizacionId, id], onDelete: Restrict)
   sedes          ProductoSede[]
   saldos         StockSede[]
   movimientos    MovimientoStock[]
   itemsCompra    CompraItem[]
   itemsVenta     VentaItem[]
+  itemsUniforme  EntregaUniformeItem[]
 
   @@unique([organizacionId, id])
+  @@unique([organizacionId, prenda, talle])
   @@index([organizacionId, sedeId])
 }
 
@@ -2065,6 +2167,9 @@ model MovimientoStock {
   // Venta que originó el egreso (O01, doc 27).
   ventaId         String?             @db.Uuid
   revierteId      String?             @unique @db.Uuid
+  // Uniformes (doc 61): la entrega que lo sacó o la devolución que lo trajo.
+  entregaItemId   String?             @db.Uuid
+  bajaUniformeId  String?             @db.Uuid
   actorId         String              @db.Uuid
   orden           Int                 @default(autoincrement())
   createdAt       DateTime            @default(now())
@@ -2075,7 +2180,12 @@ model MovimientoStock {
   revertidoPor    MovimientoStock?    @relation("ReversoStock")
   venta           Venta?              @relation(fields: [organizacionId, ventaId], references: [organizacionId, id], onDelete: Restrict)
 
+  entregaItem  EntregaUniformeItem? @relation(fields: [organizacionId, entregaItemId], references: [organizacionId, id], onDelete: Restrict)
+  bajaUniforme BajaUniforme?        @relation(fields: [organizacionId, bajaUniformeId], references: [organizacionId, id], onDelete: Restrict)
+
   @@unique([organizacionId, compraItemId])
+  @@unique([organizacionId, entregaItemId])
+  @@unique([organizacionId, bajaUniformeId])
   @@index([organizacionId, sedeId, productoId, orden])
   @@index([transferenciaId])
   @@index([ventaId])
@@ -2313,44 +2423,44 @@ model Venta {
 // del producto; su egreso de stock es un MovimientoStock VENTA. precioLista es el propuesto (pactado en
 // el turno o lista de la sede); precioUnitario, el cobrado (editable en servicios).
 model VentaItem {
-  id                    String             @id @default(uuid()) @db.Uuid
-  organizacionId        String             @db.Uuid
-  ventaId               String             @db.Uuid
+  id                    String                  @id @default(uuid()) @db.Uuid
+  organizacionId        String                  @db.Uuid
+  ventaId               String                  @db.Uuid
   posicion              Int
   tipo                  TipoItemVenta
-  reservaItemId         String?            @db.Uuid
-  servicioId            String?            @db.Uuid
-  profesionalId         String?            @db.Uuid
-  productoId            String?            @db.Uuid
+  reservaItemId         String?                 @db.Uuid
+  servicioId            String?                 @db.Uuid
+  profesionalId         String?                 @db.Uuid
+  productoId            String?                 @db.Uuid
   // Snapshot legible (servicio y profesional, o producto).
   descripcion           String
-  cantidad              Decimal            @db.Decimal(14, 3)
-  precioLista           Decimal?           @db.Decimal(12, 2)
+  cantidad              Decimal                 @db.Decimal(14, 3)
+  precioLista           Decimal?                @db.Decimal(12, 2)
   // D22: precio con el ajuste del medio aplicado y redondeado (null en ventas anteriores a D22).
   // precioUnitario difiere de este solo si recepción editó el precio.
-  precioMedio           Decimal?           @db.Decimal(12, 2)
-  precioUnitario        Decimal            @db.Decimal(12, 2)
-  subtotal              Decimal            @db.Decimal(12, 2)
+  precioMedio           Decimal?                @db.Decimal(12, 2)
+  precioUnitario        Decimal                 @db.Decimal(12, 2)
+  subtotal              Decimal                 @db.Decimal(12, 2)
   // L01 (doc 33). Solo servicios. Base de la comisión: el precio en efectivo del servicio en la sede al
   // vender (precio fijo del medio o lista con el ajuste del efectivo), aunque se haya cobrado con otro medio.
   // comisionPct: el porcentaje de la regla de la profesional en ese momento; null = no va a comisión.
-  precioEfectivo        Decimal?           @db.Decimal(12, 2)
-  comisionPct           Decimal?           @db.Decimal(5, 2)
+  precioEfectivo        Decimal?                @db.Decimal(12, 2)
+  comisionPct           Decimal?                @db.Decimal(5, 2)
   // Servicio bonificado: no se le cobró a la clienta (precio 0); quien lo hizo cobra su comisión igual. Motivo obligatorio y,
   // opcional, la profesional que hizo el trabajo que se rehízo.
-  bonificado            Boolean            @default(false)
+  bonificado            Boolean                 @default(false)
   motivoBonificacion    String?
-  bonificaProfesionalId String?            @db.Uuid
+  bonificaProfesionalId String?                 @db.Uuid
   // Servicio canjeado con gift card (doc 35): se cobra 0 a la clienta, pero la profesional cobra su comisión.
   canjeGiftCard         GiftCardItem?
   lineasLiquidacion     LineaLiquidacion[]
   correcciones          CorreccionProfesional[]
-  venta                 Venta              @relation(fields: [organizacionId, ventaId], references: [organizacionId, id], onDelete: Restrict)
-  reservaItem           ReservaItem?       @relation(fields: [organizacionId, reservaItemId], references: [organizacionId, id], onDelete: Restrict)
-  servicio              Servicio?          @relation(fields: [organizacionId, servicioId], references: [organizacionId, id], onDelete: Restrict)
-  profesional           Profesional?       @relation("VentaItemProfesional", fields: [organizacionId, profesionalId], references: [organizacionId, id], onDelete: Restrict)
-  bonificaA             Profesional?       @relation("VentaItemBonifica", fields: [organizacionId, bonificaProfesionalId], references: [organizacionId, id], onDelete: Restrict)
-  producto              Producto?          @relation(fields: [organizacionId, productoId], references: [organizacionId, id], onDelete: Restrict)
+  venta                 Venta                   @relation(fields: [organizacionId, ventaId], references: [organizacionId, id], onDelete: Restrict)
+  reservaItem           ReservaItem?            @relation(fields: [organizacionId, reservaItemId], references: [organizacionId, id], onDelete: Restrict)
+  servicio              Servicio?               @relation(fields: [organizacionId, servicioId], references: [organizacionId, id], onDelete: Restrict)
+  profesional           Profesional?            @relation("VentaItemProfesional", fields: [organizacionId, profesionalId], references: [organizacionId, id], onDelete: Restrict)
+  bonificaA             Profesional?            @relation("VentaItemBonifica", fields: [organizacionId, bonificaProfesionalId], references: [organizacionId, id], onDelete: Restrict)
+  producto              Producto?               @relation(fields: [organizacionId, productoId], references: [organizacionId, id], onDelete: Restrict)
 
   @@unique([ventaId, posicion])
   @@index([profesionalId])

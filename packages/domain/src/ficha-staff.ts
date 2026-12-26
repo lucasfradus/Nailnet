@@ -50,7 +50,7 @@ export function filtrarCategorias<S extends ServicioFicha>(categorias: readonly 
   });
 }
 
-export type PestanaFicha = "datos" | "jornada" | "servicios" | "pagos";
+export type PestanaFicha = "datos" | "jornada" | "servicios" | "pagos" | "uniformes";
 export type EstadoFicha = {
   activo: boolean; atiendeTurnos: boolean; puesto: string | null; conFoto: boolean; servicios: number; reglasComision: number;
   /** null: quien mira no ve el legajo. */

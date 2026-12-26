@@ -41,9 +41,9 @@ export const contextoPanel = cache(async () => {
   const actor = await asignacionesActor(db(), usuarioId, organizacion.id);
   const sedes = await listarSedes(db(), usuarioId, organizacion.id).catch(e => { if (e instanceof AccesoDenegado) return []; throw e; });
   const sede = sedes.find(s => s.id === almacen.get(COOKIE_SEDE)?.value) ?? sedes[0] ?? null;
+  const ficha = await db().profesional.findFirst({ where: { organizacionId: organizacion.id, usuarioId }, select: { atiendeTurnos: true } });
   // Doc 42: a quien está marcado como «no atiende turnos» no se le muestra «Mis turnos» (siempre estaría vacío).
-  const conAgendaPropia = actor.some(a => tienePermiso(a, "agenda:propia"))
-    && (await db().profesional.findFirst({ where: { organizacionId: organizacion.id, usuarioId }, select: { atiendeTurnos: true } }))?.atiendeTurnos !== false;
+  const conAgendaPropia = actor.some(a => tienePermiso(a, "agenda:propia")) && ficha?.atiendeTurnos !== false;
   const puede = {
     verSedes: actor.some(a => tienePermiso(a, "sede:leer")),
     editarSedes: actor.some(a => tienePermiso(a, "sede:administrar")),
@@ -65,6 +65,9 @@ export const contextoPanel = cache(async () => {
     misComisiones: actor.some(a => tienePermiso(a, "comision:propia")),
     // Doc 42: el staff ve sus próximos turnos.
     misTurnos: conAgendaPropia,
+    // Doc 61: los uniformes de la sede, quien administra las fichas; el propio, quien tiene una ficha con su usuario.
+    verUniformes: actor.some(a => tienePermiso(a, "profesional:administrar")),
+    miUniforme: !!ficha,
     // Página «Asistente» (doc 38): solo la administración; recepción y staff pueden conectarlo desde Mi cuenta.
     usarAsistente: actor.some(a => ROLES_ASISTENTE.has(a.rol)),
     crearSedeEn: (franquiciadoId: string) => puedeCrearSede(actor, franquiciadoId),
@@ -72,7 +75,7 @@ export const contextoPanel = cache(async () => {
   return { sesion, organizaciones: membresias.map(m => m.organizacion), organizacion, sedes, sede, puede, asignaciones: membresias.find(m => m.organizacion.id === organizacion.id)?.asignaciones ?? [] };
 });
 
-const sinPermisos = { verSedes: false, editarSedes: false, crearSedes: false, administrarFranquiciados: false, verUsuarios: false, administrarUsuarios: false, verClientes: false, editarClientes: false, administrarConsentimientos: false, administrarCatalogo: false, verGastos: false, verStock: false, verVentas: false, verCaja: false, verReportes: false, verComisiones: false, misComisiones: false, misTurnos: false, usarAsistente: false, crearSedeEn: () => false };
+const sinPermisos = { verSedes: false, editarSedes: false, crearSedes: false, administrarFranquiciados: false, verUsuarios: false, administrarUsuarios: false, verClientes: false, editarClientes: false, administrarConsentimientos: false, administrarCatalogo: false, verGastos: false, verStock: false, verVentas: false, verCaja: false, verReportes: false, verComisiones: false, misComisiones: false, misTurnos: false, verUniformes: false, miUniforme: false, usarAsistente: false, crearSedeEn: () => false };
 
 export async function requerirOrganizacion() {
   const ctx = await contextoPanel();

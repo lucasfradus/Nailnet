@@ -12,7 +12,7 @@ import { requerirOrganizacion } from "@/lib/contexto";
 
 const oNull = <T,>(p: Promise<T>) => p.catch(e => { if (e instanceof AccesoDenegado) return null; throw e; });
 
-export const RUTA: Record<PestanaFicha, string> = { datos: "", jornada: "jornada", servicios: "servicios", pagos: "pagos" };
+export const RUTA: Record<PestanaFicha, string> = { datos: "", jornada: "jornada", servicios: "servicios", pagos: "pagos", uniformes: "uniformes" };
 export const enlaceFicha = (id: string, p: PestanaFicha) => `/profesionales/${id}${RUTA[p] && `/${RUTA[p]}`}`;
 
 /**
@@ -39,7 +39,7 @@ export const cargarFicha = cache(async (profesionalId: string) => {
   ]);
   // Quien solo consulta (recepción) ve la jornada y las ausencias.
   const pestanas = ([
-    ["datos", p.editable], ["jornada", true], ["servicios", p.editable || !!comisiones], ["pagos", pagos.length > 0 || !!comisiones?.editable || !!firmas],
+    ["datos", p.editable], ["jornada", true], ["servicios", p.editable || !!comisiones], ["pagos", pagos.length > 0 || !!comisiones?.editable || !!firmas], ["uniformes", p.editable],
   ] as [PestanaFicha, boolean][]).filter(([, ve]) => ve).map(([id]) => id);
   return { actorId, organizacionId: organizacion.id, sedes, p, comisiones, firmas, legajo, pagos, pestanas };
 });

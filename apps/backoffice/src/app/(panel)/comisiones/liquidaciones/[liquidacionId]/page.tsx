@@ -13,6 +13,7 @@ import { requerirOrganizacion } from "@/lib/contexto";
 import { MEDIOS } from "../../../gastos/comun";
 import { Imprimir } from "../../../ventas/gift-cards/[giftCardId]/imprimir";
 import { accionAprobarLiquidacion, accionPagarLiquidacion, accionRechazarLiquidacion } from "../../acciones";
+import { ESTADO_RECIBO } from "../../../recibos/vista";
 import { ESTADO_LIQUIDACION, fechaCorta, notaCorreccion } from "../../vista";
 
 export const metadata: Metadata = { title: "Liquidación de comisiones · Sicurella" };
@@ -41,6 +42,8 @@ export default async function Liquidacion({ params }: { params: Promise<{ liquid
       {l.pagadaEn ? ` · pagada el ${dia(l.pagadaEn)}${medio ? ` (${medio})` : ""}` : ""}</p>
     {l.estado === "PENDIENTE" && !l.puede.aprobar && <p className="alerta aviso no-imprimir">Pendiente de aprobación: la aprueba y la paga el dueño de la sede.</p>}
     {l.estado === "RECHAZADA" && <p className="alerta aviso">Rechazada{l.rechazadaEn ? ` el ${dia(l.rechazadaEn)}` : ""}{por(l.rechazadaPor)}: {l.motivoRechazo}. Sus servicios quedaron libres para cargarla de nuevo.</p>}
+
+    {l.recibo && <p className="no-imprimir"><Link className="boton secundario" href={`/recibos/${l.recibo.id}`}>Ver el recibo</Link> <span className={`tag ${ESTADO_RECIBO[l.recibo.estado].clase}`}>{ESTADO_RECIBO[l.recibo.estado].etiqueta}</span></p>}
 
     <div className="comision-total">
       <p>{l.estado === "PAGADA" ? "Pagado" : "A pagar"}</p>
@@ -105,7 +108,7 @@ export default async function Liquidacion({ params }: { params: Promise<{ liquid
         <input type="hidden" name="profesionalId" value={l.profesional.id} />
         <label>Medio<select name="medioPago" defaultValue="EFECTIVO">{MEDIOS_PAGO_GASTO.map(m => <option key={m} value={m}>{MEDIOS[m]}</option>)}</select></label>
         <label className="check"><input type="checkbox" name="desdeCaja" value="si" defaultChecked />En efectivo, sale de la caja abierta de la sede</label>
-        <p className="ayuda">Se registra un gasto «Comisiones» en la sede con el medio elegido. En efectivo con la casilla marcada sale de la caja abierta (tiene que estar abierta).</p>
+        <p className="ayuda">Se registra un gasto «Comisiones» en la sede con el medio elegido. En efectivo con la casilla marcada sale de la caja abierta (tiene que estar abierta). También se genera el recibo para que lo firme {l.profesional.nombre}.</p>
       </Formulario>
     </details>}
     {l.puede.rechazar && <details className="desplegable no-imprimir">

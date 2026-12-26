@@ -741,6 +741,15 @@ button.aviso-web-cerrar{flex:none;padding:0 6px;border:0;background:none;box-sha
 .firma-trazo{max-width:360px;width:100%;border-bottom:1px solid var(--gris-200);display:block;margin:8px 0}
 .constancia-firma dl{display:grid;grid-template-columns:max-content 1fr;gap:4px 12px;font-size:13px;margin:12px 0}.constancia-firma dt{color:var(--color-muted-foreground)}.constancia-firma dd{margin:0;word-break:break-word}
 @media print{.constancia-firma .texto-legal{max-height:none;overflow:visible;border:none;padding:0}}
+/* Recibos del staff (doc 60). En papel, sin firma en pantalla, sale el lugar para firmar a mano. */
+.recibo-detalle{width:100%;border-collapse:collapse;font-size:14px;margin:12px 0}.recibo-detalle th,.recibo-detalle td{padding:8px 0;border-bottom:1px solid var(--gris-200);text-align:left;vertical-align:top}
+.recibo-detalle .num{text-align:right;white-space:nowrap;padding-left:12px;font-variant-numeric:tabular-nums}.recibo-detalle small{display:block;color:var(--color-muted-foreground)}
+.recibo-detalle .recibo-subtotal td,.recibo-detalle tfoot :is(th,td){font-weight:600}.recibo-detalle tfoot :is(th,td){font-size:16px;border-bottom:none}
+.recibo-foto{display:block;max-width:100%;max-height:640px;border:1px solid var(--gris-200);border-radius:var(--radius-md);margin:12px 0}
+.opciones-aviso{border:none;padding:0;margin:0;display:grid;gap:6px}.opciones-aviso legend{font-size:14px;font-weight:600;padding:0;margin-bottom:6px}
+.recibo-a-mano{display:none}
+/* Sin el menú, la hoja usa todo el ancho también apaisada. */
+@media print{.app{display:block}.recibo-a-mano{display:grid;grid-template-columns:1fr 1fr;gap:56px 32px;margin-top:72px}.recibo-a-mano span{border-top:1px solid #000;padding-top:4px;font-size:12px}}
 .lista-simple{margin:8px 0;padding-left:18px;display:grid;gap:4px;font-size:13px}
 
 /* Agenda · lista de turnos (doc 51): una fila por reserva, el botón que toca y el resto en «Más». */

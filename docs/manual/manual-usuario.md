@@ -2,7 +2,10 @@
 
 **Para:** la encargada del local y el equipo de recepción
 
-**Versión:** borrador 0.21 — 26 de diciembre de 2026. Completo: capítulos 1 a 16, referencia por pantalla y glosario.
+**Versión:** borrador 0.22 — 26 de diciembre de 2026. Completo: capítulos 1 a 16, referencia por pantalla y glosario.
+
+**Novedades de la 0.22:**
+- **Recibo de pago firmado**: cuando se paga una liquidación, la persona firma el recibo desde su celular, en lugar del papel. Si algo no está bien, avisa desde ahí. Quien no tiene usuario lo firma a mano y la encargada lo marca (capítulo 16, «El recibo de pago»).
 
 **Novedades de la 0.21:**
 - La **ficha del staff** se divide en pestañas: **Datos y legajo**, **Jornada y ausencias**, **Servicios y comisiones** y **Pagos y accesos**. Arriba dice qué falta completar. Los servicios tienen buscador y se ven por categoría cerrada, con su resumen (capítulo 12, «La ficha»).
@@ -172,6 +175,7 @@ Es la primera pantalla después de ingresar. Muestra:
 - **Tu acceso**: con qué rol entrás y en qué sede (por ejemplo, "Recepción — Centro"). Si dice "Sin roles asignados", pedile acceso a la encargada.
 - **Accesos directos** a las secciones que podés usar, con una línea que explica cada una.
 - Para recepción y la encargada: el aviso de **incidencias sin revisar** de su sede, si hay (ver capítulo 10).
+- Para quien cobra por el sistema: **Tenés un recibo para firmar**, si le pagaron y todavía no lo firmó (ver capítulo 16, «El recibo de pago»).
 
 ![Inicio con el usuario de recepción](img/05-inicio-recepcion.png)
 
@@ -1311,7 +1315,7 @@ Para pagarla (el dueño), en el detalle de la liquidación aprobada (en el **Ini
 
 ![El detalle de la liquidación, listo para marcar pagada](img/101-liquidacion-pagar.png)
 
-Con **Imprimir** sale el comprobante para que esa persona lo firme.
+Al registrar el pago se genera solo el **recibo** para que esa persona lo firme (ver «El recibo de pago», más abajo).
 
 Qué pasa en los casos especiales:
 
@@ -1324,6 +1328,28 @@ Qué pasa en los casos especiales:
 Cada persona del staff ve lo mismo desde su usuario, en **Mis comisiones**: lo que va a cobrar, el detalle por día y sus liquidaciones ya aprobadas o pagadas.
 
 **Vas a cobrar** cuenta solo lo que todavía no se le pagó. Lo que ya entró en una liquidación pagada aparece aparte, como «Ya cobraste $… en liquidaciones pagadas», y en el detalle cada servicio dice **Pagado en liquidación** o **En liquidación** (cargada o aprobada, todavía sin pagar).
+
+### El recibo de pago
+
+Reemplaza el recibo en papel de cada pago. Se genera solo cuando el dueño marca **Pagada** una liquidación. Muestra el nombre, el DNI (si está en el legajo), la sede, el período, el detalle, los adelantos descontados, el total, el medio y la fecha. Es un comprobante interno: **no es un recibo de sueldo**.
+
+**Si te pagaron a vos:**
+
+1. En el **Inicio** (o en **Mis comisiones**) aparece **Tenés un recibo para firmar**. Tocalo.
+2. Revisá el detalle y el total.
+3. Firmá con el dedo en el recuadro y tocá **Firmar el recibo**. Si te salió mal, antes tocá **Borrar y firmar de nuevo**.
+
+Si algo no está bien, no firmes todavía: abrí **Algo no está bien**, elegí **No lo recibí** o **El monto no coincide**, contá qué pasó y tocá **Avisar a la administración**. Lo ven la encargada y el dueño. Cuando lo resuelvan, volvé al recibo y firmalo.
+
+**Si administrás la sede:**
+
+- En **Comisiones → Recibos** ves los que faltan firmar. En **Todos** están también los firmados.
+- Si alguien avisó un problema, aparece en tu Inicio, en **Pagos con un aviso del staff**, con lo que escribió. Sale de ahí cuando esa persona firma.
+- **Si la persona no tiene usuario:** abrí su recibo, tocá **Imprimir** y hacé que lo firme. Después, en **Firma en papel**, sacale una foto si querés y tocá **Marcar «Firmado en papel»**. Queda registrado que lo acreditaste vos, con la fecha y la hora.
+
+⚠️ **Atención:** ni la firma ni **Firmado en papel** se pueden deshacer.
+
+Que falte una firma no frena nada: la persona sigue usando el sistema y se le puede volver a pagar. Las liquidaciones pagadas antes de que existiera el recibo no lo tienen.
 
 ### Corregir a quién le corresponde una comisión
 
@@ -1405,6 +1431,8 @@ Una ficha corta por pantalla, en el orden del menú: para qué sirve, quién la 
 - La encargada y el dueño: **Adelantos que dicen no haber recibido**.
 - El dueño: los adelantos **para aprobar**. La encargada: los que esperan al dueño y los aprobados **para pagar**.
 - El staff: **Tu saldo a cobrar** y el aviso "Tenés un adelanto para confirmar".
+- A quien le pagaron: **Tenés un recibo para firmar**.
+- La encargada y el dueño: **Pagos con un aviso del staff**.
 
 Ver capítulo 2.
 
@@ -1552,7 +1580,8 @@ Ver capítulo 16.
 - Período: **Esta semana**, **Esta quincena**, **Este mes**, **Mes anterior** y **Otras fechas**.
 - **A pagar**, **Pendiente de cobro** y **Bonificados**.
 - **Por persona del staff**: una fila por persona, con **Liquidar**. Tocando el nombre, su **Modalidad de pago** (comisión, sueldo o por hora; la cambia el dueño) y sus **Adelantos**: pedir uno por esa persona, ver lo que falta descontar y anular.
-- **Liquidaciones de la sede**: cada liquidación con su estado (**Para aprobar**, **A pagar**, **Pagada** o **Rechazada**). En el detalle, el dueño tiene **Aprobar**, **Marcar pagada** y **Rechazar**; todos, **Imprimir** y **Descargar CSV**.
+- **Liquidaciones de la sede**: cada liquidación con su estado (**Para aprobar**, **A pagar**, **Pagada** o **Rechazada**). En el detalle, el dueño tiene **Aprobar**, **Marcar pagada** y **Rechazar**; todos, **Imprimir** y **Descargar CSV**. En una pagada, **Ver el recibo** y si está firmado.
+- **Recibos**: los recibos de pago de la sede, **Sin firmar** o **Todos**.
 
 Ver capítulo 16.
 

@@ -149,7 +149,8 @@ No hay otras transiciones: lo controla un trigger, y un `CHECK` exige los datos 
   - se elige el medio y se registra un gasto «Comisiones» de la sede con la descripción «Comisiones de … · período», en la misma transacción;
   - la categoría se crea la primera vez, a nivel de organización; si alguien la desactivó, se avisa;
   - en efectivo, con «sale de la caja» marcado, exige la caja abierta y genera el egreso. Si la caja está cerrada, no se paga nada;
-  - con total 0 no hay gasto.
+  - con total 0 no hay gasto;
+  - genera el recibo que firma la persona (desde el 2026-12-26, 60-recibo-pago-firmado.md).
 - **Sueldo y horas** (doc 42, etapa 5): según la modalidad de pago de cada día, entran líneas `SUELDO` y `HORAS`, y los días a sueldo o por hora no suman comisión. Al cargar se puede sumar un `AJUSTE_MANUAL` (premio o descuento con motivo).
 - **Adelantos** (doc 42, etapa 4): los confirmados se descuentan con líneas `ADELANTO` hasta dejar el total en 0. El total que se carga y se paga es el neto.
 - **Rechazar** una pendiente o una aprobada sin pagar, con motivo (3 a 200 caracteres). Sus líneas dejan de estar vigentes y los servicios quedan libres: la administración la vuelve a cargar corregida. Lo cargado no se edita. Una pagada no se rechaza: se anula su gasto y la corrección va en la próxima.
@@ -169,6 +170,7 @@ No hay otras transiciones: lo controla un trigger, y un `CHECK` exige los datos 
   - para el dueño: «Aprobar», «Marcar pagada» (medio y si sale de la caja) y «Rechazar» (motivo); para todos, «Imprimir» y el CSV.
 - **Inicio** (el dueño): «Liquidaciones para aprobar» y «Liquidaciones aprobadas sin pagar» de sus sedes.
 - **Mis comisiones** (la profesional): «Mis liquidaciones», solo las aprobadas y las pagadas. Ve el detalle de las suyas sin abrir las ventas.
+- **Recibos** (desde el 2026-12-26): la lista y el detalle muestran si el recibo de una pagada está firmado (60-recibo-pago-firmado.md).
 
 ### Pruebas
 

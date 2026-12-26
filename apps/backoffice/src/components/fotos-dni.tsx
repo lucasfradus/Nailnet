@@ -1,6 +1,6 @@
 "use client";
 import { startTransition, useActionState, useState } from "react";
-import type { Estado } from "./formulario";
+import { useAvisarGuardado, type Estado } from "./formulario";
 
 type Lado = "FRENTE" | "DORSO";
 type Foto = { archivo: Blob; vista: string };
@@ -62,13 +62,14 @@ export function FormularioFotosDni({ accion, lados, ocultos = {}, boton, exigirT
 }) {
   const [estado, ejecutar, pendiente] = useActionState(accion, undefined);
   const fotos = useFotosDni(lados);
+  const ref = useAvisarGuardado(estado);
   function enviar(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
     const datos = new FormData(e.currentTarget);
     fotos.agregarA(datos);
     startTransition(() => ejecutar(datos));
   }
-  return <form onSubmit={enviar} className="formulario">
+  return <form ref={ref} onSubmit={enviar} className="formulario">
     {Object.entries(ocultos).map(([k, v]) => <input key={k} type="hidden" name={k} value={v} />)}
     {fotos.campos}
     <button disabled={pendiente || !(exigirTodas ? fotos.completas : fotos.alguna)}>{pendiente ? "Subiendo…" : boton}</button>

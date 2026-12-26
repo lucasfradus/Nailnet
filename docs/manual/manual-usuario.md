@@ -2,7 +2,10 @@
 
 **Para:** la encargada del local y el equipo de recepción
 
-**Versión:** borrador 0.20 — 23 de diciembre de 2026. Completo: capítulos 1 a 16, referencia por pantalla y glosario.
+**Versión:** borrador 0.21 — 26 de diciembre de 2026. Completo: capítulos 1 a 16, referencia por pantalla y glosario.
+
+**Novedades de la 0.21:**
+- La **ficha del staff** se divide en pestañas: **Datos y legajo**, **Jornada y ausencias**, **Servicios y comisiones** y **Pagos y accesos**. Arriba dice qué falta completar. Los servicios tienen buscador y se ven por categoría cerrada, con su resumen (capítulo 12, «La ficha»).
 
 **Novedades de la 0.20:**
 - **Pedir que firme de nuevo**: si alguien del staff completó mal sus datos al firmar el consentimiento, la encargada anula esa firma desde su ficha y la persona lo completa otra vez (capítulo 15, «El consentimiento del staff»).
@@ -967,13 +970,26 @@ Igual que las clientas, la ficha de una persona del staff es de toda la organiza
 4. Si atiende clientas, cargale la jornada y los servicios que hace (ver abajo). Sin jornada no se le pueden dar turnos.
 5. Si querés, subile una **foto**: se muestra en la página de reservas online, junto con su nombre y la inicial del apellido.
 
-![La ficha de una persona del staff: foto, jornada en la sede y servicios que hace](img/92-profesional-ficha.png)
-
 No hace falta que tenga acceso al sistema: quien no lo necesita queda sin usuario y cobra igual (ver capítulo 16).
+
+### La ficha
+
+Arriba ves la foto, el nombre, el puesto y si está activa. Si le falta algo, aparece **Falta completar**: tocá cada punto y te lleva a donde se carga. El resto está en cuatro pestañas:
+
+- **Datos y legajo**: nombre, puesto, foto, legajo y fotos del DNI.
+- **Jornada y ausencias**: qué días y horarios trabaja en cada sede, y sus francos y vacaciones.
+- **Servicios y comisiones**: qué hace y con qué porcentaje.
+- **Pagos y accesos**: cómo cobra, su usuario y el consentimiento firmado.
+
+Recepción ve solo la jornada y las ausencias.
+
+![La ficha de una persona del staff, en la pestaña Servicios y comisiones](img/92-profesional-ficha.png)
+
+⚠️ **Atención:** Cada formulario se guarda con su botón. Si cambiás de pestaña con algo sin guardar, te pregunta antes de salir. El botón **Atrás** del navegador no avisa.
 
 ### El legajo y las fotos del DNI
 
-En la ficha, **Legajo** guarda los datos personales y laborales: DNI, CUIL, nacimiento, teléfono, domicilio, contacto de emergencia, vínculo laboral, ingreso y egreso, CBU o alias y notas. Todo es opcional. Si la persona completó datos al firmar el consentimiento, aparecen propuestos: revisalos y tocá **Guardar legajo**.
+En la ficha, pestaña **Datos y legajo**, **Legajo** guarda los datos personales y laborales: DNI, CUIL, nacimiento, teléfono, domicilio, contacto de emergencia, vínculo laboral, ingreso y egreso, CBU o alias y notas. Todo es opcional. Si la persona completó datos al firmar el consentimiento, aparecen propuestos: revisalos y tocá **Guardar legajo**.
 
 En **Fotos del DNI** están el frente y el dorso. Las sube cada persona cuando entra al sistema; por quien no tiene acceso, subilas vos. Con **Reemplazar una foto** cambiás una que no se lee.
 
@@ -981,7 +997,7 @@ El legajo y las fotos los ven solo la encargada, el dueño y la central. Recepci
 
 ### La jornada de cada semana
 
-En **Jornada por sede**, tocá **Editar jornada**:
+En la pestaña **Jornada y ausencias**, en **Jornada por sede**, tocá **Editar jornada**:
 
 1. Marcá los días que trabaja. Al marcar uno se copia el horario del día anterior.
 2. Ajustá el horario de entrada y salida de cada día.
@@ -997,7 +1013,7 @@ Si la jornada cae fuera del horario de la sede, la ficha avisa "Fuera del horari
 
 ### Francos, licencias y vacaciones
 
-Un día libre puntual, una licencia o las vacaciones se cargan como **Ausencia**, en la ficha de esa persona:
+Un día libre puntual, una licencia o las vacaciones se cargan como **Ausencia**, en la ficha de esa persona, pestaña **Jornada y ausencias**:
 
 1. En **Ausencias**, completá **Desde** y **Hasta** (día y hora) y, si querés, el **Motivo**.
 2. Tocá **Agregar ausencia**. Durante ese tiempo no se le dan turnos, en ninguna sede.
@@ -1006,13 +1022,15 @@ Si en ese período ya tiene turnos, no se guarda: primero hay que moverlos. Para
 
 ### Qué servicios hace
 
-En **Habilidades y servicios** se marca qué puede hacer cada persona del staff. Solo aparecen en la agenda, para dar turnos, los servicios que tiene marcados.
+En la pestaña **Servicios y comisiones** se marca qué puede hacer cada persona del staff. Solo aparecen en la agenda, para dar turnos, los servicios que tiene marcados.
 
-- Tildá una **categoría** (Manos, Pies, Masajes…) para habilitarla entera, o marcá servicio por servicio.
+- Las categorías aparecen cerradas, con un resumen: «Manos · 8 de 12 · 40 %» quiere decir que hace 8 de los 12 servicios de Manos y que la comisión de la categoría es del 40 %. «2 con % propio» avisa que dos servicios pagan distinto.
+- Tildá una **categoría** (Manos, Pies, Masajes…) para habilitarla entera, o tocá el nombre para abrirla y marcar servicio por servicio.
+- Para encontrar uno rápido, usá **Buscar un servicio**. Con **Solo habilitados** ves únicamente lo que hace. Lo que no se ve se guarda igual: no se pierde nada.
 - Si un servicio dice "(le faltan N habilidades)", marcá también la habilidad que pide (por ejemplo, Gel para Kapping gel).
 - Tocá **Guardar**.
 
-En la misma tabla se cargan los porcentajes de **comisión** (ver capítulo 16).
+Ahí mismo, al abrir la categoría, se cargan los porcentajes de **comisión** (ver capítulo 16).
 
 ### Dejar de trabajar en la sede
 
@@ -1187,7 +1205,7 @@ Cuando alguien deja de trabajar, pedí que lo **desactiven** ese mismo día: pie
 
 ### El acceso del staff a «Mis comisiones»
 
-Esto sí lo hace la encargada, desde la ficha de esa persona (**Configuración → Staff → nombre**, sección **Acceso a «Mis comisiones»**):
+Esto sí lo hace la encargada, desde la ficha de esa persona (**Configuración → Staff → nombre → Pagos y accesos**, en **Acceso a «Mis comisiones»**):
 
 1. Escribí su email y tocá **Dar acceso**. Se le crea un usuario que solo ve sus turnos y sus comisiones.
 2. Tocá **Mandar invitación**: le llega un email con un enlace para elegir la contraseña, que vence a las 72 horas. Si venció, tocá **Mandar invitación** otra vez: el anterior deja de valer.
@@ -1220,10 +1238,10 @@ Quien entra con el rol **Staff** firma un texto (por ejemplo, un compromiso de c
 - **Lo escribe la central** en **Configuración → Consentimientos**, sección **Del staff**. Hay un solo texto para todas las sedes. Lo tiene que revisar quien se ocupa de lo legal en el negocio.
 - **Pedirle datos a quien firma**: si el texto es un acuerdo con blancos (nombre, DNI, CUIT, domicilio), escribí en cada blanco el marcador que corresponde: `{{nombre}}`, `{{dni}}`, `{{cuit}}`, `{{domicilio}}`, `{{condicion_fiscal}}` (Monotributista, Responsable inscripta o Exenta) o `{{cuenta}}` (CBU, CVU o alias). Antes de firmar, a la persona se le piden solo esos datos y ve el texto con sus datos puestos. `{{fecha}}` se completa solo con el día en que firma. Los datos quedan con la firma y no se pueden editar: si alguien los cargó mal, pedile que firme de nuevo.
 - **Cambiarlo** es publicar una versión nueva: todo el staff la firma de nuevo la próxima vez que entra. Lo ya firmado no se edita ni se borra.
-- **Si se equivocó al completar sus datos**: en su ficha (**Configuración → Staff → nombre**, sección **Consentimiento**) abrí **Pedir que firme de nuevo**, escribí el motivo y tocá **Anular y pedir otra firma**. La próxima vez que use el sistema le aparece el formulario para completar de cero (solo viene el nombre de su cuenta), con el motivo que escribiste. La firma anterior no se borra: queda como **anulada**, con su constancia. No se puede deshacer, y hasta firmar otra vez esa persona no puede usar el sistema: conviene avisarle antes. Si ya habías guardado esos datos en su **Legajo**, corregilos ahí también.
+- **Si se equivocó al completar sus datos**: en su ficha (**Configuración → Staff → nombre → Pagos y accesos**, en **Consentimiento**) abrí **Pedir que firme de nuevo**, escribí el motivo y tocá **Anular y pedir otra firma**. La próxima vez que use el sistema le aparece el formulario para completar de cero (solo viene el nombre de su cuenta), con el motivo que escribiste. La firma anterior no se borra: queda como **anulada**, con su constancia. No se puede deshacer, y hasta firmar otra vez esa persona no puede usar el sistema: conviene avisarle antes. Si ya habías guardado esos datos en su **Legajo**, corregilos ahí también.
 - **Mientras no lo firma**, esa persona no puede usar el sistema ni el asistente (Claude o ChatGPT): cada pantalla la lleva a firmar.
 - **Las fotos del DNI** se piden junto con la firma. A quien ya firmó se le piden solas la próxima vez que entra (ver capítulo 12).
-- **Quién firmó**: la central lo ve en **Configuración → Consentimientos** («Firmaron esta versión 3 de 5 personas»). La encargada lo ve en la ficha de cada persona (**Configuración → Staff → nombre**, sección **Consentimiento**). Si el staff no tiene usuario, no firma: no entra al sistema.
+- **Quién firmó**: la central lo ve en **Configuración → Consentimientos** («Firmaron esta versión 3 de 5 personas»). La encargada lo ve en la ficha de cada persona (**Configuración → Staff → nombre → Pagos y accesos**, en **Consentimiento**). Si el staff no tiene usuario, no firma: no entra al sistema.
 - **La constancia** (**ver constancia**) muestra el texto firmado (con los datos que completó la persona, si los pedía), la firma, la fecha y hora, y desde qué conexión y navegador se firmó. Se imprime o se guarda como PDF con **Imprimir o guardar como PDF**.
 
 ## 16. Reportes y comisiones
@@ -1253,7 +1271,7 @@ Cada tabla tiene **Descargar CSV**, para abrirla en Excel o Google Sheets. El re
 
 En **Comisiones** está lo que se le debe a cada persona del staff.
 
-**Cómo se configuran.** En la ficha de cada persona del staff, tabla **Habilidades y servicios**: un porcentaje por categoría ("Comisión de la categoría") y, si algún servicio paga distinto, un porcentaje propio en ese servicio, que pisa al de la categoría. Un servicio sin porcentaje no va a comisión (para quien está a sueldo). Un cambio de porcentaje rige para las ventas que se registren desde ese momento.
+**Cómo se configuran.** En la ficha de cada persona del staff, pestaña **Servicios y comisiones**, tocá la categoría para abrirla: un porcentaje por categoría ("Comisión de la categoría") y, si algún servicio paga distinto, un porcentaje propio en ese servicio, que pisa al de la categoría. Un servicio sin porcentaje no va a comisión (para quien está a sueldo). Un cambio de porcentaje rige para las ventas que se registren desde ese momento.
 
 **Cómo se calculan.** La base es el **precio en efectivo** del servicio al momento de la venta, sin importar con qué medio pagó la clienta. Solo cuentan las ventas **cobradas completas**; los servicios bonificados pagan comisión igual a quien los hizo, aunque a la clienta no se le cobren, y si una venta se anula, deja de contar.
 
@@ -1602,16 +1620,11 @@ Ver capítulo 15.
 
 - La lista, separada en **Atienden clientas**, **Resto del equipo** e **Inactivos**, con el puesto y si tiene acceso al sistema.
 - **Sumar una persona**.
-- **Ficha**:
-  - foto;
-  - **Editar datos** (con **Puesto**, **Atiende turnos** y **Activo**);
-  - **Legajo** y **Fotos del DNI** (recepción no los ve);
-  - **Cómo cobra**, en cada sede;
-  - **Jornada por sede**, con **Editar jornada** y **Desvincular de la sede**;
-  - **Habilidades y servicios**, con las comisiones;
-  - **Acceso a «Mis comisiones»**;
-  - **Consentimiento**: si firmó la versión vigente, la constancia de cada firma y **Pedir que firme de nuevo**;
-  - **Ausencias**.
+- **Ficha**: arriba, foto, puesto, estado y **Falta completar**. Pestañas (recepción ve solo la de jornada):
+  - **Datos y legajo**: **Editar datos** (con **Puesto**, **Atiende turnos** y **Activo**), **Foto**, **Legajo** y **Fotos del DNI**;
+  - **Jornada y ausencias**: **Jornada por sede**, con **Editar jornada** y **Desvincular de la sede**, y **Ausencias**;
+  - **Servicios y comisiones**: habilidades, servicios y porcentajes, con **Buscar un servicio** y **Solo habilitados**;
+  - **Pagos y accesos**: **Cómo cobra**, en cada sede; **Acceso a «Mis comisiones»**; y **Consentimiento**, con la constancia de cada firma y **Pedir que firme de nuevo**.
 
 Ver capítulos 12 y 16.
 

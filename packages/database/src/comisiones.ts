@@ -150,8 +150,11 @@ export async function eliminarReglaComision(db: Database, actorId: string, organ
  * Reemplaza todas las reglas de la profesional de una vez (reunión con Sicurella, 2026-12-02: la tabla por
  * categoría de su ficha guarda servicios y comisiones juntos). Un objetivo repetido o un porcentaje inválido
  * rechazan todo; lo ya vendido no cambia porque el porcentaje se congela en cada venta.
+ *
+ * `vistos` son los objetivos que mostraba la pantalla (doc 59): las reglas de los demás (un servicio inactivo o de
+ * otra sede) quedan como estaban. Sin el dato, se reemplazan todas.
  */
-export async function reemplazarReglasComision(db: Database, actorId: string, organizacionId: string, profesionalId: string, reglas: { objetivo: string; porcentaje: string }[]) {
+export async function reemplazarReglasComision(db: Database, actorId: string, organizacionId: string, profesionalId: string, reglas: { objetivo: string; porcentaje: string }[], vistos?: string[]) {
   if (reglas.length > MAX_REGLAS_PROFESIONAL) throw new DatosInvalidos(`Hasta ${MAX_REGLAS_PROFESIONAL} reglas por persona del staff`);
   const nuevas = reglas.map(r => {
     const porcentaje = aPorcentajeComision(r.porcentaje);
@@ -159,13 +162,17 @@ export async function reemplazarReglasComision(db: Database, actorId: string, or
     return { ...objetivoDe(r.objetivo), porcentaje: porcentajeDecimal(porcentaje) };
   });
   if (new Set(nuevas.map(n => n.servicioId ?? n.categoriaId)).size !== nuevas.length) throw new DatosInvalidos("Hay una comisión repetida");
+  const alcance = vistos && [...vistos.map(objetivoDe), ...nuevas];
   await db.$transaction(async tx => {
     const a = await alcanceProfesional(tx, actorId, organizacionId, profesionalId, "comision:configurar");
     if (!a.configurable) throw new AccesoDenegado();
     const servicios = nuevas.flatMap(n => (n.servicioId ? [n.servicioId] : [])), categorias = nuevas.flatMap(n => (n.categoriaId ? [n.categoriaId] : []));
     if (await tx.servicio.count({ where: { organizacionId, id: { in: servicios } } }) !== servicios.length) throw new AccesoDenegado();
     if (await tx.categoriaServicio.count({ where: { organizacionId, id: { in: categorias } } }) !== categorias.length) throw new AccesoDenegado();
-    await tx.reglaComision.deleteMany({ where: { organizacionId, profesionalId } });
+    await tx.reglaComision.deleteMany({ where: { organizacionId, profesionalId, ...(alcance ? { OR: [
+      { servicioId: { in: alcance.flatMap(x => x.servicioId ?? []) } }, { categoriaId: { in: alcance.flatMap(x => x.categoriaId ?? []) } },
+    ] } : {}) } });
+    if (await tx.reglaComision.count({ where: { organizacionId, profesionalId } }) + nuevas.length > MAX_REGLAS_PROFESIONAL) throw new DatosInvalidos(`Hasta ${MAX_REGLAS_PROFESIONAL} reglas por persona del staff`);
     await tx.reglaComision.createMany({ data: nuevas.map(n => ({ organizacionId, profesionalId, ...n })) });
     await auditar(tx, organizacionId, actorId, "comision.reglas.reemplazar", "Profesional", profesionalId, { reglas: nuevas.map(n => ({ ...n, porcentaje: n.porcentaje.toString() })) });
   });

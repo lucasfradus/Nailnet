@@ -5,6 +5,7 @@ import { randomUUID } from "node:crypto";
 import { AccesoDenegado } from "@nailnet/domain";
 import { aLocal, aUtc } from "@nailnet/domain/agenda";
 import { hashPassword } from "@nailnet/domain/credenciales";
+import { camposServicios } from "@nailnet/domain/ficha-staff";
 import { createDatabase } from "../src/client.ts";
 import { DatosInvalidos } from "../src/access.ts";
 import { crearCategoria, guardarServicio, guardarServicioSede } from "../src/catalogo.ts";
@@ -84,6 +85,38 @@ test("comisiones de las profesionales (L01, doc 33)", async (t) => {
       assert.deepEqual(await resumen(), [], "sin % no va a comisión");
       // Las de antes, para los casos que siguen.
       await reemplazarReglasComision(db, ADM, O, ana, [{ objetivo: `categoria:${nails}`, porcentaje: "30" }, { objetivo: `servicio:${kapping}`, porcentaje: "40" }]);
+    });
+
+    await t.test("la ficha guarda lo que muestra y no pierde lo que no muestra (doc 59)", async () => {
+      const cat = (await crearCategoria(db, M, O, "Ficha"))!.id;
+      const alta = async (nombre: string, extra = {}) => (await guardarServicio(db, M, O, { categoriaId: cat, nombre, duracionMinutos: 60, bufferAntesMinutos: 0, bufferDespuesMinutos: 0, sena: { tipo: "NINGUNA", valor: null }, activo: true, consentimientos: [], skillIds: [], recursos: [], ...extra }))!.id;
+      const x = await alta("Uno"), y = await alta("Dos"), viejo = await alta("Discontinuado");
+      const eva = (await crearProfesional(db, M, O, centro, { nombre: "Eva" })).id;
+      await guardarHabilidades(db, ADM, O, eva, { skillIds: [], servicioIds: [x, y, viejo] });
+      await reemplazarReglasComision(db, ADM, O, eva, [{ objetivo: `categoria:${cat}`, porcentaje: "30" }, { objetivo: `servicio:${y}`, porcentaje: "45" }, { objetivo: `servicio:${viejo}`, porcentaje: "50" }]);
+      await db.servicio.update({ where: { id: viejo }, data: { activo: false } });
+      const estado = async () => ({
+        servicios: (await db.profesionalServicio.findMany({ where: { profesionalId: eva } })).map(s => s.servicioId).sort(),
+        reglas: Object.fromEntries((await db.reglaComision.findMany({ where: { profesionalId: eva } })).map(r => [r.servicioId ?? r.categoriaId, r.porcentaje.toFixed(2)])),
+      });
+      // Lo que arma la pantalla: solo los servicios activos, todos aunque la categoría esté cerrada o filtrada.
+      const categorias = [{ id: cat, nombre: "Ficha", servicios: [{ id: x, nombre: "Uno" }, { id: y, nombre: "Dos" }] }];
+      const guardar = async (habilitados: string[], porcentajes: Record<string, string>) => {
+        const e = camposServicios(categorias, new Set(habilitados), porcentajes);
+        await guardarHabilidades(db, ADM, O, eva, { skillIds: [], servicioIds: e.servicioIds, vistos: e.vistos.filter(o => o.startsWith("servicio:")).map(o => o.slice(9)) });
+        await reemplazarReglasComision(db, ADM, O, eva, e.reglas, e.vistos);
+      };
+      const antes = await estado();
+      await guardar([x, y], { [`categoria:${cat}`]: "30", [`servicio:${y}`]: "45" });
+      assert.deepEqual(await estado(), antes, "guardar sin tocar nada no cambia nada");
+      await guardar([x], { [`categoria:${cat}`]: "35" });
+      assert.deepEqual(await estado(), { servicios: [x, viejo].sort(), reglas: { [cat]: "35.00", [viejo]: "50.00" } }, "se quita lo destildado; el inactivo conserva habilitación y %");
+      await assert.rejects(reemplazarReglasComision(db, ADM, O, eva, [{ objetivo: `servicio:${x}`, porcentaje: "150" }], [`servicio:${x}`]), DatosInvalidos);
+      await assert.rejects(reemplazarReglasComision(db, R, O, eva, [], [`categoria:${cat}`]), AccesoDenegado);
+      // Un objetivo que se manda sin declararlo visto igual reemplaza al suyo, sin duplicarlo.
+      await reemplazarReglasComision(db, ADM, O, eva, [{ objetivo: `servicio:${viejo}`, porcentaje: "20" }], []);
+      assert.deepEqual((await estado()).reglas, { [cat]: "35.00", [viejo]: "20.00" });
+      await db.profesional.update({ where: { id: eva }, data: { activo: false } }); // fuera del resumen de la sede
     });
 
     let cobrada = "", pendiente = "";

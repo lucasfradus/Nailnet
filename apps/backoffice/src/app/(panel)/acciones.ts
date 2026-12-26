@@ -398,10 +398,13 @@ export async function accionVincularSedeProfesional(_: Estado, form: FormData) {
 export async function accionHabilidades(_: Estado, form: FormData) {
   const id = texto(form, "profesionalId");
   return ejecutar(`/profesionales/${id}`, async (actor, org) => {
-    await guardarHabilidades(db(), actor, org, id, { skillIds: form.getAll("skillId").map(String), servicioIds: form.getAll("servicioId").map(String) });
+    // Los objetivos que mostraba la pantalla: lo que no conocía no se reemplaza (doc 59).
+    const vistos = texto(form, "vistos").split(",").filter(Boolean);
+    if (!form.has("vistos")) throw new DatosInvalidos("La página quedó desactualizada: recargala y volvé a guardar");
+    await guardarHabilidades(db(), actor, org, id, { skillIds: form.getAll("skillId").map(String), servicioIds: form.getAll("servicioId").map(String), vistos: vistos.flatMap(o => o.startsWith("servicio:") ? [o.slice(9)] : []) });
     if (texto(form, "conComisiones") === "1") {
       const reglas = [...form.entries()].flatMap(([k, v]) => (k.startsWith("pct:") && typeof v === "string" && v.trim() ? [{ objetivo: k.slice(4), porcentaje: v.trim() }] : []));
-      await reemplazarReglasComision(db(), actor, org, id, reglas);
+      await reemplazarReglasComision(db(), actor, org, id, reglas, vistos);
       revalidatePath("/comisiones", "layout");
     }
   }, "Guardado");

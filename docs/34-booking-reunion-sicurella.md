@@ -86,6 +86,7 @@ El motor ya sabía hacerlo: `conAnterior` hace que un ítem empiece junto con el
   - Habilitar un servicio **no** crea comisión: el % se carga a mano, porque hay profesionales a sueldo.
   - Se guarda todo junto: `guardarHabilidades` y `reemplazarReglasComision`. Esta última es todo o nada: un % inválido o repetido no deja reglas a medias.
   - El acceso a «Mis comisiones» sigue en su sección.
+  - Desde el 2026-12-26 las categorías arrancan cerradas, con buscador y filtro, y guardar no toca lo que la tabla no muestra (59-ficha-staff-pestanas.md).
 
 ## Verificación
 

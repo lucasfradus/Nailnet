@@ -133,7 +133,7 @@ export default async function Comisiones({ searchParams }: { searchParams: Promi
       <tbody>{r.profesionales.map(p => <tr key={p.id}>
         <th scope="row">
           <Link href={`/comisiones/${p.id}?${periodo}`}>{p.nombre}</Link>
-          {!p.reglas && !p.conModalidad && <> <Link className="tag sin-comision" href={`/profesionales/${p.id}#comisiones`}>Sin reglas</Link></>}
+          {!p.reglas && !p.conModalidad && <> <Link className="tag sin-comision" href={`/profesionales/${p.id}/servicios`}>Sin reglas</Link></>}
           {p.reglas > 0 && !p.conUsuario && <> <span className="tag" title="No tiene usuario para ver sus comisiones">Sin acceso</span></>}
         </th>
         <td className="num">{p.resumen.realizados}</td>

@@ -57,7 +57,7 @@ export default async function ComisionesProfesional({ params, searchParams }: { 
       <h1>{c.profesional.nombre}</h1>
       {!c.propia && <span className="en-linea">
         {liquidaciones && <Link className="boton" href={`/comisiones/${c.profesional.id}/liquidar`}>Liquidar</Link>}
-        <Link className="boton secundario" href={`/profesionales/${c.profesional.id}#comisiones`}>Configurar comisiones</Link>
+        <Link className="boton secundario" href={`/profesionales/${c.profesional.id}/servicios`}>Configurar comisiones</Link>
       </span>}
     </div>
     <SelectorPeriodo ruta={`/comisiones/${c.profesional.id}`} hoy={hoy} desde={c.desde} hasta={c.hasta} />

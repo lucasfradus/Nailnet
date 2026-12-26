@@ -187,9 +187,9 @@ export async function vincularSede(db: Database, actorId: string, organizacionId
  * de una sede (D23): solo de sedes del profesional que el actor administra; los propios de sedes fuera de
  * su alcance no se ven en la pantalla, así que se conservan como estaban.
  */
-export async function guardarHabilidades(db: Database, actorId: string, organizacionId: string, profesionalId: string, datos: { skillIds: string[]; servicioIds: string[] }) {
+export async function guardarHabilidades(db: Database, actorId: string, organizacionId: string, profesionalId: string, datos: { skillIds: string[]; servicioIds: string[]; /** Servicios que mostraba la pantalla (doc 59): los demás quedan como estaban. Sin el dato, se reemplazan todos. */ vistos?: string[] }) {
   const servicioIds = [...new Set(datos.servicioIds)];
-  exigirIds(...datos.skillIds, ...servicioIds);
+  exigirIds(...datos.skillIds, ...servicioIds, ...datos.vistos ?? []);
   try {
     await db.$transaction(async tx => {
       const ctx = await contextoProfesional(tx, actorId, organizacionId, profesionalId, "profesional:administrar");
@@ -199,7 +199,7 @@ export async function guardarHabilidades(db: Database, actorId: string, organiza
       const ajenos = await tx.profesionalServicio.findMany({ where: { profesionalId, servicio: { sedeId: { not: null } } }, select: { servicioId: true, servicio: { select: { sedeId: true } } } });
       const conservar = ajenos.filter(a => !administra(a.servicio.sedeId!)).map(a => a.servicioId);
       await tx.profesionalSkill.deleteMany({ where: { profesionalId } });
-      await tx.profesionalServicio.deleteMany({ where: { profesionalId, servicioId: { notIn: conservar } } });
+      await tx.profesionalServicio.deleteMany({ where: { profesionalId, servicioId: { notIn: conservar, ...(datos.vistos ? { in: [...datos.vistos, ...servicioIds] } : {}) } } });
       await tx.profesionalSkill.createMany({ data: [...new Set(datos.skillIds)].map(skillId => ({ organizacionId, profesionalId, skillId })) });
       await tx.profesionalServicio.createMany({ data: servicioIds.filter(id => !conservar.includes(id)).map(servicioId => ({ organizacionId, profesionalId, servicioId })) });
       await auditar(tx, organizacionId, actorId, "profesional.habilidades", "Profesional", profesionalId, { skills: datos.skillIds.length, servicios: datos.servicioIds.length });

@@ -619,12 +619,22 @@ button.quitar:hover{background:var(--fondo-error);color:var(--texto-error)}
 .bonif-detalle input{flex:1 1 260px}.bonif-detalle select{flex:0 1 240px}
 /* Servicios y comisiones de la profesional, por categoría (doc 34) */
 .tabla-servicios{display:grid;gap:10px;margin:8px 0}
-/* El fieldset general es flex con wrap: acá va un servicio por línea. */
-.tabla-categoria{display:block;border:1px solid var(--gris-200);border-radius:var(--radius-md);padding:4px 12px 8px;margin:0}
-.tabla-categoria-cabecera{display:flex;align-items:center;gap:16px;width:100%;padding:6px 4px}
-.tabla-categoria-cabecera .tabla-pct{margin-left:auto;font-size:13px;display:flex;align-items:center;gap:6px}
+.tabla-servicios-filtros{display:flex;flex-wrap:wrap;align-items:center;gap:10px 16px}.tabla-servicios-filtros input[type=search]{flex:1 1 220px;max-width:380px}
+.tabla-categoria{border:1px solid var(--gris-200);border-radius:var(--radius-md);padding:0 12px}
+.tabla-categoria-cabecera{display:flex;align-items:center;gap:10px}.tabla-categoria-cabecera>input{accent-color:var(--color-primary);box-shadow:none;flex:none}
+button.tabla-categoria-abrir{flex:1;min-width:0;display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-start;gap:2px 10px;min-height:44px;height:auto;padding:8px 0;border:0;border-radius:0;background:none;color:inherit;font-weight:400;text-align:left;box-shadow:none}
+button.tabla-categoria-abrir:disabled{opacity:1;cursor:default}
+button.tabla-categoria-abrir>span:not(.tag){color:var(--color-muted-foreground);font-variant-numeric:tabular-nums}
+button.tabla-categoria-abrir::after{content:"▸";margin-left:auto;color:var(--color-muted-foreground)}button.tabla-categoria-abrir[aria-expanded=true]::after{content:"▾"}button.tabla-categoria-abrir:disabled::after{content:none}
+.tabla-categoria-detalle{padding-bottom:8px}.tabla-servicio.de-categoria{font-weight:500}
 .tabla-servicio{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:4px 0 4px 26px;border-top:1px solid var(--gris-100)}
-.tabla-servicios .campo-porcentaje input{width:64px}
+.tabla-servicios .campo-porcentaje input{width:72px}.tabla-servicios .campo-porcentaje input[aria-invalid]{border-color:var(--texto-error)}
+@media(max-width:640px){.tabla-servicio{padding-left:4px}}
+/* Cabecera de la ficha del staff (doc 59) */
+.ficha-staff-cabecera{display:flex;align-items:center;gap:16px;margin-bottom:12px}.ficha-staff-cabecera h1,.ficha-staff-cabecera p{margin:0}.ficha-staff-cabecera .miniatura{flex:none}
+.ficha-staff-cabecera .miniatura.vacia{font-size:26px;font-weight:600}
+.ficha-staff-estado{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px!important}
+.ficha-staff-pendientes{margin:10px 0 16px}.ficha-staff-pendientes ul{margin:4px 0 0;padding-left:18px}
 /* Gift cards (doc 35): canje en el cobro y la tarjeta para imprimir */
 .gift-card-canje{margin-top:12px;display:grid;gap:8px}
 .gift-card-canje input{max-width:180px;text-transform:uppercase}

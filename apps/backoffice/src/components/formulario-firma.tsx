@@ -1,14 +1,13 @@
 "use client";
-import { startTransition, useActionState, useEffect, useRef, useState } from "react";
+import { startTransition, useActionState, useState } from "react";
 import {
   type CampoFirmante, type DatosFirmante, CONDICIONES_FISCALES, ETIQUETAS_CAMPO, completarTexto,
 } from "@nailnet/domain/consentimiento-staff";
 import type { Estado } from "./formulario";
 import { useFotosDni } from "./fotos-dni";
+import { useLienzoFirma } from "./lienzo-firma";
 
 type Accion = (estado: Estado, form: FormData) => Promise<Estado>;
-/** Largo mínimo del trazo (en px de pantalla) para que cuente como firma y no como un toque. */
-const TRAZO_MINIMO = 80;
 
 /** Cómo se ve y se tipea cada dato (doc 53). */
 const ENTRADA: Record<CampoFirmante, React.InputHTMLAttributes<HTMLInputElement>> = {
@@ -33,58 +32,10 @@ export function FormularioFirma({ accion, versionId, texto, campos = [], inicial
   const [estado, ejecutar, pendiente] = useActionState(accion, undefined);
   // Controlados: si el servidor rechaza (un CUIT mal tipeado), no se borra lo escrito.
   const [datos, setDatos] = useState<DatosFirmante>(() => Object.fromEntries(campos.map(c => [c, inicial[c] ?? ""])));
-  const lienzo = useRef<HTMLCanvasElement>(null);
-  const ultimo = useRef<{ x: number; y: number } | null>(null);
-  const [trazo, setTrazo] = useState(0);
-  const [firma, setFirma] = useState("");
+  const lienzo = useLienzoFirma(pendiente);
   const [acepta, setAcepta] = useState(false);
   const fotos = useFotosDni(ladosDni);
 
-  // Resolución interna según la pantalla (hasta 2x): nítida en el celular sin que el PNG pese de más.
-  function preparar() {
-    const c = lienzo.current;
-    if (!c) return;
-    const escala = Math.min(window.devicePixelRatio || 1, 2);
-    const { width, height } = c.getBoundingClientRect();
-    c.width = Math.round(width * escala);
-    c.height = Math.round(height * escala);
-    const ctx = c.getContext("2d")!;
-    ctx.scale(escala, escala);
-    ctx.lineWidth = 2.2;
-    ctx.lineCap = "round";
-    ctx.lineJoin = "round";
-    ctx.strokeStyle = "#101828";
-    setTrazo(0);
-    setFirma("");
-  }
-  useEffect(preparar, []);
-
-  const punto = (e: React.PointerEvent<HTMLCanvasElement>) => {
-    const r = e.currentTarget.getBoundingClientRect();
-    return { x: e.clientX - r.left, y: e.clientY - r.top };
-  };
-  function empezar(e: React.PointerEvent<HTMLCanvasElement>) {
-    e.currentTarget.setPointerCapture(e.pointerId);
-    ultimo.current = punto(e);
-  }
-  function mover(e: React.PointerEvent<HTMLCanvasElement>) {
-    const desde = ultimo.current;
-    if (!desde) return;
-    const p = punto(e), ctx = e.currentTarget.getContext("2d")!;
-    ctx.beginPath();
-    ctx.moveTo(desde.x, desde.y);
-    ctx.lineTo(p.x, p.y);
-    ctx.stroke();
-    setTrazo(t => t + Math.hypot(p.x - desde.x, p.y - desde.y));
-    ultimo.current = p;
-  }
-  function terminar() {
-    if (!ultimo.current) return;
-    ultimo.current = null;
-    setFirma(lienzo.current!.toDataURL("image/png"));
-  }
-
-  const firmo = trazo >= TRAZO_MINIMO && !!firma;
   // Envío a mano: con `action={…}` React vacía el formulario al terminar y, si el servidor rechaza (un CUIT mal
   // tipeado), la casilla «Leí y acepto» se ve destildada aunque el botón siga habilitado.
   function enviar(e: React.FormEvent<HTMLFormElement>) {
@@ -112,18 +63,10 @@ export function FormularioFirma({ accion, versionId, texto, campos = [], inicial
       {fotos.campos}
     </fieldset>}
     <div className="texto-legal texto-consentimiento" tabIndex={0}>{completarTexto(texto, datos, fecha)}</div>
-    <input type="hidden" name="firma" value={firmo ? firma : ""} />
-    <div className="lienzo-firma">
-      <canvas ref={lienzo} aria-label="Recuadro para firmar" role="img"
-        onPointerDown={empezar} onPointerMove={mover} onPointerUp={terminar} onPointerCancel={terminar} onPointerLeave={terminar} />
-      {!trazo && <span className="lienzo-ayuda" aria-hidden="true">Firmá acá con el dedo o el mouse</span>}
-    </div>
-    <div className="en-linea">
-      <button type="button" className="secundario" onClick={preparar} disabled={!trazo || pendiente}>Borrar y firmar de nuevo</button>
-    </div>
+    {lienzo.campo}
     <label className="check"><input type="checkbox" checked={acepta} onChange={e => setAcepta(e.target.checked)} /> Leí el texto completo y lo acepto</label>
     {!fotos.completas && <p className="ayuda">Faltan las fotos de tu DNI, más arriba.</p>}
-    <button disabled={!firmo || !acepta || !fotos.completas || pendiente}>{pendiente ? "Guardando…" : "Firmar y entrar"}</button>
+    <button disabled={!lienzo.firmo || !acepta || !fotos.completas || pendiente}>{pendiente ? "Guardando…" : "Firmar y entrar"}</button>
     {estado?.error && <p className="alerta error" role="alert">{estado.error}</p>}
   </form>;
 }

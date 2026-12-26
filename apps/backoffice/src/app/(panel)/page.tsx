@@ -8,6 +8,8 @@ import { avisosAdelantos } from "@nailnet/database/solicitudes-adelanto";
 import { db } from "@/lib/db";
 import { ListaLiquidaciones, fechaCorta } from "./comisiones/vista";
 import { adelantosNoRecibidos, misAdelantos } from "@nailnet/database/adelantos";
+import { misRecibosSinFirmar, recibosObservados } from "@nailnet/database/recibos-staff";
+import { ListaRecibos } from "./recibos/vista";
 import { formatoPesos } from "@nailnet/domain/ventas";
 import { AccesoDenegado } from "@nailnet/domain";
 import { dashboardSede } from "@nailnet/database/dashboard";
@@ -28,6 +30,8 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ u
   // Adelantos (doc 42): los «no lo recibí» para la administración y el dueño; los que faltan confirmar, para el staff.
   const noRecibidos = organizacion ? await adelantosNoRecibidos(db(), sesion.usuario.id, organizacion.id) : null;
   const porConfirmar = organizacion && puede.misComisiones ? (await misAdelantos(db(), sesion.usuario.id, organizacion.id))?.porConfirmar ?? 0 : 0;
+  // Recibos de pago (doc 60): los que tiene que firmar quien entra; los avisados, a la administración y el dueño.
+  const [porFirmar, observados] = organizacion ? await Promise.all([misRecibosSinFirmar(db(), sesion.usuario.id, organizacion.id), recibosObservados(db(), sesion.usuario.id, organizacion.id)]) : [[], null];
   // Pedidos de adelanto (doc 55): al dueño, los que tiene que aprobar; a la administración, los que faltan aprobar y pagar.
   const pedidos = organizacion ? await avisosAdelantos(db(), sesion.usuario.id, organizacion.id) : null;
   const saldo = organizacion && puede.misComisiones && !puede.verComisiones ? await miSaldo(db(), sesion.usuario.id, organizacion.id) : null;
@@ -56,6 +60,10 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ u
       {incidencias === 1 ? "Hay 1 incidencia sin revisar" : `Hay ${incidencias} incidencias sin revisar`} (emails, pagos o facturas). <Link href="/incidencias">Ver incidencias</Link>
     </p>}
 
+    {porFirmar.length > 0 && <>
+      <h2 className="subtitulo">{porFirmar.length === 1 ? "Tenés un recibo para firmar" : `Tenés ${porFirmar.length} recibos para firmar`}</h2>
+      <ListaRecibos recibos={porFirmar} propios mostrarSede />
+    </>}
     {porConfirmar > 0 && <p className="alerta aviso" role="status">
       {porConfirmar === 1 ? "Tenés un adelanto para confirmar" : `Tenés ${porConfirmar} adelantos para confirmar`}. <Link href="/comisiones#adelantos">Confirmar</Link>
     </p>}
@@ -70,6 +78,11 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ u
     </p>}
     {dashboard && sede && <Dashboard d={dashboard} timezone={sede.timezone} enlaceUniverso={u => (u ? `/?universo=${UNIVERSO_SLUG[u]}` : "/")} />}
 
+    {!!observados?.length && <>
+      <h2 className="subtitulo">Pagos con un aviso del staff</h2>
+      <ListaRecibos recibos={observados} mostrarSede />
+      <p className="ayuda pie-tabla">Revisalo con esa persona. El aviso sale de acá cuando firma el recibo.</p>
+    </>}
     {!!noRecibidos?.length && <>
       <h2 className="subtitulo">Adelantos que dicen no haber recibido</h2>
       <div className="tabla">{noRecibidos.map(a => <article key={a.id} className="fila comision-servicio">

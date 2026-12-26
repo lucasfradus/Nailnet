@@ -266,6 +266,7 @@ model Sede {
   productosPropios        Producto[]
   gastos                  Gasto[]
   liquidaciones           LiquidacionComision[]
+  recibosStaff            ReciboStaff[]
   adelantos               Adelanto[]
   solicitudesAdelanto SolicitudAdelanto[]
   modalidadesPago         ModalidadPagoStaff[]
@@ -306,6 +307,7 @@ model Usuario {
   cambiosPreciosMcp     CambioPreciosMcp[]
   firmasConsentimiento  ConsentimientoStaffFirma[]
   firmasStaffAnuladas   ConsentimientoStaffAnulacion[]
+  firmasRecibo          ReciboStaffFirma[]
 }
 
 // Solo se persiste el hash SHA-256 del token; el valor viaja una vez al navegador o al email.
@@ -930,6 +932,7 @@ model Profesional {
   esperas         EsperaRecepcion[]
   reglasComision  ReglaComision[]
   liquidaciones   LiquidacionComision[]
+  recibos         ReciboStaff[]
   adelantos       Adelanto[]
   solicitudesAdelanto SolicitudAdelanto[]
   modalidadesPago ModalidadPagoStaff[]
@@ -999,6 +1002,79 @@ model FotoDniStaff {
   profesional    Profesional @relation(fields: [organizacionId, profesionalId], references: [organizacionId, id], onDelete: Restrict)
 
   @@unique([profesionalId, lado])
+}
+
+// Doc 60 · Recibos que firma el staff. Todo de solo inserción: el recibo, su firma y los avisos no se editan.
+enum TipoReciboStaff {
+  PAGO
+}
+
+enum TipoFirmaRecibo {
+  DIGITAL
+  PAPEL
+}
+
+enum TipoObservacionRecibo {
+  NO_RECIBIDO
+  MONTO_NO_COINCIDE
+}
+
+model ReciboStaff {
+  id             String                   @id @default(uuid()) @db.Uuid
+  organizacionId String                   @db.Uuid
+  sedeId         String                   @db.Uuid
+  profesionalId  String                   @db.Uuid
+  tipo           TipoReciboStaff
+  /// Lo que da origen al recibo: en PAGO, la liquidación pagada (CHECK).
+  liquidacionId  String?                  @unique @db.Uuid
+  /// Lo que dice el recibo, escrito al generarlo. El DNI no está: se copia en la firma.
+  contenido      Json
+  createdAt      DateTime                 @default(now())
+  sede           Sede                     @relation(fields: [organizacionId, sedeId], references: [organizacionId, id], onDelete: Restrict)
+  profesional    Profesional              @relation(fields: [organizacionId, profesionalId], references: [organizacionId, id], onDelete: Restrict)
+  liquidacion    LiquidacionComision?     @relation(fields: [organizacionId, liquidacionId], references: [organizacionId, id], onDelete: Restrict)
+  firma          ReciboStaffFirma?
+  observaciones  ReciboStaffObservacion[]
+
+  @@unique([organizacionId, id])
+  @@unique([organizacionId, liquidacionId])
+  @@index([sedeId, createdAt])
+  @@index([profesionalId, createdAt])
+}
+
+/// Una por recibo. DIGITAL: la dibujó la persona (usuarioId). PAPEL: firmó a mano y usuarioId es quien lo acreditó.
+model ReciboStaffFirma {
+  reciboId       String          @id @db.Uuid
+  organizacionId String          @db.Uuid
+  tipo           TipoFirmaRecibo
+  usuarioId      String          @db.Uuid
+  /// El DNI que mostraba el recibo al firmarlo, si estaba en el legajo.
+  dni            String?
+  /// PNG del trazo (solo DIGITAL).
+  firma          Bytes?
+  /// Foto del papel, en WebP sin metadatos (solo PAPEL, opcional).
+  foto           Bytes?
+  ip             String?
+  userAgent      String?
+  createdAt      DateTime        @default(now())
+  recibo         ReciboStaff     @relation(fields: [organizacionId, reciboId], references: [organizacionId, id], onDelete: Restrict)
+  usuario        Usuario         @relation(fields: [usuarioId], references: [id], onDelete: Restrict)
+
+  @@unique([organizacionId, reciboId])
+}
+
+/// «No lo recibí» o «El monto no coincide», de la persona. No impide firmar después.
+model ReciboStaffObservacion {
+  id             String                @id @default(uuid()) @db.Uuid
+  organizacionId String                @db.Uuid
+  reciboId       String                @db.Uuid
+  tipo           TipoObservacionRecibo
+  comentario     String
+  usuarioId      String                @db.Uuid
+  createdAt      DateTime              @default(now())
+  recibo         ReciboStaff           @relation(fields: [organizacionId, reciboId], references: [organizacionId, id], onDelete: Restrict)
+
+  @@index([reciboId, createdAt])
 }
 
 // L01 · Comisión de una profesional (doc 33): qué porcentaje cobra por un servicio o por todos los de una
@@ -1122,6 +1198,8 @@ model LiquidacionComision {
   profesional    Profesional        @relation(fields: [organizacionId, profesionalId], references: [organizacionId, id], onDelete: Restrict)
   gasto          Gasto?             @relation(fields: [gastoId], references: [id], onDelete: Restrict)
   lineas         LineaLiquidacion[]
+  /// El recibo que firma la persona (doc 60). Sin recibo: sin pagar, o pagada antes de que existieran.
+  recibo         ReciboStaff?
 
   @@unique([organizacionId, id])
   @@index([profesionalId, sedeId, hasta])

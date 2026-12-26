@@ -1,0 +1,72 @@
+/**
+ * Recibos que firma el staff (doc 60, D35, definido por el usuario el 2026-12-26). Reemplazan el papel: hoy, el de cada
+ * liquidación pagada. Son comprobantes internos, no recibos de sueldo.
+ *
+ * El contenido queda escrito al generarse el recibo y no cambia: lo que se firma es exactamente lo que se ve. La
+ * firma (en pantalla o en papel) y los avisos («No lo recibí») van aparte y tampoco se editan.
+ */
+
+export type EstadoRecibo = "PENDIENTE" | "OBSERVADO" | "FIRMADO" | "FIRMADO_PAPEL";
+export type TipoFirmaRecibo = "DIGITAL" | "PAPEL";
+export const TIPOS_OBSERVACION = ["NO_RECIBIDO", "MONTO_NO_COINCIDE"] as const;
+export type TipoObservacion = (typeof TIPOS_OBSERVACION)[number];
+
+/** La firma cierra el recibo aunque antes haya habido avisos. */
+export function estadoRecibo(r: { firma: { tipo: TipoFirmaRecibo } | null; observaciones: readonly unknown[] }): EstadoRecibo {
+  if (r.firma) return r.firma.tipo === "PAPEL" ? "FIRMADO_PAPEL" : "FIRMADO";
+  return r.observaciones.length ? "OBSERVADO" : "PENDIENTE";
+}
+
+export function validarObservacion(o: { tipo: string; comentario: string }): { tipo: TipoObservacion; comentario: string } | { error: string } {
+  if (!(TIPOS_OBSERVACION as readonly string[]).includes(o.tipo)) return { error: "Elegí qué pasó: no lo recibiste o el monto no coincide" };
+  const comentario = (o.comentario ?? "").normalize("NFC").trim().replace(/\s+/g, " ");
+  if (comentario.length < 3 || comentario.length > 500) return { error: "Contá qué pasó (de 3 a 500 caracteres)" };
+  return { tipo: o.tipo as TipoObservacion, comentario };
+}
+
+// ─── Recibo de pago ───────────────────────────────────────────────────────────
+
+/** Una línea del detalle. Los montos van en centavos, como texto: el contenido se guarda en JSON. */
+export type LineaRecibo = { concepto: string; detalle: string; monto: string };
+export type ContenidoReciboPago = {
+  organizacion: string; sede: string; nombre: string;
+  desde: string; hasta: string;
+  /** Día local de la sede en que se pagó. */
+  pagadoEl: string;
+  /** null: no se entregó plata, lo cubrieron los adelantos. */
+  medioPago: string | null;
+  lineas: LineaRecibo[]; adelantos: LineaRecibo[];
+  /** Antes de los adelantos. */
+  generado: string; descontado: string; total: string;
+};
+
+type LineaLiquidada = { tipo: "SUELDO" | "HORAS" | "COMISION" | "AJUSTE" | "AJUSTE_MANUAL" | "ADELANTO"; monto: bigint; fecha: string; hasta: string | null; cantidad: number | null; servicio: string; clienta: string };
+const corta = (f: string) => f.split("-").reverse().join("/");
+const horas = (minutos: number) => `${Math.floor(minutos / 60)} h${minutos % 60 ? ` ${minutos % 60} min` : ""}`;
+
+function lineaRecibo(l: LineaLiquidada): LineaRecibo {
+  const monto = l.monto.toString();
+  switch (l.tipo) {
+    case "SUELDO": return { concepto: "Sueldo", detalle: `del ${corta(l.fecha)} al ${corta(l.hasta ?? l.fecha)}`, monto };
+    case "HORAS": return { concepto: "Horas en el local", detalle: `${corta(l.fecha)} · ${horas(l.cantidad ?? 0)}`, monto };
+    // `clienta` trae acá el motivo del ajuste. En un servicio, la clienta no va: el recibo circula impreso.
+    case "AJUSTE_MANUAL": return { concepto: l.servicio, detalle: l.clienta, monto };
+    case "AJUSTE": return { concepto: l.servicio, detalle: `${corta(l.fecha)} · ajuste de lo ya liquidado`, monto };
+    case "ADELANTO": return { concepto: "Adelanto", detalle: `entregado el ${corta(l.fecha)}`, monto };
+    case "COMISION": return { concepto: l.servicio, detalle: corta(l.fecha), monto };
+  }
+}
+
+/** Lo que dice el recibo de una liquidación pagada. No recalcula nada: copia lo liquidado. */
+export function contenidoReciboPago(d: {
+  organizacion: string; sede: string; nombre: string; desde: string; hasta: string; pagadoEl: string; medioPago: string; total: bigint; lineas: readonly LineaLiquidada[];
+}): ContenidoReciboPago {
+  const suma = (ls: readonly LineaLiquidada[]) => ls.reduce((s, l) => s + l.monto, 0n);
+  const adelantos = d.lineas.filter(l => l.tipo === "ADELANTO"), resto = d.lineas.filter(l => l.tipo !== "ADELANTO");
+  return {
+    organizacion: d.organizacion, sede: d.sede, nombre: d.nombre, desde: d.desde, hasta: d.hasta, pagadoEl: d.pagadoEl,
+    medioPago: d.total === 0n ? null : d.medioPago,
+    lineas: resto.map(lineaRecibo), adelantos: adelantos.map(lineaRecibo),
+    generado: suma(resto).toString(), descontado: suma(adelantos).toString(), total: d.total.toString(),
+  };
+}

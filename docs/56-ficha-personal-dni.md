@@ -17,7 +17,7 @@ Pedido del usuario: un alta más completa para administrar al personal (masajist
 
 ## Legajo
 
-Desde el 2026-12-26 la ficha está dividida en pestañas; el legajo y las fotos están en **Datos y legajo** (59-ficha-staff-pestanas.md).
+Desde el 2026-12-26 cada persona ve su propio DNI en sus recibos de pago (60-recibo-pago-firmado.md), y la ficha está dividida en pestañas; el legajo y las fotos están en **Datos y legajo** (59-ficha-staff-pestanas.md).
 
 - Tabla `LegajoStaff`, aparte de `Profesional` para que ninguna lectura de la agenda arrastre datos personales. DNI, CUIL, nacimiento, teléfono, email, domicilio, contacto de emergencia, vínculo laboral, ingreso, egreso, cuenta y notas. Todo opcional; lo cargado se valida (`validarLegajo`).
 - Lo ve y lo edita quien tiene `profesional:administrar` en alguna sede de la ficha. Recepción, la propia persona y el asistente MCP no lo reciben.

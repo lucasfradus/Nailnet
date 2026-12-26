@@ -10,12 +10,14 @@ import { comisionesProfesional, resumenComisionesSede } from "@nailnet/database/
 import { cambiosProfesionalSede } from "@nailnet/database/correcciones-profesional";
 import { listarLiquidaciones, miSaldo } from "@nailnet/database/liquidaciones";
 import { misAdelantos } from "@nailnet/database/adelantos";
+import { misRecibosSinFirmar, recibosDeSede } from "@nailnet/database/recibos-staff";
 import { avisosAdelantos, misSolicitudesAdelanto } from "@nailnet/database/solicitudes-adelanto";
 import { Formulario } from "@/components/formulario";
 import { accionCancelarAdelanto, accionPedirAdelanto, accionResponderAdelanto } from "./acciones";
 import { CamposPedido, FilaPedido, TarjetaSaldo } from "./adelantos-vista";
 import { db } from "@/lib/db";
 import { requerirOrganizacion } from "@/lib/contexto";
+import { ListaRecibos } from "../recibos/vista";
 import { CambiosProfesional } from "./cambios-profesional";
 import { FilaAdelanto, ListaLiquidaciones, SelectorPeriodo, VistaComisiones, fechaCorta } from "./vista";
 
@@ -50,11 +52,16 @@ export default async function Comisiones({ searchParams }: { searchParams: Promi
       if (e instanceof AccesoDenegado) return null;
       throw e;
     });
+    const recibos = await misRecibosSinFirmar(db(), actorId, organizacion.id);
     const [adelantos, saldo, pedidos] = consulta ? await Promise.all([misAdelantos(db(), actorId, organizacion.id), miSaldo(db(), actorId, organizacion.id), misSolicitudesAdelanto(db(), actorId, organizacion.id)]) : [null, null, null];
     return <section className="panel comisiones">
       <p className="eyebrow">MIS COMISIONES</p>
       <h1>{consulta ? `Hola, ${consulta.r.profesional.nombre.split(" ")[0]}` : "Mis comisiones"}</h1>
       {!consulta ? <p className="alerta aviso">Tu usuario todavía no está vinculado a tu ficha del staff. Pedíselo a la administración del local.</p> : <>
+        {recibos.length > 0 && <>
+          <h2 className="subtitulo" id="recibos">Recibos para firmar</h2>
+          <ListaRecibos recibos={recibos} propios mostrarSede />
+        </>}
         {!!saldo?.porSede.length && <TarjetaSaldo saldo={saldo} />}
         {!!adelantos?.porConfirmar && <p className="alerta aviso" role="status">{adelantos.porConfirmar === 1 ? "Tenés un adelanto para confirmar" : `Tenés ${adelantos.porConfirmar} adelantos para confirmar`}: acá abajo, en «Mis adelantos».</p>}
 
@@ -105,7 +112,8 @@ export default async function Comisiones({ searchParams }: { searchParams: Promi
   });
   const r = consulta.r;
   const periodo = new URLSearchParams({ desde: r.desde, hasta: r.hasta }).toString();
-  const [avisos, cambios] = await Promise.all([
+  const [recibos, avisos, cambios] = await Promise.all([
+    recibosDeSede(db(), actorId, organizacion.id, { sedeId: sede.id, sinFirmar: true }).catch(e => { if (e instanceof AccesoDenegado) return null; throw e; }),
     avisosAdelantos(db(), actorId, organizacion.id),
     cambiosProfesionalSede(db(), actorId, organizacion.id, { sedeId: sede.id, desde: r.desde, hasta: r.hasta }).catch(e => { if (e instanceof AccesoDenegado) return null; throw e; }),
   ]);
@@ -113,7 +121,10 @@ export default async function Comisiones({ searchParams }: { searchParams: Promi
   return <section className="panel comisiones">
     <p className="eyebrow">COMISIONES · {sede.nombre.toUpperCase()}</p>
     <div className="fila-cabecera"><h1>Comisiones</h1>
-      {avisos && <Link className="boton secundario" href="/comisiones/adelantos">Adelantos{avisos.porAprobar + avisos.porPagar > 0 ? ` (${avisos.porAprobar + avisos.porPagar})` : ""}</Link>}</div>
+      <span className="en-linea">
+        {recibos && <Link className="boton secundario" href="/comisiones/recibos">Recibos{recibos.sinFirmar ? ` (${recibos.sinFirmar} sin firmar)` : ""}</Link>}
+        {avisos && <Link className="boton secundario" href="/comisiones/adelantos">Adelantos{avisos.porAprobar + avisos.porPagar > 0 ? ` (${avisos.porAprobar + avisos.porPagar})` : ""}</Link>}
+      </span></div>
     <SelectorPeriodo ruta="/comisiones" hoy={hoy} desde={r.desde} hasta={r.hasta} />
     {consulta.error && <p className="alerta error" role="alert">{consulta.error}. Se muestra el mes en curso.</p>}
 

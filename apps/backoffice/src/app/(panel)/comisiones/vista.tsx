@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { periodosRapidos, textoPorcentaje, type EstadoComision } from "@nailnet/domain/comisiones";
 import { formatoPesos } from "@nailnet/domain/ventas";
+import { ESTADO_RECIBO } from "../recibos/vista";
 import type { comisionesProfesional } from "@nailnet/database/comisiones";
 import type { EstadoLiquidacion, adelantosConSaldo, listarLiquidaciones } from "@nailnet/database/liquidaciones";
 
@@ -41,6 +42,7 @@ export function ListaLiquidaciones({ liquidaciones, mostrar }: { liquidaciones: 
     <div className="comision-importe">
       <strong>{formatoPesos(l.total)}</strong>
       <span className={`tag ${ESTADO_LIQUIDACION[l.estado].clase}`}>{ESTADO_LIQUIDACION[l.estado].etiqueta}</span>
+      {l.recibo && <Link className={`tag ${ESTADO_RECIBO[l.recibo.estado].clase}`} href={`/recibos/${l.recibo.id}`}>Recibo: {ESTADO_RECIBO[l.recibo.estado].etiqueta.toLowerCase()}</Link>}
     </div>
   </article>)}</div>;
 }

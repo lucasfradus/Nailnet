@@ -3,7 +3,7 @@ import { startTransition, useActionState, useState } from "react";
 import { useAvisarGuardado, type Estado } from "./formulario";
 
 type Lado = "FRENTE" | "DORSO";
-type Foto = { archivo: Blob; vista: string };
+export type Foto = { archivo: Blob; vista: string };
 const NOMBRE: Record<Lado, string> = { FRENTE: "Frente", DORSO: "Dorso" };
 const LADO_MAXIMO = 1600;
 
@@ -11,7 +11,7 @@ const LADO_MAXIMO = 1600;
  * Achica la foto en el teléfono antes de subirla: las dos juntas de una cámara actual pasan el límite del envío. De
  * paso saca los metadatos (el servidor los vuelve a sacar).
  */
-async function reducir(archivo: File): Promise<Foto> {
+export async function reducirFoto(archivo: File): Promise<Foto> {
   const mapa = await createImageBitmap(archivo, { imageOrientation: "from-image" });
   const escala = Math.min(1, LADO_MAXIMO / Math.max(mapa.width, mapa.height));
   const lienzo = document.createElement("canvas");
@@ -35,7 +35,7 @@ export function useFotosDni(lados: readonly Lado[]) {
     if (!archivo) return;
     setError("");
     try {
-      const foto = await reducir(archivo);
+      const foto = await reducirFoto(archivo);
       setFotos(f => ({ ...f, [lado]: foto }));
     } catch {
       setError("No pudimos leer esa foto. Probá sacarla de nuevo o elegí un archivo JPG o PNG.");

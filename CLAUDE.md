@@ -37,10 +37,17 @@ Evitar `graphify query` con preguntas abiertas: devuelve cientos de nodos con mu
 
 ### Cómo actualizarlo
 
-Antes de usarlo, si `main` avanzó. Tarda unos 15 segundos y no gasta tokens:
+Antes de usarlo, ver si `main` avanzó:
 
 ```bash
 git -C C:/Users/lucas/Nailnet-wt/_grafo fetch origin
+git -C C:/Users/lucas/Nailnet-wt/_grafo rev-parse HEAD origin/main
+```
+
+Si los dos commits son iguales, ya está al día. Si no, actualizarlo (menos de un minuto, sin gastar
+tokens):
+
+```bash
 git -C C:/Users/lucas/Nailnet-wt/_grafo checkout --detach origin/main
 graphify update C:/Users/lucas/Nailnet-wt/_grafo --force
 ```

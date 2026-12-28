@@ -22,7 +22,7 @@ export function Regalar({ sedes, sedeInicial, onVolver }: { sedes: Carga<SedePub
   const [sede, setSede] = useState<SedePublica | undefined>(sedeInicial ?? (sedes.datos?.length === 1 ? sedes.datos[0] : undefined));
   if (!sede) return <Paso titulo="Regalá una gift card" ayuda="Elegí la sede: la gift card vale solo ahí.">
     {sedes.cargando && !sedes.datos ? <p className="cargando" role="status">Cargando…</p>
-      : <ul className="opciones">{(sedes.datos ?? []).map(s => <li key={s.id}><button type="button" className="opcion" onClick={() => setSede(s)}><strong>{s.nombre}</strong><span className="flecha" aria-hidden="true">→</span></button></li>)}</ul>}
+      : <ul className="opciones">{(sedes.datos ?? []).map(s => <li key={s.id}><button type="button" className="opcion" onClick={() => setSede(s)}><span><strong>{s.nombre}</strong>{s.direccion && <small>{s.direccion}</small>}</span><span className="flecha" aria-hidden="true">→</span></button></li>)}</ul>}
     <button type="button" className="enlace" onClick={onVolver}>Volver a reservar</button>
   </Paso>;
   return <FormularioRegalo sede={sede} cambiarSede={sedes.datos && sedes.datos.length > 1 ? () => setSede(undefined) : null} onVolver={onVolver} />;

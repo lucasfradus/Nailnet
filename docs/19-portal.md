@@ -24,13 +24,25 @@ Pensada para el celular, donde llega casi todo el tráfico: menos scroll y la de
 - **Seña en cero:** si un servicio no pide seña, no se muestra «Seña $ 0». El texto de ayuda del paso de servicios aparece solo si alguno de la sede pide seña: «La seña se descuenta…» si la piden todos, «Los servicios con seña la indican…» si solo algunos. Con seña total cero, el botón de «Tus datos» dice **Confirmar turno** en lugar de «Reservar · seña $ 0».
 - **Filas compactas:** foto de 64 px, nombre, duración y, a la derecha, el precio más bajo: el del medio de pago con descuento (doc 32, `mejorPrecio`), con el de lista al lado de la duración. Entran unos 7 servicios por pantalla en vez de 4. En escritorio van en dos columnas. Las fotos se piden a 320 px (antes, 640).
 - **Filtros rápidos:** en una categoría de 10 servicios o más, chips «Todos» y hasta 6 palabras sacadas de los nombres (`filtrosRapidos`): las que están en al menos 3 servicios y en no más del 60 %, sin una cuyos servicios ya estén todos en otra elegida, y solo si quedan 2 o más. En el catálogo de Sicurella: Nails → Pies, Esculpidas, Manos, Kapping, Semi, Belleza; Peinados y Maquillaje → Madrina, Novia, Quinceañera, Social. No se cargan en ningún lado: siguen al catálogo.
-- **Resumen plegado:** una línea (servicios · profesional · día y hora · sede) con miniatura y «Ver». Al tocarla se despliega el detalle de siempre, con «Cambiar». Cada paso arranca plegado. En el paso de servicios, solo la sede: «Sede Distrito 57», con «Cambiar» si hay varias.
+- **Resumen plegado:** una línea (servicios · profesional · día y hora · sede) con miniatura y «Ver». Al tocarla se despliega el detalle de siempre, con «Cambiar». Cada paso arranca plegado. En el paso de servicios no aparece: la sede está en la portada (ver «Sede a la vista»).
 - **Profesionales:** grilla de 3 columnas con fotos de 64 px.
 - **¿Sumás algo más?** pasa al final del paso de profesional (con varios servicios, antes de «Continuar»): primero se elige con quién.
 
+## Sede a la vista · 2026-12-28
+
+Había clientas que sacaban turno en una sucursal que no era la suya. La sede se veía en letra chica y, entrando por el link de una sede, no se podía cambiar.
+
+- **Portada del paso de servicios:** sobre la foto, «Estás reservando en», el nombre de la sede en grande y la dirección. Se muestra siempre en ese paso, también si la sede se eligió a mano. En el paso «Sede» queda la portada de siempre.
+- **Cambiar sede:** con más de una sede en el portal, debajo de la foto dice «¿No es tu sucursal? Cambiar sede», aunque se haya entrado por link. Con una sola, «Los turnos de esta página son solo para esta sucursal».
+- **Qué pasa al cambiar:** se abre la lista con la sede actual marcada. Tocar la misma conserva lo elegido; tocar otra vacía la reserva (servicios, precios y profesionales son de cada sede), y la lista lo avisa si ya había servicios.
+- **Barra de pasos:** el nombre de la sede queda fijo arriba en todos los pasos.
+- **Antes de confirmar:** «Tu turno es en {sede}», con dirección, día, hora y servicios. El botón nombra la sede: «Confirmar turno en…» o «Reservar en… · seña $…».
+- **Lista de sedes** (reserva y gift card): cada una con su dirección.
+- **API:** `SedePublica` suma `direccion` (null si no se cargó: el portal no muestra el renglón). Se carga en Configuración → Sedes → Resumen → Contacto para clientas.
+
 ## Link por sede · 2026-11-17
 
-Cada sede tiene un `slug` (migración `202611170010_slug_sede`), único dentro de la organización, y el portal lo lee de la ruta: `/lomada` abre el portal con esa sede elegida, sin «Cambiar» y en 4 pasos, igual que una organización de una sola sede. Así cada sede comparte su propio link con sus clientas.
+Cada sede tiene un `slug` (migración `202611170010_slug_sede`), único dentro de la organización, y el portal lo lee de la ruta: `/lomada` abre el portal con esa sede elegida y en 4 pasos, igual que una organización de una sola sede. Si hay otras sedes se puede cambiar (ver «Sede a la vista»). Así cada sede comparte su propio link con sus clientas.
 
 - **Origen del slug:** se genera desde el nombre al crear la sede (`slugLibre`, `packages/domain/src/sedes.ts`): minúsculas sin acentos y guiones, con sufijo `-2`, `-3` si otra sede de la organización ya lo usa. La migración completa las sedes existentes con la misma regla en SQL.
 - **No sigue al nombre:** renombrar la sede no cambia el slug, para no romper los links ya compartidos. Se cambia a mano en Sedes → Resumen → «Link de reservas», que pide confirmación.

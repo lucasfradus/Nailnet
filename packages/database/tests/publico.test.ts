@@ -50,6 +50,10 @@ test("contrato público del portal (R05)", async (t) => {
       await db.sede.update({ where: { id: a.centro.id }, data: { whatsapp: "5491112345678" } });
       assert.deepEqual((await sedesPublicas(db, slug)).map(s => s.whatsapp), [{ texto: "+54 9 11 1234-5678", url: "https://wa.me/5491112345678" }, null, null]);
       await db.sede.update({ where: { id: a.centro.id }, data: { whatsapp: null } });
+      // Dirección para reconocer la sede en el portal; null en la que no la cargó.
+      await db.sede.update({ where: { id: a.centro.id }, data: { direccion: "Av. Siempreviva 742" } });
+      assert.deepEqual((await sedesPublicas(db, slug)).map(s => s.direccion), ["Av. Siempreviva 742", null, null]);
+      await db.sede.update({ where: { id: a.centro.id }, data: { direccion: null } });
       await assert.rejects(sedesPublicas(db, "no-existe"), AccesoDenegado);
       await assert.rejects(sedesPublicas(db, "Con Mayúsculas"), AccesoDenegado);
       await publicarConsentimiento(db, M, O, { tipo: "TERMINOS", clave: "terminos", titulo: "Términos", texto: "Acepto los términos y condiciones del servicio de turnos, versión 2." });

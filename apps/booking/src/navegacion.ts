@@ -7,7 +7,10 @@ import type { ProfesionalPublico, SedePublica, ServicioPublico, TurnoPublico } f
 export type ItemCarrito = { servicio: ServicioPublico; profesional?: ProfesionalPublico | null };
 
 export type Seleccion = {
-  /** `sedeFija`: la sede no se elige (es la única, o llegó en el link: `/lomada`) y el recorrido arranca en el servicio. */
+  /**
+   * `sedeFija`: la sede no se pregunta (es la única, o llegó en el link: `/lomada`) y el recorrido arranca en el
+   * servicio. Si hay otras sedes se puede cambiar igual, y ahí deja de ser fija.
+   */
   sede?: SedePublica; sedeFija?: boolean;
   /**
    * Carrito (doc 45): hasta `MAXIMO_SERVICIOS_RESERVA` servicios en una sola reserva, en el orden elegido. El

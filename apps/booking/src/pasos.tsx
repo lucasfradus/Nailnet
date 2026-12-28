@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { CamposAlergias, CampoConversacion } from "./preferencias";
+import { Pin } from "./pin";
 import { PreguntasServicio, RESPUESTA_VACIA, conRespuestas, reducirFoto, type RespuestaItem } from "./preguntas";
 import { MAXIMO_SERVICIOS_RESERVA, validarReservaPublica, type Alergia, type Conversacion, type ProfesionalPublico, type ReservaPublicaRespuesta, type SedePublica, type ServicioPublico, type TurnoPublico } from "@nailnet/contracts/publico";
 import { api, ErrorApi, urlImagen, useCarga, type Carga } from "./api";
@@ -41,13 +42,16 @@ export function Foto({ ruta, nombre, className }: { ruta: string | null; nombre:
 /** Marca la opción elegida antes, para que al volver a un paso se vea qué se había elegido. */
 const marcada = (si: boolean) => (si ? "true" : undefined);
 
+/** Dirección del local, si está cargada. */
+export const DireccionSede = ({ sede }: { sede: SedePublica }) => (sede.direccion ? <p className="direccion-sede"><Pin />{sede.direccion}</p> : null);
+
 /** Con una sola sede la elige App: mientras tanto no se muestra la pregunta, para que no aparezca y desaparezca. */
-export function PasoSede({ carga, elegida, aviso, onElegir }: { carga: Carga<SedePublica[]>; elegida?: string; aviso?: string | null; onElegir: (sede: SedePublica) => void }) {
+export function PasoSede({ carga, elegida, conServicios, aviso, onElegir }: { carga: Carga<SedePublica[]>; elegida?: string; /** Ya hay servicios elegidos: otra sede los descarta. */ conServicios: boolean; aviso?: string | null; onElegir: (sede: SedePublica) => void }) {
   if ((carga.cargando && !carga.datos) || carga.datos?.length === 1) return <p className="cargando" role="status">Cargando…</p>;
-  return <Paso titulo="¿En qué sede?">
+  return <Paso titulo="¿En qué sede?" ayuda={conServicios ? "Si cambiás de sede vas a elegir de nuevo los servicios: los precios, las profesionales y los horarios son de cada una." : undefined}>
     {aviso && <p className="aviso" role="status">{aviso}</p>}
     <Cargado carga={carga} vacio="Por ahora no hay sedes con reservas online.">
-      {lista => <ul className="opciones">{lista.map(s => <li key={s.id}><button type="button" className="opcion" aria-current={marcada(s.id === elegida)} onClick={() => onElegir(s)}><strong>{s.nombre}</strong><span className="flecha" aria-hidden="true">→</span></button></li>)}</ul>}
+      {lista => <ul className="opciones">{lista.map(s => <li key={s.id}><button type="button" className="opcion" aria-current={marcada(s.id === elegida)} onClick={() => onElegir(s)}><span><strong>{s.nombre}</strong>{s.direccion && <small>{s.direccion}</small>}</span><span className="flecha" aria-hidden="true">→</span></button></li>)}</ul>}
     </Cargado>
   </Paso>;
 }
@@ -299,10 +303,12 @@ export type Contacto = { nombre: string; apellido: string; email: string; telefo
  * Datos del invitado y envío. La Idempotency-Key se conserva mientras el contenido no cambie: reintentar
  * tras un corte de red no duplica la reserva. Si el contenido cambia, es un intento nuevo con otra clave.
  */
-export function PasoDatos({ sede, items, turno, contacto, onContacto, onReservada, onNoDisponible, onOtroHorario, sesion, onVerificar }: {
+export function PasoDatos({ sede, items, turno, contacto, onContacto, onReservada, onNoDisponible, onOtroHorario, onCambiarSede, sesion, onVerificar }: {
   sede: SedePublica; items: ItemCarrito[]; turno: TurnoPublico;
   /** Volver a elegir horario: lo ofrece el error de superposición con otro turno de la clienta (doc 44). */
   onOtroHorario: () => void;
+  /** Null si no hay otra sede. */
+  onCambiarSede: (() => void) | null;
   contacto: Contacto; onContacto: (c: Contacto) => void;
   /**
    * Cuenta de cliente (doc 33): con sesión, el email queda fijo (es el verificado) y la reserva actualiza su ficha.
@@ -391,11 +397,20 @@ export function PasoDatos({ sede, items, turno, contacto, onContacto, onReservad
       {terminos.datos?.map(t => <details key={t.clave} className="terminos"><summary>{t.titulo}</summary><p>{t.texto}</p></details>)}
       <label className="check"><input type="checkbox" checked={acepta} onChange={e => setAcepta(e.target.checked)} disabled={!terminos.datos} />
         <span>Leí y acepto {terminos.datos?.length ? "los términos de la reserva" : "las condiciones de la reserva"}.</span></label>
+      {/* Última oportunidad de ver que es otra sede, antes de tomar el turno o pagar la seña. */}
+      <section className="revisar" aria-label="Revisá tu turno">
+        <div><small>Revisá antes de confirmar</small><strong>Tu turno es en {sede.nombre}</strong><DireccionSede sede={sede} /></div>
+        <div>
+          <p>{fechaLarga(turno.inicio, sede.timezone)}, {hora(turno.inicio, sede.timezone)} h</p>
+          <p>{conjuncionY(servicios.map(s => s.nombre))}</p>
+          {onCambiarSede && <button type="button" className="enlace cambiar" onClick={onCambiarSede}>Cambiar sede</button>}
+        </div>
+      </section>
       {error && <div className="error" role="alert">
         <p>{error.mensaje}</p>
         {error.otroHorario && <button type="button" className="secundario" onClick={onOtroHorario}>Elegir otro horario</button>}
       </div>}
-      <button type="submit" className="principal" disabled={enviando || !terminos.datos}>{enviando ? "Reservando…" : Number(senaTotal(items)) > 0 ? `Reservar · seña ${dinero(senaTotal(items))}` : "Confirmar turno"}</button>
+      <button type="submit" className="principal" disabled={enviando || !terminos.datos}>{enviando ? "Reservando…" : Number(senaTotal(items)) > 0 ? `Reservar en ${sede.nombre} · seña ${dinero(senaTotal(items))}` : `Confirmar turno en ${sede.nombre}`}</button>
     </form>
   </Paso>;
 }
@@ -410,18 +425,16 @@ export function Resumen({ sede, items, conProfesional, turno, cambiarSede, onCam
   sede?: SedePublica; items?: ItemCarrito[]; conProfesional: boolean; turno?: TurnoPublico;
   cambiarSede: boolean; onCambiar: (paso: Cambiable) => void;
 }) {
-  if (!sede) return null;
+  // En el paso de servicio la sede ya está en la portada.
+  const primero = items?.[0];
+  if (!sede || !primero) return null;
   const tz = sede.timezone;
   const dato = (paso: Cambiable, etiqueta: string, valor: ReactNode, cambiable = true) => <div>
     <dt>{etiqueta}</dt>
     <dd><span className="con-avatar">{valor}</span>{cambiable && <button type="button" className="enlace cambiar" aria-label={`Cambiar ${etiqueta.toLowerCase()}`} onClick={() => onCambiar(paso)}>Cambiar</button>}</dd>
   </div>;
-  const primero = items?.[0];
   const varios = (items?.length ?? 0) > 1;
   const nombre = (servicioId: string) => items?.find(i => i.servicio.id === servicioId)?.servicio.nombre ?? "Servicio";
-  // Solo la sede (paso de servicio): una línea, sin desplegable.
-  if (!primero) return <p className="resumen-sede"><span>Sede <strong>{sede.nombre}</strong></span>
-    {cambiarSede && <button type="button" className="enlace cambiar" aria-label="Cambiar sede" onClick={() => onCambiar("sede")}>Cambiar</button>}</p>;
   // Plegado es una línea (lo elegido, de lo más a lo menos importante); al tocarla se ve el detalle con «Cambiar».
   const linea = [
     varios ? conjuncionY(items!.map(i => i.servicio.nombre)) : primero.servicio.nombre,

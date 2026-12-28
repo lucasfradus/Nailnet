@@ -54,7 +54,7 @@ export async function organizacionPublica(db: Database, slug: string) {
 
 export async function sedesPublicas(db: Database, slug: string): Promise<SedePublica[]> {
   const org = await organizacionPublica(db, slug);
-  const sedes = await db.sede.findMany({ where: { organizacionId: org.id, activo: true, franquiciado: { activo: true } }, select: { id: true, slug: true, nombre: true, timezone: true, whatsapp: true }, orderBy: { nombre: "asc" } });
+  const sedes = await db.sede.findMany({ where: { organizacionId: org.id, activo: true, franquiciado: { activo: true } }, select: { id: true, slug: true, nombre: true, direccion: true, timezone: true, whatsapp: true }, orderBy: { nombre: "asc" } });
   return sedes.map(s => ({ ...s, whatsapp: s.whatsapp ? { texto: whatsappLegible(s.whatsapp), url: enlaceWhatsapp(s.whatsapp) } : null }));
 }
 

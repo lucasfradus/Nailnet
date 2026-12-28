@@ -7,3 +7,6 @@ packages/database/generated/
 .env*
 !.env.example
 !.env.*.example
+
+# Grafo de código local (ver CLAUDE.md)
+graphify-out/

@@ -5,6 +5,7 @@ import { notFound } from "next/navigation";
 import { AccesoDenegado } from "@nailnet/domain";
 import { aLocal, validarFecha } from "@nailnet/domain/agenda";
 import { aCentavos } from "@nailnet/domain/catalogo";
+import { MAXIMO_SERVICIOS_RECEPCION } from "@nailnet/domain/disponibilidad";
 import { DatosInvalidos } from "@nailnet/database/access";
 import { catalogoSede } from "@nailnet/database/catalogo";
 import { obtenerCliente } from "@nailnet/database/clientes";
@@ -27,7 +28,6 @@ const sumar = (f: string, n: number) => new Date(Date.parse(`${f}T00:00:00Z`) + 
 const diaLargo = (f: string) => new Date(`${f}T12:00:00Z`).toLocaleDateString("es-AR", { timeZone: "UTC", weekday: "long", day: "numeric", month: "long" });
 const diaSemana = (f: string) => new Date(`${f}T12:00:00Z`).toLocaleDateString("es-AR", { timeZone: "UTC", weekday: "short" }).replace(".", "");
 const pesos = (c: bigint) => `$ ${(c / 100n).toLocaleString("es-AR")}${c % 100n ? `,${(c % 100n).toString().padStart(2, "0")}` : ""}`;
-const MAX_SERVICIOS = 3;
 /** Si el día elegido no tiene lugar, se busca el próximo que sí dentro de este margen. */
 const DIAS_BUSQUEDA = 14;
 const FRANJAS = [{ nombre: "Mañana", hasta: 12 }, { nombre: "Tarde", hasta: 19 }, { nombre: "Noche", hasta: 24 }];
@@ -59,7 +59,7 @@ export default async function NuevoTurno({ searchParams }: { searchParams: Promi
   // que el anterior), como lo reconstruye `reprogramarReserva`.
   const pares = original
     ? original.items.map((i, k) => [i.servicioId, q.p ? lista(q.p)[k] ?? "" : i.profesionalId ?? "", k > 0 && i.inicio.getTime() === original.items[k - 1]!.inicio.getTime()] as const)
-    : lista(q.s).map((s, k) => [s, lista(q.p)[k] ?? "", lista(q.j)[k] === "1"] as const).filter(([s]) => s).slice(0, MAX_SERVICIOS).map(([s, p, j], k) => [s, p, k > 0 && j] as const);
+    : lista(q.s).map((s, k) => [s, lista(q.p)[k] ?? "", lista(q.j)[k] === "1"] as const).filter(([s]) => s).slice(0, MAXIMO_SERVICIOS_RECEPCION).map(([s, p, j], k) => [s, p, k > 0 && j] as const);
   const elegidos = pares.map(([s]) => s), prefer = pares.map(([, p]) => p), juntos = pares.map(([, , j]) => j);
   const items = pares.map(([servicioId, p, j]) => ({ servicioId, profesionalId: p || null, conAnterior: j }));
   const activos = profesionales.filter(p => p.activo);
@@ -126,7 +126,7 @@ export default async function NuevoTurno({ searchParams }: { searchParams: Promi
             </div>)}
             <noscript><button className="secundario">Ver horarios</button></noscript>
           </FormularioVivo>
-          : <ServiciosTurno key={pares.map(x => x.join(":")).join(",")} maximo={MAX_SERVICIOS} base={parametros({ inicio: undefined }, false).toString()}
+          : <ServiciosTurno key={pares.map(x => x.join(":")).join(",")} maximo={MAXIMO_SERVICIOS_RECEPCION} base={parametros({ inicio: undefined }, false).toString()}
             pares={pares.map(([s, p, j]) => ({ s, p, j }))}
             servicios={habilitados.map(s => ({ id: s.id, nombre: s.nombre, categoria: s.categoria, duracionMinutos: s.efectivo.duracionMinutos }))}
             profesionales={activos.map(p => ({ id: p.id, nombre: `${p.nombre} ${p.apellido ?? ""}`.trim() }))} />}
@@ -209,6 +209,7 @@ export default async function NuevoTurno({ searchParams }: { searchParams: Promi
               <input type="hidden" name="clienteId" value={cliente.id} /><input type="hidden" name="inicio" value={turno.inicio} />
               {/* Se envía el profesional asignado: si «cualquiera» cambió mientras tanto, se revalida igual bajo lock. */}
               {turno.items.map((i, k) => <span key={k}><input type="hidden" name="s" value={i.servicioId} /><input type="hidden" name="p" value={prefer[k] || i.profesionalId} /><input type="hidden" name="j" value={juntos[k] ? "1" : "0"} /></span>)}
+              <label className="check"><input type="checkbox" name="vieneConOtra" value="1" />Viene con otra persona</label>
               <label>Notas (opcional)<textarea name="notas" rows={2} maxLength={1000} /></label>
             </Formulario>
             : <><button className="bloqueado" disabled>{original ? "Mover turno" : "Confirmar turno"}</button><p className="ayuda">Falta elegir: {faltan.join(", ")}.</p></>}

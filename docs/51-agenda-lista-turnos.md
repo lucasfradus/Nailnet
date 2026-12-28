@@ -32,6 +32,8 @@ La lista que está debajo de la línea de tiempo se hacía difícil de leer. Luc
   - Con menos de 520 px, también las acciones.
 - **Anclas:** las anclas `#t-<itemId>` siguen funcionando, una por servicio. La línea de tiempo y Reservas web las usan.
 
+- **Agregado al cobrar y «Viene con otra persona»** (doc 63): los servicios sumados en la comanda van debajo de los del turno, sin hora; la marca es una etiqueta y se cambia desde «⋯».
+
 ## Código
 
 - **`components/acciones-turno.tsx`** (cliente): el botón principal llega por prop, ya armado en el servidor. Incluye el menú (se cierra al hacer clic afuera o con Escape) y el panel.

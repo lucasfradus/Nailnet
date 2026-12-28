@@ -2,7 +2,14 @@
 
 **Para:** la encargada del local y el equipo de recepción
 
-**Versión:** borrador 0.25 — 28 de diciembre de 2026. Completo: capítulos 1 a 16, referencia por pantalla y glosario.
+**Versión:** borrador 0.26 — 28 de diciembre de 2026. Completo: capítulos 1 a 16, referencia por pantalla y glosario.
+
+**Novedades de la 0.26:**
+- **Turnos seguidos**: si alguien del staff termina 12:15, ya se puede dar el turno siguiente a las 12:15, en recepción y en la web (capítulo 4, «Dar un turno»).
+- **Más servicios por turno**: hasta 12 en **Nuevo turno**, **Atender ahora** y la lista de espera. En la web siguen siendo hasta 5.
+- **Agregado al cobrar**: lo que se suma en la comanda se ve en la **Agenda**, con quién lo hizo (capítulo 8, «La comanda: qué se hizo»).
+- **Viene con otra persona**: una marca en el turno, para que recepción lo sepa (capítulo 4, «Confirmar»).
+- Quien se atendió sin ficha aparece en la línea de tiempo con su nombre.
 
 **Novedades de la 0.25:**
 - **Comisiones** ahora se llama **Liquidación de sueldos**. Se liquida por semana, se puede garantizar un mínimo semanal, y hay sueldo por semana y pago por hora más comisión, con tolerancia por llegada tarde (capítulo 16, «Sueldo, horas y mínimo garantizado»).
@@ -289,7 +296,7 @@ Una clienta llama o escribe por WhatsApp para reservar. El turno se carga en **A
 
 1. En **Buscá un servicio…** escribí parte del nombre o de la categoría ("semi", "pies", "cejas") y tocá el servicio en la lista. No importan las tildes ni el orden de las palabras. También podés moverte con las flechas y elegir con Enter.
 2. A la derecha, dejá **Cualquiera del staff** o elegí a alguien en particular si la clienta lo pidió.
-3. Si quiere más de un servicio, usá **+ Agregar otro servicio** (hasta tres). Los servicios se hacen uno detrás del otro. Para sacar uno, tocá la **×** de su buscador.
+3. Si quiere más de un servicio, usá **+ Agregar otro servicio** (hasta 12). Los servicios se hacen uno detrás del otro. Para sacar uno, tocá la **×** de su buscador.
 4. Si dos servicios se hacen al mismo tiempo (por ejemplo, manos y pies con dos personas del staff), marcá **A la vez que el anterior** en el de abajo. Empiezan juntos y los horarios que se ofrecen ya lo tienen en cuenta.
 
 Debajo se ve la duración total y el precio.
@@ -297,7 +304,7 @@ Debajo se ve la duración total y el precio.
 ### Paso 2 — ¿Cuándo?
 
 1. Elegí el día: hoy y los seis siguientes están a un toque; con **›** pasás a la semana siguiente, y con **Otra fecha** elegís cualquier día.
-2. El sistema muestra solo los horarios en que hay alguien libre que hace ese servicio, agrupados en mañana, tarde y noche. Si pasás el mouse por un horario, te dice con quién sería.
+2. El sistema muestra solo los horarios en que hay alguien libre que hace ese servicio, agrupados en mañana, tarde y noche. Si pasás el mouse por un horario, te dice con quién sería. Además de los horarios de siempre aparece la hora justa en que alguien termina otro turno (por ejemplo, 12:15), para darlos seguidos.
 3. Tocá el horario que la clienta acepta. En el **Resumen** de la derecha queda el día, la hora, quién la atiende y el total.
 
 ![Nuevo turno con el servicio y el horario elegidos, buscando a la clienta](img/21-nuevo-turno-buscar.png)
@@ -313,7 +320,7 @@ Debajo se ve la duración total y el precio.
 
 ### Confirmar
 
-Si querés, dejá una nota (por ejemplo, "trae su esmalte") y tocá **Confirmar turno**.
+Si viene acompañada, marcá **Viene con otra persona**: no hace falta cargar quién. Se ve en la **Agenda** y en **Recepción**, y después se cambia con **⋯** → **Viene con otra persona**. Si querés, dejá una nota (por ejemplo, "trae su esmalte") y tocá **Confirmar turno**.
 
 ![Todo listo para confirmar](img/22-nuevo-turno-listo.png)
 
@@ -365,7 +372,7 @@ Desde el 17/12/2026 la clienta puede sumar **hasta 5 servicios en una misma rese
 - Si el servicio **no pide seña**, la web no habla de seña y el último botón dice **Confirmar turno**. Si la pide (peinados y maquillaje, por ejemplo), lo dice en el servicio y en el botón.
 - Lo que va eligiendo queda resumido en **una línea** arriba; tocándola lo ve completo y puede cambiarlo.
 
-Desde **Nuevo turno** en recepción se siguen cargando hasta 3 servicios, como siempre.
+Desde **Nuevo turno** en recepción se cargan hasta 12 servicios.
 
 ### Medición de las campañas (pixel de Meta)
 
@@ -468,7 +475,7 @@ El staff que no atiende turnos (por ejemplo, administración) no aparece en **Li
 
 1. En **Llegó sin turno** escribí el nombre de la clienta (el teléfono es opcional). Mientras escribís, el sistema busca si ya tiene ficha: si aparece, elegila. Si dice "Ninguna ficha coincide: se anota sin ficha", seguí igual; la ficha se completa al cobrar.
 2. En **Servicio…** escribí parte del nombre (por ejemplo "semi") y elegí el servicio. Al lado de cada uno ves cuánto dura y cuántas personas del staff libres lo hacen ahora.
-3. Si quiere dos cosas a la vez (manos y pies), agregá **+ Otro servicio**. Con dos servicios, cada uno lo hace una persona distinta, al mismo tiempo.
+3. Si quiere dos cosas a la vez (manos y pies), agregá **+ Otro servicio** (aparece otro renglón cada vez, hasta 12). Los que sientes juntos los hace una persona distinta cada uno, al mismo tiempo; también podés sentar algunos y dejar el resto esperando.
 4. Si pidió a alguien en particular, elegila en **Pidió a**.
 5. Tocá **Anotar y elegir quién la atiende**.
 
@@ -561,11 +568,11 @@ Algunos servicios exigen que la clienta haya firmado un consentimiento (por ejem
 
 ### Otra forma: Atender ahora
 
-El botón **Atender ahora** (arriba a la derecha del tablero y en la agenda) carga una atención que empieza en este momento, eligiendo clienta, servicios y quién la atiende en un formulario. Sirve para casos que el tablero no cubre, como un tratamiento que llega sin turno. Para el día a día de Manos y pies es más rápido el tablero.
+El botón **Atender ahora** (arriba a la derecha del tablero y en la agenda) carga una atención que empieza en este momento, eligiendo clienta, servicios (hasta 12) y quién la atiende en un formulario. Sirve para casos que el tablero no cubre, como un tratamiento que llega sin turno. Para el día a día de Manos y pies es más rápido el tablero.
 
 ## 7. Cambiar, mover o cancelar un turno
 
-Una clienta llama para cambiar el horario, avisa que no puede venir, o directamente no aparece. Todo se resuelve desde la **Agenda**. Debajo de la línea de tiempo, cada reserva es una fila (si tiene varios servicios, van adentro de la misma fila). A la derecha está el botón de lo que toca en ese momento (**Atendido**, **Cobrar** o **Ver venta**) y el botón **⋯** (**Más acciones**), que abre todo lo demás: **Reprogramar**, **Sumar servicio**, **Cambiar servicio**, **Cambiar profesional**, **Quitar servicio** (si tiene más de uno), **Marcar ausente** y **Cancelar turno**. Lo que hay que completar se abre debajo de la fila; **Cerrar** lo oculta.
+Una clienta llama para cambiar el horario, avisa que no puede venir, o directamente no aparece. Todo se resuelve desde la **Agenda**. Debajo de la línea de tiempo, cada reserva es una fila (si tiene varios servicios, van adentro de la misma fila). A la derecha está el botón de lo que toca en ese momento (**Atendido**, **Cobrar** o **Ver venta**) y el botón **⋯** (**Más acciones**), que abre todo lo demás: **Reprogramar**, **Sumar servicio**, **Cambiar servicio**, **Cambiar profesional**, **Quitar servicio** (si tiene más de uno), **Viene con otra persona**, **Marcar ausente** y **Cancelar turno**. Lo que hay que completar se abre debajo de la fila; **Cerrar** lo oculta.
 
 El estado va al lado de los botones: en ámbar lo que está pendiente (sin cobrar, pendiente de seña, en atención) y atenuados los turnos ya cobrados.
 
@@ -682,7 +689,7 @@ Arriba aparecen la clienta y los servicios del turno. Si se sentó sin ficha, pr
 
 Compará con la comanda en papel y corregí lo que haga falta:
 
-- **Se hizo algo más:** **+ Agregar servicio**, buscalo por nombre y elegí quién lo hizo. No ocupa lugar en la agenda: ya está hecho.
+- **Se hizo algo más:** **+ Agregar servicio**, buscalo por nombre y elegí quién lo hizo. En la **Agenda** queda en el turno, con quien lo hizo y la marca **Agregado al cobrar**. No tiene horario ni ocupa lugar: ya está hecho.
 - **No se hizo algo del turno:** tocá la **×** de esa línea.
 - **Lo hizo otra persona:** cambiala en la lista de esa línea. Esto define a quién le corresponde la comisión, así que el sistema te muestra de quién era el turno y te pide el motivo; queda registrado. Si la cambiaste sin querer, tocá **Volver a** (el nombre). Primero aparecen quienes hacen ese servicio; si elegís a alguien que no lo tiene habilitado, te avisa.
 - **Un precio distinto, por excepción:** **Cambiar precio** y escribilo. Ese precio queda fijo y no se ajusta según el medio de pago. Para volver al calculado, **Usar el calculado**.

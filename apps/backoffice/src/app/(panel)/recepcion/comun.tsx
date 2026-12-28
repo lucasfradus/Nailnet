@@ -20,12 +20,15 @@ export function NombreClienta({ cliente, provisional, enlace = true }: { cliente
   return <>{provisional ?? "Clienta"} <span className="tag sin-ficha">Sin ficha</span></>;
 }
 
+/** Doc 63: recepción marcó que la clienta viene con otra persona. */
+export const ConOtra = () => <span className="tag">Viene con otra persona</span>;
+
 export function PorCobrar({ tablero, hora, verVentas }: { tablero: Tablero; hora: (d: Date) => string; verVentas: boolean }) {
   return <>
     <h2 className="subtitulo">Por cobrar</h2>
     {tablero.universo && tablero.porCobrar.length > 0 && <p className="ayuda">La caja es una sola: acá están las comandas de los dos universos.</p>}
     {!tablero.porCobrar.length ? <p className="intro">No hay comandas pendientes.</p> : <div className="tabla">{tablero.porCobrar.map(r => <article key={r.reservaId} className="fila">
-      <div className="fila-cabecera"><h2><NombreClienta cliente={r.cliente} provisional={r.clienteProvisional} /></h2><span className="ayuda">terminó {hora(r.terminadaEn)}</span></div>
+      <div className="fila-cabecera"><h2><NombreClienta cliente={r.cliente} provisional={r.clienteProvisional} /> {r.vieneConOtra && <ConOtra />}</h2><span className="ayuda">terminó {hora(r.terminadaEn)}</span></div>
       <p>{r.servicios.join(" · ")}</p>
       {verVentas && <div className="acciones"><Link className="boton" href={`/ventas/nueva?reserva=${r.reservaId}`}>Cobrar</Link></div>}
     </article>)}</div>}

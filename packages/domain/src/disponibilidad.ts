@@ -1,4 +1,5 @@
-import { aHora, aUtc, diaSemana, type Rango } from "./agenda.ts";
+import { MAX_SERVICIOS_COMANDA } from "./ventas.ts";
+import { aHora, aLocal, aUtc, diaSemana, type Rango } from "./agenda.ts";
 
 // Motor puro: sin base de datos ni reloj implícito. Trabaja en milisegundos UTC con intervalos [desde, hasta).
 export type Intervalo = { desde: number; hasta: number };
@@ -108,7 +109,11 @@ export type ItemPedido = {
  * los ítems en el orden original de `items`, así las posiciones de la reserva siguen el pedido de la clienta.
  */
 export type Armado = { orden: number[]; conAnterior: boolean[] };
-export type DatosProfesional = { jornada: Intervalo[]; ocupado: Intervalo[]; cargaMinutos: number };
+export type DatosProfesional = {
+  jornada: Intervalo[]; ocupado: Intervalo[]; cargaMinutos: number;
+  /** Cuándo termina de ocuparla cada turno (con su preparación): ahí puede arrancar el siguiente, sin hueco (doc 63). No van las ausencias. */
+  finesTurno?: readonly number[];
+};
 export type DatosRecurso = { id: string; tipoRecursoId: string; ocupado: Intervalo[] };
 export type Consulta = {
   fecha: string; tz: string; pasoMinutos: number;
@@ -162,47 +167,105 @@ function asignarRecursos(item: ItemPedido, intervalo: Intervalo, recursos: Consu
  * preparación, dentro de su jornada; el servicio en sí debe caer dentro de la apertura de la sede.
  * Búsqueda en profundidad acotada: prueba profesionales en orden de preferencia y vuelve atrás si un
  * ítem posterior no tiene lugar.
+ *
+ * Con muchos servicios (doc 63) la vuelta atrás sola crece de forma exponencial. Los horarios de cada ítem
+ * no dependen de quién lo hace, así que primero se descarta el inicio si algún ítem no tiene a nadie libre, y
+ * durante la búsqueda se recuerda desde qué situaciones ya se vio que lo que sigue no entra. Ninguna de las
+ * dos cosas cambia el resultado: solo evitan repetir trabajo.
  */
 function asignar(c: Consulta, inicio: number): ItemAsignado[] | null {
-  const tentProf = new Map<string, Intervalo[]>();
-  const tentRec = new Map<string, Intervalo[]>();
-  const resultado: ItemAsignado[] = [];
-  // `finMax`: cuándo terminó todo lo asignado; `previo`: inicio del ítem anterior.
-  const paso = (i: number, finMax: number, previo: number): boolean => {
-    if (i === c.items.length) return true;
-    const item = c.items[i]!;
+  // `finMax`: cuándo termina todo lo anterior; `previo`: inicio del ítem anterior.
+  let finMax = inicio, previo = inicio;
+  const tramos: { desde: number; fin: number; ocupa: Intervalo; aptos: string[] }[] = [];
+  for (const [i, item] of c.items.entries()) {
     const desde = i > 0 && item.conAnterior ? previo : finMax;
     const fin = desde + item.duracionMinutos * MIN;
-    const servicio = { desde, hasta: fin };
-    if (!c.apertura.some(a => contiene(a, servicio))) return false;
+    if (!c.apertura.some(a => contiene(a, { desde, hasta: fin }))) return null;
     const ocupa = { desde: desde - item.bufferAntesMinutos * MIN, hasta: fin + item.bufferDespuesMinutos * MIN };
-    for (const id of ordenar(item.candidatos, c.profesionales)) {
-      const p = c.profesionales.get(id)!;
-      if (!p.jornada.some(j => contiene(j, ocupa)) || !libre(p.ocupado, tentProf.get(id) ?? [], ocupa)) continue;
-      const recursoIds = asignarRecursos(item, ocupa, c.recursos, tentRec);
-      if (!recursoIds) return false; // los recursos no dependen del profesional elegido
-      tentProf.set(id, [...(tentProf.get(id) ?? []), ocupa]);
-      for (const r of recursoIds) tentRec.set(r, [...(tentRec.get(r) ?? []), ocupa]);
-      resultado.push({ servicioId: item.servicioId, profesionalId: id, inicio: desde, fin, ocupaDesde: ocupa.desde, ocupaHasta: ocupa.hasta, recursoIds });
-      if (paso(i + 1, Math.max(finMax, fin), desde)) return true;
-      resultado.pop();
-      tentProf.get(id)!.pop();
-      for (const r of recursoIds) tentRec.get(r)!.pop();
+    const aptos = ordenar(item.candidatos.filter(id => { const p = c.profesionales.get(id); return !!p && puedeOcupar(p, ocupa); }), c.profesionales);
+    if (!aptos.length || !asignarRecursos(item, ocupa, c.recursos, new Map())) return null;
+    tramos.push({ desde, fin, ocupa, aptos });
+    finMax = Math.max(finMax, fin); previo = desde;
+  }
+
+  const resultado: ItemAsignado[] = [];
+  const sinSalida = new Set<string>();
+  // Con qué ítems se cruza cada uno (un bit por ítem): lo único por lo que una elección condiciona a las que siguen.
+  const seCruza = tramos.map(a => tramos.reduce((bits, b, k) => (cruza(a.ocupa, b.ocupa) ? bits | (1 << k) : bits), 0));
+  /** Qué profesionales y recursos ya elegidos le tapan algo a lo que falta, desde el ítem `i`. */
+  const situacion = (i: number) => {
+    const usados: string[] = [];
+    for (let j = 0; j < i; j++) {
+      const tapa = seCruza[j]! >> i;
+      if (!tapa) continue;
+      const r = resultado[j]!;
+      usados.push(`${r.profesionalId}:${tapa}`);
+      for (const id of r.recursoIds) usados.push(`${id}:${tapa}`);
     }
+    return `${i}|${usados.sort().join()}`;
+  };
+  const tentativos = () => {
+    const m = new Map<string, Intervalo[]>();
+    resultado.forEach((r, j) => { for (const id of r.recursoIds) m.set(id, [...(m.get(id) ?? []), tramos[j]!.ocupa]); });
+    return m;
+  };
+  const paso = (i: number): boolean => {
+    if (i === c.items.length) return true;
+    const clave = situacion(i);
+    if (sinSalida.has(clave)) return false;
+    const item = c.items[i]!, t = tramos[i]!;
+    // Los recursos no dependen del profesional elegido.
+    const recursoIds = asignarRecursos(item, t.ocupa, c.recursos, item.requisitos.length ? tentativos() : new Map());
+    if (recursoIds) for (const id of t.aptos) {
+      if (resultado.some((r, j) => r.profesionalId === id && seCruza[j]! & (1 << i))) continue;
+      resultado.push({ servicioId: item.servicioId, profesionalId: id, inicio: t.desde, fin: t.fin, ocupaDesde: t.ocupa.desde, ocupaHasta: t.ocupa.hasta, recursoIds });
+      if (paso(i + 1)) return true;
+      resultado.pop();
+    }
+    sinSalida.add(clave);
     return false;
   };
-  return paso(0, inicio, inicio) ? resultado : null;
+  return paso(0) ? resultado : null;
 }
 const finDe = (items: ItemAsignado[]) => Math.max(...items.map(i => i.fin));
 
 /**
- * Asigna en `inicio` probando los armados del carrito en orden (doc 44); sin armados, los ítems tal cual.
- * Devuelve los ítems en el orden de `c.items`.
+ * Turnos seguidos (doc 63): además de la grilla, un turno puede empezar justo cuando la profesional termina
+ * otro. El inicio es ese final más la preparación previa del servicio, llevado al múltiplo de 5 minutos
+ * siguiente: un turno que termina 12:15 deja empezar 12:15, y una atención que terminó 12:52, 12:55.
  */
-function asignarTurno(c: Consulta, inicio: number): ItemAsignado[] | null {
-  if (!c.armados?.length) return asignar(c, inicio);
+const REDONDEO_PEGADO = 5 * MIN;
+const inicioPegado = (finTurno: number, item: ItemPedido) => Math.ceil((finTurno + item.bufferAntesMinutos * MIN) / REDONDEO_PEGADO) * REDONDEO_PEGADO;
+
+/** Las formas de empezar en `inicio` pegado a otro turno: algún servicio que arranca ahí lo hace quien termina en ese momento. */
+function pegadas(c: Consulta, inicio: number): Consulta[] {
+  const r: Consulta[] = [];
+  for (const [k, item] of c.items.entries()) {
+    if (k > 0 && !item.conAnterior) break;
+    for (const id of ordenar(item.candidatos, c.profesionales)) {
+      if (c.profesionales.get(id)!.finesTurno?.some(f => inicioPegado(f, item) === inicio))
+        r.push({ ...c, items: c.items.map((x, n) => n === k ? { ...x, candidatos: [id] } : x) });
+    }
+  }
+  return r;
+}
+
+/**
+ * Asigna en `inicio` probando los armados del carrito en orden (doc 44); sin armados, los ítems tal cual.
+ * Devuelve los ítems en el orden de `c.items`. Con `pegado`, solo si empieza pegado a otro turno (doc 63).
+ */
+function asignarTurno(c: Consulta, inicio: number, pegado = false): ItemAsignado[] | null {
+  const probar = (x: Consulta) => {
+    if (!pegado) return asignar(x, inicio);
+    for (const p of pegadas(x, inicio)) {
+      const items = asignar(p, inicio);
+      if (items) return items;
+    }
+    return null;
+  };
+  if (!c.armados?.length) return probar(c);
   for (const a of c.armados) {
-    const items = asignar({ ...c, items: a.orden.map((i, k) => ({ ...c.items[i]!, conAnterior: k > 0 && !!a.conAnterior[k] })) }, inicio);
+    const items = probar({ ...c, items: a.orden.map((i, k) => ({ ...c.items[i]!, conAnterior: k > 0 && !!a.conAnterior[k] })) });
     if (!items) continue;
     const enOrden: ItemAsignado[] = new Array(items.length);
     a.orden.forEach((i, k) => { enOrden[i] = items[k]!; });
@@ -211,8 +274,13 @@ function asignarTurno(c: Consulta, inicio: number): ItemAsignado[] | null {
   return null;
 }
 
-/** Tope de servicios por reserva (decisión de Lucas, 2026-12-17: carrito de hasta 5). */
+/** Tope de servicios por reserva en el portal (decisión de Lucas, 2026-12-17: carrito de hasta 5). */
 export const MAXIMO_SERVICIOS_RESERVA = 5;
+/**
+ * En recepción no hay límite de negocio (Lucas, 2026-12-28; doc 63): el tope técnico es el mismo que el de
+ * servicios por comanda (`MAX_SERVICIOS_COMANDA`), para que todo lo que se reserva se pueda cobrar.
+ */
+export const MAXIMO_SERVICIOS_RECEPCION = MAX_SERVICIOS_COMANDA;
 
 /**
  * Armados del carrito (doc 44), en orden de preferencia. Los servicios van uno detrás del otro en el orden
@@ -264,16 +332,20 @@ export function superposicionesCliente(nuevos: readonly ServicioDeClienta[], exi
 }
 
 /**
- * Turnos disponibles en la fecha. Los inicios caen en múltiplos de `pasoMinutos` desde la medianoche
- * local (D17 sigue pendiente: el paso es configuración de la sede, sin valor por defecto).
+ * Turnos disponibles en la fecha, por hora de inicio. Los inicios caen en múltiplos de `pasoMinutos` desde la
+ * medianoche local (el paso es configuración de la sede, sin valor por defecto) y, además, justo donde una
+ * profesional termina otro turno (doc 63): ahí solo se ofrece si lo que arranca lo hace ella.
  */
 export function buscarTurnos(c: Consulta): Turno[] {
   if (!c.items.length || !Number.isInteger(c.pasoMinutos) || c.pasoMinutos < 5) return [];
   const turnos: Turno[] = [];
-  for (let minuto = 0; minuto < 1440; minuto += c.pasoMinutos) {
-    const inicio = aUtc(c.fecha, minuto, c.tz).getTime();
+  const grilla = new Set<number>();
+  for (let minuto = 0; minuto < 1440; minuto += c.pasoMinutos) grilla.add(aUtc(c.fecha, minuto, c.tz).getTime());
+  const desde = aUtc(c.fecha, 0, c.tz).getTime(), hasta = aUtc(c.fecha, 1440, c.tz).getTime();
+  const pegados = c.items.flatMap(it => it.candidatos.flatMap(id => (c.profesionales.get(id)?.finesTurno ?? []).map(f => inicioPegado(f, it)))).filter(x => x >= desde && x < hasta);
+  for (const inicio of [...new Set([...grilla, ...pegados])].sort((a, b) => a - b)) {
     if (inicio < c.desdeMs || (c.hastaMs !== null && inicio > c.hastaMs)) continue;
-    const items = asignarTurno(c, inicio);
+    const items = asignarTurno(c, inicio, !grilla.has(inicio));
     if (items) turnos.push({ inicio, fin: finDe(items), items });
   }
   return turnos;
@@ -288,10 +360,15 @@ export function puedeOcupar(p: DatosProfesional, ocupa: Intervalo): boolean {
   return p.jornada.some(j => contiene(j, ocupa)) && !p.ocupado.some(o => cruza(o, ocupa));
 }
 
-/** Útil para validar una solicitud concreta (retención): ¿sigue libre exactamente este inicio? */
+/**
+ * Útil para validar una solicitud concreta (retención): ¿sigue libre exactamente este inicio? Fuera de la
+ * grilla prueba primero pegado a otro turno, para asignar a la misma profesional que se ofreció (doc 63);
+ * si no, a cualquiera libre, como «Atender ahora», que empieza en el minuto en que llega la clienta.
+ */
 export function asignarEn(c: Consulta, inicio: number): Turno | null {
   if (inicio < c.desdeMs || (c.hastaMs !== null && inicio > c.hastaMs)) return null;
-  const items = asignarTurno(c, inicio);
+  const enGrilla = c.pasoMinutos > 0 && aLocal(new Date(inicio), c.tz).minutos % c.pasoMinutos === 0;
+  const items = (enGrilla ? null : asignarTurno(c, inicio, true)) ?? asignarTurno(c, inicio);
   return items ? { inicio, fin: finDe(items), items } : null;
 }
 

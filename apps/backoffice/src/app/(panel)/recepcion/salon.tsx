@@ -5,7 +5,7 @@ import { BuscadorServicio } from "@/components/buscador-servicio";
 import { Formulario } from "@/components/formulario";
 import { UNIVERSO } from "@/lib/etiquetas";
 import { accionCambiarProfesional, accionDestinosTurno, accionLlego, accionDuplicada, accionPasar, accionSalida, accionSeFue, accionSentar, accionSentarTurno, accionSumar, accionTermino } from "./acciones";
-import { NombreClienta, nombreCompleto, repartir, type Tablero } from "./comun";
+import { ConOtra, NombreClienta, nombreCompleto, repartir, type Tablero } from "./comun";
 import { AltaSinTurno } from "./salon-alta";
 import { MIN, reglas, type Disponible, type Evaluacion, type Profesional } from "./salon-reglas";
 
@@ -328,7 +328,7 @@ export function TableroSalon({ tablero, disponibles, ahora, sedeId, categorias, 
           const con = [...new Set(l.items.map(i => i.profesional))].join(" y ");
           return <div key={l.reservaId} className={`espera con-turno${elegida ? " elegida" : ""}`} draggable onDragStart={arrastrar({ tipo: "llegada", id: l.reservaId, elegidas: {}, activo: null })}>
             <div className="espera-cabecera">
-              <h3><NombreClienta cliente={l.cliente} provisional={l.clienteProvisional} /></h3>
+              <h3><NombreClienta cliente={l.cliente} provisional={l.clienteProvisional} /> {l.vieneConOtra && <ConOtra />}</h3>
               <span className="ayuda">{minutos ? `llegó hace ${minutos} min` : "recién llega"}</span>
             </div>
             <button type="button" className="espera-elegir" aria-pressed={elegida} onClick={() => elegirLlegada(l)} aria-label={`${elegida ? "Dejar de elegir" : "Elegir"} a ${nombreDeLlegada(l)} para sentarla`}>
@@ -368,7 +368,7 @@ export function TableroSalon({ tablero, disponibles, ahora, sedeId, categorias, 
           const cambiando = turno?.reservaId === t.reservaId;
           const riesgo = t.riesgos.map(x => x.demorada ? `${x.profesional} viene demorada` : `${x.profesional} termina ≈ ${hora(x.libreEstimado!)}`);
           return <article key={t.reservaId} className={`fila turno-llega${riesgo.length ? " en-riesgo" : ""}${cambiando ? " elegida" : ""}`}>
-            <div className="fila-cabecera"><h2><span className="salon-hora">{hora(t.inicio)}</span> <NombreClienta cliente={t.cliente} provisional={t.clienteProvisional} /></h2>
+            <div className="fila-cabecera"><h2><span className="salon-hora">{hora(t.inicio)}</span> <NombreClienta cliente={t.cliente} provisional={t.clienteProvisional} /> {t.vieneConOtra && <ConOtra />}</h2>
               {t.inicio.getTime() - ahora <= ANTICIPO_LLEGADA_MS && <button type="button" className="secundario" disabled={pendiente} onClick={() => llego(t)}>Llegó</button>}</div>
             <p>{t.servicios.join(" · ")}{tarde > 0 && <> <span className="tag estado-pendiente">{tarde} min tarde</span></>}</p>
             {riesgo.length > 0 && <p className="turno-riesgo"><strong>En riesgo:</strong> {riesgo.join(" · ")}</p>}
@@ -389,7 +389,7 @@ export function TableroSalon({ tablero, disponibles, ahora, sedeId, categorias, 
             <span>{piezas.length === 1
               ? "Tocá a alguien del staff resaltado, o arrastrá la tarjeta de la clienta a la suya."
               : llegada ? "Elegí quién hace cada servicio. Los que no elijas siguen con quien tenían."
-                : "Elegí quién hace cada servicio: se sientan juntas al completar. También podés sentar solo uno y dejar el otro esperando."}</span>
+                : "Elegí quién hace cada servicio: empiezan a la vez al completar. También podés sentar solo algunos y dejar el resto esperando."}</span>
             {llegada && <span>{suyaOcupada(llegada, tablero, ahora, hora)}</span>}
             <span>Borde punteado: tiene un turno cerca y lo pisaría; se puede sentar igual.</span>
             {piezas.length > 1 && <div className="en-linea">
@@ -477,7 +477,7 @@ export function TableroSalon({ tablero, disponibles, ahora, sedeId, categorias, 
           const pasando = modo?.tipo === "pasar" && origen?.id === p.id, sumando = modo?.tipo === "sumar" && origen?.id === p.id;
           return <article key={p.id} className={`puesto ${demorada ? "demorada" : "ocupada"} ${o?.clase ?? ""}`}>
             <div className="fila-cabecera"><h2>{p.nombre}</h2><span className={`tag ${demorada ? "estado-pendiente" : "estado-pendiente_pago"}`}>{demorada ? "Demorada" : "Atendiendo"}</span></div>
-            <p className="puesto-clienta"><NombreClienta cliente={a.cliente} provisional={a.clienteProvisional} /> · {a.servicios.join(", ")}</p>
+            <p className="puesto-clienta"><NombreClienta cliente={a.cliente} provisional={a.clienteProvisional} /> {a.vieneConOtra && <ConOtra />} · {a.servicios.join(", ")}</p>
             <p className={demorada ? "puesto-demora" : undefined}>{demorada ? `Demorada +${Math.round((ahora - fin) / MIN)} min · era ${hora(fin)}` : `Termina ≈ ${hora(fin)} · en ${Math.max(1, Math.round((fin - ahora) / MIN))} min`}{a.enOtraSede ? " · en otra sede" : ""}</p>
             {p.proximo && <p className={pisa ? "puesto-demora" : "ayuda"}>Después: turno {hora(p.proximo.inicio)} · {p.proximo.servicio}</p>}
             {franja(p, demorada)}

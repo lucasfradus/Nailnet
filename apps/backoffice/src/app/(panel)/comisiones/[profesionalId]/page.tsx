@@ -11,20 +11,15 @@ import { requerirOrganizacion } from "@/lib/contexto";
 import { listarLiquidaciones } from "@nailnet/database/liquidaciones";
 import { adelantosDeSede } from "@nailnet/database/adelantos";
 import { bandejaAdelantos } from "@nailnet/database/solicitudes-adelanto";
-import { modalidadesDeSede } from "@nailnet/database/sueldos";
-import { NOMBRE_MODALIDAD, TIPOS_MODALIDAD, type Modalidad } from "@nailnet/domain/sueldos";
-import { formatoPesos } from "@nailnet/domain/ventas";
+import { modalidadesDeSede, reglasLiquidacion } from "@nailnet/database/sueldos";
 import { Formulario } from "@/components/formulario";
 import { accionAnularAdelanto, accionGuardarModalidad, accionPedirAdelanto } from "../acciones";
 import { CamposPedido, FilaPedido } from "../adelantos-vista";
-import { FilaAdelanto, ListaLiquidaciones, SelectorPeriodo, VistaComisiones, fechaCorta } from "../vista";
+import { fechaHora } from "@/lib/etiquetas";
+import { CamposModalidad } from "../campos-modalidad";
+import { FilaAdelanto, ListaLiquidaciones, SelectorPeriodo, VistaComisiones, fechaCorta, textoModalidad } from "../vista";
 
-/** «Sueldo mensual · $ 900.000», «Por hora · $ 5.000 la hora», «Comisión». */
-const textoModalidad = (m: Modalidad | null) => !m ? "Comisión (no tiene otra modalidad cargada)"
-  : m.tipo === "HORA" ? `${NOMBRE_MODALIDAD.HORA} · ${formatoPesos(m.tarifaHora!)} la hora`
-  : m.sueldoMensual ? `${NOMBRE_MODALIDAD[m.tipo]} · ${formatoPesos(m.sueldoMensual)} por mes` : NOMBRE_MODALIDAD[m.tipo];
-
-export const metadata: Metadata = { title: "Comisiones del staff · Sicurella" };
+export const metadata: Metadata = { title: "Liquidación de sueldos · Sicurella" };
 
 /** L01 (doc 33). La administración ve lo mismo que la profesional, con el vínculo a cada venta. */
 export default async function ComisionesProfesional({ params, searchParams }: { params: Promise<{ profesionalId: string }>; searchParams: Promise<{ desde?: string; hasta?: string }> }) {
@@ -32,7 +27,9 @@ export default async function ComisionesProfesional({ params, searchParams }: { 
   const { sesion, organizacion, sede, puede } = await requerirOrganizacion();
   if (!puede.verComisiones && !puede.misComisiones) notFound();
   const hoy = aLocal(new Date(), sede?.timezone ?? "America/Argentina/Buenos_Aires").fecha;
-  const mes = periodosRapidos(hoy).find(p => p.clave === "mes")!;
+  // La administración entra por semana, si la sede liquida así (doc 62); el staff, por mes, como siempre.
+  const clave = puede.verComisiones && sede && (await reglasLiquidacion(db(), sede.id)).frecuencia === "SEMANAL" ? "semana" : "mes";
+  const mes = periodosRapidos(hoy).find(p => p.clave === clave)!;
   const pedir = (desde: string, hasta: string) => comisionesProfesional(db(), sesion.usuario.id, organizacion.id, { profesionalId, desde, hasta });
   let error: string | null = null;
   const c = await pedir(q.desde || mes.desde, q.hasta || mes.hasta).catch(async (e: unknown) => {
@@ -52,7 +49,7 @@ export default async function ComisionesProfesional({ params, searchParams }: { 
   const liquidaciones = !c.propia && sede ? await listarLiquidaciones(db(), sesion.usuario.id, organizacion.id, { sedeId: sede.id, profesionalId: c.profesional.id }).catch(e => { if (e instanceof AccesoDenegado) return null; throw e; }) : null;
 
   return <section className="panel comisiones">
-    <p className="eyebrow"><Link href={`/comisiones?${new URLSearchParams({ desde: c.desde, hasta: c.hasta })}`}>COMISIONES</Link></p>
+    <p className="eyebrow"><Link href={`/comisiones?${new URLSearchParams({ desde: c.desde, hasta: c.hasta })}`}>{c.propia ? "COMISIONES" : "LIQUIDACIÓN DE SUELDOS"}</Link></p>
     <div className="fila-cabecera">
       <h1>{c.profesional.nombre}</h1>
       {!c.propia && <span className="en-linea">
@@ -61,7 +58,7 @@ export default async function ComisionesProfesional({ params, searchParams }: { 
       </span>}
     </div>
     <SelectorPeriodo ruta={`/comisiones/${c.profesional.id}`} hoy={hoy} desde={c.desde} hasta={c.hasta} />
-    {error && <p className="alerta error" role="alert">{error}. Se muestra el mes en curso.</p>}
+    {error && <p className="alerta error" role="alert">{error}. Se muestra {clave === "mes" ? "el mes" : "la semana"} en curso.</p>}
     <VistaComisiones c={c} adelantos={porDescontar} />
     {liquidaciones && sede && <>
       <h2 className="subtitulo">Liquidaciones en {sede.nombre}</h2>
@@ -70,17 +67,17 @@ export default async function ComisionesProfesional({ params, searchParams }: { 
     {modalidad && sede && <>
       <h2 className="subtitulo" id="modalidad">Modalidad de pago en {sede.nombre}</h2>
       <p className="intro">Hoy: <strong>{textoModalidad(modalidad.vigente)}</strong>.{modalidad.proximas.map(m => ` Desde el ${fechaCorta(m.desde)}: ${textoModalidad(m)}.`).join("")}</p>
-      {modalidad.historia.length > 1 && <ul className="ayuda">{modalidad.historia.map(m => <li key={m.id}>Desde el {fechaCorta(m.desde)}: {textoModalidad(m)}</li>)}</ul>}
+      {modalidad.historia.length > 0 && <details className="desplegable">
+        <summary>Historial de valores ({modalidad.historia.length})</summary>
+        <ul className="ayuda">{modalidad.historia.map(m => <li key={m.id}>Desde el {fechaCorta(m.desde)}: {textoModalidad(m)}. Cargada el {fechaHora(m.cargadaEn)}{m.cargadaPor ? ` por ${m.cargadaPor}` : ""}.</li>)}</ul>
+        <p className="ayuda">El staff no ve este historial. Si hay dos con la misma fecha, vale la última cargada.</p>
+      </details>}
       {modalidad.puedeCambiar && <details className="desplegable">
         <summary>Cambiar la modalidad</summary>
         <Formulario accion={accionGuardarModalidad} boton="Guardar modalidad">
           <input type="hidden" name="sedeId" value={sede.id} />
           <input type="hidden" name="profesionalId" value={c.profesional.id} />
-          <label>Modalidad<select name="tipo" defaultValue={modalidad.vigente?.tipo ?? "COMISION"}>{TIPOS_MODALIDAD.map(t => <option key={t} value={t}>{NOMBRE_MODALIDAD[t]}</option>)}</select></label>
-          <label>Sueldo mensual (sueldo, o sueldo + comisión)<input name="sueldoMensual" inputMode="decimal" placeholder="Ej.: 900000" /></label>
-          <label>Por hora (por hora)<input name="tarifaHora" inputMode="decimal" placeholder="Ej.: 5000" /></label>
-          <label>Desde<input type="date" name="desde" required defaultValue={modalidad.desdeMinimo && modalidad.desdeMinimo > modalidad.hoy ? modalidad.desdeMinimo : modalidad.hoy} min={modalidad.desdeMinimo ?? undefined} /></label>
-          <p className="ayuda">Rige desde esa fecha hasta que cargues otra. Con sueldo, cada liquidación paga la parte de los días del período (un mes completo, el sueldo entero). Por hora, se pagan las horas en el local según la entrada y la salida que marca recepción. A sueldo o por hora, sus servicios no suman comisión (salvo «sueldo + comisión»). No puede empezar en un período ya liquidado.</p>
+          <CamposModalidad tipo={modalidad.vigente?.tipo ?? "COMISION"} desde={modalidad.desdeMinimo && modalidad.desdeMinimo > modalidad.hoy ? modalidad.desdeMinimo : modalidad.hoy} desdeMinimo={modalidad.desdeMinimo ?? undefined} />
         </Formulario>
       </details>}
       {!modalidad.puedeCambiar && <p className="ayuda">La modalidad y el importe los define el dueño de la sede.</p>}

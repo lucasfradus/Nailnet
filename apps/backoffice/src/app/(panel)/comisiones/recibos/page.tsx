@@ -23,6 +23,6 @@ export default async function Recibos({ searchParams }: { searchParams: Promise<
       <Link href="/comisiones/recibos?ver=todos" aria-current={todos ? "page" : undefined}>Todos</Link>
     </nav>
     {r.lista.length ? <ListaRecibos recibos={r.lista} /> : <p className="intro">{todos ? "Todavía no hay recibos." : "No falta firmar ninguno."}</p>}
-    <p className="ayuda pie-tabla">Cada recibo se genera solo cuando el dueño marca pagada una liquidación. Las pagadas antes de que existieran los recibos no tienen uno. Que falte una firma no frena el próximo pago.{r.lista.length === 200 ? " Se muestran los últimos 200." : ""}</p>
+    <p className="ayuda pie-tabla">Cada recibo se genera solo cuando una liquidación se marca pagada. Las pagadas antes de que existieran los recibos no tienen uno. Que falte una firma no frena el próximo pago.{r.lista.length === 200 ? " Se muestran los últimos 200." : ""}</p>
   </section>;
 }

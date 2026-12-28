@@ -93,12 +93,13 @@ const permisosAgenda: Partial<Record<Rol, readonly PermisoAgenda[]>> = { PROFESI
 /**
  * Aprobación de liquidaciones (doc 42, etapa 3; D28, definido con el usuario el 2026-12-16). La administración de
  * la sede carga la liquidación; el dueño la aprueba o la rechaza con motivo, y la paga. Dueño: el franquiciado en
- * sus sedes y el master en todas. Siempre van junto con cubreSede.
+ * sus sedes y el master en todas. Desde el 2026-12-28 (doc 62) una aprobada también la paga la administración de la
+ * sede. Siempre van junto con cubreSede.
  */
 export type PermisoLiquidacion = "liquidacion:cargar" | "liquidacion:aprobar" | "liquidacion:pagar";
 const LIQUIDACION_DUENIO: readonly PermisoLiquidacion[] = ["liquidacion:cargar", "liquidacion:aprobar", "liquidacion:pagar"];
 const permisosLiquidacion: Partial<Record<Rol, readonly PermisoLiquidacion[]>> = {
-  MASTER_FRANQUICIADOR: LIQUIDACION_DUENIO, FRANQUICIADO: LIQUIDACION_DUENIO, ADMIN_SEDE: ["liquidacion:cargar"],
+  MASTER_FRANQUICIADOR: LIQUIDACION_DUENIO, FRANQUICIADO: LIQUIDACION_DUENIO, ADMIN_SEDE: ["liquidacion:cargar", "liquidacion:pagar"],
 };
 export function asignacionValida(a: Asignacion): boolean {
   switch (a.rol) {

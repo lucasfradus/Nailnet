@@ -10,7 +10,7 @@ import { urlBackoffice } from "@/lib/red";
 import { aprobarLiquidacion, cargarLiquidacion, pagarLiquidacion, rechazarLiquidacion } from "@nailnet/database/liquidaciones";
 import { anularAdelanto, responderAdelanto } from "@nailnet/database/adelantos";
 import { aprobarSolicitudAdelanto, cancelarSolicitudAdelanto, pagarSolicitudAdelanto, rechazarSolicitudAdelanto, solicitarAdelanto } from "@nailnet/database/solicitudes-adelanto";
-import { corregirSalida, guardarModalidad } from "@nailnet/database/sueldos";
+import { corregirSalida, guardarConfiguracionLiquidacion, guardarModalidad } from "@nailnet/database/sueldos";
 import { redirect } from "next/navigation";
 import { db } from "@/lib/db";
 import { requerirOrganizacion } from "@/lib/contexto";
@@ -81,8 +81,14 @@ export async function accionRechazarLiquidacion(_: Estado, form: FormData): Prom
 export async function accionGuardarModalidad(_: Estado, form: FormData): Promise<Estado> {
   const profesionalId = texto(form, "profesionalId");
   return ejecutar((actor, org) => guardarModalidad(db(), actor, org, {
-    sedeId: texto(form, "sedeId"), profesionalId, tipo: texto(form, "tipo"), sueldoMensual: texto(form, "sueldoMensual"), tarifaHora: texto(form, "tarifaHora"), desde: texto(form, "desde"),
+    sedeId: texto(form, "sedeId"), profesionalId, tipo: texto(form, "tipo"), sueldoMensual: texto(form, "sueldoMensual"), tarifaHora: texto(form, "tarifaHora"),
+    importeSemanal: texto(form, "importeSemanal"), toleranciaMinutos: texto(form, "toleranciaMinutos"), desde: texto(form, "desde"), hasta: texto(form, "hasta"),
   }), "Modalidad de pago guardada", profesionalId);
+}
+
+/** El dueño define desde cuándo y cada cuánto se liquida en la sede (doc 62). */
+export async function accionGuardarConfiguracionLiquidacion(_: Estado, form: FormData): Promise<Estado> {
+  return ejecutar((actor, org) => guardarConfiguracionLiquidacion(db(), actor, org, { sedeId: texto(form, "sedeId"), arranque: texto(form, "arranque"), frecuencia: texto(form, "frecuencia") }), "Guardado", "");
 }
 
 /** Corrige la salida de una presencia que quedó sin marcar (o mal marcada) para poder liquidar las horas. */

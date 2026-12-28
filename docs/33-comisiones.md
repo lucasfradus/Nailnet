@@ -1,5 +1,7 @@
 # Comisiones de las profesionales · 2026-12-01
 
+> Desde el 2026-12-28 la sección se llama «Liquidación de sueldos», propone períodos semanales, tiene modalidades nuevas y la administración de sede también paga las aprobadas (62-sueldos-semanales.md, D37).
+
 Etapa 1 de L01 (D10). Sale de un pedido del usuario el 2026-12-01: en varios servicios la profesional va a comisión con el local; si el servicio sale 100, ella se lleva 30, siempre sobre el precio en efectivo. Muchos servicios se bonifican a la clienta (casi siempre, trabajos mal hechos por otra profesional que se rehacen): por esos no cobra nada. Las profesionales tienen que ver cuántos servicios hicieron y cuánto van a cobrar.
 
 ## Lo que definió el usuario (2026-12-01)

@@ -6,7 +6,7 @@ Es un comprobante interno: **no es un recibo de sueldo**, y la pantalla y la hoj
 
 ## Circuito
 
-1. El dueño marca **pagada** una liquidación. En la misma transacción se genera su recibo, **Sin firmar**. Si algo falla, no queda ni el pago ni el recibo.
+1. El dueño o, desde el 2026-12-28, la administración marca **pagada** una liquidación. En la misma transacción se genera su recibo, **Sin firmar**. Si algo falla, no queda ni el pago ni el recibo.
 2. La persona lo ve en el **Inicio** y en **Mis comisiones**, lo abre y lo firma con el dedo.
 3. Si algo no está bien, avisa **No lo recibí** o **El monto no coincide**, con un comentario (3 a 500 caracteres). Lo ven la administración de la sede y el dueño, en su Inicio y en el recibo. Puede avisar más de una vez, y después firmar: el aviso queda en el historial.
 4. Si no tiene usuario, la administración imprime el recibo (sale con el lugar para firma, aclaración, DNI y fecha) y, cuando vuelve firmado, lo marca **Firmado en papel**, con una foto opcional.

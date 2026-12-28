@@ -1,5 +1,7 @@
 # Staff: rótulo, próximos turnos, liquidación con aprobación y adelantos · 2026-12-16
 
+> Desde el 2026-12-28 la sección se llama «Liquidación de sueldos», propone períodos semanales, tiene modalidades nuevas y la administración de sede también paga las aprobadas (62-sueldos-semanales.md, D37).
+
 Pedido del usuario del 2026-12-16, en cuatro partes:
 
 - **El rótulo:** «Profesionales» pasa a llamarse **Staff**.

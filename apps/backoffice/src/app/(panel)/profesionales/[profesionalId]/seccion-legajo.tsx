@@ -31,6 +31,7 @@ export function SeccionLegajo({ profesionalId, d, conUsuario }: { profesionalId:
           <label>Contacto de emergencia<input name="emergenciaNombre" maxLength={120} placeholder="Nombre y parentesco" defaultValue={valor("emergenciaNombre")} /></label>
           <label>Teléfono de emergencia<input name="emergenciaTelefono" type="tel" maxLength={25} defaultValue={valor("emergenciaTelefono")} /></label>
           <label>Vínculo laboral<select name="vinculo" defaultValue={valor("vinculo")}><option value="">Sin definir</option>{VINCULOS.map(v => <option key={v} value={v}>{NOMBRE_VINCULO[v]}</option>)}</select></label>
+          <label>Banco<input name="banco" maxLength={60} placeholder="Ej.: Banco Provincia, Mercado Pago" defaultValue={valor("banco")} /></label>
           <label>CBU, CVU o alias<input name="cuenta" maxLength={30} autoCapitalize="off" defaultValue={valor("cuenta")} /></label>
           <label>Ingreso<input type="date" name="ingreso" defaultValue={valor("ingreso")} /></label>
           <label>Egreso<input type="date" name="egreso" defaultValue={valor("egreso")} /></label>

@@ -58,6 +58,7 @@ export function TarjetaSaldo({ saldo }: { saldo: Saldo }) {
         const lineas: [string, bigint][] = [
           ["Comisiones de servicios cobrados", s.comisiones.monto],
           ["Descuentos de lo ya liquidado (servicios anulados o corregidos)", s.ajustes.monto],
+          ["Hasta llegar al mínimo garantizado", s.minimo],
           ["Sueldo", s.sueldo],
           [`Horas trabajadas (${Math.floor(s.minutos / 60)} h ${s.minutos % 60} min)`, s.horas],
           ["Adelantos por descontar", -s.porDescontar],

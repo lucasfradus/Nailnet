@@ -96,7 +96,7 @@ test("permisos de liquidación: carga la administración; aprueba y paga el due�
   const a = (rol: Asignacion["rol"], alcance: Asignacion["alcance"], extra: Partial<Asignacion> = {}): Asignacion => ({ rol, alcance, franquiciadoId: null, sedeId: null, ...extra });
   const master = a("MASTER_FRANQUICIADOR", "ORGANIZACION"), franquiciado = a("FRANQUICIADO", "FRANQUICIADO", { franquiciadoId: "f" }), admin = a("ADMIN_SEDE", "SEDE", { sedeId: "s" });
   for (const duenio of [master, franquiciado]) assert.ok(tienePermiso(duenio, "liquidacion:cargar") && tienePermiso(duenio, "liquidacion:aprobar") && tienePermiso(duenio, "liquidacion:pagar"));
-  assert.deepEqual(["liquidacion:cargar", "liquidacion:aprobar", "liquidacion:pagar"].map(p => tienePermiso(admin, p as "liquidacion:cargar")), [true, false, false]);
+  assert.deepEqual(["liquidacion:cargar", "liquidacion:aprobar", "liquidacion:pagar"].map(p => tienePermiso(admin, p as "liquidacion:cargar")), [true, false, true]);
   for (const otro of [a("RECEPCIONISTA", "SEDE", { sedeId: "s" }), a("PROFESIONAL", "PROPIO")]) assert.ok(!tienePermiso(otro, "liquidacion:cargar") && !tienePermiso(otro, "liquidacion:aprobar"));
 });
 

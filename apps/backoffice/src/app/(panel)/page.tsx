@@ -25,7 +25,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ u
   const dashboard = organizacion && sede && puede.verReportes
     ? await dashboardSede(db(), sesion.usuario.id, organizacion.id, { sedeId: sede.id, universo }).catch(e => { if (e instanceof AccesoDenegado) return null; throw e; })
     : null;
-  // La bandeja del dueño (doc 42): liquidaciones para aprobar y aprobadas sin pagar de sus sedes.
+  // Liquidaciones para aprobar (el dueño, doc 42) y aprobadas sin pagar (el dueño y la administración, doc 62).
   const liquidaciones = organizacion ? await bandejaLiquidaciones(db(), sesion.usuario.id, organizacion.id) : null;
   // Adelantos (doc 42): los «no lo recibí» para la administración y el dueño; los que faltan confirmar, para el staff.
   const noRecibidos = organizacion ? await adelantosNoRecibidos(db(), sesion.usuario.id, organizacion.id) : null;
@@ -44,7 +44,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ u
     ["/caja", "caja", "Caja", "Apertura, movimientos de efectivo y cierres.", puede.verCaja],
     ["/stock", "stock", "Stock", "Productos, compras y consumo interno por sede.", puede.verStock],
     ["/uniformes", "uniformes", "Uniformes", "Stock por talle y qué tiene cada persona.", puede.verUniformes],
-    ["/comisiones", "comisiones", "Comisiones", "Lo que cobra cada persona del staff por sus servicios.", puede.verComisiones],
+    ["/comisiones", "comisiones", "Liquidación de sueldos", "Lo que cobra cada persona del staff: comisiones, horas y sueldos.", puede.verComisiones],
     ["/mis-turnos", "agenda", "Mis turnos", "Tus turnos de la próxima semana.", puede.misTurnos],
     ["/comisiones", "comisiones", "Mis comisiones", "Tus servicios del período y lo que vas a cobrar.", puede.misComisiones && !puede.verComisiones],
     ["/mi-uniforme", "uniformes", "Mi uniforme", "Lo que tenés y tus recibos.", puede.miUniforme],

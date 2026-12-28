@@ -18,7 +18,7 @@ export const VINCULOS = ["DEPENDENCIA", "MONOTRIBUTO", "OTRO"] as const;
 export type Vinculo = (typeof VINCULOS)[number];
 export const NOMBRE_VINCULO: Record<Vinculo, string> = { DEPENDENCIA: "En relación de dependencia", MONOTRIBUTO: "Monotributista", OTRO: "Otro" };
 
-export const CAMPOS_LEGAJO = ["dni", "cuil", "fechaNacimiento", "telefono", "email", "domicilio", "emergenciaNombre", "emergenciaTelefono", "vinculo", "ingreso", "egreso", "cuenta", "notas"] as const;
+export const CAMPOS_LEGAJO = ["dni", "cuil", "fechaNacimiento", "telefono", "email", "domicilio", "emergenciaNombre", "emergenciaTelefono", "vinculo", "ingreso", "egreso", "banco", "cuenta", "notas"] as const;
 export type CampoLegajo = (typeof CAMPOS_LEGAJO)[number];
 export type Legajo = Record<Exclude<CampoLegajo, "vinculo">, string | null> & { vinculo: Vinculo | null };
 
@@ -41,6 +41,7 @@ export function validarLegajo(d: Partial<Record<CampoLegajo, unknown>>, hoy: str
   if (v("egreso") && v("ingreso") && v("egreso")! < v("ingreso")!) return { error: "El egreso no puede ser anterior al ingreso" };
   if (largo("domicilio", 200)) return { error: "El domicilio es demasiado largo" };
   if (largo("emergenciaNombre", 120)) return { error: "El contacto de emergencia es demasiado largo" };
+  if (largo("banco", 60)) return { error: "El banco puede tener hasta 60 caracteres" };
   if (largo("notas", 1000)) return { error: "Las notas pueden tener hasta 1.000 caracteres" };
   if (vinculo && !(VINCULOS as readonly string[]).includes(vinculo)) return { error: "Elegí el vínculo laboral" };
   const c = cuenta ? normalizarCuenta(cuenta) : null;
@@ -48,6 +49,6 @@ export function validarLegajo(d: Partial<Record<CampoLegajo, unknown>>, hoy: str
   return { legajo: {
     dni: dni && formatoDni(dni), cuil: cuil && formatoCuit(cuil), fechaNacimiento: v("fechaNacimiento"), telefono: v("telefono") && normalizarTelefono(v("telefono")!),
     email, domicilio: v("domicilio"), emergenciaNombre: v("emergenciaNombre"), emergenciaTelefono: v("emergenciaTelefono") && normalizarTelefono(v("emergenciaTelefono")!),
-    vinculo: vinculo as Vinculo | null, ingreso: v("ingreso"), egreso: v("egreso"), cuenta: c && c.cuenta, notas: v("notas"),
+    vinculo: vinculo as Vinculo | null, ingreso: v("ingreso"), egreso: v("egreso"), banco: v("banco"), cuenta: c && c.cuenta, notas: v("notas"),
   } };
 }

@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { periodosRapidos, textoPorcentaje, type EstadoComision } from "@nailnet/domain/comisiones";
+import { NOMBRE_MODALIDAD, textoMinutos, type Modalidad } from "@nailnet/domain/sueldos";
 import { formatoPesos } from "@nailnet/domain/ventas";
 import { ESTADO_RECIBO } from "../recibos/vista";
 import type { comisionesProfesional } from "@nailnet/database/comisiones";
@@ -8,6 +9,25 @@ import type { EstadoLiquidacion, adelantosConSaldo, listarLiquidaciones } from "
 type Comisiones = Awaited<ReturnType<typeof comisionesProfesional>>;
 
 export const fechaCorta = (f: string) => f.split("-").reverse().join("/");
+/** «Sueldo mensual · $ 900.000 por mes», «Por hora + comisión · $ 8.000 la hora · tolerancia 1 h», «Comisión». */
+export function textoModalidad(m: Modalidad | null): string {
+  if (!m) return "Comisión (no tiene otra modalidad cargada)";
+  return [NOMBRE_MODALIDAD[m.tipo], m.sueldoMensual ? `${formatoPesos(m.sueldoMensual)} por mes` : null, m.importeSemanal ? `${formatoPesos(m.importeSemanal)} por semana` : null,
+    m.tarifaHora ? `${formatoPesos(m.tarifaHora)} la hora` : null, m.toleranciaMinutos ? `tolerancia ${textoMinutos(m.toleranciaMinutos)}` : null, m.hasta ? `hasta el ${fechaCorta(m.hasta)}` : null].filter(Boolean).join(" · ");
+}
+
+/** El mínimo garantizado de cada semana (doc 62): las dos cuentas y cuál se pagó. */
+export function MinimosSemanales({ lineas }: { lineas: { desde: string; hasta: string; nota: string; monto: bigint }[] }) {
+  if (!lineas.length) return null;
+  return <>
+    <h2 className="subtitulo">Mínimo garantizado por semana</h2>
+    <div className="tabla">{lineas.map(l => <article key={`${l.desde}${l.nota}`} className="fila comision-servicio">
+      <div><h2>Semana del {fechaCorta(l.desde)} al {fechaCorta(l.hasta)}</h2><p>{l.nota}</p></div>
+      <div className="comision-importe"><strong>{formatoPesos(l.monto)}</strong><small>{l.monto > 0n ? "se suma a sus comisiones" : l.monto < 0n ? "ya estaba pagado con el mínimo" : "no suma nada"}</small></div>
+    </article>)}</div>
+  </>;
+}
+
 const DIAS = ["Domingo", "Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sábado"];
 const diaLargo = (f: string) => {
   const d = new Date(`${f}T00:00:00Z`);
@@ -21,7 +41,7 @@ const ESTADO: Record<EstadoComision, { etiqueta: string; clase: string }> = {
   SIN_COMISION: { etiqueta: "Sin comisión", clase: "sin-comision" },
 };
 
-/** Estados de la liquidación (doc 42): la carga la administración; el dueño la aprueba o la rechaza, y la paga. */
+/** Estados de la liquidación (doc 42): la carga la administración; el dueño la aprueba o la rechaza; la paga él o la administración (doc 62). */
 export const ESTADO_LIQUIDACION: Record<EstadoLiquidacion, { etiqueta: string; clase: string }> = {
   PENDIENTE: { etiqueta: "Para aprobar", clase: "estado-pendiente" },
   APROBADA: { etiqueta: "A pagar", clase: "estado-pendiente" },

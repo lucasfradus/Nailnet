@@ -44,7 +44,7 @@ export type ContenidoReciboPago = {
   generado: string; descontado: string; total: string;
 };
 
-type LineaLiquidada = { tipo: "SUELDO" | "HORAS" | "COMISION" | "AJUSTE" | "AJUSTE_MANUAL" | "ADELANTO"; monto: bigint; fecha: string; hasta: string | null; cantidad: number | null; servicio: string; clienta: string };
+type LineaLiquidada = { tipo: "SUELDO" | "HORAS" | "SUELDO_SEMANAL" | "MINIMO" | "COMISION" | "AJUSTE" | "AJUSTE_MANUAL" | "ADELANTO"; monto: bigint; fecha: string; hasta: string | null; cantidad: number | null; servicio: string; clienta: string };
 const corta = (f: string) => f.split("-").reverse().join("/");
 const horas = (minutos: number) => `${Math.floor(minutos / 60)} h${minutos % 60 ? ` ${minutos % 60} min` : ""}`;
 
@@ -52,7 +52,10 @@ function lineaRecibo(l: LineaLiquidada): LineaRecibo {
   const monto = l.monto.toString();
   switch (l.tipo) {
     case "SUELDO": return { concepto: "Sueldo", detalle: `del ${corta(l.fecha)} al ${corta(l.hasta ?? l.fecha)}`, monto };
-    case "HORAS": return { concepto: "Horas en el local", detalle: `${corta(l.fecha)} · ${horas(l.cantidad ?? 0)}`, monto };
+    case "SUELDO_SEMANAL": return { concepto: "Sueldo semanal", detalle: `del ${corta(l.fecha)} al ${corta(l.hasta ?? l.fecha)}`, monto };
+    // `clienta` trae la cuenta: las comisiones de la semana, el mínimo y cuál se pagó.
+    case "MINIMO": return { concepto: "Mínimo garantizado", detalle: `semana del ${corta(l.fecha)} al ${corta(l.hasta ?? l.fecha)} · ${l.clienta}`, monto };
+    case "HORAS": return { concepto: "Horas en el local", detalle: `${corta(l.fecha)} · ${horas(l.cantidad ?? 0)}${l.clienta ? ` · ${l.clienta}` : ""}`, monto };
     // `clienta` trae acá el motivo del ajuste. En un servicio, la clienta no va: el recibo circula impreso.
     case "AJUSTE_MANUAL": return { concepto: l.servicio, detalle: l.clienta, monto };
     case "AJUSTE": return { concepto: l.servicio, detalle: `${corta(l.fecha)} · ajuste de lo ya liquidado`, monto };

@@ -148,16 +148,18 @@ export function validarPeriodo(desde: string, hasta: string): { error: string } 
   return { desde, hasta };
 }
 
-/** Atajos de período a partir de hoy (fecha local): esta semana (lunes a hoy), quincena, mes y mes anterior. */
+/** Atajos de período a partir de hoy (fecha local): semana pasada (lunes a domingo), esta semana (lunes a hoy), quincena, mes y mes anterior. */
 export function periodosRapidos(hoy: string): { clave: string; etiqueta: string; desde: string; hasta: string }[] {
   const d = new Date(`${hoy}T00:00:00Z`);
   const f = (x: Date) => x.toISOString().slice(0, 10);
   const lunes = new Date(d); lunes.setUTCDate(d.getUTCDate() - ((d.getUTCDay() + 6) % 7));
+  const dias = (n: number) => { const x = new Date(lunes); x.setUTCDate(lunes.getUTCDate() + n); return f(x); };
   const [a, m, dia] = hoy.split("-").map(Number) as [number, number, number];
   const mes = (n: number) => String(n).padStart(2, "0");
   const finMesAnterior = new Date(Date.UTC(a, m - 1, 0));
   const quincena = { desde: `${a}-${mes(m)}-${dia <= 15 ? "01" : "16"}`, hasta: hoy };
   return [
+    { clave: "semana-pasada", etiqueta: "Semana pasada", desde: dias(-7), hasta: dias(-1) },
     { clave: "semana", etiqueta: "Esta semana", desde: f(lunes), hasta: hoy },
     { clave: "quincena", etiqueta: "Esta quincena", ...quincena },
     { clave: "mes", etiqueta: "Este mes", desde: `${a}-${mes(m)}-01`, hasta: hoy },

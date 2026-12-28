@@ -1,11 +1,10 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { NOMBRE_MODALIDAD } from "@nailnet/domain/sueldos";
-import { formatoPesos } from "@nailnet/domain/ventas";
 import { Formulario } from "@/components/formulario";
 import { fechaHora } from "@/lib/etiquetas";
 import { accionAnularFirmaStaff } from "../../../acciones";
+import { textoModalidad } from "../../../comisiones/vista";
 import { cargarFicha } from "../datos";
 import { AccesoComisiones } from "../seccion-comisiones";
 
@@ -21,7 +20,7 @@ export default async function PagosStaff({ params }: { params: Promise<{ profesi
     {pagos.length > 0 && <>
       <h2 className="subtitulo" id="pago">Cómo cobra</h2>
       <div className="tabla">{pagos.map(x => <article key={x.sedeId} className="fila fila-cabecera">
-        <div><h2>{!x.vigente ? "Comisión" : NOMBRE_MODALIDAD[x.vigente.tipo]}{x.vigente?.sueldoMensual ? ` · ${formatoPesos(x.vigente.sueldoMensual)} por mes` : ""}{x.vigente?.tarifaHora ? ` · ${formatoPesos(x.vigente.tarifaHora)} la hora` : ""}</h2>
+        <div><h2>{x.vigente ? textoModalidad(x.vigente) : "Comisión"}</h2>
           <p className="ayuda">{x.sede}{!x.vigente && !p.atiendeTurnos ? " · No atiende clientas: falta cargarle un sueldo o un valor por hora" : ""}</p></div>
         <Link className="boton secundario" href={`/comisiones/${p.id}#modalidad`}>{x.puedeCambiar ? "Cambiar" : "Ver"}</Link>
       </article>)}</div>

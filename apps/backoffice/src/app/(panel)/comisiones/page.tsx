@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import { AccesoDenegado } from "@nailnet/domain";
 import { aLocal } from "@nailnet/domain/agenda";
 import { periodosRapidos } from "@nailnet/domain/comisiones";
+import { FRECUENCIAS, NOMBRE_FRECUENCIA } from "@nailnet/domain/sueldos";
 import { formatoPesos } from "@nailnet/domain/ventas";
 import { DatosInvalidos } from "@nailnet/database/access";
 import { comisionesProfesional, resumenComisionesSede } from "@nailnet/database/comisiones";
@@ -11,9 +12,10 @@ import { cambiosProfesionalSede } from "@nailnet/database/correcciones-profesion
 import { listarLiquidaciones, miSaldo } from "@nailnet/database/liquidaciones";
 import { misAdelantos } from "@nailnet/database/adelantos";
 import { misRecibosSinFirmar, recibosDeSede } from "@nailnet/database/recibos-staff";
+import { configuracionLiquidacion } from "@nailnet/database/sueldos";
 import { avisosAdelantos, misSolicitudesAdelanto } from "@nailnet/database/solicitudes-adelanto";
 import { Formulario } from "@/components/formulario";
-import { accionCancelarAdelanto, accionPedirAdelanto, accionResponderAdelanto } from "./acciones";
+import { accionCancelarAdelanto, accionGuardarConfiguracionLiquidacion, accionPedirAdelanto, accionResponderAdelanto } from "./acciones";
 import { CamposPedido, FilaPedido, TarjetaSaldo } from "./adelantos-vista";
 import { db } from "@/lib/db";
 import { requerirOrganizacion } from "@/lib/contexto";
@@ -21,13 +23,13 @@ import { ListaRecibos } from "../recibos/vista";
 import { CambiosProfesional } from "./cambios-profesional";
 import { FilaAdelanto, ListaLiquidaciones, SelectorPeriodo, VistaComisiones, fechaCorta } from "./vista";
 
-export const metadata: Metadata = { title: "Comisiones · Sicurella" };
+export const metadata: Metadata = { title: "Liquidación de sueldos · Sicurella" };
 type Params = { desde?: string; hasta?: string };
 const TZ_POR_DEFECTO = "America/Argentina/Buenos_Aires";
 
-/** Un período inválido no rompe la pantalla: avisa y muestra el mes en curso. */
-async function conPeriodo<T>(q: Params, hoy: string, pedir: (desde: string, hasta: string) => Promise<T>) {
-  const mes = periodosRapidos(hoy).find(p => p.clave === "mes")!;
+/** Un período inválido no rompe la pantalla: avisa y muestra el de entrada (el mes para el staff; para la administración, según cada cuánto liquida). */
+async function conPeriodo<T>(q: Params, hoy: string, pedir: (desde: string, hasta: string) => Promise<T>, clave: "semana" | "mes" = "mes") {
+  const mes = periodosRapidos(hoy).find(p => p.clave === clave)!;
   try {
     return { r: await pedir(q.desde || mes.desde, q.hasta || mes.hasta), error: null };
   } catch (e) {
@@ -104,9 +106,12 @@ export default async function Comisiones({ searchParams }: { searchParams: Promi
     </section>;
   }
 
-  if (!sede) return <section className="panel"><h1>Comisiones</h1><p className="intro">No tenés sedes asignadas.</p></section>;
+  if (!sede) return <section className="panel"><h1>Liquidación de sueldos</h1><p className="intro">No tenés sedes asignadas.</p></section>;
   const hoy = aLocal(new Date(), sede.timezone).fecha;
-  const consulta = await conPeriodo(q, hoy, (desde, hasta) => resumenComisionesSede(db(), actorId, organizacion.id, { sedeId: sede.id, desde, hasta })).catch(e => {
+  // Desde cuándo y cada cuánto se liquida en la sede (doc 62).
+  const config = await configuracionLiquidacion(db(), actorId, organizacion.id, sede.id).catch(e => { if (e instanceof AccesoDenegado) return null; throw e; });
+  const mensual = config?.frecuencia === "MENSUAL";
+  const consulta = await conPeriodo(q, hoy, (desde, hasta) => resumenComisionesSede(db(), actorId, organizacion.id, { sedeId: sede.id, desde, hasta }), mensual ? "mes" : "semana").catch(e => {
     if (e instanceof AccesoDenegado) notFound();
     throw e;
   });
@@ -119,17 +124,17 @@ export default async function Comisiones({ searchParams }: { searchParams: Promi
   ]);
 
   return <section className="panel comisiones">
-    <p className="eyebrow">COMISIONES · {sede.nombre.toUpperCase()}</p>
-    <div className="fila-cabecera"><h1>Comisiones</h1>
+    <p className="eyebrow">LIQUIDACIÓN DE SUELDOS · {sede.nombre.toUpperCase()}</p>
+    <div className="fila-cabecera"><h1>Liquidación de sueldos</h1>
       <span className="en-linea">
         {recibos && <Link className="boton secundario" href="/comisiones/recibos">Recibos{recibos.sinFirmar ? ` (${recibos.sinFirmar} sin firmar)` : ""}</Link>}
         {avisos && <Link className="boton secundario" href="/comisiones/adelantos">Adelantos{avisos.porAprobar + avisos.porPagar > 0 ? ` (${avisos.porAprobar + avisos.porPagar})` : ""}</Link>}
       </span></div>
     <SelectorPeriodo ruta="/comisiones" hoy={hoy} desde={r.desde} hasta={r.hasta} />
-    {consulta.error && <p className="alerta error" role="alert">{consulta.error}. Se muestra el mes en curso.</p>}
+    {consulta.error && <p className="alerta error" role="alert">{consulta.error}. Se muestra {mensual ? "el mes" : "la semana"} en curso.</p>}
 
     <div className="resumen indicadores">
-      <article className="fila"><p>A pagar</p><strong>{formatoPesos(r.total.aCobrar)}</strong><small>Servicios cobrados del {fechaCorta(r.desde)} al {fechaCorta(r.hasta)}</small></article>
+      <article className="fila"><p>Comisiones a pagar</p><strong>{formatoPesos(r.total.aCobrar)}</strong><small>Servicios cobrados del {fechaCorta(r.desde)} al {fechaCorta(r.hasta)}</small></article>
       <article className="fila"><p>Pendiente de cobro</p><strong>{formatoPesos(r.total.pendiente)}</strong><small>Se suma cuando la clienta termine de pagar</small></article>
       <article className="fila"><p>Bonificados</p><strong>{r.total.bonificados}</strong><small>Sin cargo para la clienta: pagan comisión igual</small></article>
     </div>
@@ -138,7 +143,7 @@ export default async function Comisiones({ searchParams }: { searchParams: Promi
       {r.profesionales.length > 0 && <a className="boton secundario" href={`/comisiones/csv?${periodo}`} download>Descargar CSV</a>}</div>
     {r.profesionales.length ? <div className="reporte-tabla"><table>
       <thead><tr>
-        <th scope="col">Staff</th><th scope="col" className="num">Servicios</th><th scope="col" className="num">A pagar</th>
+        <th scope="col">Staff</th><th scope="col" className="num">Servicios</th><th scope="col" className="num">Comisiones</th>
         <th scope="col" className="num">Pendiente</th><th scope="col" className="num">Bonificados</th><th scope="col" aria-label="Liquidar"></th>
       </tr></thead>
       <tbody>{r.profesionales.map(p => <tr key={p.id}>
@@ -155,11 +160,27 @@ export default async function Comisiones({ searchParams }: { searchParams: Promi
       </tr>)}</tbody>
     </table></div> : <p className="intro">Nadie hizo servicios en el período y nadie del staff de la sede tiene reglas de comisión. Configuralas desde la ficha de cada persona del staff.</p>}
 
+    <p className="ayuda pie-tabla">Acá se ven solo las comisiones. Las horas, los sueldos y el mínimo garantizado se suman al abrir «Liquidar».</p>
+
     {cambios && <CambiosProfesional c={cambios} />}
 
     <h2 className="subtitulo">Liquidaciones de la sede</h2>
     <ListaLiquidaciones liquidaciones={(await listarLiquidaciones(db(), actorId, organizacion.id, { sedeId: sede.id }).catch(e => { if (e instanceof AccesoDenegado) return []; throw e; })).slice(0, 20)} mostrar="profesional" />
-    <p className="ayuda pie-tabla">«Liquidar» carga lo que se le debe a alguien del staff por un período (fechas libres, sin pisarse con otra liquidación). El dueño de la sede la aprueba o la rechaza, y la paga: al pagarla se registra un gasto «Comisiones» en la sede.</p>
+    <p className="ayuda pie-tabla">«Liquidar» carga lo que se le debe a alguien del staff por un período (fechas libres, sin pisarse con otra liquidación). El dueño de la sede la aprueba o la rechaza; una aprobada la paga el dueño o la administración, y queda como gasto «Comisiones» de la sede.</p>
     <p className="ayuda pie-tabla">Qué servicios van a comisión y con qué porcentaje se configura en la ficha de cada persona del staff (Staff › nombre › Comisiones). La base es el precio en efectivo del servicio al momento de la venta; los bonificados pagan comisión igual.</p>
+
+    {config && <>
+      <h2 className="subtitulo" id="configuracion">Cuándo se liquida en {sede.nombre}</h2>
+      <p className="intro">{NOMBRE_FRECUENCIA[config.frecuencia]}. {config.arranque ? `Se liquida por sistema desde el ${fechaCorta(config.arranque)}.` : "Sin fecha de arranque: se puede liquidar cualquier período."}</p>
+      {config.puedeCambiar ? <details className="desplegable">
+        <summary>Cambiar</summary>
+        <Formulario accion={accionGuardarConfiguracionLiquidacion} boton="Guardar">
+          <input type="hidden" name="sedeId" value={sede.id} />
+          <label>Cada cuánto<select name="frecuencia" defaultValue={config.frecuencia}>{FRECUENCIAS.map(f => <option key={f} value={f}>{NOMBRE_FRECUENCIA[f]}</option>)}</select></label>
+          <label>Se liquida por sistema desde<input type="date" name="arranque" defaultValue={config.arranque ?? ""} /></label>
+          <p className="ayuda">Cada cuánto es el período que propone «Liquidar»; las fechas se pueden cambiar. No se puede liquidar nada anterior al arranque: sirve para no volver a pagar lo que ya se pagó a mano y se cargó como gasto.</p>
+        </Formulario>
+      </details> : <p className="ayuda">Lo define el dueño de la sede.</p>}
+    </>}
   </section>;
 }

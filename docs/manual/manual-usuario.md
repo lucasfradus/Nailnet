@@ -2,7 +2,12 @@
 
 **Para:** la encargada del local y el equipo de recepción
 
-**Versión:** borrador 0.24 — 28 de diciembre de 2026. Completo: capítulos 1 a 16, referencia por pantalla y glosario.
+**Versión:** borrador 0.25 — 28 de diciembre de 2026. Completo: capítulos 1 a 16, referencia por pantalla y glosario.
+
+**Novedades de la 0.25:**
+- **Comisiones** ahora se llama **Liquidación de sueldos**. Se liquida por semana, se puede garantizar un mínimo semanal, y hay sueldo por semana y pago por hora más comisión, con tolerancia por llegada tarde (capítulo 16, «Sueldo, horas y mínimo garantizado»).
+- **La administración de la sede también paga** las liquidaciones que el dueño aprobó.
+- El legajo tiene un campo **Banco**.
 
 **Novedades de la 0.24:**
 - El portal de reservas muestra **en qué sucursal se está reservando**: grande sobre la foto, arriba en todos los pasos y otra vez antes de confirmar, con la dirección. Revisá que esté cargada en **Configuración → Sedes → Resumen → Contacto para clientas** (referencia por pantalla, «Configuración → Sedes»).
@@ -215,7 +220,7 @@ Lo que ve **recepción**:
 Además, la **encargada** (administración de sede) ve:
 
 - **Reportes**: ventas, cobros, turnos y ocupación del período (ver capítulo 16).
-- **Comisiones**: lo que cobra cada persona del staff y las liquidaciones (ver capítulo 16).
+- **Liquidación de sueldos**: lo que cobra cada persona del staff y las liquidaciones (ver capítulo 16).
 - **Usuarios**, dentro de **Configuración**: quién del equipo tiene acceso y con qué rol (ver capítulo 15).
 - **Incidencias**: pagos, emails y procesos que fallaron. El número al lado dice cuántas faltan revisar (ver capítulo 10).
 
@@ -1000,7 +1005,7 @@ Recepción ve solo la jornada y las ausencias.
 
 ### El legajo y las fotos del DNI
 
-En la ficha, pestaña **Datos y legajo**, **Legajo** guarda los datos personales y laborales: DNI, CUIL, nacimiento, teléfono, domicilio, contacto de emergencia, vínculo laboral, ingreso y egreso, CBU o alias y notas. Todo es opcional. Si la persona completó datos al firmar el consentimiento, aparecen propuestos: revisalos y tocá **Guardar legajo**.
+En la ficha, pestaña **Datos y legajo**, **Legajo** guarda los datos personales y laborales: DNI, CUIL, nacimiento, teléfono, domicilio, contacto de emergencia, vínculo laboral, ingreso y egreso, banco, CBU o alias y notas. Todo es opcional. Si la persona completó datos al firmar el consentimiento, aparecen propuestos: revisalos y tocá **Guardar legajo**.
 
 En **Fotos del DNI** están el frente y el dorso. Las sube cada persona cuando entra al sistema; por quien no tiene acceso, subilas vos. Con **Reemplazar una foto** cambiás una que no se lee.
 
@@ -1220,7 +1225,7 @@ Cada persona que entra al sistema tiene su usuario, con un **rol** que define qu
 ### Los roles
 
 - **Recepción**: atiende el día a día. Recepción, Agenda, Clientes, Ventas y cobros, Caja, gastos en efectivo de la caja, Stock (ver y consumo interno) e Incidencias de su sede. Consulta Sedes, Catálogo y Staff, pero no los cambia.
-- **Administración de sede (la encargada)**: todo lo de recepción, y además cambia precios, señas y medios de pago de la sede, administra el staff y sus horarios, registra compras y ajustes de stock, anula gastos, ve Reportes, Comisiones e Incidencias y carga las liquidaciones del staff (las aprueba y las paga el dueño).
+- **Administración de sede (la encargada)**: todo lo de recepción, y además cambia precios, señas y medios de pago de la sede, administra el staff y sus horarios, registra compras y ajustes de stock, anula gastos, ve Reportes, Liquidación de sueldos e Incidencias, carga las liquidaciones del staff y paga las aprobadas (las aprueba el dueño).
 - **Staff**: solo ve **Mis turnos** (sus turnos de la próxima semana) y **Mis comisiones** (lo que va a cobrar).
 - **Franquiciado**: lo mismo que la encargada en todas sus sedes, y además da de alta a la encargada y a recepción. Es el **dueño** de sus sedes: aprueba, rechaza y paga las liquidaciones del staff.
 - **Master (la central)**: todo, en todas las sedes. Es quien crea servicios, productos y textos de consentimiento.
@@ -1290,7 +1295,7 @@ Quien entra con el rol **Staff** firma un texto (por ejemplo, un compromiso de c
 - **Quién firmó**: la central lo ve en **Configuración → Consentimientos** («Firmaron esta versión 3 de 5 personas»). La encargada lo ve en la ficha de cada persona (**Configuración → Staff → nombre → Pagos y accesos**, en **Consentimiento**). Si el staff no tiene usuario, no firma: no entra al sistema.
 - **La constancia** (**ver constancia**) muestra el texto firmado (con los datos que completó la persona, si los pedía), la firma, la fecha y hora, y desde qué conexión y navegador se firmó. Se imprime o se guarda como PDF con **Imprimir o guardar como PDF**.
 
-## 16. Reportes y comisiones
+## 16. Reportes y liquidación de sueldos
 
 ### Reportes
 
@@ -1305,7 +1310,7 @@ Las secciones:
 - **Turnos y clientes**: cantidad de turnos, **Ausentismo**, **Cancelación**, clientas nuevas y recurrentes, y **Turnos por estado**. Una reprogramación no cuenta como cancelación.
 - **Ocupación**: qué parte de las horas disponibles de cada persona del staff estuvo ocupada con turnos.
 - **Recepción**: cuánto duró de verdad cada atención, cuánto esperaron las clientas y cuántas se fueron sin atenderse.
-- **Comisiones**: la base sobre la que se calculan (para el importe a pagar, usá **Comisiones**, más abajo).
+- **Comisiones**: la base sobre la que se calculan (para el importe a pagar, usá **Liquidación de sueldos**, más abajo).
 
 ![Turnos, ausentismo, cancelación y ocupación del período](img/104-reportes-turnos.png)
 
@@ -1313,9 +1318,9 @@ Las secciones:
 
 Cada tabla tiene **Descargar CSV**, para abrirla en Excel o Google Sheets. El reporte es siempre de la sede elegida arriba.
 
-### Comisiones
+### Liquidación de sueldos
 
-En **Comisiones** está lo que se le debe a cada persona del staff.
+En **Liquidación de sueldos** está lo que se le debe a cada persona del staff.
 
 **Cómo se configuran.** En la ficha de cada persona del staff, pestaña **Servicios y comisiones**, tocá la categoría para abrirla: un porcentaje por categoría ("Comisión de la categoría") y, si algún servicio paga distinto, un porcentaje propio en ese servicio, que pisa al de la categoría. Un servicio sin porcentaje no va a comisión (para quien está a sueldo). Un cambio de porcentaje rige para las ventas que se registren desde ese momento.
 
@@ -1325,23 +1330,23 @@ En **Comisiones** está lo que se le debe a cada persona del staff.
 
 En la pantalla:
 
-- **A pagar**: lo generado en el período por servicios ya cobrados.
+- **Comisiones a pagar**: lo generado en el período por servicios ya cobrados.
 - **Pendiente de cobro**: servicios cuya venta todavía tiene saldo. Se suman cuando la clienta termina de pagar.
 - **Por persona del staff**: tocá el nombre para ver el detalle día por día, servicio por servicio. **Sin reglas** quiere decir que no tiene porcentajes cargados; **Sin acceso**, que todavía no tiene usuario para ver «Mis comisiones».
 
 ### Liquidar y pagar las comisiones
 
-Liquidar es cargar lo que se le debe a una persona del staff por un período. Las fechas son libres (una semana, una quincena, un mes), siempre que no se pisen con una liquidación anterior. Cada sede liquida lo suyo.
+Liquidar es cargar lo que se le debe a una persona del staff por un período. Lo normal es una semana, de lunes a domingo, pero las fechas son libres, siempre que no se pisen con una liquidación anterior. Cada sede liquida lo suyo.
 
 El circuito tiene tres pasos:
 
 1. La **administración de la sede** la carga. Queda **Para aprobar**.
 2. El **dueño** (el franquiciado de la sede, o el master) la revisa y la **aprueba**. Queda **A pagar**. Si algo está mal, la **rechaza** con el motivo.
-3. El dueño la **paga**. Queda **Pagada**.
+3. El dueño o la administración la **paga**. Queda **Pagada**.
 
 Para cargarla:
 
-1. En **Comisiones**, tocá **Liquidar** en la fila de esa persona. El sistema propone el período que sigue a la última liquidación (o el mes en curso, si es la primera).
+1. En **Liquidación de sueldos**, tocá **Liquidar** en la fila de esa persona. El sistema propone la semana que falta liquidar.
 2. Revisá el total y la lista de servicios. Si querés otras fechas, cambiá **Desde** y **Hasta** y tocá **Ver**.
 3. Tocá **Cargar liquidación por $…** y confirmá. Lo que entra queda congelado y pasa al dueño para aprobar.
 
@@ -1349,7 +1354,7 @@ Para cargarla:
 
 Para aprobarla (el dueño): en el **Inicio** aparecen las **Liquidaciones para aprobar** de tus sedes. Abrí una, revisá el total y los servicios, y tocá **Aprobar $…**.
 
-Para pagarla (el dueño), en el detalle de la liquidación aprobada (en el **Inicio** están las **Liquidaciones aprobadas sin pagar**):
+Para pagarla (el dueño o la administración), en el detalle de la liquidación aprobada (en el **Inicio** están las **Liquidaciones aprobadas sin pagar**):
 
 1. En **Marcar pagada**, elegí el **Medio**.
 2. Si pagás en efectivo de la caja, dejá marcada **En efectivo, sale de la caja abierta de la sede** (la caja tiene que estar abierta).
@@ -1373,7 +1378,7 @@ Cada persona del staff ve lo mismo desde su usuario, en **Mis comisiones**: lo q
 
 ### El recibo de pago
 
-Reemplaza el recibo en papel de cada pago. Se genera solo cuando el dueño marca **Pagada** una liquidación. Muestra el nombre, el DNI (si está en el legajo), la sede, el período, el detalle, los adelantos descontados, el total, el medio y la fecha. Es un comprobante interno: **no es un recibo de sueldo**.
+Reemplaza el recibo en papel de cada pago. Se genera solo cuando una liquidación se marca **Pagada**. Muestra el nombre, el DNI (si está en el legajo), la sede, el período, el detalle, los adelantos descontados, el total, el medio y la fecha. Es un comprobante interno: **no es un recibo de sueldo**.
 
 **Si te pagaron a vos:**
 
@@ -1385,7 +1390,7 @@ Si algo no está bien, no firmes todavía: abrí **Algo no está bien**, elegí 
 
 **Si administrás la sede:**
 
-- En **Comisiones → Recibos** ves los que faltan firmar. En **Todos** están también los firmados.
+- En **Liquidación de sueldos → Recibos** ves los que faltan firmar. En **Todos** están también los firmados.
 - Si alguien avisó un problema, aparece en tu Inicio, en **Recibos con un aviso del staff**, con lo que escribió. Sale de ahí cuando esa persona firma.
 - **Si la persona no tiene usuario:** abrí su recibo, tocá **Imprimir** y hacé que lo firme. Después, en **Firma en papel**, sacale una foto si querés y tocá **Marcar «Firmado en papel»**. Queda registrado que lo acreditaste vos, con la fecha y la hora.
 
@@ -1397,7 +1402,7 @@ Que falte una firma no frena nada: la persona sigue usando el sistema y se le pu
 
 Si un servicio ya cobrado quedó a nombre de otra persona, lo corrige la **administración de la sede** (también el franquiciado y el master). Recepción no puede.
 
-1. Abrí la venta (desde **Ventas**, o tocando el servicio en **Comisiones → nombre**).
+1. Abrí la venta (desde **Ventas**, o tocando el servicio en **Liquidación de sueldos → nombre**).
 2. En **Quién hizo cada servicio**, tocá **Corregir quién lo hizo**.
 3. Elegí a la persona, escribí el motivo y tocá **Corregir**.
 
@@ -1409,22 +1414,38 @@ La comisión se calcula con el porcentaje que tiene hoy esa persona para el serv
 
 Las dos personas lo ven en **Mis comisiones → Servicios corregidos**, con el motivo.
 
-En **Comisiones**, **Cambios de quién hizo el servicio** junta todo lo que cambió de persona en el período, quién lo cambió y por qué:
+En **Liquidación de sueldos**, **Cambios de quién hizo el servicio** junta todo lo que cambió de persona en el período, quién lo cambió y por qué:
 
 - **Al cobrar**: recepción cobró a nombre de alguien distinto del turno.
 - **Quitado y agregado**: se quitó el servicio del turno y se agregó a nombre de otra persona. No pide motivo, así que conviene preguntarlo.
 - **Corregido después**: lo corrigió la administración.
 
-### Sueldo y horas
+### Sueldo, horas y mínimo garantizado
 
-No todo el staff cobra por comisión. El dueño define cómo cobra cada persona en su sede, en **Comisiones → nombre → Modalidad de pago → Cambiar la modalidad**:
+No todo el staff cobra por comisión. El dueño define cómo cobra cada persona en su sede, en **Liquidación de sueldos → nombre → Modalidad de pago → Cambiar la modalidad**:
 
 - **Comisión**: lo de siempre (y lo que rige si no se cargó nada).
+- **Comisión con mínimo garantizado por semana**: cada semana cobra lo mayor entre sus comisiones y el mínimo. El mínimo **reemplaza** a las comisiones, no se suma. Podés poner una fecha **Hasta**: después sigue a comisión.
+- **Por hora + comisión**: las horas en el local y, además, la comisión de sus servicios.
+- **Sueldo semanal**: un monto por semana.
 - **Sueldo mensual**: un monto por mes. Cada liquidación paga la parte de los días del período (un mes completo, el sueldo entero).
 - **Por hora**: se pagan las horas en el local, según la entrada y la salida que marca recepción en el tablero.
-- **Sueldo + comisión**: el sueldo, y además la comisión de sus servicios.
+- **Sueldo mensual + comisión**: el sueldo, y además la comisión de sus servicios.
 
-Se elige la fecha desde la que rige, y vale hasta que cargues otra. No puede empezar en un período ya liquidado.
+Se elige la fecha desde la que rige, y vale hasta que cargues otra. No puede empezar en un período ya liquidado. En **Historial de valores** están todos los que se cargaron, con quién y cuándo. El staff no lo ve.
+
+**Ejemplo del mínimo.** Con un mínimo de $400.000: si en la semana hizo $350.000 de comisiones, cobra $400.000; si hizo $450.000, cobra $450.000. Al liquidar se ven las dos cuentas y cuál se pagó. Si no cumplió su jornada, el mínimo baja en proporción a las horas que faltaron.
+
+**Tolerancia por llegada tarde.** Se carga en minutos, junto con la modalidad, y vale por día. Con 60 minutos: si llega 45 minutos tarde, no se le descuenta nada; si llega 70 minutos tarde, se le descuentan los 70. Para que funcione, la persona tiene que tener su jornada cargada en la ficha.
+
+⚠️ **Atención:** el almuerzo se paga si se marca una sola entrada y una sola salida en el día. Si marcás la salida para almorzar y otra entrada al volver, ese rato no se paga.
+
+#### Cuándo se liquida en la sede
+
+Al final de **Liquidación de sueldos**, el dueño define:
+
+- **Cada cuánto**: por semana o por mes. Es el período que propone **Liquidar**.
+- **Se liquida por sistema desde**: no se puede liquidar nada anterior a esa fecha. Sirve para no volver a pagar lo que ya se pagó a mano.
 
 Al liquidar a alguien por hora, cada día muestra las horas, los horarios de entrada y salida y la jornada que tenía; las diferencias de un cuarto de hora o más quedan marcadas. Si quedó una **presencia sin salida**, no se puede cargar: escribí la hora de salida en el aviso y tocá **Corregir salida**.
 
@@ -1436,8 +1457,8 @@ También podés sumar un **ajuste manual** al liquidar: un premio (importe posit
 
 Un adelanto pasa por tres manos: **lo pide el staff, lo aprueba el dueño y lo paga la encargada**.
 
-1. **Pedirlo.** Cada persona entra a **Mis comisiones → Mis adelantos → Pedir un adelanto**, y pone el monto y, si quiere, el motivo. Si no tiene acceso al sistema (limpieza, por ejemplo), lo carga la encargada en **Comisiones → Adelantos → Pedir un adelanto por alguien del staff**.
-2. **Aprobarlo.** El dueño ve el aviso en el Inicio. En **Comisiones → Adelantos** tiene cada pedido con el saldo a cobrar de esa persona, y toca **Aprobar** o **Rechazar** (con un motivo, que la persona ve). La encargada ve los mismos pedidos, pero no los puede aprobar.
+1. **Pedirlo.** Cada persona entra a **Mis comisiones → Mis adelantos → Pedir un adelanto**, y pone el monto y, si quiere, el motivo. Si no tiene acceso al sistema (limpieza, por ejemplo), lo carga la encargada en **Liquidación de sueldos → Adelantos → Pedir un adelanto por alguien del staff**.
+2. **Aprobarlo.** El dueño ve el aviso en el Inicio. En **Liquidación de sueldos → Adelantos** tiene cada pedido con el saldo a cobrar de esa persona, y toca **Aprobar** o **Rechazar** (con un motivo, que la persona ve). La encargada ve los mismos pedidos, pero no los puede aprobar.
 3. **Pagarlo.** Ya aprobado, la encargada abre **Pagar** en esa misma pantalla y elige el medio. En efectivo, deja marcado **sale de la caja abierta** (la caja tiene que estar abierta). Queda como gasto «Comisiones» de la sede, con fecha de hoy.
 
 Se puede tener un solo pedido abierto por sede. Mientras no se haya pagado, quien lo pidió lo puede cancelar.
@@ -1451,7 +1472,7 @@ La persona tiene que **confirmar que lo recibió** desde su usuario: le aparece 
 
 #### Tu saldo a cobrar
 
-Arriba de todo en **Mis comisiones** (y en el Inicio), cada persona ve **Tu saldo a cobrar**: lo que generó hasta hoy y todavía no se liquidó, menos sus adelantos. En **Cómo se calcula** está la cuenta: comisiones, sueldo u horas y adelantos por descontar. Lo que ya está en una liquidación sin pagar se muestra aparte.
+Arriba de todo en **Mis comisiones** (y en el Inicio), cada persona ve **Tu saldo a cobrar**: lo que generó hasta hoy y todavía no se liquidó, menos sus adelantos. En **Cómo se calcula** está la cuenta: comisiones, mínimo garantizado, sueldo u horas y adelantos por descontar. Lo que ya está en una liquidación sin pagar se muestra aparte.
 
 Es una cuenta al día: el importe final es el de la liquidación.
 
@@ -1469,7 +1490,7 @@ Una ficha corta por pantalla, en el orden del menú: para qué sirve, quién la 
 - **Tu acceso**: con qué rol y en qué sede entrás.
 - **Accesos directos** a cada sección que podés usar.
 - Recepción y la encargada: el aviso "Hay N incidencias sin revisar" de su sede.
-- Solo el dueño (franquiciado o master): **Liquidaciones para aprobar** y **Liquidaciones aprobadas sin pagar** de sus sedes.
+- El dueño (franquiciado o master): **Liquidaciones para aprobar** de sus sedes. El dueño y la encargada: **Liquidaciones aprobadas sin pagar**.
 - La encargada y el dueño: **Adelantos que dicen no haber recibido**.
 - El dueño: los adelantos **para aprobar**. La encargada: los que esperan al dueño y los aprobados **para pagar**.
 - El staff: **Tu saldo a cobrar** y el aviso "Tenés un adelanto para confirmar".
@@ -1632,15 +1653,16 @@ Ver capítulo 14.
 
 Ver capítulo 16.
 
-## Comisiones
+## Liquidación de sueldos
 
 **Para qué:** lo que se le debe a cada persona del staff, y su liquidación.
-**Quién:** la encargada carga las liquidaciones; el dueño (franquiciado o master) las aprueba y las paga. Cada persona del staff ve las suyas en **Mis comisiones**.
+**Quién:** la encargada carga las liquidaciones; el dueño (franquiciado o master) las aprueba; las paga el dueño o la encargada. Cada persona del staff ve las suyas en **Mis comisiones**.
 
-- Período: **Esta semana**, **Esta quincena**, **Este mes**, **Mes anterior** y **Otras fechas**.
-- **A pagar**, **Pendiente de cobro** y **Bonificados**.
-- **Por persona del staff**: una fila por persona, con **Liquidar**. Tocando el nombre, su **Modalidad de pago** (comisión, sueldo o por hora; la cambia el dueño) y sus **Adelantos**: pedir uno por esa persona, ver lo que falta descontar y anular.
-- **Liquidaciones de la sede**: cada liquidación con su estado (**Para aprobar**, **A pagar**, **Pagada** o **Rechazada**). En el detalle, el dueño tiene **Aprobar**, **Marcar pagada** y **Rechazar**; todos, **Imprimir** y **Descargar CSV**. En una pagada, **Ver el recibo** y si está firmado.
+- Período: **Semana pasada**, **Esta semana**, **Esta quincena**, **Este mes**, **Mes anterior** y **Otras fechas**.
+- **Comisiones a pagar**, **Pendiente de cobro** y **Bonificados**.
+- **Por persona del staff**: una fila por persona, con **Liquidar**. Tocando el nombre, su **Modalidad de pago** (comisión, mínimo garantizado, sueldo o por hora; la cambia el dueño) y sus **Adelantos**: pedir uno por esa persona, ver lo que falta descontar y anular.
+- **Liquidaciones de la sede**: cada liquidación con su estado (**Para aprobar**, **A pagar**, **Pagada** o **Rechazada**). En el detalle, el dueño tiene **Aprobar** y **Rechazar**; el dueño y la encargada, **Marcar pagada**; todos, **Imprimir** y **Descargar CSV**. En una pagada, **Ver el recibo** y si está firmado.
+- **Cuándo se liquida**: cada cuánto y desde qué fecha. Lo cambia el dueño.
 - **Recibos**: los recibos de pago de la sede, **Sin firmar** o **Todos**.
 
 Ver capítulo 16.
@@ -1788,7 +1810,7 @@ Ver capítulo 1.
 - **Gift card:** un regalo por servicios, con un código que se canjea en la sede (ver capítulo 8).
 - **Incidencia:** algo que falló por detrás (un pago online, un email, una factura) y necesita revisión. Las ve la encargada.
 - **Jornada:** el horario semanal fijo de una persona del staff en una sede.
-- **Liquidación:** lo que se le debe a una persona del staff por un período. La carga la administración, la aprueba y la paga el dueño, y queda como gasto de la sede.
+- **Liquidación:** lo que se le debe a una persona del staff por un período. La carga la administración, la aprueba el dueño y la paga el dueño o la administración, y queda como gasto de la sede.
 - **Lista (precio de):** el precio base de un servicio en la sede, antes del ajuste por medio de pago.
 - **Pendiente de seña:** turno web reservado que espera el pago de la seña. Retiene el horario un rato (15 minutos, salvo que la sede lo cambie) y, si no se paga, vence solo.
 - **Recurso:** cabina, box o equipo que algunos servicios necesitan, como la cabina de masajes.

@@ -28,7 +28,7 @@ async function leer(db: Cliente, profesionalId: string): Promise<Legajo | null> 
   if (!l) return null;
   return {
     dni: l.dni, cuil: l.cuil, fechaNacimiento: fechaTexto(l.fechaNacimiento), telefono: l.telefono, email: l.email, domicilio: l.domicilio, emergenciaNombre: l.emergenciaNombre,
-    emergenciaTelefono: l.emergenciaTelefono, vinculo: l.vinculo, ingreso: fechaTexto(l.ingreso), egreso: fechaTexto(l.egreso), cuenta: l.cuenta, notas: l.notas,
+    emergenciaTelefono: l.emergenciaTelefono, vinculo: l.vinculo, ingreso: fechaTexto(l.ingreso), egreso: fechaTexto(l.egreso), banco: l.banco, cuenta: l.cuenta, notas: l.notas,
   };
 }
 

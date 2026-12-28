@@ -9,6 +9,7 @@ import { abrirCaja } from "../src/caja.ts";
 import { crearCategoria, guardarServicio, guardarServicioSede } from "../src/catalogo.ts";
 import { actualizarConfiguracionOrganizacion } from "../src/configuracion.ts";
 import { comisionesProfesional, guardarReglaComision } from "../src/comisiones.ts";
+import { periodoSugerido } from "@nailnet/domain/sueldos";
 import { aprobarLiquidacion, bandejaLiquidaciones, cargarLiquidacion, listarLiquidaciones, obtenerLiquidacion, pagarLiquidacion, propuestaLiquidacion, rechazarLiquidacion } from "../src/liquidaciones.ts";
 import { crearProfesional, guardarHabilidades, guardarHorarioProfesional, guardarHorarioSede, semanaDesdeTextos } from "../src/profesionales.ts";
 import { marcarAtendida, tomarTurno } from "../src/reservas.ts";
@@ -79,7 +80,8 @@ test("liquidación de comisiones (L01 etapa 2, doc 33; aprobación, doc 42)", as
       await assert.rejects(cargarLiquidacion(db, ADM, O, sel(ana, 7, 6)), /Se pisa con la liquidación/);
       await assert.rejects(cargarLiquidacion(db, ADM, O, sel(ana, 40, 31)), /No hay nada para liquidar/);
       const p = await propuestaLiquidacion(db, ADM, O, sel(ana, 6, 0));
-      assert.deepEqual([p.ultima?.id, p.sugerido], [primera, { desde: dia(6), hasta: hoy }]);
+      assert.deepEqual([p.ultima?.id, p.sugerido], [primera, periodoSugerido({ frecuencia: "SEMANAL", hoy, ultima: dia(7), arranque: null })]);
+      assert.equal(p.sugerido?.desde, dia(6));
       assert.ok(!p.lineas.some(l => l.ventaId === v5), "lo anterior a la primera liquidación no se arrastra solo");
       assert.ok(await db.auditLog.findFirst({ where: { accion: "comision.liquidacion.cargar", entidadId: primera } }));
     });
@@ -109,7 +111,8 @@ test("liquidación de comisiones (L01 etapa 2, doc 33; aprobación, doc 42)", as
       await assert.rejects(aprobarLiquidacion(db, R, O, primera), AccesoDenegado);
       const bandeja = await bandejaLiquidaciones(db, F, O);
       assert.deepEqual([bandeja?.paraAprobar.map(x => x.id).includes(primera), bandeja?.sinPagar.length], [true, 0]);
-      assert.equal(await bandejaLiquidaciones(db, ADM, O), null, "la administración no tiene bandeja");
+      assert.deepEqual(await bandejaLiquidaciones(db, ADM, O), { paraAprobar: [], sinPagar: [] }, "la administración no aprueba: solo ve las que faltan pagar");
+      assert.equal(await bandejaLiquidaciones(db, R, O), null, "recepción no tiene bandeja");
       const vista = await obtenerLiquidacion(db, F, O, primera);
       assert.deepEqual([vista.puede.aprobar, vista.puede.rechazar, vista.puede.pagar, vista.cargadaPor], [true, true, false, "admin"]);
       assert.deepEqual((await obtenerLiquidacion(db, ADM, O, primera)).puede, { aprobar: false, rechazar: false, pagar: false, verVentas: true });
@@ -118,14 +121,15 @@ test("liquidación de comisiones (L01 etapa 2, doc 33; aprobación, doc 42)", as
       const l = await db.liquidacionComision.findUniqueOrThrow({ where: { id: primera } });
       assert.deepEqual([l.estado, l.aprobadaPorId], ["APROBADA", F]);
       assert.deepEqual((await bandejaLiquidaciones(db, F, O))?.sinPagar.map(x => x.id).includes(primera), true);
+      assert.deepEqual((await bandejaLiquidaciones(db, ADM, O))?.sinPagar.map(x => x.id), [primera]);
+      assert.equal((await obtenerLiquidacion(db, ADM, O, primera)).puede.pagar, true);
       await aprobarLiquidacion(db, M, O, segunda);
     });
 
-    await t.test("pagar: lo paga el dueño; gasto «Comisiones» en la sede; en efectivo sale de la caja; no se paga dos veces", async () => {
+    await t.test("pagar: el dueño o la administración de la sede (doc 62); gasto «Comisiones» en la sede; en efectivo sale de la caja; no se paga dos veces", async () => {
       await assert.rejects(pagarLiquidacion(db, F, O, primera, { medioPago: "CHEQUE" }), /medio/);
       await assert.rejects(pagarLiquidacion(db, R, O, primera, { medioPago: "TRANSFERENCIA" }), AccesoDenegado);
-      await assert.rejects(pagarLiquidacion(db, ADM, O, primera, { medioPago: "TRANSFERENCIA" }), AccesoDenegado, "la administración no paga");
-      await pagarLiquidacion(db, F, O, primera, { medioPago: "TRANSFERENCIA" });
+      await pagarLiquidacion(db, ADM, O, primera, { medioPago: "TRANSFERENCIA" });
       // «Vas a cobrar» deja afuera lo ya pagado (v2); v1 se anuló; v3 y v7 están en una aprobada sin pagar; v5 nunca se liquidó.
       const c = await comisionesProfesional(db, ADM, O, { profesionalId: ana, desde: dia(21), hasta: hoy });
       assert.deepEqual([c.resumen.aCobrar.comision, c.resumen.pagado, c.resumen.porCobrar], [$(12000), { servicios: 1, comision: $(3000) }, { servicios: 3, comision: $(9000) }]);

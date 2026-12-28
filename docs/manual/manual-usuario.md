@@ -2,7 +2,10 @@
 
 **Para:** la encargada del local y el equipo de recepción
 
-**Versión:** borrador 0.23 — 26 de diciembre de 2026. Completo: capítulos 1 a 16, referencia por pantalla y glosario.
+**Versión:** borrador 0.24 — 28 de diciembre de 2026. Completo: capítulos 1 a 16, referencia por pantalla y glosario.
+
+**Novedades de la 0.24:**
+- El portal de reservas muestra **en qué sucursal se está reservando**: grande sobre la foto, arriba en todos los pasos y otra vez antes de confirmar, con la dirección. Revisá que esté cargada en **Configuración → Sedes → Resumen → Contacto para clientas** (referencia por pantalla, «Configuración → Sedes»).
 
 **Novedades de la 0.23:**
 - **Uniformes**: qué ambos y pantalones tiene cada persona, con su talle, y cuántos quedan en la sede. Se entregan desde la ficha, descuentan stock y la persona firma el recibo (capítulo 12, «Uniformes»). El staff ve lo suyo en **Mi uniforme**.
@@ -1651,7 +1654,7 @@ Ver capítulo 16.
   - lo que le falta a la sede para tomar turnos;
   - nombre;
   - **Link de reservas** para compartir con las clientas;
-  - contacto para clientas (dirección, enlace de Google Maps y WhatsApp), que se muestra en la confirmación del turno. La dirección se puede tocar y abre el mapa. Para el enlace, buscá el local en Google Maps, tocá **Compartir** y pegalo. Sin enlace, la dirección abre una búsqueda en Maps, que a veces no cae justo en el local.
+  - contacto para clientas (dirección, enlace de Google Maps y WhatsApp), que se muestra en la confirmación del turno. La dirección también aparece en el portal mientras la clienta reserva, para que vea en qué sucursal saca el turno: conviene tenerla cargada. En la confirmación se puede tocar y abre el mapa. Para el enlace, buscá el local en Google Maps, tocá **Compartir** y pegalo. Sin enlace, la dirección abre una búsqueda en Maps, que a veces no cae justo en el local.
 - **Horarios**: **Horario de atención** (los feriados se cargan en **Configuración → Feriados**).
 - **Reservas**:
   - reglas de la reserva online (cuántos días adelante, anticipación mínima, cada cuántos minutos empiezan los turnos y cuánto se retiene un turno pendiente de seña);

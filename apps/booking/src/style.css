@@ -7,7 +7,7 @@ main{min-height:100dvh;max-width:720px;margin:auto;padding:24px 16px;display:fle
 header{display:flex;justify-content:space-between;align-items:center;padding-bottom:8px}
 .marca{display:block;line-height:0}.marca img{height:28px;width:auto}
 /* Barra de pasos: fija arriba al hacer scroll */
-.barra{position:sticky;top:0;z-index:2;display:grid;grid-template-columns:auto 1fr;align-items:center;column-gap:12px;row-gap:10px;margin:-8px -16px 0;padding:10px 16px 12px;background:var(--fondo);border-bottom:1px solid var(--borde)}
+.barra{position:sticky;top:0;z-index:2;display:grid;grid-template-columns:auto auto minmax(0,1fr);align-items:center;column-gap:12px;row-gap:10px;margin:-8px -16px 0;padding:10px 16px 12px;background:var(--fondo);border-bottom:1px solid var(--borde)}
 .etapa{margin:0;display:flex;flex-direction:column;line-height:1.25}
 .etapa small{font-size:12px;font-weight:600;letter-spacing:2px;text-transform:uppercase;color:var(--acento)}
 .etapa strong{font-size:16px;font-weight:600}
@@ -63,6 +63,24 @@ button:focus-visible,input:focus-visible,summary:focus-visible{outline:2px solid
 .portada>div{position:absolute;inset:auto 0 0 0;padding:20px;background:linear-gradient(transparent,rgb(2 8 23 / .72));color:#fff}
 .portada .etiqueta{margin:0;font-size:11px;font-weight:600;letter-spacing:3px;text-transform:uppercase;opacity:.9}
 .portada .lema{margin:4px 0 0;font:700 clamp(22px,5vw,32px)/1.15 var(--font-sans);letter-spacing:var(--tracking-heading)}
+/* Sede de la reserva: portada del paso de servicio, etiqueta de la barra y repaso antes de confirmar */
+.pin{flex:none}
+.direccion-sede{margin:0;display:flex;align-items:flex-start;gap:6px;font-size:14px}.direccion-sede .pin{margin-top:2px}
+.portada-sede{border:1px solid var(--borde-fuerte);border-radius:var(--radius);overflow:hidden}
+.portada-sede .portada{border-radius:0;aspect-ratio:auto;max-height:none;min-height:200px;display:flex;align-items:flex-end}
+.portada-sede .portada img{position:absolute;inset:0}
+.portada-sede .portada>div{position:relative;inset:auto;width:100%;padding-top:56px;background:linear-gradient(transparent,rgb(2 8 23 / .72) 45%,rgb(2 8 23 / .82))}
+.portada-sede .portada p{margin:0}
+.portada-sede .portada .lema{margin:2px 0 6px;font-size:clamp(28px,7vw,40px);overflow-wrap:anywhere}
+.otra-sede{margin:0;padding:8px 16px;display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:4px 12px;font-size:14px;background:var(--teal-50)}
+.otra-sede .cambiar{min-height:36px;font-weight:600}
+.barra-sede{grid-row:1;grid-column:-2;justify-self:end;min-width:0;max-width:100%;margin:0;display:flex;align-items:center;gap:4px;padding:4px 10px;border:1px solid var(--borde-fuerte);border-radius:999px;background:var(--teal-50);color:var(--color-secondary-foreground);font-size:13px;font-weight:600}
+.barra-sede-nombre{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.revisar{border:1px solid var(--borde-fuerte);border-radius:var(--radius);overflow:hidden}
+.revisar>div{padding:12px 16px;display:grid;gap:4px;justify-items:start}
+.revisar>div:first-child{background:var(--teal-50);border-bottom:1px solid var(--borde-fuerte)}
+.revisar small{font-size:13px;color:var(--suave)}.revisar strong{font-size:18px;line-height:1.3}
+.revisar p{margin:0}
 /* Servicios con foto */
 /* Categorías del catálogo como desplegables */
 .categoria{border:1px solid var(--borde);border-radius:var(--radius);background:var(--superficie);margin-top:12px}
@@ -114,8 +132,6 @@ button:focus-visible,input:focus-visible,summary:focus-visible{outline:2px solid
 .resumen[open] .resumen-ver::before{content:"Cerrar"}
 .resumen[open] .resumen-ver::after{transform:rotate(-135deg);margin-bottom:-1px}
 .resumen dl{border-top:1px solid var(--borde);background:var(--superficie);border-radius:0 0 var(--radius-md) var(--radius-md)}
-.resumen-sede{margin:0;display:flex;justify-content:space-between;align-items:center;gap:12px;font-size:14px;color:var(--suave)}
-.resumen-sede strong{color:var(--texto);font-weight:600}
 .resumen dl,dl.resumen{margin:0;padding:12px 16px;display:grid;gap:4px}
 .resumen dl div,dl.resumen div{display:grid;gap:0}
 .resumen dt{color:var(--suave);font-size:13px}

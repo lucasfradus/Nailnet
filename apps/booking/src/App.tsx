@@ -1,11 +1,12 @@
-import { useEffect, useState, type MouseEvent } from "react";
+import { useEffect, useRef, useState, type MouseEvent } from "react";
 import type { TurnoCliente } from "@nailnet/contracts/publico";
 import { api, ErrorApi, useCarga } from "./api";
 import { Entrar, MiCuenta, guardarSesion, leerSesion, type Sesion } from "./cuenta";
 import { fechaEn } from "./formato";
 import { entradaHistorial, leerEntrada, NOMBRES, ORDEN, pasoVisible, quitarServicio, rutaDeSede, slugDeRuta, sumarServicio, type ItemCarrito, type NombrePaso, type Seleccion } from "./navegacion";
 import { pixel } from "./pixel";
-import { PasoDatos, PasoHorario, PasoProfesional, PasoSede, PasoServicio, Resumen, type Contacto } from "./pasos";
+import { DireccionSede, PasoDatos, PasoHorario, PasoProfesional, PasoSede, PasoServicio, Resumen, type Contacto } from "./pasos";
+import { Pin } from "./pin";
 import { EstadoCompraGiftCard, Regalar } from "./regalar";
 import { EstadoReserva, guardarReserva, leerReservaGuardada, type ReservaGuardada } from "./reserva";
 import { BotonWhatsapp, mensajeWhatsapp, whatsappDe } from "./whatsapp";
@@ -72,9 +73,14 @@ export function App() {
     window.history.replaceState(entradaHistorial(paso, sel), "", ruta + window.location.search + window.location.hash);
   }, [paso, sel, sedesListas]);
   useEffect(() => { document.title = sel.sede ? `Reservá en ${sel.sede.nombre} · Sicurella` : TITULO; }, [sel.sede]);
+  // Retroceso en curso hacia la lista de sedes (`cambiarSede`).
+  const aSede = useRef(false);
   // Atrás/adelante del navegador: cambia el paso y conserva lo elegido, para mostrarlo marcado al volver.
   useEffect(() => {
-    const alNavegar = (e: PopStateEvent) => setPaso(leerEntrada(e.state)?.paso ?? "sede");
+    const alNavegar = (e: PopStateEvent) => {
+      setPaso(aSede.current ? "sede" : leerEntrada(e.state)?.paso ?? "sede");
+      aSede.current = false;
+    };
     window.addEventListener("popstate", alNavegar);
     return () => window.removeEventListener("popstate", alNavegar);
   }, []);
@@ -106,6 +112,17 @@ export function App() {
   function sumar(s: ItemCarrito["servicio"]): Seleccion {
     if (!sel.items?.some(i => i.servicio.id === s.id)) pixel.sumoServicio(s);
     return sumarServicio(sel, s);
+  }
+  /**
+   * A la lista de sedes, conservando lo elegido hasta que se toque otra. Con la sede del link no hay entrada de
+   * «sede» en el historial: la primera (servicio) pasa a serlo y el recorrido queda como si se hubiera elegido a mano.
+   */
+  const puedeCambiarSede = (sedes.datos?.length ?? 0) > 1;
+  function cambiarSede() {
+    if (!sel.sedeFija) { irA("sede"); return; }
+    const atras = posicion(visible);
+    setSlugPedido(null); setAviso(null); setSel({ ...sel, sedeFija: false });
+    if (atras > 0) { aSede.current = true; window.history.go(-atras); } else setPaso("sede");
   }
   const volver = () => irA(ORDEN[ORDEN.indexOf(visible) - 1]!);
 
@@ -150,7 +167,9 @@ export function App() {
   }
 
   // Repetir una elección ya hecha conserva lo elegido después; cambiarla lo descarta.
-  const { sede, turno } = sel;
+  const { turno } = sel;
+  // La selección puede venir del historial de antes de cargar la dirección: se prefiere la sede recién leída.
+  const sede = sedes.datos?.find(s => s.id === sel.sede?.id) ?? sel.sede;
   const items = sel.items ?? [];
   const conProfesional = items.length > 0 && items.every(i => i.profesional !== undefined);
   let contenido;
@@ -170,7 +189,7 @@ export function App() {
   } else if (fijando) {
     contenido = <p className="cargando" role="status">Cargando…</p>;
   } else if (visible === "sede" || !sede) {
-    contenido = <PasoSede carga={sedes} elegida={sede?.id} aviso={rutaDesconocida ? `No encontramos la sede «${slugPedido}». Elegí una de la lista.` : null}
+    contenido = <PasoSede carga={sedes} elegida={sede?.id} conServicios={items.length > 0} aviso={rutaDesconocida ? `No encontramos la sede «${slugPedido}». Elegí una de la lista.` : null}
       onElegir={s => { setSlugPedido(null); irA("servicio", s.id === sede?.id ? sel : { sede: s, sedeFija: false }); }} />;
   } else if (visible === "servicio" || !items.length) {
     // Tocar un servicio lo suma (o, si ya estaba, lo deja) y sigue a elegir profesional: con uno solo, como siempre.
@@ -198,7 +217,7 @@ export function App() {
       onEntrar={cambiarSesion} />;
   } else {
     contenido = <PasoDatos sede={sede} items={items} turno={turno} contacto={contacto} onContacto={setContacto}
-      onOtroHorario={() => irA("horario", { ...sel, turno: undefined })}
+      onOtroHorario={() => irA("horario", { ...sel, turno: undefined })} onCambiarSede={puedeCambiarSede ? cambiarSede : null}
       sesion={sesion} onVerificar={() => cambiarSesion(null)}
       onReservada={r => {
         pixel.reservo(r.token, items.map(i => i.servicio));
@@ -232,16 +251,28 @@ export function App() {
     {conBarra && <nav className="barra" aria-label="Pasos de la reserva">
       {visible !== primerPaso && <button type="button" className="volver" onClick={volver} aria-label="Volver al paso anterior">←</button>}
       <p className="etapa"><small>Paso {numero} de {total}</small><strong>{NOMBRES[visible]}</strong></p>
+      {sede && visible !== "sede" && <p className="barra-sede"><Pin /><span className="visualmente-oculto">Sede: </span><span className="barra-sede-nombre">{sede.nombre}</span></p>}
       <span className="segmentos" aria-hidden="true">{Array.from({ length: total }, (_, i) => <span key={i} className={i < numero ? "hecho" : undefined} />)}</span>
     </nav>}
-    {!enCuenta && !viendoReserva && !fijando && visible === primerPaso && <div className="portada">
+    {!enCuenta && !viendoReserva && !fijando && visible === "sede" && <div className="portada">
       <img src="/portada.webp" alt="" width={1600} height={800} />
-      <div><p className="etiqueta">{sede && sel.sedeFija ? `Sicurella ${sede.nombre}` : "Tu momento, a tu tiempo"}</p><p className="lema">Reservá tu turno en un minuto.</p></div>
+      <div><p className="etiqueta">Tu momento, a tu tiempo</p><p className="lema">Reservá tu turno en un minuto.</p></div>
     </div>}
+    {/* Al elegir servicio la portada dice en qué sede se reserva: muchas clientas llegan por un link compartido. */}
+    {!enCuenta && !viendoReserva && visible === "servicio" && sede && <section className="portada-sede" aria-label="Sede de la reserva">
+      <div className="portada">
+        <img src="/portada.webp" alt="" width={1600} height={800} />
+        <div><p>Estás reservando en</p><p className="lema">{sede.nombre}</p><DireccionSede sede={sede} /></div>
+      </div>
+      {/* Con una sola sede en el portal no hay a cuál cambiar, pero la marca tiene otras sucursales: se aclara. */}
+      <p className="otra-sede">{puedeCambiarSede
+        ? <><span>¿No es tu sucursal?</span><button type="button" className="enlace cambiar" onClick={cambiarSede}>Cambiar sede</button></>
+        : <span>Los turnos de esta página son solo para esta sucursal.</span>}</p>
+    </section>}
     {/* `key` por paso: el resumen arranca plegado en cada paso, aunque se haya abierto en el anterior. */}
     {!enCuenta && !viendoReserva && <Resumen key={visible} sede={antes("sede") ? sede : undefined} items={antes("servicio") ? items : undefined}
       conProfesional={antes("profesional") && conProfesional} turno={antes("horario") ? turno : undefined}
-      cambiarSede={!sel.sedeFija} onCambiar={p => irA(p)} />}
+      cambiarSede={puedeCambiarSede} onCambiar={p => (p === "sede" ? cambiarSede() : irA(p))} />}
     {contenido}
     <footer>Reservá online en pocos pasos. Los horarios se muestran en la hora de la sede.</footer>
     {whatsapp && <BotonWhatsapp whatsapp={whatsapp} mensaje={mensajeWhatsapp(sede, items[0]?.servicio)} />}

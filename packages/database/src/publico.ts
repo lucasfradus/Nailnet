@@ -14,6 +14,7 @@ import { enlaceMaps, enlaceWhatsapp, whatsappLegible } from "@nailnet/domain/sed
 import { uidTurno } from "@nailnet/domain/calendario";
 import { raizDeReserva } from "./emails.ts";
 import { CLAVE_AVISO_META, aceptaAviso, limpiarOrigenesMeta } from "./meta.ts";
+import { guardarOrigenReserva, limpiarIdentificadoresOrigen } from "./origen-reserva.ts";
 import { paresSimultaneos } from "./simultaneos.ts";
 import { imagenEnSede, imagenesPropias } from "./imagen-sede.ts";
 import { TurnoNoDisponible, tomarTurno, type Tx } from "./reservas.ts";
@@ -191,7 +192,9 @@ export async function crearReservaPublica(db: Database, entrada: { solicitud: Re
     });
 
     const sena = turno.items.reduce((t, i) => t + (aCentavos(i.sena ?? "0") ?? 0n), 0n);
-    const respuesta = { reservaId: turno.reservaId, estado: turno.estado, expiraEn: turno.expiraEn?.toISOString() ?? null, sena: importe(sena) };
+    // Doc 67: con el turno ya tomado, para que medir no pueda hacerlo fallar.
+    const tipoCliente = await guardarOrigenReserva(db, { organizacionId: org, reservaId: turno.reservaId, clienteId: clienteId!, telefono: s.cliente.telefono, origen: s.origen }, ahora);
+    const respuesta = { reservaId: turno.reservaId, estado: turno.estado, expiraEn: turno.expiraEn?.toISOString() ?? null, sena: importe(sena), ...(tipoCliente ? { tipoCliente } : {}) };
     const token = await emitirToken(db, org, turno.reservaId, false);
     await cerrar(201, respuesta, turno.reservaId);
     return { codigo: 201, cuerpo: { ...respuesta, token } };
@@ -262,5 +265,6 @@ export async function limpiarDatosPublicos(db: Database, ahora = new Date()) {
   // Fotos de referencia (doc 40): se borran un tiempo después del turno.
   const fotos = await borrarFotosReferenciaViejas(db, ahora);
   const origenesMeta = await limpiarOrigenesMeta(db, ahora);
+  await limpiarIdentificadoresOrigen(db, ahora);
   return { claves: claves.count, eventos: eventos.count, tokens: tokens.count, codigos: codigos.count, sesiones: sesiones.count, fotos, origenesMeta };
 }

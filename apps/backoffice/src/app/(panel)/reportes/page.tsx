@@ -79,6 +79,7 @@ export default async function Reportes({ searchParams }: { searchParams: Promise
       <Link href={enlace(esteMes.desde, esteMes.hasta)}>Este mes</Link>
       <Link href={enlace(mesAnterior.desde, mesAnterior.hasta)}>Mes anterior</Link>
     </form>
+    <p><Link href={`/reportes/origen?${new URLSearchParams({ desde: r.desde, hasta: r.hasta })}`}>Origen de las reservas web y comparación con Meta</Link></p>
     {consulta.error && <p className="alerta error" role="alert">{consulta.error}. Se muestra el mes en curso.</p>}
     {universo && <p className="ayuda">Solo {UNIVERSO[universo]}: servicios de sus categorías y el staff que los hace. Los productos no tienen universo y no figuran. Turnos, clientes y atenciones: los que tuvieron algún servicio suyo. Ocupación: toda la jornada de su staff contra los turnos de sus servicios.</p>}
 

@@ -156,7 +156,7 @@ test("tablero de recepción (doc 29)", async (t) => {
 
     await t.test("lista de espera (etapa 3): se anota, se va o se atiende; el despacho la cierra en la misma transacción", async () => {
       await assert.rejects(agregarEspera(db, R, O, { sedeId: centro, nombre: " ", servicioIds: [manos] }, en("17:05")), /nombre/);
-      await assert.rejects(agregarEspera(db, R, O, { sedeId: centro, nombre: "Sofía", servicioIds: [] }, en("17:05")), /entre 1 y 3/);
+      await assert.rejects(agregarEspera(db, R, O, { sedeId: centro, nombre: "Sofía", servicioIds: [] }, en("17:05")), /entre 1 y 12/);
       await assert.rejects(agregarEspera(db, R, O, { sedeId: centro, nombre: "Sofía", servicioIds: [manos], profesionalId: dora }, en("17:05")), /no trabaja en esta sede/);
       await assert.rejects(agregarEspera(db, a.profesional.id, O, { sedeId: centro, nombre: "Sofía", servicioIds: [manos] }, en("17:05")), AccesoDenegado);
       const ayer = await agregarEspera(db, R, O, { sedeId: centro, nombre: "Olvidada", servicioIds: [manos] }, new Date(en("17:05").getTime() - 86_400_000));

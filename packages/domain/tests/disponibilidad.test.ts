@@ -1,7 +1,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { aUtc } from "../src/agenda.ts";
-import { aIntervalos, aperturaDelDia, armadosCarrito, asignarEn, buscarTurnos, estadoAhora, MAXIMO_SERVICIOS_RESERVA, superposicionesCliente, jornadaDelDia, ocupacionDelDia, type Consulta, type DatosProfesional, type ItemPedido } from "../src/disponibilidad.ts";
+import { MAX_SERVICIOS_COMANDA } from "../src/ventas.ts";
+import { aIntervalos, aperturaDelDia, armadosCarrito, asignarEn, buscarTurnos, estadoAhora, MAXIMO_SERVICIOS_RECEPCION, MAXIMO_SERVICIOS_RESERVA, superposicionesCliente, jornadaDelDia, ocupacionDelDia, type Consulta, type DatosProfesional, type ItemPedido } from "../src/disponibilidad.ts";
 
 const TZ = "America/Argentina/Buenos_Aires";
 const FECHA = "2099-10-13"; // martes
@@ -256,4 +257,107 @@ test("carrito: superposición de la clienta solo con su par simultáneo, y de a 
   assert.equal(superposicionesCliente([s("manos", "09:00", "10:00"), s("cejas", "09:30", "10:00")], [], esPar).length, 2);
   // Nunca en tres servicios a la vez, aunque cada uno sea par del nuevo.
   assert.equal(superposicionesCliente([s("pies", "09:00", "10:00")], [s("manos", "09:00", "10:00"), s("manos", "09:30", "10:30")], esPar).length, 1);
+});
+
+// ─── Doc 63: turnos pegados, más servicios desde recepción ─────────────────────
+
+const conFines = (ocupado: [string, string][], extra: Partial<DatosProfesional> = {}) => pro({ ocupado: ocupado.map(([a, b]) => iv(a, b)), finesTurno: ocupado.map(([, b]) => h(b)), ...extra });
+
+test("turnos pegados: termina 12:15 y el siguiente puede empezar 12:15, además de la grilla", () => {
+  const c = consulta({ pasoMinutos: 30, items: [item({ duracionMinutos: 30 })], profesionales: new Map([["ana", conFines([["09:00", "12:15"]])]]) });
+  assert.deepEqual(inicios(c), ["12:15", "12:30"]);
+  const t = asignarEn(c, h("12:15"))!;
+  assert.deepEqual([hora(t.inicio), hora(t.fin), t.items[0]!.profesionalId], ["12:15", "12:45", "ana"]);
+});
+
+test("turnos pegados: una ausencia no abre un inicio nuevo, y con otro turno encima no se ofrece", () => {
+  assert.deepEqual(inicios(consulta({ profesionales: new Map([["ana", pro({ ocupado: [iv("09:00", "11:15")] })]]) })), ["12:00"], "ocupado sin fin de turno: solo la grilla");
+  assert.deepEqual(inicios(consulta({ profesionales: new Map([["ana", conFines([["09:00", "10:15"], ["10:40", "13:00"]])]]) })), []);
+});
+
+test("turnos pegados: suma la preparación previa y redondea a 5 minutos", () => {
+  const c = consulta({ items: [item({ duracionMinutos: 30, bufferAntesMinutos: 10 })], profesionales: new Map([["ana", conFines([["09:00", "11:12"]])]]) });
+  assert.deepEqual(inicios(c), ["11:25", "12:00"], "11:12 + 10 de preparación = 11:22, que pasa a 11:25");
+});
+
+test("turnos pegados: con «cualquiera» lo hace la que termina ahí, aunque otra tenga menos carga", () => {
+  const profesionales = new Map([["ana", conFines([["09:00", "11:15"]], { cargaMinutos: 135 })], ["bea", pro()]]);
+  const c = consulta({ items: [item({ candidatos: ["ana", "bea"] })], profesionales });
+  const pegado = buscarTurnos(c).find(t => hora(t.inicio) === "11:15")!;
+  assert.equal(pegado.items[0]!.profesionalId, "ana");
+  assert.equal(asignarEn(c, h("11:15"))!.items[0]!.profesionalId, "ana", "al tomarlo se asigna la misma que se ofreció");
+  assert.equal(buscarTurnos(c).find(t => hora(t.inicio) === "12:00")!.items[0]!.profesionalId, "bea", "en la grilla sigue la de menor carga");
+  assert.equal(asignarEn(c, h("09:07"))!.items[0]!.profesionalId, "bea", "«Atender ahora»: cualquier minuto, con quien esté libre");
+});
+
+test("turnos pegados: con varios servicios cuenta quien hace lo que arranca, no lo que sigue", () => {
+  const items = [item({ candidatos: ["ana"], duracionMinutos: 30 }), item({ servicioId: "s2", candidatos: ["bea"], duracionMinutos: 30 })];
+  const profesionales = new Map([["ana", pro()], ["bea", conFines([["09:00", "10:15"]])]]);
+  assert.ok(!inicios(consulta({ items, profesionales })).includes("10:15"), "bea hace el segundo: no hay hueco que evitar");
+  const aLaVez = [items[0]!, { ...items[1]!, conAnterior: true }];
+  assert.ok(inicios(consulta({ items: aLaVez, profesionales })).includes("10:15"), "a la vez, bea también arranca");
+  // Carrito del portal: en fila manda el orden; con el par a la vez, cualquiera de las dos.
+  const armados = armadosCarrito(["s1", "s2"], () => true);
+  assert.ok(inicios(consulta({ items, profesionales, armados })).includes("10:15"));
+});
+
+test("turnos pegados: respetan la anticipación y el horizonte del portal", () => {
+  const profesionales = new Map([["ana", conFines([["09:00", "11:15"]])]]);
+  assert.deepEqual(inicios(consulta({ profesionales, desdeMs: h("11:16") })), ["12:00"]);
+  assert.deepEqual(inicios(consulta({ profesionales, hastaMs: -1 })), []);
+});
+
+test("recepción: tope igual al de la comanda; el portal sigue en 5", () => {
+  assert.deepEqual([MAXIMO_SERVICIOS_RESERVA, MAXIMO_SERVICIOS_RECEPCION], [5, MAX_SERVICIOS_COMANDA]);
+});
+
+test("muchos servicios: misma asignación que probando todo, y rápido aunque no haya lugar", () => {
+  // Referencia: la búsqueda sin atajos, para comparar resultados en casos chicos al azar (semilla fija).
+  const cruza = (a: { desde: number; hasta: number }, b: { desde: number; hasta: number }) => a.desde < b.hasta && b.desde < a.hasta;
+  const referencia = (c: Consulta, inicio: number) => {
+    const r: { id: string; desde: number; hasta: number; rec: string[] }[] = [];
+    const paso = (i: number, fin: number, previo: number): boolean => {
+      if (i === c.items.length) return true;
+      const it = c.items[i]!, desde = i > 0 && it.conAnterior ? previo : fin, hasta = desde + it.duracionMinutos * 60_000;
+      const x = { desde: desde - it.bufferAntesMinutos * 60_000, hasta: hasta + it.bufferDespuesMinutos * 60_000 };
+      const orden = [...it.candidatos].sort((a, b) => c.profesionales.get(a)!.cargaMinutos - c.profesionales.get(b)!.cargaMinutos || (a < b ? -1 : 1));
+      for (const id of orden) {
+        const p = c.profesionales.get(id)!;
+        if (!p.jornada.some(j => j.desde <= x.desde && x.hasta <= j.hasta) || p.ocupado.some(o => cruza(o, x)) || r.some(y => y.id === id && cruza(y, x))) continue;
+        const rec = it.requisitos.length ? c.recursos.filter(q => !q.ocupado.some(o => cruza(o, x)) && !r.some(y => y.rec.includes(q.id) && cruza(y, x))).map(q => q.id).sort().slice(0, 1) : [];
+        if (rec.length < it.requisitos.length) return false;
+        r.push({ id, ...x, rec });
+        if (paso(i + 1, Math.max(fin, hasta), desde)) return true;
+        r.pop();
+      }
+      return false;
+    };
+    return paso(0, inicio, inicio) ? r.map(x => `${x.id}/${x.rec.join()}`) : null;
+  };
+  let semilla = 7;
+  const azar = (n: number) => { semilla = (semilla * 1103515245 + 12345) % 2147483648; return Math.floor((semilla / 2147483648) * n); };
+  let conLugar = 0, sinLugar = 0;
+  for (let caso = 0; caso < 600; caso++) {
+    const ids = ["a", "b", "c", "d"];
+    const profesionales = new Map(ids.map(id => [id, pro({ jornada: [iv("09:00", "15:00")], cargaMinutos: azar(3) * 30, ocupado: azar(2) ? [{ desde: h("09:00") + azar(20) * 900_000, hasta: 0 }].map(o => ({ ...o, hasta: o.desde + 1_800_000 })) : [] })]));
+    const items = Array.from({ length: 2 + azar(4) }, (_, i) => item({ servicioId: `s${i}`, duracionMinutos: 15 + azar(3) * 15, bufferDespuesMinutos: azar(3) * 5, bufferAntesMinutos: azar(2) * 5,
+      candidatos: ids.filter(() => azar(3) > 0), conAnterior: i > 0 && azar(2) === 0, requisitos: azar(3) ? [] : [{ tipoRecursoId: "t", cantidad: 1 }] }));
+    const recursos = ["r1", "r2"].map(id => ({ id, tipoRecursoId: "t", ocupado: azar(2) ? [iv("10:00", "10:45")] : [] }));
+    const c = consulta({ apertura: [iv("09:00", "15:00")], items, profesionales, recursos });
+    const inicio = h("09:15") + azar(8) * 900_000;
+    const esperado = referencia(c, inicio), t = asignarEn(c, inicio);
+    assert.deepEqual(t?.items.map(i => `${i.profesionalId}/${i.recursoIds.join()}`) ?? null, esperado, `caso ${caso}`);
+    if (esperado) conLugar++; else sinLugar++;
+  }
+  assert.ok(conLugar > 50 && sinLugar > 50, `la muestra cubre los dos casos (${conLugar}/${sinLugar})`);
+
+  // 12 servicios a la vez de a dos, 12 profesionales y el último par con una sola que los puede hacer: sin
+  // atajos son miles de millones de combinaciones por horario.
+  const muchas = Array.from({ length: 12 }, (_, i) => `p${String(i).padStart(2, "0")}`);
+  const items = Array.from({ length: 12 }, (_, i) => item({ servicioId: `s${i}`, duracionMinutos: 30, bufferDespuesMinutos: 5, candidatos: i > 9 ? ["p00"] : muchas, conAnterior: i % 2 === 1 }));
+  const c = consulta({ pasoMinutos: 15, apertura: [iv("09:00", "20:00")], items, profesionales: new Map(muchas.map(id => [id, pro({ jornada: [iv("09:00", "20:00")] })])) });
+  const t0 = performance.now();
+  assert.deepEqual(buscarTurnos(c), []);
+  assert.ok(buscarTurnos({ ...c, items: items.map(i => ({ ...i, candidatos: muchas })) }).length > 20);
+  assert.ok(performance.now() - t0 < 3_000, `tardó ${Math.round(performance.now() - t0)} ms`);
 });

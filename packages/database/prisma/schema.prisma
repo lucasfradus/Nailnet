@@ -1634,6 +1634,8 @@ model Reserva {
   reemplazadaPor     Reserva?          @relation("Reprogramacion")
   // O01 «Atender ahora» (doc 27): cliente que llegó sin turno; el turno arranca al crearse. Para reportes.
   sinTurnoPrevio     Boolean           @default(false)
+  /// Doc 63: recepción marca que la clienta viene con otra persona. Sin nombre, edad ni ficha de quien viene.
+  vieneConOtra       Boolean           @default(false)
   // Tablero de recepción (doc 29): la atención empezó (al despachar a una clienta sin turno, o cuando llega
   // la clienta con turno) y terminó («Terminó» libera a la profesional y recorta la agenda a ese minuto).
   iniciadaEn         DateTime?

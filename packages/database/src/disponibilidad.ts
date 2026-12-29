@@ -1,7 +1,7 @@
 import { AccesoDenegado } from "@nailnet/domain";
 import { aLocal, aUtc, validarFecha } from "@nailnet/domain/agenda";
 import { servicioEfectivo, type Sena } from "@nailnet/domain/catalogo";
-import { aIntervalos, aperturaDelDia, armadosCarrito, asignarEn, buscarTurnos, MAXIMO_SERVICIOS_RESERVA, estadoAhora, jornadaDelDia, ocupacionDelDia, type Consulta, type DatosProfesional, type EstadoAhora, type Intervalo, type Turno } from "@nailnet/domain/disponibilidad";
+import { aIntervalos, aperturaDelDia, armadosCarrito, asignarEn, buscarTurnos, MAXIMO_SERVICIOS_RECEPCION, MAXIMO_SERVICIOS_RESERVA, estadoAhora, jornadaDelDia, ocupacionDelDia, type Consulta, type DatosProfesional, type EstadoAhora, type Intervalo, type Turno } from "@nailnet/domain/disponibilidad";
 import type { Database } from "./client.ts";
 import type { Prisma } from "../generated/client/client.ts";
 import { DatosInvalidos, exigirIds, sedesConPermiso } from "./access.ts";
@@ -52,7 +52,9 @@ export const semanal = <T extends { diaSemana: number; inicioMinutos: number; fi
 export async function cargarConsulta(db: Db, organizacionId: string, pedido: Pedido, ahora: Date, bloqueados?: { profesionales: ReadonlySet<string>; recursos: ReadonlySet<string> }, opciones: OpcionesConsulta = {}) {
   const { sedeId, canal } = pedido;
   if (!validarFecha(pedido.fecha)) throw new DatosInvalidos("Fecha inválida");
-  if (!pedido.items.length || pedido.items.length > MAXIMO_SERVICIOS_RESERVA) throw new DatosInvalidos(`Elegí entre 1 y ${MAXIMO_SERVICIOS_RESERVA} servicios`);
+  // El portal queda en 5; recepción llega hasta lo que entra en una comanda (doc 63).
+  const maximo = canal === "ONLINE" ? MAXIMO_SERVICIOS_RESERVA : MAXIMO_SERVICIOS_RECEPCION;
+  if (!pedido.items.length || pedido.items.length > maximo) throw new DatosInvalidos(`Elegí entre 1 y ${maximo} servicios`);
   if (pedido.items[0]?.conAnterior) throw new DatosInvalidos("El primer servicio no puede ir «a la vez» con uno anterior");
   // El portal no elige cabina: el motor asigna cualquiera libre (doc 31, etapa 4).
   if (canal === "ONLINE" && pedido.items.some(i => i.recursoIds?.length)) throw new DatosInvalidos("La cabina se elige en recepción");
@@ -124,11 +126,14 @@ export async function cargarConsulta(db: Db, organizacionId: string, pedido: Ped
   const reservaQueOcupa = (): Prisma.ReservaWhereInput => opciones.ignorarReservaId ? { AND: [reservaActiva(ahora), { id: { not: opciones.ignorarReservaId } }] } : reservaActiva(ahora);
   // Con `pisar`, los turnos sin empezar de esas profesionales no las ocupan (los recursos de esos turnos sí, abajo).
   const sinPisados: Prisma.ReservaItemWhereInput = pisar.length ? { NOT: { profesionalId: { in: pisar }, reserva: TURNO_PISABLE } } : {};
-  const ocupaciones = await db.reservaItem.findMany({ where: { profesionalId: { in: profIds }, ocupaDesde: { lt: ventana.lt }, ocupaHasta: { gt: ventana.gte }, reserva: reservaQueOcupa(), ...sinPisados }, select: { profesionalId: true, ocupaDesde: true, ocupaHasta: true } });
+  const ocupaciones = await db.reservaItem.findMany({ where: { profesionalId: { in: profIds }, ocupaDesde: { lt: ventana.lt }, ocupaHasta: { gt: ventana.gte }, reserva: reservaQueOcupa(), ...sinPisados }, select: { profesionalId: true, ocupaDesde: true, ocupaHasta: true, reserva: { select: { sedeId: true } } } });
+  // Dónde termina cada turno, antes de estirar las atenciones en curso: ahí puede arrancar el siguiente (doc 63).
+  // Solo los de esta sede: de otra hay que trasladarse.
+  const finesTurno = ocupaciones.filter(o => o.reserva.sedeId === sedeId).map(o => ({ profesionalId: o.profesionalId, fin: o.ocupaHasta.getTime() }));
   // Una atención en curso ocupa aunque se haya pasado del estimado (doc 29): con `pisar` se la estira hasta
   // después de ahora, para que «sentar igual» nunca la pise. Sin `pisar` el motor sigue como siempre.
   if (pisar.length) {
-    const enCurso = await db.reservaItem.findMany({ where: { profesionalId: { in: pisar.filter(id => profIds.includes(id)) }, terminadoEn: null, reserva: { estado: "CONFIRMADA", iniciadaEn: { not: null } } }, select: { profesionalId: true, ocupaDesde: true, ocupaHasta: true } });
+    const enCurso = await db.reservaItem.findMany({ where: { profesionalId: { in: pisar.filter(id => profIds.includes(id)) }, terminadoEn: null, reserva: { estado: "CONFIRMADA", iniciadaEn: { not: null } } }, select: { profesionalId: true, ocupaDesde: true, ocupaHasta: true, reserva: { select: { sedeId: true } } } });
     const minimo = new Date(ahora.getTime() + 60_000);
     ocupaciones.push(...enCurso.map(o => ({ ...o, ocupaHasta: o.ocupaHasta > minimo ? o.ocupaHasta : minimo })));
   }
@@ -144,7 +149,7 @@ export async function cargarConsulta(db: Db, organizacionId: string, pedido: Ped
     ];
     // Carga del día para «cualquiera»: minutos ya ocupados por turnos en esa fecha local, en cualquier sede.
     const carga = ocupaciones.filter(o => o.profesionalId === id).reduce((m, o) => m + Math.max(0, Math.min(o.ocupaHasta.getTime(), finDia) - Math.max(o.ocupaDesde.getTime(), inicioDia)), 0) / 60_000;
-    return [id, { jornada: aIntervalos(jornadaDelDia(horarios.filter(h => h.profesionalId === id).map(semanal), pedido.fecha), pedido.fecha, tz), ocupado, cargaMinutos: carga }];
+    return [id, { jornada: aIntervalos(jornadaDelDia(horarios.filter(h => h.profesionalId === id).map(semanal), pedido.fecha), pedido.fecha, tz), ocupado, cargaMinutos: carga, finesTurno: finesTurno.filter(f => f.profesionalId === id).map(f => f.fin) }];
   }));
 
   const tipos = [...new Set(servicios.flatMap(s => s.recursos.map(r => r.tipoRecursoId)))];

@@ -54,8 +54,8 @@ export async function organizacionPublica(db: Database, slug: string) {
 
 export async function sedesPublicas(db: Database, slug: string): Promise<SedePublica[]> {
   const org = await organizacionPublica(db, slug);
-  const sedes = await db.sede.findMany({ where: { organizacionId: org.id, activo: true, franquiciado: { activo: true } }, select: { id: true, slug: true, nombre: true, direccion: true, timezone: true, whatsapp: true }, orderBy: { nombre: "asc" } });
-  return sedes.map(s => ({ ...s, whatsapp: s.whatsapp ? { texto: whatsappLegible(s.whatsapp), url: enlaceWhatsapp(s.whatsapp) } : null }));
+  const sedes = await db.sede.findMany({ where: { organizacionId: org.id, activo: true, franquiciado: { activo: true } }, select: { id: true, slug: true, nombre: true, direccion: true, timezone: true, whatsapp: true, portadaId: true }, orderBy: { nombre: "asc" } });
+  return sedes.map(({ portadaId, ...s }) => ({ ...s, portadaUrl: rutaImagen(portadaId), whatsapp: s.whatsapp ? { texto: whatsappLegible(s.whatsapp), url: enlaceWhatsapp(s.whatsapp) } : null }));
 }
 
 /** Versión vigente de cada término publicado: lo que el invitado acepta al reservar (misma consulta que crearReservaPublica). */

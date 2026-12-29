@@ -4,9 +4,9 @@ import { db } from "@/lib/db";
 import { responderError } from "@/lib/publico";
 
 /**
- * Imagen de servicio o profesional para el portal. Inmutable: reemplazar una imagen crea otro id,
+ * Imagen de servicio, profesional o portada de sede para el portal. Inmutable: reemplazar una imagen crea otro id,
  * así que se puede cachear un año. Solo se sirve mientras está en uso (si no, 404 `no-store`).
- * `?w=96|320|640` devuelve una versión reducida (miniaturas, tarjetas); sin `w`, la de 1200 px.
+ * `?w=96|320|640|1080` devuelve una versión reducida; sin `w`, la guardada (1200 px; 1600 la portada).
  */
 export async function GET(request: Request, { params }: { params: Promise<{ imagenId: string }> }) {
   try {

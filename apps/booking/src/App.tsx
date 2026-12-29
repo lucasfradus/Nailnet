@@ -7,6 +7,7 @@ import { entradaHistorial, leerEntrada, NOMBRES, ORDEN, pasoVisible, quitarServi
 import { pixel } from "./pixel";
 import { DireccionSede, PasoDatos, PasoHorario, PasoProfesional, PasoSede, PasoServicio, Resumen, type Contacto } from "./pasos";
 import { Pin } from "./pin";
+import { FotoPortada } from "./portada";
 import { EstadoCompraGiftCard, Regalar } from "./regalar";
 import { EstadoReserva, guardarReserva, leerReservaGuardada, type ReservaGuardada } from "./reserva";
 import { BotonWhatsapp, mensajeWhatsapp, whatsappDe } from "./whatsapp";
@@ -255,13 +256,14 @@ export function App() {
       <span className="segmentos" aria-hidden="true">{Array.from({ length: total }, (_, i) => <span key={i} className={i < numero ? "hecho" : undefined} />)}</span>
     </nav>}
     {!enCuenta && !viendoReserva && !fijando && visible === "sede" && <div className="portada">
-      <img src="/portada.webp" alt="" width={1600} height={800} />
+      {/* Hasta saber las sedes no se pide la foto: con una sola, la que va es la suya. */}
+      {(sedes.datos || sedes.error) && <FotoPortada />}
       <div><p className="etiqueta">Tu momento, a tu tiempo</p><p className="lema">Reservá tu turno en un minuto.</p></div>
     </div>}
     {/* Al elegir servicio la portada dice en qué sede se reserva: muchas clientas llegan por un link compartido. */}
     {!enCuenta && !viendoReserva && visible === "servicio" && sede && <section className="portada-sede" aria-label="Sede de la reserva">
       <div className="portada">
-        <img src="/portada.webp" alt="" width={1600} height={800} />
+        <FotoPortada ruta={sede.portadaUrl} />
         <div><p>Estás reservando en</p><p className="lema">{sede.nombre}</p><DireccionSede sede={sede} /></div>
       </div>
       {/* Con una sola sede en el portal no hay a cuál cambiar, pero la marca tiene otras sucursales: se aclara. */}

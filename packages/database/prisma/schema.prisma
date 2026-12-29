@@ -243,10 +243,13 @@ model Sede {
   mapsUrl                 String?
   /// WhatsApp de la sede para consultas de las clientas: solo dígitos con código de país (5491112345678).
   whatsapp                String?
+  /// Foto de portada de la sede en el portal de reservas. Null: la general del portal.
+  portadaId               String?                   @db.Uuid
   activo                  Boolean                   @default(true)
   createdAt               DateTime                  @default(now())
   updatedAt               DateTime                  @updatedAt
   franquiciado            Franquiciado              @relation(fields: [organizacionId, franquiciadoId], references: [organizacionId, id], onDelete: Restrict)
+  portada                 Imagen?                   @relation(fields: [organizacionId, portadaId], references: [organizacionId, id], onDelete: Restrict)
   asignaciones            AsignacionRol[]
   configuracionesFiscales ConfiguracionFiscalSede[]
   configuracion           ConfiguracionSede?
@@ -1825,6 +1828,7 @@ model Imagen {
   serviciosSede  ServicioSede[]
   profesionales  Profesional[]
   reservaItems   ReservaItem[]
+  sedesPortada   Sede[]
 
   @@unique([organizacionId, id])
 }

@@ -59,7 +59,7 @@ Portada en el primer paso y tarjetas de servicio con foto y descripción (lista 
 ### Portada por sede · 2026-12-29
 
 - **Cuál se ve:** en el paso de servicios (el inicio, con una sola sede o entrando por el link de una), la de la sede. Sin portada propia, o si no carga, la general. La lista de sedes muestra siempre la general.
-- **Portada general:** `apps/booking/public/portada.webp` (1600 px), `portada-1080.webp` y `portada-640.webp`. Desde el 2026-12-29 es el frente del local, foto provista por Sicurella. Para cambiarla hay que reemplazar los tres archivos.
+- **Portada general:** `apps/booking/public/portada.webp` (1600 px), `portada-1080.webp` y `portada-640.webp`. Desde el 2026-12-29 es el frente del local, foto provista por Sicurella. Para cambiarla hay que reemplazar los tres archivos. La vista previa al compartir el link (`og-image.jpg`) usa la misma foto y es un archivo aparte; al cambiarla, subir el `?v=` en `index.html`.
 - **Encuadre:** hacia arriba (`object-position: 50% 12%`), porque abajo va el texto. La vista previa del backoffice usa el mismo.
 - **Carga:** `srcset` con 640, 1080 y 1600 px (`portada.tsx`): un celular baja la chica. Mientras no se saben las sedes no se pide ninguna, para no bajar la general y enseguida la de la sede.
 - **Compatibilidad:** un portal nuevo contra una API sin `portadaUrl` muestra la general.

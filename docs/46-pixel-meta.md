@@ -72,6 +72,7 @@ Sin las dos primeras variables no se busca ni se encola nada. Si están mal, el 
 ### El aviso
 
 - Es un término más, con la clave `publicidad-meta` («Medición de nuestra publicidad»). La migración lo publica en las organizaciones que ya tienen términos; en una nueva hay que publicarlo con esa clave. Se acepta junto con los demás al reservar.
+- **En el portal no tiene recuadro propio** (pedido del 2026-12-29): se lee como último párrafo de los términos de la reserva, en una versión más corta. Se acepta y se revoca por separado. Si se saca el aviso, el envío se corta: no se manda nada de quien no lo aceptó.
 - El texto se cambia en **Configuración → Consentimientos**, con la misma clave. Conviene que lo revise quien se ocupa de lo legal.
 - **Si una clienta pide que no se compartan sus datos**, en su ficha se registra la revocación. Se deja de mandar desde ese momento, incluso lo que ya estaba en la cola, y volver a reservar no lo reactiva. El pixel de su navegador sigue midiendo sin email ni teléfono.
 

@@ -42,6 +42,7 @@ function FormularioRegalo({ sede, cambiarSede, onVolver }: { sede: SedePublica; 
     e.preventDefault();
     if (!elegidos.length) { setEstado({ error: "Elegí al menos un servicio." }); return; }
     setEstado({ enviando: true });
+    pixel.vaAPagarGiftCard(lista.filter(s => elegidos.includes(s.id)), sede.nombre);
     try {
       const r = await api.comprarGiftCard(sede.id, { servicioIds: elegidos, comprador: { nombre: datos.nombre.trim(), email: datos.email.trim() }, destinatario: { nombre: datos.para.trim() || null, email: datos.suEmail.trim() || null }, mensaje: datos.mensaje.trim() || null });
       guardarToken(r.token);
@@ -156,7 +157,7 @@ export function EstadoCompraGiftCard({ onSalir }: { onSalir: () => void }) {
 
   // Pixel de Meta (doc 46): la compra acreditada es una conversión, medida una sola vez por compra.
   const pagada = compra?.estado === "PAGADA";
-  useEffect(() => { if (pagada && token && compra) pixel.comproGiftCard(token, compra.servicios, compra.total); }, [pagada, token]);
+  useEffect(() => { if (pagada && token && compra) pixel.comproGiftCard(token, compra.servicios, compra.total, compra.sede); }, [pagada, token]);
 
   const salir = () => { guardarToken(null); onSalir(); };
   if (!token) return <Paso titulo="Tu gift card"><p className="ayuda">No encontramos la compra en este navegador. Si pagaste, el código te llega por email.</p><button type="button" className="principal" onClick={salir}>Ir a reservar</button></Paso>;

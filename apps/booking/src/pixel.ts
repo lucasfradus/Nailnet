@@ -3,12 +3,13 @@
  * el build tiene `VITE_META_PIXEL_ID`; sin él (desarrollo, demo) todas las funciones no hacen nada.
  *
  * Nunca se manda a Meta un dato personal (email, teléfono, nombre) ni el token de la reserva: solo qué servicios,
- * cuánto y en qué moneda. Eventos estándar, para que Ads Manager los reconozca sin configurar nada:
+ * cuánto, en qué moneda y en qué sede. Eventos estándar, para que Ads Manager los reconozca sin configurar nada:
  * PageView (abre el portal) → AddToCart (suma un servicio) → InitiateCheckout (eligió horario) → Schedule (reservó)
- * → Purchase (pagó la seña o compró una gift card).
+ * → AddPaymentInfo (va a pagar la seña) → Purchase (la pagó). La gift card: InitiateCheckout → Purchase. Aparte,
+ * Contact (tocó WhatsApp). `content_category` dice de qué es cada uno: Reserva, Seña o Gift card.
  */
 
-type Fbq = ((...args: unknown[]) => void) & { callMethod?: (...args: unknown[]) => void; queue: unknown[]; push: Fbq; loaded: boolean; version: string };
+type Fbq = ((...args: unknown[]) => void) & { callMethod?: (...args: unknown[]) => void; queue: unknown[]; push: Fbq; loaded: boolean; version: string; disablePushState?: boolean };
 declare global { interface Window { fbq?: Fbq; _fbq?: Fbq } }
 
 /** Solo dígitos: el id del pixel es un número. Cualquier otra cosa se ignora (mejor sin medir que con un script roto). */
@@ -21,6 +22,9 @@ export function iniciarPixel() {
   if (!ID || typeof window === "undefined" || window.fbq) return;
   const fbq = function (...args: unknown[]) { if (fbq.callMethod) fbq.callMethod(...args); else fbq.queue.push(args); } as Fbq;
   fbq.push = fbq; fbq.loaded = true; fbq.version = "2.0"; fbq.queue = [];
+  // Meta suma otro PageView cada vez que el portal cambia la dirección (al fijar la sede, «/» pasa a «/verdi»):
+  // sin esto, esa visita cuenta doble. Tiene que quedar puesto antes de que cargue el script.
+  fbq.disablePushState = true;
   window.fbq = fbq; window._fbq ??= fbq;
   const script = document.createElement("script");
   script.async = true; script.src = "https://connect.facebook.net/en_US/fbevents.js";
@@ -29,20 +33,27 @@ export function iniciarPixel() {
   fbq("track", "PageView");
 }
 
-type Evento = "AddToCart" | "InitiateCheckout" | "Schedule" | "Purchase";
-type ServicioMedido = { id: string; nombre: string; precio: string };
+type Evento = "AddToCart" | "InitiateCheckout" | "Schedule" | "AddPaymentInfo" | "Purchase" | "Contact";
+type Categoria = "Reserva" | "Seña" | "Gift card";
+type ServicioMedido = { id: string; nombre: string; precio: string; categoria: string };
 
-/** Parámetros estándar de un conjunto de servicios: ids, nombres, cantidad y el total de lista. */
-export function datosServicios(servicios: ServicioMedido[], valor?: string) {
+/**
+ * Parámetros de un conjunto de servicios: ids, nombres, cantidad y el total de lista. `sede` y `categoria_servicio`
+ * («Nails, Masajes») son propios: sirven para armar conversiones personalizadas y públicos en Meta.
+ */
+export function datosServicios(servicios: ServicioMedido[], sede: string, categoria: Categoria) {
   return {
     content_type: "product", content_ids: servicios.map(s => s.id), content_name: servicios.map(s => s.nombre).join(" + "),
-    num_items: servicios.length, value: Number(valor ?? servicios.reduce((t, s) => t + Number(s.precio), 0)), currency: MONEDA,
+    contents: servicios.map(s => ({ id: s.id, quantity: 1, item_price: Number(s.precio) })),
+    num_items: servicios.length, value: servicios.reduce((t, s) => t + Number(s.precio), 0), currency: MONEDA,
+    content_category: categoria, categoria_servicio: [...new Set(servicios.map(s => s.categoria))].join(", "), sede,
   };
 }
 
-function medir(evento: Evento, datos: Record<string, unknown>) {
+/** `eventoId`: identifica la conversión, para que Meta descarte la repetida si algún día también la manda el servidor. */
+function medir(evento: Evento, datos: Record<string, unknown>, eventoId?: string) {
   if (!ID) return;
-  try { window.fbq?.("track", evento, datos); } catch { /* un bloqueador o un error de Meta no rompe la reserva */ }
+  try { if (eventoId) window.fbq?.("track", evento, datos, { eventID: eventoId }); else window.fbq?.("track", evento, datos); } catch { /* un bloqueador o un error de Meta no rompe la reserva */ }
 }
 
 /**
@@ -59,17 +70,25 @@ export function primeraVez(clave: string, almacen: Pick<Storage, "getItem" | "se
 }
 
 export const pixel = {
-  sumoServicio: (s: ServicioMedido) => medir("AddToCart", datosServicios([s])),
-  eligioHorario: (servicios: ServicioMedido[]) => medir("InitiateCheckout", datosServicios(servicios)),
-  reservo: (token: string, servicios: ServicioMedido[]) => { if (ID && primeraVez(`reserva.${token}`)) medir("Schedule", datosServicios(servicios)); },
+  sumoServicio: (s: ServicioMedido, sede: string) => medir("AddToCart", datosServicios([s], sede, "Reserva")),
+  eligioHorario: (servicios: ServicioMedido[], sede: string) => medir("InitiateCheckout", datosServicios(servicios, sede, "Reserva")),
+  reservo: (r: { token: string; reservaId: string }, servicios: ServicioMedido[], sede: string) => {
+    if (ID && primeraVez(`reserva.${r.token}`)) medir("Schedule", datosServicios(servicios, sede, "Reserva"), `reserva-${r.reservaId}`);
+  },
+  /** Tocó WhatsApp. No lleva el mensaje ni el teléfono. */
+  escribioWhatsapp: (sede: string | undefined) => medir("Contact", { content_category: "WhatsApp", ...(sede ? { sede } : {}) }),
+  /** Va a Mercado Pago a pagar la seña. */
+  vaAPagarSena: (servicios: string[], sena: string, sede: string) => medir("AddPaymentInfo", compra(servicios, sena, "Seña", sede)),
+  /** Va a Mercado Pago a pagar una gift card. */
+  vaAPagarGiftCard: (servicios: ServicioMedido[], sede: string) => medir("InitiateCheckout", datosServicios(servicios, sede, "Gift card")),
   /**
    * Seña acreditada: el valor es lo que se pagó, no el precio del turno. Una reserva sin seña no es Purchase
    * (ya quedó medida como Schedule).
    */
-  pagoSena: (token: string, servicios: string[], sena: string) => { if (ID && Number(sena) > 0 && primeraVez(`sena.${token}`)) medir("Purchase", compra(servicios, sena, "Seña")); },
-  comproGiftCard: (token: string, servicios: string[], total: string) => { if (ID && primeraVez(`giftcard.${token}`)) medir("Purchase", compra(servicios, total, "Gift card")); },
+  pagoSena: (token: string, servicios: string[], sena: string, sede: string) => { if (ID && Number(sena) > 0 && primeraVez(`sena.${token}`)) medir("Purchase", compra(servicios, sena, "Seña", sede)); },
+  comproGiftCard: (token: string, servicios: string[], total: string, sede: string) => { if (ID && primeraVez(`giftcard.${token}`)) medir("Purchase", compra(servicios, total, "Gift card", sede)); },
 };
 
-/** Purchase por nombre de servicio: el estado de la reserva y el de la gift card no traen los ids. */
-export const compra = (servicios: string[], valor: string, categoria: string) =>
-  ({ content_type: "product", content_name: servicios.join(" + "), num_items: servicios.length, value: Number(valor), currency: MONEDA, content_category: categoria });
+/** Pago por nombre de servicio: el estado de la reserva y el de la gift card no traen los ids. */
+export const compra = (servicios: string[], valor: string, categoria: Categoria, sede: string) =>
+  ({ content_type: "product", content_name: servicios.join(" + "), num_items: servicios.length, value: Number(valor), currency: MONEDA, content_category: categoria, sede });

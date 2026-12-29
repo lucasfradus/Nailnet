@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { CambiarProfesional } from "@/components/cambiar-profesional";
 import { CambiarServicio } from "@/components/cambiar-servicio";
+import { MarcarConOtra } from "@/components/marcar-con-otra";
 import { SumarServicio } from "@/components/sumar-servicio";
 import { QuitarServicio } from "@/components/quitar-servicio";
 
@@ -15,7 +16,7 @@ const TITULOS: Record<Panel, string> = { sumar: "Sumar servicio", servicio: "Cam
  * un formulario se abre en un panel debajo de la fila. Se renderiza como dos hijos de la grilla de la fila:
  * la columna de acciones y el panel, que ocupa el ancho completo.
  */
-export function AccionesTurno({ reservaId, principal, reprogramar, sumar, items, ausente, cancelar }: {
+export function AccionesTurno({ reservaId, principal, reprogramar, sumar, items, conOtra, ausente, cancelar }: {
   reservaId: string;
   principal?: React.ReactNode;
   /** Link a «Reprogramar», si la reserva se puede reprogramar. */
@@ -23,6 +24,8 @@ export function AccionesTurno({ reservaId, principal, reprogramar, sumar, items,
   sumar?: boolean;
   /** Servicios de la reserva visibles en la lista, con lo que se puede hacer con cada uno. */
   items: { itemId: string; servicio: string; cambiarServicio: boolean; cambiarProfesional: boolean; quitar?: boolean }[];
+  /** Doc 63: si está marcado «Viene con otra persona». Sin valor, el turno no lo admite (cancelado o vencido). */
+  conOtra?: boolean;
   /** Formulario de «Marcar ausente», con el aspecto de un ítem del menú. */
   ausente?: React.ReactNode;
   /** Formulario de cancelación (con motivo): se muestra en el panel. */
@@ -45,7 +48,7 @@ export function AccionesTurno({ reservaId, principal, reprogramar, sumar, items,
   const varios = items.length > 1;
   // Doc 54: se quita de un turno con varios servicios; el único se saca cancelando el turno.
   const quitables = varios ? items.filter(i => i.quitar) : [];
-  const arriba = Boolean(reprogramar || sumar || deServicio.length || deProfesional.length || quitables.length);
+  const arriba = Boolean(reprogramar || sumar || deServicio.length || deProfesional.length || quitables.length || conOtra !== undefined);
   const hayMenu = arriba || Boolean(ausente || cancelar);
   const elegir = (p: Panel) => { setPanel(p); setMenu(false); };
   const cerrarConEscape = (e: React.KeyboardEvent) => { if (e.key === "Escape") { setMenu(false); boton.current?.focus(); } };
@@ -65,6 +68,7 @@ export function AccionesTurno({ reservaId, principal, reprogramar, sumar, items,
           {deServicio.length > 0 && <button role="menuitem" type="button" onClick={() => elegir("servicio")}>Cambiar servicio</button>}
           {deProfesional.length > 0 && <button role="menuitem" type="button" onClick={() => elegir("profesional")}>Cambiar profesional</button>}
           {quitables.length > 0 && <button role="menuitem" type="button" onClick={() => elegir("quitar")}>Quitar servicio…</button>}
+          {conOtra !== undefined && <MarcarConOtra reservaId={reservaId} marcado={conOtra} />}
           {arriba && (ausente || cancelar) && <hr />}
           {ausente}
           {cancelar && <button role="menuitem" type="button" className="peligro" onClick={() => elegir("cancelar")}>Cancelar turno…</button>}

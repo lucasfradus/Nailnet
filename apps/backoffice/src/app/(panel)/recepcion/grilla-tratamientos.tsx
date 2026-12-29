@@ -8,6 +8,7 @@ import type { Estado } from "@/components/formulario";
 import { accionAusenteTurno, accionBuscarClientas, accionCancelarTurno, accionCrearClienta, accionEmpezo, accionMoverTurno, accionReservarTurno, accionTerminoSesion } from "./acciones-tratamientos";
 import { crearCuentas, duracion, hora, type DatosGrilla, type TurnoGrilla } from "./tratamientos-modelo";
 import { FotoReferencia } from "@/components/foto-referencia";
+import { accionVieneConOtra } from "../agenda/acciones-sumar";
 
 /** Píxeles por minuto: una sesión de 60 minutos mide 72 px. */
 const PX = 1.2;
@@ -17,7 +18,7 @@ const sumarDias = (f: string, n: number) => new Date(Date.parse(`${f}T00:00:00Z`
 const diaLargo = (f: string) => new Date(`${f}T12:00:00Z`).toLocaleDateString("es-AR", { timeZone: "UTC", weekday: "long", day: "numeric", month: "long" });
 
 type Clienta = { id: string; nombre: string; telefono: string | null };
-type Nuevo = { inicio: number; profesionalId: string | null; cabinaId: string | null; servicioId: string; elegida: string; cabinas: Record<string, string>; clienta: Clienta | null; notas: string };
+type Nuevo = { inicio: number; profesionalId: string | null; cabinaId: string | null; servicioId: string; elegida: string; cabinas: Record<string, string>; clienta: Clienta | null; notas: string; conOtra: boolean };
 /** Inicio tocado mientras se mueve un turno: en la vista por profesional trae la profesional; en la de cabina, la cabina. */
 type Destino = { inicio: number; profesionalId: string | null; cabinaId: string | null; elegida: number; cabinas: Record<string, string> };
 type Resultado<T> = Estado & { dato?: T };
@@ -131,13 +132,22 @@ export function GrillaTratamientos({ datos: d }: { datos: DatosGrilla }) {
     return r.sort((a, b) => a.inicio - b.inicio);
   };
 
+  /** Inicios libres para «Nuevo turno»: los de la grilla y los pegados al final de otro turno (doc 63). */
+  const iniciosDe = (col: Columna) => {
+    if (col.tipo === "sin-cabina") return [];
+    const libres = pasos.filter(m => col.tipo === "profesional" ? c.inicioLibreProfesional(col.id, m) : c.inicioLibreCabina(col.id, m));
+    return [...libres, ...(col.tipo === "profesional" ? c.pegadosProfesional(col.id) : c.pegadosCabina(col.id))].sort((a, b) => a - b);
+  };
+  /** Un inicio llega hasta el siguiente, para que uno pegado y el de la grilla no se tapen. */
+  const altoInicio = (m: number, largo: number, todos: number[]) => Math.max(Math.min(largo, ...todos.filter(x => x > m).map(x => x - m)) * PX - 2, 12);
+
   // ─── Selección ────────────────────────────────────────────────────────────
   const elegidos = sel ? d.turnos.filter(t => t.reservaId === sel).sort((a, b) => a.posicion - b.posicion) : [];
   const moviendoAca = moviendo ? d.turnos.filter(t => t.reservaId === moviendo.reservaId).sort((a, b) => a.posicion - b.posicion) : [];
 
   function abrirNuevo(inicio: number, profesionalId: string | null, cabinaId: string | null) {
     setSel(null); setDestino(null); setCancelando(null); setError(null);
-    setNuevo(n => ({ inicio, profesionalId, cabinaId, servicioId: "", elegida: profesionalId ?? "", cabinas: {}, clienta: n?.clienta ?? null, notas: n?.notas ?? "" }));
+    setNuevo(n => ({ inicio, profesionalId, cabinaId, servicioId: "", elegida: profesionalId ?? "", cabinas: {}, clienta: n?.clienta ?? null, notas: n?.notas ?? "", conOtra: n?.conOtra ?? false }));
   }
   function tocarTurno(t: TurnoGrilla) {
     setNuevo(null); setDestino(null); setCancelando(null); setError(null);
@@ -202,14 +212,14 @@ export function GrillaTratamientos({ datos: d }: { datos: DatosGrilla }) {
                 {destinos ? resaltados.map(r => {
                   const propio = moviendoAca.some(t => t.inicio === r.inicio && (col.tipo !== "profesional" || t.profesionalId === col.id) && (col.tipo !== "cabina" || t.recursoIds.includes(col.id)));
                   const activo = destino?.inicio === r.inicio && (destino.profesionalId ?? destino.cabinaId ?? "") === col.id;
-                  return <button key={`m${r.inicio}`} type="button" className={activo ? "trat-inicio destino activo" : "trat-inicio destino"} style={{ top: y(r.inicio) + 1, height: Math.min(r.fin - r.inicio, d.paso) * PX - 2 }}
+                  return <button key={`m${r.inicio}`} type="button" className={activo ? "trat-inicio destino activo" : "trat-inicio destino"} style={{ top: y(r.inicio) + 1, height: altoInicio(r.inicio, Math.min(r.fin - r.inicio, d.paso), resaltados.map(x => x.inicio)) }}
                     aria-label={`Mover a las ${hora(r.inicio)}${col.tipo === "profesional" ? ` con ${col.nombre}` : col.tipo === "cabina" ? ` en ${col.nombre}` : ""}`}
                     onClick={() => { setSel(null); setNuevo(null); setError(null); setDestino({ inicio: r.inicio, profesionalId: col.tipo === "profesional" ? col.id : null, cabinaId: col.tipo === "cabina" ? col.id : null, elegida: 0, cabinas: {} }); }}>
                     {propio ? `${hora(r.inicio)} · mismo horario` : `Mover a ${hora(r.inicio)}`}
                   </button>;
-                }) : col.tipo !== "sin-cabina" && pasos.filter(m => col.tipo === "profesional" ? c.inicioLibreProfesional(col.id, m) : c.inicioLibreCabina(col.id, m)).map(m => {
+                }) : iniciosDe(col).map((m, _, todos) => {
                   const activo = nuevo?.inicio === m && (nuevo.profesionalId ?? nuevo.cabinaId) === col.id;
-                  return <button key={`n${m}`} type="button" className={activo ? "trat-inicio activo" : "trat-inicio"} style={{ top: y(m) + 1, height: d.paso * PX - 2 }}
+                  return <button key={`n${m}`} type="button" className={activo ? "trat-inicio activo" : "trat-inicio"} style={{ top: y(m) + 1, height: altoInicio(m, d.paso, todos) }}
                     aria-label={`Nuevo turno a las ${hora(m)} ${col.tipo === "profesional" ? `con ${col.nombre}` : `en ${col.nombre}`}`}
                     onClick={() => abrirNuevo(m, col.tipo === "profesional" ? col.id : null, col.tipo === "cabina" ? col.id : null)}>+ {hora(m)}</button>;
                 })}
@@ -223,7 +233,7 @@ export function GrillaTratamientos({ datos: d }: { datos: DatosGrilla }) {
                   const altoBloque = Math.max((t.fin - t.inicio) * PX - 3, 22);
                   // Lo que entra según el alto: tres renglones, dos (estado / clienta · servicio) o uno solo.
                   const forma = altoBloque >= 56 ? "" : altoBloque >= 40 ? " compacto" : " mini";
-                  const cliente = t.cliente?.nombre ?? "Sin ficha";
+                  const cliente = t.cliente?.nombre ?? t.provisional ?? "Sin ficha";
                   const servicio = `${t.servicio}${detalle ? ` · ${detalle}` : ""}`;
                   return <button key={t.itemId} type="button" aria-pressed={elegido}
                     className={`trat-bloque e-${e.clase}${forma}${enMovimiento ? " moviendose" : ""}`}
@@ -287,13 +297,17 @@ export function GrillaTratamientos({ datos: d }: { datos: DatosGrilla }) {
       irA({ mover: reservaId });
     };
     return <section aria-label="Turno elegido">
-      <Cabecera cerrar={cerrar} titulo={cliente ? (d.puede.verClientes ? <Link href={`/clientes/${cliente.id}`}>{cliente.nombre}</Link> : cliente.nombre) : "Sin ficha"}
+      <Cabecera cerrar={cerrar} titulo={cliente ? (d.puede.verClientes ? <Link href={`/clientes/${cliente.id}`}>{cliente.nombre}</Link> : cliente.nombre) : t.provisional ? `${t.provisional} (sin ficha)` : "Sin ficha"}
         sub={<span className={`tag trat-tag e-${e.clase}`}>{e.texto}</span>} />
       <ul className="trat-items">{elegidos.map(x => <li key={x.itemId}>
         <strong>{x.servicio}</strong>
         <span>{hora(x.inicio)}–{hora(x.fin)} · con {nombreProfesional(x.profesionalId)}{x.recursoIds.length ? ` · ${nombreCabinas(x.recursoIds)}` : ""}</span>
         {x.fotoReferenciaId && <FotoReferencia imagenId={x.fotoReferenciaId} />}
-      </li>)}</ul>
+      </li>)}
+        {d.agregados.filter(a => a.reservaId === reservaId).map(a => <li key={a.id}>
+          <strong>{a.servicio}{a.cantidad > 1 ? ` × ${a.cantidad}` : ""}</strong><span>Agregado al cobrar{a.profesional ? ` · con ${a.profesional}` : ""}</span>
+        </li>)}</ul>
+      <label className="check"><input type="checkbox" checked={t.vieneConOtra} disabled={pendiente} onChange={ev => { const marcado = ev.target.checked; operar(async () => (await accionVieneConOtra(reservaId, marcado)) ?? {}); }} />Viene con otra persona</label>
       {(cliente?.telefono || t.online || (t.estado === "PENDIENTE_PAGO" && t.expira !== null)) && <p className="ayuda">
         {[cliente?.telefono && `Tel. ${cliente.telefono}`, t.online && "Reservó online", t.estado === "PENDIENTE_PAGO" && t.expira !== null && `Si no se acredita la seña, se libera a las ${hora(t.expira)}`].filter(Boolean).join(" · ")}
       </p>}
@@ -369,10 +383,11 @@ export function GrillaTratamientos({ datos: d }: { datos: DatosGrilla }) {
       </div>)}
       <ClientaCampo clienta={n.clienta} elegir={clienta => actualizar({ clienta })} puedeCrear={d.puede.crearClientes} />
       <label className="trat-campo">Nota (opcional)<input value={n.notas} maxLength={1000} onChange={e => actualizar({ notas: e.target.value })} autoComplete="off" /></label>
+      <label className="check"><input type="checkbox" checked={n.conOtra} onChange={e => actualizar({ conOtra: e.target.checked })} />Viene con otra persona</label>
       {alerta()}
       <div className="en-linea">
         <button type="button" disabled={pendiente || faltan.length > 0} onClick={() => operar(() => accionReservarTurno({
-          fecha: d.fecha, minutos: n.inicio, servicioId: s!.id, profesionalId, recursoIds: cabinas, clienteId: n.clienta!.id, notas: n.notas,
+          fecha: d.fecha, minutos: n.inicio, servicioId: s!.id, profesionalId, recursoIds: cabinas, clienteId: n.clienta!.id, notas: n.notas, vieneConOtra: n.conOtra,
         }), r => { setNuevo(null); setSel(r.dato ?? null); setMensaje(`Turno reservado: ${n.clienta!.nombre}, ${s!.nombre} a las ${hora(n.inicio)} con ${nombreProfesional(profesionalId)}${cabinas.length ? ` en ${nombreCabinas(cabinas)}` : ""}.`); })}>{pendiente ? "…" : "Reservar"}</button>
         <button type="button" className="secundario" onClick={cerrar}>Descartar</button>
       </div>

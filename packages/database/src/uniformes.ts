@@ -1,6 +1,6 @@
 // Doc 61 (D36, definido con el usuario el 2026-12-26) · Uniformes del staff: entregas, devoluciones y qué tiene cada uno.
 // - Cada prenda y talle es un producto del Stock (doc 26): compras, ajustes y transferencias son los de siempre. Las prendas
-//   y sus talles los edita el master (D38). Dejar de usar un talle es desactivar su producto: el historial queda.
+//   y sus talles los edita el master (D40). Dejar de usar un talle es desactivar su producto: el historial queda.
 // - Entrega quien administra la ficha en esa sede (`profesional:administrar`), a alguien activo que trabaja ahí.
 // - La entrega, su egreso de stock y su recibo (doc 60) van en la misma transacción: si no alcanza, no queda nada.
 // - Nada se edita ni se borra (triggers): una entrega mal cargada se anula con motivo y devuelve el stock.
@@ -40,7 +40,7 @@ type PrendaConTalles = Awaited<ReturnType<typeof prendasDe>>[number];
 /** Lo que se puede entregar: talles activos, y las prendas que tienen alguno. */
 const enUso = (ps: PrendaConTalles[]): PrendaCatalogo[] => ps.map(p => ({ id: p.id, nombre: p.nombre, porJuego: p.porJuego, talles: p.talles.filter(t => t.activo).map(t => ({ productoId: t.productoId, talle: t.talle })) })).filter(p => p.talles.length);
 
-// ─── Prendas y talles (D38) ───────────────────────────────────────────────────
+// ─── Prendas y talles (D40) ───────────────────────────────────────────────────
 
 /** Son de toda la organización, como los productos globales: solo el master. */
 async function exigirMaster(db: Cliente, actorId: string, organizacionId: string) {

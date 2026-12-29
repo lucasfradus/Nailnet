@@ -11,7 +11,7 @@ import { accionGuardarPrenda } from "../acciones";
 export const metadata: Metadata = { title: "Prendas y talles · Sicurella" };
 type PrendaEditable = Awaited<ReturnType<typeof prendasYTalles>>[number];
 
-/** Qué prendas de uniforme hay y en qué talles (doc 61, D38). Valen para todas las sedes: solo el master. */
+/** Qué prendas de uniforme hay y en qué talles (doc 61, D40). Valen para todas las sedes: solo el master. */
 export default async function PrendasYTalles() {
   const { sesion, organizacion, puede } = await requerirOrganizacion();
   if (!puede.administrarPrendas) notFound();

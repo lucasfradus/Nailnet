@@ -1,12 +1,13 @@
 "use client";
 import Link from "next/link";
 import { useEffect, useState, useTransition } from "react";
+import { MAXIMO_SERVICIOS_RECEPCION } from "@nailnet/domain/disponibilidad";
 import { BuscadorServicio, type ServicioBuscable } from "@/components/buscador-servicio";
 import { accionAgregarEspera, accionBuscarFichas, type Ficha } from "./acciones";
 import { nombreCompleto, type Tablero } from "./comun";
 
 /**
- * «Llegó sin turno»: nombre, teléfono opcional, hasta dos servicios y la profesional que pidió. Mientras se
+ * «Llegó sin turno»: nombre, teléfono opcional, los servicios (aparece otro buscador al elegir uno, doc 63) y la profesional que pidió. Mientras se
  * escribe el nombre o el teléfono busca fichas (desde 3 letras, con una pausa entre teclas) para anotarla
  * con su ficha; si no, queda con solo el nombre y la ficha se completa al cobrar.
  */
@@ -16,8 +17,7 @@ export function AltaSinTurno({ tablero, sedeId, categorias, pedida, setPedida, n
 }) {
   const [nombre, setNombre] = useState("");
   const [telefono, setTelefono] = useState("");
-  const [s0, setS0] = useState("");
-  const [s1, setS1] = useState("");
+  const [pide, setPide] = useState<string[]>([]);
   const [ficha, setFicha] = useState<Ficha | null>(null);
   const [consulta, setConsulta] = useState("");
   const [resultado, setResultado] = useState<{ consulta: string; fichas: Ficha[] } | null>(null);
@@ -43,7 +43,7 @@ export function AltaSinTurno({ tablero, sedeId, categorias, pedida, setPedida, n
     setNombre(nombreCompleto(f));
     if (f.telefono) setTelefono(f.telefono);
   };
-  const limpiar = () => { setNombre(""); setTelefono(""); setS0(""); setS1(""); setFicha(null); setConsulta(""); setResultado(null); setPedida(""); setRepetida(null); };
+  const limpiar = () => { setNombre(""); setTelefono(""); setPide([]); setFicha(null); setConsulta(""); setResultado(null); setPedida(""); setRepetida(null); };
   const enviar = (form: FormData) => {
     setError(null);
     iniciar(async () => {
@@ -58,7 +58,7 @@ export function AltaSinTurno({ tablero, sedeId, categorias, pedida, setPedida, n
   const anotar = (ev: React.FormEvent<HTMLFormElement>) => {
     ev.preventDefault();
     if (!nombre.trim()) { setError("Indicá el nombre de la clienta"); return; }
-    if (!s0 && !s1) { setError("Elegí al menos un servicio"); return; }
+    if (!pide.length) { setError("Elegí al menos un servicio"); return; }
     setRepetida(null);
     enviar(new FormData(ev.currentTarget));
   };
@@ -93,15 +93,16 @@ export function AltaSinTurno({ tablero, sedeId, categorias, pedida, setPedida, n
         <span>{nombreCompleto(f)}</span><small>{[f.telefono, f.email].filter(Boolean).join(" · ") || "Sin contacto"}</small>
       </button></li>)}</ul>
     </div> : <p className="ayuda">Ninguna ficha coincide: se anota sin ficha.</p>)}
-    <BuscadorServicio id="s_0" servicios={servicios} valor={s0} placeholder="Servicio…" pista={pista} onElegir={setS0} />
-    <BuscadorServicio id="s_1" servicios={servicios.filter(s => s.id !== s0)} valor={s1} placeholder="+ Otro servicio (opcional)" pista={pista} onElegir={setS1} />
+    {[...pide, ""].slice(0, MAXIMO_SERVICIOS_RECEPCION).map((elegido, i) => <BuscadorServicio key={i} id={`s_${i}`} valor={elegido} pista={pista}
+      servicios={servicios.filter(s => s.id === elegido || !pide.includes(s.id))} placeholder={i === 0 ? "Servicio…" : "+ Otro servicio (opcional)"}
+      onElegir={s => setPide(xs => (i < xs.length ? xs.map((x, n) => (n === i ? s : x)) : [...xs, s]).filter(Boolean))} />)}
     <label><span>Pidió a <span className="opcional">(opcional)</span></span>
       <select name="profesionalId" value={pedida} onChange={e => setPedida(e.target.value)}>
         <option value="">Cualquiera del staff</option>
         {tablero.profesionales.map(p => <option key={p.id} value={p.id}>{p.nombre}</option>)}
       </select>
     </label>
-    <p className="ayuda">Hasta 2 servicios. Con dos, se hacen a la vez con dos personas del staff.</p>
+    <p className="ayuda">Con varios servicios, los que sentás juntos empiezan a la vez, cada uno con otra persona del staff. También podés sentar algunos y dejar el resto esperando.</p>
     <button disabled={pendiente}>{pendiente ? "Anotando…" : "Anotar y elegir quién la atiende"}</button>
     {error && <p className="alerta error" role="alert">{error}</p>}
     {repetida && <div className="alerta aviso" role="alert">

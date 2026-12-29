@@ -1,4 +1,4 @@
--- Doc 61 (D38): las prendas y los talles de uniforme se editan desde el panel. Antes eran dos tipos fijos (AMBO/PANTALON
+-- Doc 61 (D40): las prendas y los talles de uniforme se editan desde el panel. Antes eran dos tipos fijos (AMBO/PANTALON
 -- por XS…XXL). Cada prenda y talle sigue siendo un producto global del Stock.
 -- Aditiva: la versión anterior sigue atendiendo mientras corre la migración y lee "Producto"."prenda" y "talle" al cobrar
 -- productos. Esas dos columnas y sus tipos quedan sin uso; se borran en una migración posterior.

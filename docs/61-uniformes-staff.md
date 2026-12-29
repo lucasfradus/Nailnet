@@ -2,7 +2,7 @@
 
 Pedido del usuario: saber qué uniforme tiene cada persona, desde cuándo, y qué hay que comprar. Decisión D36. Se apoya en el Stock (doc 26) y en el recibo firmado (doc 60). Migraciones `202701070010_uniformes_tipos` y `202701070020_uniformes`.
 
-Desde el 2026-12-28 (D38) las prendas y sus talles **se editan desde el panel**. Migración `202701100010_prendas_y_talles`. Arranca con **Chaqueta** y **Pantalón** del **40 al 52** (2 de cada una por juego) y **Chomba**, sin talles y fuera del juego hasta que se completen. Cada prenda va con su talle: una persona puede usar chaqueta 42 y pantalón 44.
+Desde el 2026-12-28 (D40) las prendas y sus talles **se editan desde el panel**. Migración `202701100010_prendas_y_talles`. Arranca con **Chaqueta** y **Pantalón** del **40 al 52** (2 de cada una por juego) y **Chomba**, sin talles y fuera del juego hasta que se completen. Cada prenda va con su talle: una persona puede usar chaqueta 42 y pantalón 44.
 
 ## Talles: cada prenda y talle es un producto
 
@@ -13,7 +13,7 @@ El Stock no maneja talles. En lugar de agregárselos, cada combinación de prend
 - Los crea la migración y, en una organización nueva, la función `asegurar_prendas_uniforme` la primera vez que hacen falta. Si el nombre ya lo usa otro producto, se llama «Chaqueta 42 (uniforme)».
 - No se editan desde Productos ni salen por venta o consumo interno. Van en unidades enteras. Lo valida el repositorio y lo respalda un trigger.
 
-## Prendas y talles (D38)
+## Prendas y talles (D40)
 
 `Prenda` guarda el nombre y cuántas lleva un juego (0 = no se propone). Las edita **solo el master** (`producto:administrar`): valen para todas las sedes. Auditoría: `uniforme.prenda.crear` y `uniforme.prenda.editar`.
 
@@ -88,6 +88,6 @@ Recepción ve en Stock el total de uniformes y, si abre la ficha de una prenda, 
 
 - `npm run test:domain` (`uniformes.test.ts`): prendas, talles, orden, propuesta, recibos anteriores, fechas y bajas.
 - `npm run test:database` (`uniformes.test.ts`): productos fijos; compra, ajuste y transferencia; stock insuficiente y dos entregas a la vez; doble envío; permisos entre personas, sedes y organizaciones; recibo; bajas; entrega anterior; anulación; dos sedes; edición de prendas y talles; triggers y `CHECK`.
-- **Migración D38:** aplicada sobre una copia local con ambos y pantalones en stock, entregas y recibos.
+- **Migración D40:** aplicada sobre una copia local con ambos y pantalones en stock, entregas y recibos.
 - **Navegador:** compra, entrega sin stock y con stock, devolución, rotura, entrega anterior, anulación y firma en papel como administración. En ancho de celular, la persona ve lo suyo, avisa y firma; la pantalla de la sede y las fichas le dan 404. No se probó en un teléfono real.
-- **Navegador (D38):** completar los talles de la chomba, dejar de usar un talle con stock, prenda repetida, prenda nueva, compra y entrega de un talle nuevo, recibo anterior y ancho de celular. La administración de sede no ve la pantalla.
+- **Navegador (D40):** completar los talles de la chomba, dejar de usar un talle con stock, prenda repetida, prenda nueva, compra y entrega de un talle nuevo, recibo anterior y ancho de celular. La administración de sede no ve la pantalla.

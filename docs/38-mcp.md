@@ -124,7 +124,7 @@ Claude puede reintentar una llamada. En lugar de pedirle una clave de idempotenc
 | `agenda_dia(sedeId, fecha, universo?)` | `agendaDia` | `reserva:gestionar` |
 | `reservas_ingresadas(sedeId, desde, hasta)` | `mcpReservasIngresadas` (consulta propia sobre `Reserva.createdAt`) | `reserva:gestionar` (2026-12-22) |
 | `buscar_clientas(sedeId, texto)` | `listarClientes` | `cliente:leer` |
-| `ver_clienta(clienteId)` | `obtenerCliente` | `cliente:leer` |
+| `ver_clienta(clienteId)` | `obtenerCliente` + `historialCliente` (doc 65) | `cliente:leer` |
 | `reporte_sede(sedeId, desde, hasta, universo?)` | `reporteSede` | `reporte:leer` (etapa 5) |
 | `mis_comisiones(desde, hasta)` | `comisionesProfesional` | `comision:propia` (etapa 5) |
 

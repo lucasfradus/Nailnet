@@ -14,6 +14,7 @@ import { catalogoSede, guardarPreciosSede, guardarServicio, guardarServicioSede 
 import { comisionesProfesional } from "./comisiones.ts";
 import { reporteSede } from "./reportes.ts";
 import { actualizarCliente, actualizarObservaciones, listarClientes, obtenerCliente } from "./clientes.ts";
+import { historialCliente } from "./historial-cliente.ts";
 import { redondeoSede } from "./medios-pago.ts";
 import { calendarioSede, crearBloqueo, crearExcepcion, eliminarBloqueo, eliminarExcepcion, guardarHorarioProfesional, listarProfesionales, obtenerProfesional } from "./profesionales.ts";
 
@@ -280,9 +281,10 @@ export async function mcpBuscarClientas(db: Database, usuarioId: string, organiz
   return cs.slice(0, 20).map(c => ({ clienteId: c.id, nombre: [c.nombre, c.apellido].filter(Boolean).join(" "), telefono: c.telefono, email: c.email, sedes: c.sedes }));
 }
 
+const VISITAS_MCP = 10;
 export async function mcpVerClienta(db: Database, usuarioId: string, organizacionId: string, clienteId: string) {
   exigirIds(clienteId);
-  const c = await obtenerCliente(db, usuarioId, organizacionId, clienteId);
+  const [c, h] = await Promise.all([obtenerCliente(db, usuarioId, organizacionId, clienteId), historialCliente(db, usuarioId, organizacionId, clienteId)]);
   return {
     clienteId: c.id, nombre: [c.nombre, c.apellido].filter(Boolean).join(" "), telefono: c.telefono, email: c.email,
     documento: c.documento ? `${c.tipoDocumento ?? ""} ${c.documento}`.trim() : null,
@@ -290,6 +292,13 @@ export async function mcpVerClienta(db: Database, usuarioId: string, organizacio
     sedes: c.sedes.map(s => ({ sede: s.sede, observaciones: libre(s.observaciones, 500) })),
     consentimientos: c.consentimientos.map(x => ({ titulo: x.titulo, estado: x.estado })),
     clientaDesde: c.createdAt.toISOString().slice(0, 10),
+    // Doc 65: el resumen cuenta todo; el detalle, las últimas visitas.
+    historial: {
+      ...h.resumen,
+      ultimasVisitas: h.visitas.slice(0, VISITAS_MCP).map(v => ({
+        fecha: v.fecha, sede: v.sede, servicios: v.turnos.flatMap(t => t.servicios.map(({ servicio, profesional, precio, sinCargo }) => ({ servicio, profesional, precio, sinCargo }))),
+      })),
+    },
   };
 }
 
@@ -621,7 +630,7 @@ export const GRUPOS_ASISTENTE: readonly GrupoAsistente[] = [
   { texto: "Consultar el catálogo y los precios de la sede, el staff con sus jornadas y francos, y los feriados", ejemplo: "¿Cuánto sale el kapping en la sede y cuánto dura?", escritura: false, tools: ["mis_sedes", "catalogo_sede", "listar_profesionales", "ver_profesional", "calendario_sede"] },
   { texto: "Ver la agenda de un día", ejemplo: "¿Quién tiene lugar mañana a la tarde?", escritura: false, tools: ["agenda_dia"] },
   { texto: "Contar las reservas que entraron cada día, online y en recepción", ejemplo: "¿Cuántas reservas entraron hoy, sin importar para qué día son?", escritura: false, tools: ["reservas_ingresadas"] },
-  { texto: "Buscar clientas y leer su ficha", ejemplo: "¿Qué observaciones tiene la ficha de Laura Gómez?", escritura: false, tools: ["buscar_clientas", "ver_clienta"] },
+  { texto: "Buscar clientas y leer su ficha", ejemplo: "¿Qué se hizo Laura Gómez la última vez y con quién?", escritura: false, tools: ["buscar_clientas", "ver_clienta"] },
   { texto: "Ver el reporte de la sede", ejemplo: "¿Cuánto vendimos en noviembre y qué servicio se pidió más?", escritura: false, tools: ["reporte_sede"] },
   { texto: "Ver tus propias comisiones", ejemplo: "¿Cuánto llevo de comisiones este mes?", escritura: false, tools: ["mis_comisiones"], soloSiLoVe: true },
   { texto: "Cambiar el precio, la duración o la seña de un servicio en la sede", ejemplo: "Pasá el esmaltado semipermanente a $ 18.000", escritura: true, tools: ["actualizar_servicio_en_sede"] },

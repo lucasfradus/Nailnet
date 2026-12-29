@@ -802,3 +802,9 @@ button.aviso-web-cerrar{flex:none;padding:0 6px;border:0;background:none;box-sha
 .uniforme-fila{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1.2fr) 72px auto;gap:8px;align-items:center;max-width:560px}.uniforme-fila>*{min-width:0;width:100%}
 .uniforme-baja{padding:12px 0}.uniforme-baja+.uniforme-baja{border-top:1px solid var(--gris-200)}.uniforme-baja h3{margin:0 0 8px;font-size:13px;font-weight:600}.uniforme-baja small{font-weight:400;color:var(--color-muted-foreground)}
 .uniforme-stock{max-width:640px}.uniforme-stock :is(th,td){padding:8px 10px}.uniforme-stock .sin-stock{background:var(--fondo-error)}.uniforme-stock .sin-stock,.uniforme-stock .sin-stock a{color:var(--texto-error)}
+
+/* Historial de servicios en la ficha de la clienta (doc 65). */
+.historial-resumen{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin:0 0 12px}.historial-resumen dt{font-size:12px;color:var(--color-muted-foreground)}.historial-resumen dd{margin:2px 0 0;font-weight:600}.historial-resumen small{display:block;font-weight:400}
+.fila h3{margin:0;font-size:14px;font-weight:600}
+.historial-turno{display:flex;justify-content:space-between;align-items:baseline;gap:12px;margin-top:6px;font-size:13px}.historial-turno ul{list-style:none;margin:0;padding:0;display:grid;gap:4px}.historial-turno>a,.historial-turno>.ayuda{flex:none;margin:0}
+#historial{scroll-margin-top:calc(var(--alto-barra) + 12px)}.historial-precio{white-space:nowrap}

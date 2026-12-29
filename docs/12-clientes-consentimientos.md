@@ -14,12 +14,13 @@ Implementa C01. Migración `202610010003_clientes`. Pantallas: Clientes, ficha d
 
 ## Qué ve cada uno
 
-La visibilidad del historial sigue sin confirmar (D13). Se aplica la propuesta vigente:
+Se aplica la propuesta de D13, también al historial de servicios (desde el 2026-12-29, [65-historial-clienta.md](65-historial-clienta.md)):
 
 | Dato | Quién lo ve |
 |---|---|
 | Listado y búsqueda por nombre o parte del teléfono | Solo clientes vinculados a sedes del alcance del usuario |
 | Identidad (nombre y contacto) | Cualquier sede vinculada; editarla se refleja en todas |
+| Historial de servicios | Solo las visitas a sedes del alcance |
 | Observaciones | Solo las de sedes del alcance; cada sede edita las suyas |
 | Estado de consentimientos | Cualquier sede vinculada, porque son de la persona y hacen falta para atenderla |
 | Clientes sin sede | Solo el master |
@@ -50,7 +51,7 @@ La visibilidad del historial sigue sin confirmar (D13). Se aplica la propuesta v
 
 ## Pendiente
 
-- Confirmar la visibilidad del historial (D13) cuando existan visitas y pagos.
+- Con más de una sede: confirmar si el historial sigue limitado a las sedes de cada uno (D13).
 - Derechos del titular de datos (Ley 25.326: acceso, rectificación y supresión) y política de retención. Hace falta definir el procedimiento antes de producción; hoy no hay borrado ni anonimización.
 - Fusión de fichas duplicadas (misma persona cargada con emails distintos).
 - Paginación más allá de los primeros 50 resultados.

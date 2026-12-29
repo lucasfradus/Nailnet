@@ -983,14 +983,24 @@ Si sale "Ya existe un cliente con ese email o documento. Buscalo y vinculalo a t
 
 - **Editar datos**: corregir nombre, contacto o documento. Los cambios se ven en todas las sedes donde se atiende.
 - **Alergias y sensibilidades**: las declara la clienta al reservar online o las cargás vos en **Editar alergias** (acetona, acrílico o gel, adhesivo de pestañas, látex, fragancias, cera, níquel, piel sensible, u **Otra** con texto libre). Se muestran en sus turnos para quien la atiende y valen en todas las sedes.
+- **Historial de servicios**: qué se hizo en cada visita, con quién y a qué precio (ver abajo).
 - **Sedes y observaciones**: una nota por sede ("prefiere turnos a la mañana", "viene con su hija"). Cada sede ve solo la suya.
 - **Consentimientos**: los textos que la clienta tiene que aceptar (por ejemplo, los términos de la reserva online). Si la clienta lo leyó y aceptó en el local, tocá **Registrar aceptación**; si después lo revoca, **Registrar revocación**. Cuando la central publica una versión nueva, aparece **Aceptó una versión anterior** y hay que volver a registrarla.
 
 ⚠️ **Atención:** En las observaciones no anotes datos de salud (diagnósticos, medicación, embarazos). Para lo que importa al atenderla están las alergias.
 
+### Historial de servicios
+
+Arriba está el resumen: cuántas veces vino, cuándo fue la última, qué es lo que más se hace y con quién más se atiende. Abajo, cada visita con sus servicios. Se ven las últimas 5; para el resto, tocá **Ver visitas anteriores**. Las ausencias y las cancelaciones están aparte y no cuentan como visitas.
+
+- Se completa solo cuando marcás el turno como atendido o lo cobrás. No hay que cargar nada.
+- Si dice **Sin cobrar**, el turno se atendió pero no tiene una venta.
+- Ves solo las visitas de tus sedes.
+- **Si falta una visita**, puede que se haya atendido sin ficha. Asignale la ficha a ese turno y aparece.
+
 ### Lo que todavía no hace
 
-- La ficha no muestra el historial de visitas ni de compras. Para ver lo que se le vendió, buscá la venta en **Ventas**.
+- El historial muestra servicios, no productos. Para ver qué productos se llevó, abrí la venta con **Ver venta**.
 - No se pueden unir dos fichas duplicadas ni borrar una clienta. Si encontrás una duplicada, avisale a la central.
 
 ## 12. Staff y horarios

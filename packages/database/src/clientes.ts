@@ -99,7 +99,7 @@ export async function vincularCliente(db: Database, actorId: string, organizacio
 }
 
 /** Sedes del cliente dentro del alcance del actor; vacío = el actor no puede verlo. */
-async function sedesVisibles(db: Cliente, actorId: string, organizacionId: string, clienteId: string, permiso: Permiso) {
+export async function sedesVisibles(db: Cliente, actorId: string, organizacionId: string, clienteId: string, permiso: Permiso) {
   exigirIds(clienteId);
   const r = await sedesConPermiso(db, actorId, organizacionId, permiso);
   const vinculos = await db.clienteSede.findMany({ where: { clienteId, organizacionId }, select: { sedeId: true, observaciones: true, updatedAt: true } });

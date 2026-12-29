@@ -11,6 +11,7 @@
     "./cuenta": "./src/cuenta.ts",
     "./configuracion": "./src/configuracion.ts",
     "./clientes": "./src/clientes.ts",
+    "./historial-cliente": "./src/historial-cliente.ts",
     "./catalogo": "./src/catalogo.ts",
     "./profesionales": "./src/profesionales.ts",
     "./legajo-staff": "./src/legajo-staff.ts",

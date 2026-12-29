@@ -21,9 +21,9 @@ export default async function UniformesStaff({ params }: { params: Promise<{ pro
   const u = await uniformesDePersona(db(), actorId, organizacionId, profesionalId).catch(e => { if (e instanceof AccesoDenegado) return null; throw e; });
   if (!u) notFound();
   return <>
-    {u.sedes.length > 0 && <details className="desplegable">
+    {u.sedes.length > 0 && u.catalogo.length > 0 && <details className="desplegable">
       <summary>+ Entregar uniforme</summary>
-      <FormEntrega id={randomUUID()} profesionalId={profesionalId} sedes={u.sedes} sedeInicial={sede?.id ?? null} propuesta={u.propuesta} />
+      <FormEntrega id={randomUUID()} profesionalId={profesionalId} sedes={u.sedes} sedeInicial={sede?.id ?? null} catalogo={u.catalogo} propuesta={u.propuesta} />
     </details>}
     <UniformesPersona u={u} hoy={u.sedes[0]?.hoy ?? hoyEn(sede?.timezone)} />
   </>;

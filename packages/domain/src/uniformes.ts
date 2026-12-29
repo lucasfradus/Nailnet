@@ -4,50 +4,80 @@
  */
 import { validarFecha } from "./agenda.ts";
 
-export const PRENDAS = ["AMBO", "PANTALON"] as const;
-export type Prenda = (typeof PRENDAS)[number];
-export const TALLES = ["XS", "S", "M", "L", "XL", "XXL"] as const;
-export type Talle = (typeof TALLES)[number];
-export const NOMBRE_PRENDA: Record<Prenda, string> = { AMBO: "Ambo", PANTALON: "Pantalón" };
-export const nombrePrenda = (p: { prenda: Prenda; talle: Talle }) => `${NOMBRE_PRENDA[p.prenda]} ${p.talle}`;
-
-/** Un juego completo: lo que propone la entrega. */
-export const JUEGO: Record<Prenda, number> = { AMBO: 2, PANTALON: 2 };
-const MAXIMO = 20;
-
-export type LineaUniforme = { prenda: Prenda; talle: Talle; cantidad: number };
-export const ordenPrenda = (a: { prenda: Prenda; talle: Talle }, b: { prenda: Prenda; talle: Talle }) =>
-  PRENDAS.indexOf(a.prenda) - PRENDAS.indexOf(b.prenda) || TALLES.indexOf(a.talle) - TALLES.indexOf(b.talle);
-/** «Ambo M × 2 · Pantalón L × 2». */
+/** `prenda` es el nombre: lo que se lee en pantalla y lo que queda escrito en el recibo. */
+export type LineaUniforme = { prenda: string; talle: string; cantidad: number };
+// Hasta el 2026-12-28 los recibos guardaban el código de la prenda. Son inmutables: se siguen leyendo como se firmaron.
+const NOMBRE_VIEJO: Record<string, string> = { AMBO: "Ambo", PANTALON: "Pantalón" };
+export const nombrePrenda = (p: { prenda: string; talle: string }) => `${NOMBRE_VIEJO[p.prenda] ?? p.prenda} ${p.talle}`;
+/** «Chaqueta 42 × 2 · Pantalón 44 × 2». */
 export const resumenPrendas = (ls: readonly LineaUniforme[]) => ls.map(l => `${nombrePrenda(l)} × ${l.cantidad}`).join(" · ");
 
-/** Junta por prenda y talle, en orden. */
-export function agruparPrendas(ls: readonly LineaUniforme[]): LineaUniforme[] {
-  const m = new Map<string, LineaUniforme>();
-  for (const l of ls) { const k = `${l.prenda}|${l.talle}`, x = m.get(k); if (x) x.cantidad += l.cantidad; else m.set(k, { prenda: l.prenda, talle: l.talle, cantidad: l.cantidad }); }
-  return [...m.values()].filter(l => l.cantidad > 0).sort(ordenPrenda);
+// ─── Prendas y talles ─────────────────────────────────────────────────────────
+
+/** Una prenda con los talles que se pueden comprar y entregar. Cada talle es un producto del Stock. */
+export type PrendaCatalogo = { id: string; nombre: string; porJuego: number; talles: { productoId: string; talle: string }[] };
+const MAXIMO = 20;
+
+const LETRAS = ["XXXS", "XXS", "XS", "S", "M", "L", "XL", "XXL", "XXXL", "XXXXL"];
+/** Primero las letras (de XS a XXL), después los números de menor a mayor y al final el resto. */
+export function compararTalles(a: string, b: string) {
+  const grupo = (t: string) => LETRAS.includes(t) ? 0 : /^\d/.test(t) ? 1 : 2;
+  return grupo(a) - grupo(b) || LETRAS.indexOf(a) - LETRAS.indexOf(b) || a.localeCompare(b, "es", { numeric: true });
+}
+type ConOrden = { posicion: number; talle: string };
+export const ordenPrenda = (a: ConOrden, b: ConOrden) => a.posicion - b.posicion || compararTalles(a.talle, b.talle);
+
+/** Talles escritos separados por coma: «40, 42, 44» o «S, M, L». También con espacios, si son números o letras de talle. */
+export function leerTalles(texto: string | null | undefined): { talles: string[] } | { error: string } {
+  const partes = (texto ?? "").normalize("NFC").toUpperCase().split(/[,;\n]/).flatMap(p => {
+    const palabras = p.trim().split(/\s+/).filter(Boolean);
+    return palabras.every(x => /^\d+$/.test(x) || LETRAS.includes(x)) ? palabras : [palabras.join(" ")];
+  });
+  const talles = [...new Set(partes)];
+  const mal = talles.find(t => t.length > 10 || !/^[\p{L}\d][\p{L}\d ./-]*$/u.test(t));
+  if (mal) return { error: `Talle inválido: «${mal}». Hasta 10 letras o números, separados por coma` };
+  return talles.length > 30 ? { error: "Hasta 30 talles por vez" } : { talles };
 }
 
-/** Lo que se entrega. Una fila en 0 no cuenta: sirve para entregar solo una de las dos prendas. */
-export function validarPrendas(filas: readonly { prenda: string; talle: string; cantidad: string | number }[]): { lineas: LineaUniforme[] } | { error: string } {
-  const lineas: LineaUniforme[] = [];
+export function validarPrenda(p: { nombre: string; porJuego: string | number }): { nombre: string; porJuego: number } | { error: string } {
+  const nombre = limpiar(p.nombre), texto = String(p.porJuego).trim() || "0";
+  if (nombre.length < 2 || nombre.length > 40) return { error: "El nombre de la prenda va de 2 a 40 caracteres" };
+  if (!/^\d{1,3}$/.test(texto) || Number(texto) > MAXIMO) return { error: `Cuántas lleva un juego: un número entero de 0 a ${MAXIMO}` };
+  return { nombre, porJuego: Number(texto) };
+}
+/** Dos nombres que se leen igual: «Pantalón» y «pantalon». */
+export const mismoNombre = (a: string, b: string) => { const n = (t: string) => limpiar(t).normalize("NFD").replace(/\p{M}/gu, "").toLowerCase(); return n(a) === n(b); };
+
+// ─── Entregas ─────────────────────────────────────────────────────────────────
+
+/** Junta por prenda y talle, en orden. */
+export function agruparPrendas(ls: readonly (LineaUniforme & ConOrden)[]): LineaUniforme[] {
+  const m = new Map<string, LineaUniforme & ConOrden>();
+  for (const l of ls) { const k = `${l.prenda}|${l.talle}`, x = m.get(k); if (x) x.cantidad += l.cantidad; else m.set(k, { ...l }); }
+  return [...m.values()].filter(l => l.cantidad > 0).sort(ordenPrenda).map(({ prenda, talle, cantidad }) => ({ prenda, talle, cantidad }));
+}
+
+/** Lo que se entrega, contra las prendas en uso. `prenda` es su id. Una fila en 0 no cuenta: sirve para entregar solo una. */
+export function validarPrendas(filas: readonly { prenda: string; talle: string; cantidad: string | number }[], catalogo: readonly PrendaCatalogo[]): { lineas: (LineaUniforme & { productoId: string })[] } | { error: string } {
+  const lineas: (LineaUniforme & ConOrden & { productoId: string })[] = [];
   for (const f of filas) {
-    if (!(PRENDAS as readonly string[]).includes(f.prenda)) return { error: "Prenda inválida" };
-    const prenda = f.prenda as Prenda, texto = String(f.cantidad).trim() || "0";
-    if (!/^\d{1,3}$/.test(texto)) return { error: `Cantidad inválida en ${NOMBRE_PRENDA[prenda]}: va un número entero` };
+    const posicion = catalogo.findIndex(p => p.id === f.prenda), prenda = catalogo[posicion], texto = String(f.cantidad).trim() || "0";
+    if (!prenda) return { error: "Prenda inválida. Recargá la página: puede haber cambiado" };
+    if (!/^\d{1,3}$/.test(texto)) return { error: `Cantidad inválida en ${prenda.nombre}: va un número entero` };
     const cantidad = Number(texto);
     if (!cantidad) continue;
     if (cantidad > MAXIMO) return { error: `Hasta ${MAXIMO} por prenda y talle` };
-    if (!(TALLES as readonly string[]).includes(f.talle)) return { error: `Elegí el talle de ${NOMBRE_PRENDA[prenda]}` };
-    if (lineas.some(l => l.prenda === prenda && l.talle === f.talle)) return { error: `${NOMBRE_PRENDA[prenda]} ${f.talle} está dos veces: sumá las cantidades en una sola fila` };
-    lineas.push({ prenda, talle: f.talle as Talle, cantidad });
+    const talle = prenda.talles.find(t => t.talle === f.talle);
+    if (!talle) return { error: `Elegí el talle de ${prenda.nombre}` };
+    if (lineas.some(l => l.productoId === talle.productoId)) return { error: `${prenda.nombre} ${f.talle} está dos veces: sumá las cantidades en una sola fila` };
+    lineas.push({ productoId: talle.productoId, prenda: prenda.nombre, talle: talle.talle, cantidad, posicion });
   }
-  return lineas.length ? { lineas: lineas.sort(ordenPrenda) } : { error: "Indicá al menos una prenda" };
+  return lineas.length ? { lineas: lineas.sort(ordenPrenda).map(({ productoId, prenda, talle, cantidad }) => ({ productoId, prenda, talle, cantidad })) } : { error: "Indicá al menos una prenda" };
 }
 
-/** Un juego con el último talle que recibió de cada prenda. Sin entregas, el talle queda para elegir. */
-export function proponerJuego(ultimoTalle: Partial<Record<Prenda, Talle>>) {
-  return PRENDAS.map(prenda => ({ prenda, talle: ultimoTalle[prenda] ?? null, cantidad: JUEGO[prenda] }));
+/** Un juego con el último talle que recibió de cada prenda. Si no recibió o ese talle ya no se usa, queda para elegir. */
+export function proponerJuego(catalogo: readonly PrendaCatalogo[], ultimoTalle: ReadonlyMap<string, string>) {
+  return catalogo.filter(p => p.porJuego > 0).map(p => ({ prenda: p.id, talle: p.talles.find(t => t.talle === ultimoTalle.get(p.id))?.talle ?? null, cantidad: p.porJuego }));
 }
 
 /** Ni futura ni anterior a `desde` (en una devolución, el día de la entrega). */

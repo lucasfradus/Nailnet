@@ -25,14 +25,15 @@ async function ejecutar(ruta: string, fn: (actorId: string, organizacionId: stri
 }
 
 export async function accionRegistrarGasto(_: Estado, form: FormData) {
-  // O02: la casilla «sale de la caja» solo se muestra con la caja abierta (conCaja=1). Sin ella, el
-  // repositorio decide: un gasto en efectivo sale de la caja si hay una abierta.
+  // Doc 66: la administración elige la caja («» = ninguna). Recepción no la elige: sale de su caja abierta (conCaja=1).
   const desdeCaja = texto(form, "conCaja") === "1" ? form.get("desdeCaja") === "on" : undefined;
   const r = await ejecutar("/gastos", (actor, org) => registrarGasto(db(), actor, org, {
     sedeId: texto(form, "sedeId"), categoriaId: texto(form, "categoriaId"), fecha: texto(form, "fecha"), monto: texto(form, "monto"),
     medioPago: texto(form, "medioPago"), descripcion: texto(form, "descripcion"), comprobante: texto(form, "comprobante"), desdeCaja,
+    ...form.has("cuentaId") ? { cuentaId: texto(form, "cuentaId") || null } : {},
   }), "Gasto registrado");
   revalidatePath("/caja", "layout");
+  revalidatePath("/cajas", "layout");
   return r;
 }
 export async function accionAnularGasto(_: Estado, form: FormData) {

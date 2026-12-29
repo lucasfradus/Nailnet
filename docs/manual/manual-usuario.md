@@ -2,7 +2,12 @@
 
 **Para:** la encargada del local y el equipo de recepción
 
-**Versión:** borrador 0.27 — 29 de diciembre de 2026. Completo: capítulos 1 a 16, referencia por pantalla y glosario.
+**Versión:** borrador 0.28 — 29 de diciembre de 2026. Completo: capítulos 1 a 16, referencia por pantalla y glosario.
+
+**Novedades de la 0.28:**
+- **Cajas**: el dueño ve cuánto hay en cada caja (recepción, oficina, aportes y cada posnet o cuenta) y lo que falta acreditar, y pasa plata de una a otra (capítulo 9, «Las otras cajas»).
+- **Alivio**: recepción pasa efectivo de su caja a la de la oficina desde **Caja** (capítulo 9, «Otros movimientos de efectivo»).
+- **¿De qué caja sale?**: se elige al cargar un gasto y al pagar un sueldo o un adelanto. Un sueldo se puede pagar en partes y desde varias cajas (capítulo 16, «Liquidar y pagar las comisiones»).
 
 **Novedades de la 0.27:**
 - **Foto del portal**: cada sede puede cambiar el fondo del inicio de las reservas online desde **Configuración → Sedes → Resumen** (referencia por pantalla, «Configuración → Sedes»).
@@ -234,6 +239,8 @@ Además, la **encargada** (administración de sede) ve:
 - **Liquidación de sueldos**: lo que cobra cada persona del staff y las liquidaciones (ver capítulo 16).
 - **Usuarios**, dentro de **Configuración**: quién del equipo tiene acceso y con qué rol (ver capítulo 15).
 - **Incidencias**: pagos, emails y procesos que fallaron, y las notas que deja el staff. El número al lado dice cuántas faltan revisar (ver capítulo 10).
+
+El **dueño** ve **Cajas** en lugar de **Caja**: todas las cajas de la sede, y adentro la de recepción (ver capítulo 9).
 
 ![Inicio con el usuario de la encargada: más secciones y el aviso de incidencias](img/06-inicio-encargada.png)
 
@@ -812,6 +819,7 @@ El gasto sale solo de la caja abierta: no hay que hacer una salida aparte. Desde
 
 En **Caja → + Entrada o salida de efectivo** se registra la plata que entra o sale y no es una venta ni un gasto:
 
+- **Alivio**: el efectivo que pasa a la caja de la oficina. Va aparte, en **Alivio: pasar efectivo a Oficina**: sale de esta caja y entra en la otra. Si te equivocaste, lo anula el dueño.
 - **Salida**: un retiro para depositar en el banco, o la plata que se lleva la dueña.
 - **Entrada**: cambio que se trae del banco, o un aporte.
 
@@ -846,6 +854,27 @@ Debajo, en **Cierres anteriores**, están los últimos cierres con el esperado, 
 
 **Consejo:** Si la caja se cierra todas las noches, cada cierre es un día y es fácil encontrar dónde estuvo una diferencia. Si queda abierta, la de mañana arranca mezclada (ver capítulo 3).
 
+### Las otras cajas (el dueño)
+
+En **Cajas** el dueño ve cuánta plata hay en cada caja de la sede:
+
+- **Recepción**: la de siempre, que se abre y se cierra todos los días.
+- **Oficina**: el efectivo que se retira de recepción.
+- **Aportes**: lo que ponen los socios, con el nombre de quien lo puso.
+- **Una por cada posnet o cuenta**, por ejemplo la de Mercado Pago.
+
+**Disponible** es lo que ya se puede usar. **A acreditar** es lo cobrado que todavía no entró, con la comisión ya descontada.
+
+Para empezar a usar un posnet o una cuenta:
+
+1. En **+ Agregar una caja**, ponele un nombre y dejá el tipo **Posnet o cuenta digital**.
+2. En **A qué caja entra cada medio de pago**, abrí **Configurar** en el medio y elegí esa caja, la comisión del proveedor y en cuántos días acredita. Desde esa fecha, cada cobro suma solo.
+3. Si la cuenta ya tenía plata, entrá a la caja y cargala en **Ajustar el saldo**.
+
+Para mover plata, abrí **Pasar plata de una caja a otra**: de dónde sale, a dónde entra, cuánto y el motivo. Si estuvo mal, entrá a una de las dos cajas y tocá **Anular** en ese pase: se anulan las dos partes.
+
+⚠️ **Atención:** No se puede sacar de una caja más de lo que tiene disponible. Lo que está a acreditar todavía no cuenta.
+
 ## 10. Cuando algo sale mal
 
 Casi siempre que el sistema no te deja hacer algo, el mensaje dice por qué y qué hacer. Este capítulo junta los más comunes y explica qué pasa con lo que falla "por detrás": pagos online, emails y facturas.
@@ -867,6 +896,7 @@ Casi siempre que el sistema no te deja hacer algo, el mensaje dice por qué y qu
 - **"El turno ya tiene una venta registrada"**: ya lo cobró otra persona. Buscalo en **Ventas**.
 - **"El medio de pago elegido no está habilitado en la sede: recargá la página"**: la encargada cambió los medios de pago mientras cobrabas.
 - **"El turno tiene más de una seña aprobada"** o **"La seña del turno se cobró en otra sede"**: no lo cobres y pasale el caso a la encargada.
+- **"La caja … no tiene saldo disponible suficiente"** al pagar: elegí otra caja o pagá una parte. Si en la cuenta real está la plata, avisale al dueño para que ajuste el saldo.
 - **"La caja de la sede está cerrada"** al cargar un gasto: abrila, o pedile a la encargada que lo cargue como gasto que no sale de la caja.
 
 **Pantallas y sesión**
@@ -1208,7 +1238,7 @@ Lo que cambia según cómo paga la clienta se define una sola vez para toda la s
 - **Agregar un medio**: nombre, tipo y ajuste.
 - Tocá **Guardar medios de pago**.
 
-El **tipo** de cada medio (Efectivo, Tarjeta de débito, Mercado Pago…) no se cambia: define qué entra en la caja, que es solo el efectivo. Los medios no se borran; se desactivan. Tiene que quedar al menos uno activo.
+El **tipo** de cada medio (Efectivo, Tarjeta de débito, Mercado Pago…) no se cambia: define qué entra en la caja de recepción, que es solo el efectivo. Además, si la sede tiene factura automática, los cobros de tipo **Mercado Pago** se facturan solos, también los de un posnet; para que no, elegí un tipo de tarjeta. A qué caja entra cada medio lo define el dueño en **Cajas** (capítulo 9). Los medios no se borran; se desactivan. Tiene que quedar al menos uno activo.
 
 ## 14. Stock
 
@@ -1411,13 +1441,15 @@ Para aprobarla (el dueño): en el **Inicio** aparecen las **Liquidaciones para a
 
 Para pagarla (el dueño o la administración), en el detalle de la liquidación aprobada (en el **Inicio** están las **Liquidaciones aprobadas sin pagar**):
 
-1. En **Marcar pagada**, elegí el **Medio**.
-2. Si pagás en efectivo de la caja, dejá marcada **En efectivo, sale de la caja abierta de la sede** (la caja tiene que estar abierta).
-3. Tocá **Registrar pago de $…**. Se registra solo un gasto «Comisiones» en la sede, y la liquidación pasa a **Pagada**.
+1. En **Pagar**, revisá el **Monto**: viene con todo lo que falta. Para pagar una parte, poné menos.
+2. Elegí **¿De qué caja sale?** y el **Medio**. De recepción y de oficina sale efectivo; para una transferencia, elegí la cuenta, o **Ninguna** si no está cargada.
+3. Tocá **Registrar pago**. Se registra solo un gasto «Comisiones» en la sede. Al completar el total, la liquidación pasa a **Pagada**.
 
-![El detalle de la liquidación, listo para marcar pagada](img/101-liquidacion-pagar.png)
+Si pagaste una parte, la pantalla muestra lo que falta y los pagos hechos. Si un pago estuvo mal, anulá su gasto en **Gastos** y vuelve a figurar como pendiente.
 
-Al registrar el pago se genera solo el **recibo** para que esa persona lo firme (ver «El recibo de pago», más abajo).
+![El detalle de la liquidación, listo para pagar](img/101-liquidacion-pagar.png)
+
+Al completar el pago se genera solo el **recibo** para que esa persona lo firme (ver «El recibo de pago», más abajo).
 
 Qué pasa en los casos especiales:
 
@@ -1514,7 +1546,7 @@ Un adelanto pasa por tres manos: **lo pide el staff, lo aprueba el dueño y lo p
 
 1. **Pedirlo.** Cada persona entra a **Mis comisiones → Mis adelantos → Pedir un adelanto**, y pone el monto y, si quiere, el motivo. Si no tiene acceso al sistema (limpieza, por ejemplo), lo carga la encargada en **Liquidación de sueldos → Adelantos → Pedir un adelanto por alguien del staff**.
 2. **Aprobarlo.** El dueño ve el aviso en el Inicio. En **Liquidación de sueldos → Adelantos** tiene cada pedido con el saldo a cobrar de esa persona, y toca **Aprobar** o **Rechazar** (con un motivo, que la persona ve). La encargada ve los mismos pedidos, pero no los puede aprobar.
-3. **Pagarlo.** Ya aprobado, la encargada abre **Pagar** en esa misma pantalla y elige el medio. En efectivo, deja marcado **sale de la caja abierta** (la caja tiene que estar abierta). Queda como gasto «Comisiones» de la sede, con fecha de hoy.
+3. **Pagarlo.** Ya aprobado, la encargada abre **Pagar** en esa misma pantalla y elige el medio. También elige **¿De qué caja sale?** (la de recepción tiene que estar abierta). Queda como gasto «Comisiones» de la sede, con fecha de hoy.
 
 Se puede tener un solo pedido abierto por sede. Mientras no se haya pagado, quien lo pidió lo puede cancelar.
 
@@ -1624,14 +1656,27 @@ Ver capítulo 8.
 
 ## Caja
 
-**Para qué:** el efectivo de la sede.
+**Para qué:** el efectivo de recepción. El dueño la encuentra dentro de **Cajas**.
 **Quién:** recepción y encargada.
 
 - **Caja cerrada**: **Abrir caja**, con el efectivo inicial.
-- **Caja abierta**: el efectivo esperado, **+ Entrada o salida de efectivo** y **Cerrar caja**, con lo contado. Muestra en vivo si falta o sobra plata; con diferencia se cierra igual y pide una observación.
+- **Caja abierta**: el efectivo esperado, **Alivio**, **+ Entrada o salida de efectivo** y **Cerrar caja**, con lo contado. Muestra en vivo si falta o sobra plata; con diferencia se cierra igual y pide una observación.
 - **Cierres anteriores**: cada cierre con lo esperado, lo contado y la diferencia. Incluye el filtro **Ver solo con diferencia**.
 
 Ver capítulos 3 y 9.
+
+## Cajas
+
+**Para qué:** cuánta plata hay en cada caja de la sede y cómo se mueve.
+**Quién:** el dueño (franquiciado o master).
+
+- **Disponible en la sede** y **A acreditar**, y el saldo de cada caja. Tocando una, sus movimientos.
+- **Pasar plata de una caja a otra** y **Registrar un aporte de un socio**.
+- **A qué caja entra cada medio de pago**: caja, comisión del proveedor, días para acreditar y desde cuándo vale.
+- **+ Agregar una caja**.
+- Dentro de una caja: **Ajustar el saldo**, **Cashback** (en las digitales) y cambiar el nombre o desactivarla.
+
+Ver capítulo 9.
 
 ## Gastos
 
@@ -1641,7 +1686,7 @@ Ver capítulos 3 y 9.
 - la encargada registra con cualquier medio, anula y maneja las categorías.
 
 - Filtro por fechas y categoría, con el total del período, lo pagado en efectivo y el total por categoría.
-- **+ Registrar gasto**: fecha, monto, categoría, medio de pago, descripción y comprobante. En efectivo con la caja abierta, sale de la caja.
+- **+ Registrar gasto**: fecha, monto, categoría, de qué caja sale, medio, descripción y comprobante.
 - Cada gasto con **Anular**.
 - Pestaña **Categorías**: las categorías de gasto de la sede. Las crea y desactiva la encargada.
 - Los pagos de liquidaciones aparecen solos, con la categoría «Comisiones».
@@ -1727,7 +1772,7 @@ Ver capítulo 16.
 - Período: **Semana pasada**, **Esta semana**, **Esta quincena**, **Este mes**, **Mes anterior** y **Otras fechas**.
 - **Comisiones a pagar**, **Pendiente de cobro** y **Bonificados**.
 - **Por persona del staff**: una fila por persona, con **Liquidar**. Tocando el nombre, su **Modalidad de pago** (comisión, mínimo garantizado, sueldo o por hora; la cambia el dueño) y sus **Adelantos**: pedir uno por esa persona, ver lo que falta descontar y anular.
-- **Liquidaciones de la sede**: cada liquidación con su estado (**Para aprobar**, **A pagar**, **Pagada** o **Rechazada**). En el detalle, el dueño tiene **Aprobar** y **Rechazar**; el dueño y la encargada, **Marcar pagada**; todos, **Imprimir** y **Descargar CSV**. En una pagada, **Ver el recibo** y si está firmado.
+- **Liquidaciones de la sede**: cada liquidación con su estado (**Para aprobar**, **A pagar**, **Pagada** o **Rechazada**). En el detalle, el dueño tiene **Aprobar** y **Rechazar**; el dueño y la encargada, **Pagar** (entera o en partes); todos, **Imprimir** y **Descargar CSV**. En una pagada, **Ver el recibo** y si está firmado.
 - **Cuándo se liquida**: cada cuánto y desde qué fecha. Lo cambia el dueño.
 - **Recibos**: los recibos de pago de la sede, **Sin firmar** o **Todos**.
 
@@ -1870,7 +1915,9 @@ Ver capítulo 1.
 - **Ausencia:** un período en que alguien del staff no trabaja (franco puntual, licencia, vacaciones). No se le dan turnos.
 - **Base comisionable:** el precio en efectivo del servicio al momento de la venta. Sobre eso se calcula la comisión.
 - **Bonificado:** un servicio sin cargo para la clienta. Quien lo hizo cobra su comisión igual.
-- **Caja:** el efectivo de la sede, desde que se abre a la mañana hasta que se cierra a la noche. Hay una sola por sede.
+- **A acreditar:** lo que se cobró con un posnet o una transferencia y todavía no entró en la cuenta.
+- **Alivio:** pasar efectivo de la caja de recepción a la de la oficina.
+- **Caja:** el efectivo de recepción, desde que se abre a la mañana hasta que se cierra a la noche. Hay una sola por sede. El dueño maneja además otras: oficina, aportes y una por cada posnet o cuenta.
 - **Cierre de caja:** contar el efectivo al final del día y compararlo con lo que el sistema espera. La diferencia queda registrada.
 - **Comanda:** el detalle de servicios que se le hacen a una clienta en una visita.
 - **Consumo interno:** producto que se usa en el gabinete y no se vende (removedor, algodón).

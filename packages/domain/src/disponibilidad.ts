@@ -111,7 +111,7 @@ export type ItemPedido = {
 export type Armado = { orden: number[]; conAnterior: boolean[] };
 export type DatosProfesional = {
   jornada: Intervalo[]; ocupado: Intervalo[]; cargaMinutos: number;
-  /** Cuándo termina de ocuparla cada turno (con su preparación): ahí puede arrancar el siguiente, sin hueco (doc 63). No van las ausencias. */
+  /** Cuándo termina de ocuparla cada turno (con su preparación): ahí puede arrancar el siguiente, sin hueco (doc 64). No van las ausencias. */
   finesTurno?: readonly number[];
 };
 export type DatosRecurso = { id: string; tipoRecursoId: string; ocupado: Intervalo[] };
@@ -168,7 +168,7 @@ function asignarRecursos(item: ItemPedido, intervalo: Intervalo, recursos: Consu
  * Búsqueda en profundidad acotada: prueba profesionales en orden de preferencia y vuelve atrás si un
  * ítem posterior no tiene lugar.
  *
- * Con muchos servicios (doc 63) la vuelta atrás sola crece de forma exponencial. Los horarios de cada ítem
+ * Con muchos servicios (doc 64) la vuelta atrás sola crece de forma exponencial. Los horarios de cada ítem
  * no dependen de quién lo hace, así que primero se descarta el inicio si algún ítem no tiene a nadie libre, y
  * durante la búsqueda se recuerda desde qué situaciones ya se vio que lo que sigue no entra. Ninguna de las
  * dos cosas cambia el resultado: solo evitan repetir trabajo.
@@ -230,7 +230,7 @@ function asignar(c: Consulta, inicio: number): ItemAsignado[] | null {
 const finDe = (items: ItemAsignado[]) => Math.max(...items.map(i => i.fin));
 
 /**
- * Turnos seguidos (doc 63): además de la grilla, un turno puede empezar justo cuando la profesional termina
+ * Turnos seguidos (doc 64): además de la grilla, un turno puede empezar justo cuando la profesional termina
  * otro. El inicio es ese final más la preparación previa del servicio, llevado al múltiplo de 5 minutos
  * siguiente: un turno que termina 12:15 deja empezar 12:15, y una atención que terminó 12:52, 12:55.
  */
@@ -252,7 +252,7 @@ function pegadas(c: Consulta, inicio: number): Consulta[] {
 
 /**
  * Asigna en `inicio` probando los armados del carrito en orden (doc 44); sin armados, los ítems tal cual.
- * Devuelve los ítems en el orden de `c.items`. Con `pegado`, solo si empieza pegado a otro turno (doc 63).
+ * Devuelve los ítems en el orden de `c.items`. Con `pegado`, solo si empieza pegado a otro turno (doc 64).
  */
 function asignarTurno(c: Consulta, inicio: number, pegado = false): ItemAsignado[] | null {
   const probar = (x: Consulta) => {
@@ -277,7 +277,7 @@ function asignarTurno(c: Consulta, inicio: number, pegado = false): ItemAsignado
 /** Tope de servicios por reserva en el portal (decisión de Lucas, 2026-12-17: carrito de hasta 5). */
 export const MAXIMO_SERVICIOS_RESERVA = 5;
 /**
- * En recepción no hay límite de negocio (Lucas, 2026-12-28; doc 63): el tope técnico es el mismo que el de
+ * En recepción no hay límite de negocio (Lucas, 2026-12-28; doc 64): el tope técnico es el mismo que el de
  * servicios por comanda (`MAX_SERVICIOS_COMANDA`), para que todo lo que se reserva se pueda cobrar.
  */
 export const MAXIMO_SERVICIOS_RECEPCION = MAX_SERVICIOS_COMANDA;
@@ -334,7 +334,7 @@ export function superposicionesCliente(nuevos: readonly ServicioDeClienta[], exi
 /**
  * Turnos disponibles en la fecha, por hora de inicio. Los inicios caen en múltiplos de `pasoMinutos` desde la
  * medianoche local (el paso es configuración de la sede, sin valor por defecto) y, además, justo donde una
- * profesional termina otro turno (doc 63): ahí solo se ofrece si lo que arranca lo hace ella.
+ * profesional termina otro turno (doc 64): ahí solo se ofrece si lo que arranca lo hace ella.
  */
 export function buscarTurnos(c: Consulta): Turno[] {
   if (!c.items.length || !Number.isInteger(c.pasoMinutos) || c.pasoMinutos < 5) return [];
@@ -362,7 +362,7 @@ export function puedeOcupar(p: DatosProfesional, ocupa: Intervalo): boolean {
 
 /**
  * Útil para validar una solicitud concreta (retención): ¿sigue libre exactamente este inicio? Fuera de la
- * grilla prueba primero pegado a otro turno, para asignar a la misma profesional que se ofreció (doc 63);
+ * grilla prueba primero pegado a otro turno, para asignar a la misma profesional que se ofreció (doc 64);
  * si no, a cualquiera libre, como «Atender ahora», que empieza en el minuto en que llega la clienta.
  */
 export function asignarEn(c: Consulta, inicio: number): Turno | null {

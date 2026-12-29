@@ -54,7 +54,7 @@ test("recibo de pago firmado (doc 60)", async (t) => {
       // En efectivo con la caja cerrada no se paga: tampoco queda recibo.
       await assert.rejects(pagarLiquidacion(db, F, O, id, { medioPago: "EFECTIVO", desdeCaja: true }), /caja/);
       assert.equal(await db.reciboStaff.count({ where: { organizacionId: O } }), 0);
-      recibo = (await pagarLiquidacion(db, F, O, id, { medioPago: "TRANSFERENCIA" })).reciboId;
+      recibo = (await pagarLiquidacion(db, F, O, id, { medioPago: "TRANSFERENCIA" })).reciboId!;
       const r = await dePago(P, recibo);
       assert.deepEqual([r.contenido.nombre, r.contenido.sede, r.contenido.desde, r.contenido.pagadoEl, r.contenido.medioPago, r.contenido.total], ["Ana Pérez", "Centro", dia(20), hoy, "TRANSFERENCIA", "1000000"]);
       assert.deepEqual(r.contenido.lineas, [{ concepto: "Premio", detalle: "Reemplazo del sábado", monto: "1000000" }]);
@@ -119,22 +119,22 @@ test("recibo de pago firmado (doc 60)", async (t) => {
 
     await t.test("firmado en papel: solo sin usuario, con foto opcional sin metadatos, y nadie el suyo", async () => {
       const r1 = await pagada(sinUsuario, 20), r2 = await pagada(sinUsuario, 19), r3 = await pagada(sinUsuario, 18);
-      assert.deepEqual((await obtenerRecibo(db, ADM, O, r1.reciboId)).puede, { firmar: false, acreditar: true });
-      await assert.rejects(acreditarReciboPapel(db, ADM, O, r1.reciboId, new Uint8Array([1, 2, 3])), /imagen/);
+      assert.deepEqual((await obtenerRecibo(db, ADM, O, r1.reciboId!)).puede, { firmar: false, acreditar: true });
+      await assert.rejects(acreditarReciboPapel(db, ADM, O, r1.reciboId!, new Uint8Array([1, 2, 3])), /imagen/);
       const papel = new Uint8Array(await sharp({ create: { width: 2400, height: 1800, channels: 3, background: "#fff" } }).withExif({ IFD0: { Make: "Celular" } }).jpeg().toBuffer());
-      const dos = await Promise.allSettled([acreditarReciboPapel(db, ADM, O, r1.reciboId, papel), acreditarReciboPapel(db, F, O, r1.reciboId)]);
+      const dos = await Promise.allSettled([acreditarReciboPapel(db, ADM, O, r1.reciboId!, papel), acreditarReciboPapel(db, F, O, r1.reciboId!)]);
       assert.equal(dos.filter(x => x.status === "fulfilled").length, 1, "dos a la vez: gana una");
-      await acreditarReciboPapel(db, ADM, O, r2.reciboId, papel);
-      const v = await obtenerRecibo(db, F, O, r2.reciboId);
+      await acreditarReciboPapel(db, ADM, O, r2.reciboId!, papel);
+      const v = await obtenerRecibo(db, F, O, r2.reciboId!);
       assert.deepEqual([v.estado, v.firma?.por, v.firma?.conFoto, v.firma?.png, v.puede.acreditar], ["FIRMADO_PAPEL", "admin", true, null, false]);
-      const meta = await sharp(await fotoRecibo(db, ADM, O, r2.reciboId)).metadata();
+      const meta = await sharp(await fotoRecibo(db, ADM, O, r2.reciboId!)).metadata();
       assert.deepEqual([meta.format, meta.width, meta.exif], ["webp", 1600, undefined]);
       // La administración con su email en el legajo de esa ficha no se acredita a sí misma.
       await guardarLegajo(db, M, O, sinUsuario, { email: `admin-${O}@example.invalid` });
-      await assert.rejects(acreditarReciboPapel(db, ADM, O, r3.reciboId), /tu propio recibo/);
-      await acreditarReciboPapel(db, F, O, r3.reciboId);
-      assert.equal((await obtenerRecibo(db, F, O, r3.reciboId)).firma?.conFoto, false);
-      await assert.rejects(fotoRecibo(db, F, O, r3.reciboId), AccesoDenegado);
+      await assert.rejects(acreditarReciboPapel(db, ADM, O, r3.reciboId!), /tu propio recibo/);
+      await acreditarReciboPapel(db, F, O, r3.reciboId!);
+      assert.equal((await obtenerRecibo(db, F, O, r3.reciboId!)).firma?.conFoto, false);
+      await assert.rejects(fotoRecibo(db, F, O, r3.reciboId!), AccesoDenegado);
     });
 
     await t.test("no firmar no frena el próximo pago; en $0 por adelantos también hay recibo", async () => {
@@ -143,10 +143,10 @@ test("recibo de pago firmado (doc 60)", async (t) => {
       await db.adelanto.updateMany({ where: { profesionalId: bea }, data: { estado: "CONFIRMADO", respondidoEn: new Date() } });
       const r2 = await pagada(bea, 0);
       assert.equal(r2.gastoId, null);
-      const c = (await dePago(OTRA, r2.reciboId)).contenido;
+      const c = (await dePago(OTRA, r2.reciboId!)).contenido;
       assert.deepEqual([c.generado, c.descontado, c.total, c.medioPago, c.adelantos.length], ["1000000", "-1000000", "0", null, 1]);
       const lista = await recibosDeSede(db, ADM, O, { sedeId: centro, sinFirmar: true });
-      assert.deepEqual([lista.sinFirmar, lista.lista.map(r => r.id).sort()], [2, [r1.reciboId, r2.reciboId].sort()]);
+      assert.deepEqual([lista.sinFirmar, lista.lista.map(r => r.id).sort()], [2, [r1.reciboId!, r2.reciboId!].sort()]);
       assert.equal((await recibosDeSede(db, ADM, O, { sedeId: centro })).lista.length, 6);
     });
 

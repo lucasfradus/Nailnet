@@ -24,7 +24,7 @@ export default async function AtenderAhora({ searchParams }: { searchParams: Pro
   const q = await searchParams;
   // Desde el tablero de recepción (doc 29) llegan la profesional y el servicio elegidos, y se vuelve ahí.
   const desdeTablero = q.volver === "recepcion";
-  // Una espera con varios servicios los trae todos (doc 63).
+  // Una espera con varios servicios los trae todos (doc 64).
   const pedidos = (Array.isArray(q.servicio) ? q.servicio : q.servicio ? [q.servicio] : []).filter(Boolean).slice(0, MAXIMO_SERVICIOS_RECEPCION);
   const contexto = new URLSearchParams([...(desdeTablero ? [["volver", "recepcion"]] : []), ...(q.profesional ? [["profesional", q.profesional]] : []), ...pedidos.map(s => ["servicio", s]), ...(q.espera ? [["espera", q.espera]] : [])]);
   const aqui = (extra: Record<string, string> = {}) => `/agenda/ahora?${new URLSearchParams([...contexto, ...Object.entries(extra)])}`;

@@ -181,6 +181,8 @@ Confirmado por el usuario el 2026-11-17: **anular y rehacer**. Ventas e ítems s
 - **Permisos:** configuran los medios el master, el franquiciado y el administrador de sede.
 - **Gastos:** siguen con su lista fija (`MedioPagoGasto`). Un porcentaje no tiene sentido en un gasto.
 
+**Actualización 2026-12-29:** cada medio define además a qué caja entra, la comisión del proveedor y el plazo de acreditación. No cambian el precio a la clienta. Ver [66-cajas.md](66-cajas.md).
+
 ## Preguntas abiertas
 
 - **Comisiones (D10):** ¿sobre la lista, sobre el precio del medio o sobre lo cobrado? Quedan guardados los tres para decidir después.

@@ -4,9 +4,12 @@ import { notFound } from "next/navigation";
 import { AccesoDenegado } from "@nailnet/domain";
 import { textoPorcentaje } from "@nailnet/domain/comisiones";
 import { textoMinutos } from "@nailnet/domain/sueldos";
-import { MEDIOS_PAGO_GASTO } from "@nailnet/domain/gastos";
+import { importe } from "@nailnet/domain/catalogo";
 import { formatoPesos } from "@nailnet/domain/ventas";
 import { obtenerLiquidacion } from "@nailnet/database/liquidaciones";
+import { hayCajaAbierta } from "@nailnet/database/caja";
+import { cajasParaElegir } from "@nailnet/database/cuentas";
+import { CajaSalida } from "@/components/caja-salida";
 import { Formulario } from "@/components/formulario";
 import { db } from "@/lib/db";
 import { requerirOrganizacion } from "@/lib/contexto";
@@ -28,6 +31,8 @@ export default async function Liquidacion({ params }: { params: Promise<{ liquid
   const comisiones = l.lineas.filter(x => x.tipo === "COMISION"), ajustes = l.lineas.filter(x => x.tipo === "AJUSTE"), adelantos = l.lineas.filter(x => x.tipo === "ADELANTO");
   const sueldo = l.lineas.filter(x => x.tipo === "SUELDO" || x.tipo === "SUELDO_SEMANAL"), minimos = l.lineas.filter(x => x.tipo === "MINIMO"), horas = l.lineas.filter(x => x.tipo === "HORAS"), manuales = l.lineas.filter(x => x.tipo === "AJUSTE_MANUAL");
   const medio = l.medioPago ? MEDIOS[l.medioPago as keyof typeof MEDIOS] ?? l.medioPago : null;
+  const falta = l.total - l.pagado;
+  const [cajas, cajaAbierta] = l.puede.pagar ? await Promise.all([cajasParaElegir(db(), sesion.usuario.id, organizacion.id, l.sedeId).then(x => x.cuentas), hayCajaAbierta(db(), sesion.usuario.id, organizacion.id, l.sedeId)]) : [[], false];
   const dia = (d: Date) => d.toLocaleDateString("es-AR", { timeZone: "America/Argentina/Buenos_Aires" });
   const por = (nombre: string | null) => nombre ? ` por ${nombre}` : "";
 
@@ -39,15 +44,15 @@ export default async function Liquidacion({ params }: { params: Promise<{ liquid
     </div>
     <p className="intro">{l.sede} · del {fechaCorta(l.desde)} al {fechaCorta(l.hasta)} · cargada el {dia(l.cargadaEn)}{por(l.cargadaPor)}
       {l.aprobadaEn ? ` · aprobada el ${dia(l.aprobadaEn)}${por(l.aprobadaPor)}` : ""}
-      {l.pagadaEn ? ` · pagada el ${dia(l.pagadaEn)}${medio ? ` (${medio})` : ""}` : ""}</p>
+      {l.pagadaEn ? ` · pagada el ${dia(l.pagadaEn)}${medio && l.pagos.length < 2 ? ` (${medio})` : ""}` : ""}</p>
     {l.estado === "PENDIENTE" && !l.puede.aprobar && <p className="alerta aviso no-imprimir">Pendiente de aprobación: la aprueba el dueño de la sede. Después la puede pagar la administración.</p>}
     {l.estado === "RECHAZADA" && <p className="alerta aviso">Rechazada{l.rechazadaEn ? ` el ${dia(l.rechazadaEn)}` : ""}{por(l.rechazadaPor)}: {l.motivoRechazo}. Sus servicios quedaron libres para cargarla de nuevo.</p>}
 
     {l.recibo && <p className="no-imprimir"><Link className="boton secundario" href={`/recibos/${l.recibo.id}`}>Ver el recibo</Link> <span className={`tag ${ESTADO_RECIBO[l.recibo.estado].clase}`}>{ESTADO_RECIBO[l.recibo.estado].etiqueta}</span></p>}
 
     <div className="comision-total">
-      <p>{l.estado === "PAGADA" ? "Pagado" : "A pagar"}</p>
-      <strong>{formatoPesos(l.total)}</strong>
+      <p>{l.estado === "PAGADA" ? "Pagado" : l.pagado > 0n ? `Falta pagar de ${formatoPesos(l.total)}` : "A pagar"}</p>
+      <strong>{formatoPesos(l.estado === "APROBADA" ? falta : l.total)}</strong>
       <small>{sueldo.length ? `Sueldo ${formatoPesos(l.sueldo)} · ` : ""}{horas.length ? `horas ${formatoPesos(l.horas)} · ` : ""}{comisiones.length || (!sueldo.length && !horas.length) ? `${comisiones.length} ${comisiones.length === 1 ? "servicio" : "servicios"} por ${formatoPesos(l.comisiones)}` : "sin servicios a comisión"}{l.minimo ? ` · mínimo garantizado ${formatoPesos(l.minimo)}` : ""}{manuales.length ? ` · ajuste manual ${formatoPesos(l.ajusteManual)}` : ""}{ajustes.length ? ` · ajustes ${formatoPesos(l.ajustes)}` : ""}{adelantos.length ? ` · adelantos ${formatoPesos(l.adelantos)}` : ""}</small>
     </div>
 
@@ -94,6 +99,11 @@ export default async function Liquidacion({ params }: { params: Promise<{ liquid
       </article>)}</div>
     </>}
     {l.adelantosEnEspera.length > 0 && <p className="alerta aviso no-imprimir">Sin descontar: {l.adelantosEnEspera.map(a => `${formatoPesos(a.saldo)} del ${fechaCorta(a.fecha)} (${a.estado === "NO_RECIBIDO" ? "avisó que no lo recibió" : "sin confirmar"})`).join(", ")}. Se descuentan cuando los confirme.</p>}
+    {(l.pagos.length > 1 || (l.estado === "APROBADA" && l.pagos.length > 0)) && <>
+      <h2 className="subtitulo">Pagos</h2>
+      <div className="tabla">{l.pagos.map((p, i) => <article key={i} className="fila"><div className="fila-cabecera"><span>{dia(p.en)} · {MEDIOS[p.medioPago]}{p.caja && l.puede.verVentas ? ` · de ${p.caja}` : ""}</span><strong>{formatoPesos(p.monto)}</strong></div></article>)}</div>
+      {l.estado === "APROBADA" && l.puede.verVentas && <p className="ayuda">Si un pago estuvo mal, anulá su gasto en Gastos y vuelve a figurar como pendiente.</p>}
+    </>}
     {l.gastoId && <p className="ayuda pie-tabla">El pago quedó registrado como gasto «Comisiones» de la sede (Gastos).</p>}
 
     {l.puede.aprobar && <div className="acciones no-imprimir">
@@ -103,13 +113,15 @@ export default async function Liquidacion({ params }: { params: Promise<{ liquid
       </Formulario>
     </div>}
     {l.puede.pagar && <details className="desplegable no-imprimir" open>
-      <summary>Marcar pagada</summary>
-      <Formulario accion={accionPagarLiquidacion} boton={`Registrar pago de ${formatoPesos(l.total)}`}>
+      <summary>Pagar</summary>
+      <Formulario accion={accionPagarLiquidacion} boton="Registrar pago">
         <input type="hidden" name="liquidacionId" value={l.id} />
         <input type="hidden" name="profesionalId" value={l.profesional.id} />
-        <label>Medio<select name="medioPago" defaultValue="EFECTIVO">{MEDIOS_PAGO_GASTO.map(m => <option key={m} value={m}>{MEDIOS[m]}</option>)}</select></label>
-        <label className="check"><input type="checkbox" name="desdeCaja" value="si" defaultChecked />En efectivo, sale de la caja abierta de la sede</label>
-        <p className="ayuda">Se registra un gasto «Comisiones» en la sede con el medio elegido. En efectivo con la casilla marcada sale de la caja abierta (tiene que estar abierta). También se genera el recibo para que lo firme {l.profesional.nombre}.</p>
+        <div className="grilla">
+          {falta > 0n && <label>Monto ($)<input key={String(falta)} name="monto" required inputMode="decimal" pattern="\d{1,10}([.,]\d{1,2})?" defaultValue={importe(falta).replace(/\.00$/, "").replace(".", ",")} /></label>}
+          <CajaSalida cajas={cajas} cajaAbierta={cajaAbierta} />
+        </div>
+        <p className="ayuda">Para pagarla en partes o desde varias cajas, bajá el monto y registrá un pago por cada una. Cada pago queda como gasto «Comisiones» de la sede. Al completar el total se genera el recibo para que lo firme {l.profesional.nombre}.</p>
       </Formulario>
     </details>}
     {l.puede.rechazar && <details className="desplegable no-imprimir">

@@ -11,6 +11,7 @@ import { DatosInvalidos } from "../src/access.ts";
 import { crearCategoria, crearSkill, guardarServicio, guardarServicioSede } from "../src/catalogo.ts";
 import { publicarConsentimiento } from "../src/clientes.ts";
 import { actualizarConfiguracionOrganizacion, guardarConfiguracionFiscal, guardarCredencial, vincularMercadoPago } from "../src/configuracion.ts";
+import { crearCuenta, guardarCondicionMedio, obtenerCuenta } from "../src/cuentas.ts";
 import { ErrorPermanente } from "../src/jobs.ts";
 import { aplicarPago, encolarConsultaPago, iniciarPagoPublico, procesarPagoMercadoPago, verificarPagoPublico, type PagoExterno, type PasarelaMercadoPago } from "../src/pagos.ts";
 import { crearProfesional, guardarHabilidades, guardarHorarioProfesional, guardarHorarioSede, semanaDesdeTextos } from "../src/profesionales.ts";
@@ -214,6 +215,30 @@ test("seña con Mercado Pago (R04)", async (t) => {
 
       await assert.rejects(procesarPagoMercadoPago(db, pasarela, { sedeId: "x" }, ahora, llavero), ErrorPermanente);
       await assert.rejects(procesarPagoMercadoPago(db, pasarela, { sedeId: a.norte.id, ambiente: "PRUEBA", pagoId: "1" }, ahora, llavero), ErrorPermanente);
+    });
+
+    await t.test("doc 66: la seña entra a la caja del medio Mercado Pago, también si queda a devolver, y sale al reembolsarla", async () => {
+      const F = a.franquiciado.id, hoy = new Date().toLocaleDateString("en-CA", { timeZone: TZ });
+      const caja = (await crearCuenta(db, F, O, { sedeId: a.centro.id, nombre: "Mercado Pago", tipo: "DIGITAL" })).id;
+      const medio = await db.medioPagoSede.findFirstOrThrow({ where: { sedeId: a.centro.id, tipo: "MERCADO_PAGO" } });
+      await guardarCondicionMedio(db, F, O, { medioPagoId: medio.id, cuentaId: caja, comision: "5", dias: "0", desde: hoy });
+      const saldo = async () => (await obtenerCuenta(db, F, O, caja)).disponible;
+      const r = await reservar("11:00", mas(85));
+      await iniciarPagoPublico(db, pasarela, { token: r.token, ...urls }, mas(86), llavero);
+      const { id, r: res } = await pagar(r.reservaId, {}, mas(87));
+      assert.equal(res.resultado, "APROBADO");
+      assert.equal(await saldo(), 855_000n, "$9.000 menos el 5 %");
+      await procesarPagoMercadoPago(db, pasarela, { sedeId: a.centro.id, ambiente: "PRUEBA", pagoId: id }, mas(88), llavero);
+      assert.equal(await saldo(), 855_000n, "una notificación repetida no suma");
+      const doble = await pagar(r.reservaId, {}, mas(88));
+      assert.equal(doble.r.resultado, "A_DEVOLVER");
+      assert.equal(await saldo(), 1_710_000n);
+      pagos.set(doble.id, { ...pagos.get(doble.id)!, status: "refunded" });
+      for (let i = 0; i < 2; i++) await procesarPagoMercadoPago(db, pasarela, { sedeId: a.centro.id, ambiente: "PRUEBA", pagoId: doble.id }, mas(89), llavero);
+      assert.equal(await saldo(), 855_000n);
+      // Lo que cobró otra cuenta no está en la caja de la sede.
+      await pagar(r.reservaId, { cobradorId: "999" }, mas(89));
+      assert.equal(await saldo(), 855_000n);
     });
 
     await t.test("token por vencer: se renueva antes de consultar el pago", async () => {

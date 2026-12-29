@@ -9,6 +9,7 @@ import type { Database } from "./client.ts";
 import { DatosInvalidos } from "./access.ts";
 import { tokenMercadoPago, type RenovadorTokens } from "./configuracion.ts";
 import { ConfiguracionIncompleta, cargarConsulta, type Pedido } from "./disponibilidad.ts";
+import { ingresarSena, revertirMovimientos } from "./cuentas.ts";
 import { ErrorPermanente, encolarJob } from "./jobs.ts";
 import { LimiteExcedido, tokenConFormato } from "./publico.ts";
 import { bloquearAgenda, conReintento, registrarEvento, type Tx } from "./reservas.ts";
@@ -235,14 +236,23 @@ export async function aplicarPago(db: Database, cuenta: { sedeId: string; ambien
     const actual = await tx.reserva.findUniqueOrThrow({ where: { id: reserva.id }, select: { estado: true, expiraEn: true } });
     const clave = { proveedor_ambiente_externoId: { proveedor: "MERCADO_PAGO" as const, ambiente: cuenta.ambiente, externoId: pago.id } };
     const existente = await tx.pago.findUnique({ where: clave });
-    const guardar = (estado: EstadoGuardado, motivo: string | null) => {
+    const guardar = async (estado: EstadoGuardado, motivo: string | null) => {
       const aprobado = estado === "APROBADO" || estado === "A_DEVOLVER";
       const datos = { estado, estadoExterno: pago.status, detalleExterno: pago.statusDetail, monto: pago.monto, moneda: pago.moneda.slice(0, 10), motivo, ...(aprobado ? { aprobadoEn: existente?.aprobadoEn ?? pago.aprobadoEn ?? ahora } : {}) };
-      return tx.pago.upsert({
+      const guardado = await tx.pago.upsert({
         where: clave,
         create: { organizacionId: reserva.organizacionId, sedeId: reserva.sedeId, reservaId: reserva.id, checkoutId: checkout.id, proveedor: "MERCADO_PAGO", ambiente: cuenta.ambiente, externoId: pago.id, ...datos },
         update: datos,
       });
+      // Doc 66: la plata entró a la cuenta de Mercado Pago aunque no haya turno que confirmar (A_DEVOLVER); al devolverla, sale.
+      const ctx = { organizacionId: reserva.organizacionId, sedeId: reserva.sedeId, actorId: ACTOR_SISTEMA };
+      // Un pago que Mercado Pago informa por otra cuenta o en otra moneda no está en la caja de la sede.
+      if (aprobado && cuenta.cuentaId && pago.cobradorId === cuenta.cuentaId && pago.moneda === "ARS") await ingresarSena(tx, ctx, guardado);
+      if (estado === "REEMBOLSADO") {
+        const m = await tx.movimientoCuenta.findFirst({ where: { pagoId: guardado.id, reverso: null }, select: { id: true } });
+        if (m) await revertirMovimientos(tx, ctx, m.id, "Seña devuelta por Mercado Pago");
+      }
+      return guardado;
     };
 
     if (estadoExterno === "REEMBOLSADO") {

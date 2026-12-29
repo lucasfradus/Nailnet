@@ -52,7 +52,7 @@ export const semanal = <T extends { diaSemana: number; inicioMinutos: number; fi
 export async function cargarConsulta(db: Db, organizacionId: string, pedido: Pedido, ahora: Date, bloqueados?: { profesionales: ReadonlySet<string>; recursos: ReadonlySet<string> }, opciones: OpcionesConsulta = {}) {
   const { sedeId, canal } = pedido;
   if (!validarFecha(pedido.fecha)) throw new DatosInvalidos("Fecha inválida");
-  // El portal queda en 5; recepción llega hasta lo que entra en una comanda (doc 63).
+  // El portal queda en 5; recepción llega hasta lo que entra en una comanda (doc 64).
   const maximo = canal === "ONLINE" ? MAXIMO_SERVICIOS_RESERVA : MAXIMO_SERVICIOS_RECEPCION;
   if (!pedido.items.length || pedido.items.length > maximo) throw new DatosInvalidos(`Elegí entre 1 y ${maximo} servicios`);
   if (pedido.items[0]?.conAnterior) throw new DatosInvalidos("El primer servicio no puede ir «a la vez» con uno anterior");
@@ -127,7 +127,7 @@ export async function cargarConsulta(db: Db, organizacionId: string, pedido: Ped
   // Con `pisar`, los turnos sin empezar de esas profesionales no las ocupan (los recursos de esos turnos sí, abajo).
   const sinPisados: Prisma.ReservaItemWhereInput = pisar.length ? { NOT: { profesionalId: { in: pisar }, reserva: TURNO_PISABLE } } : {};
   const ocupaciones = await db.reservaItem.findMany({ where: { profesionalId: { in: profIds }, ocupaDesde: { lt: ventana.lt }, ocupaHasta: { gt: ventana.gte }, reserva: reservaQueOcupa(), ...sinPisados }, select: { profesionalId: true, ocupaDesde: true, ocupaHasta: true, reserva: { select: { sedeId: true } } } });
-  // Dónde termina cada turno, antes de estirar las atenciones en curso: ahí puede arrancar el siguiente (doc 63).
+  // Dónde termina cada turno, antes de estirar las atenciones en curso: ahí puede arrancar el siguiente (doc 64).
   // Solo los de esta sede: de otra hay que trasladarse.
   const finesTurno = ocupaciones.filter(o => o.reserva.sedeId === sedeId).map(o => ({ profesionalId: o.profesionalId, fin: o.ocupaHasta.getTime() }));
   // Una atención en curso ocupa aunque se haya pasado del estimado (doc 29): con `pisar` se la estira hasta

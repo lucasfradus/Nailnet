@@ -41,6 +41,8 @@ En *Cobros y facturación*, con el permiso `sede:credenciales` (franquiciado due
 
 Con los datos fiscales y la cuenta completos, la sede queda «Lista para facturar». El ambiente sale de `NAILNET_AMBIENTE`, igual que los pagos: producción solo con `produccion`. `FACTURANTE_URL_PRUEBA` y `FACTURANTE_URL_PRODUCCION` permiten cambiar las URLs (por defecto `synctest.facturante.com` y `sync.facturante.com`).
 
+**Posnet de Mercado Pago (2026-12-29):** un medio de tipo Mercado Pago se factura solo también si es un posnet. Para que no, se crea con tipo tarjeta. Ver [66-cajas.md](66-cajas.md).
+
 ## Emisión
 
 1. El comprobante (`ComprobanteFiscal`) se crea **antes** de enviar, en la transacción del cobro o del pedido:

@@ -28,7 +28,7 @@ const en = (hhmm: string) => { const [h, m] = hhmm.split(":").map(Number); retur
 const hora = (iso: string | Date) => new Date(iso).toLocaleTimeString("es-AR", { timeZone: TZ, hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
 const temprano = new Date("2099-10-20T12:00:00Z");
 
-test("agenda y turnos (doc 63)", async (t) => {
+test("agenda y turnos (doc 64)", async (t) => {
   if (!process.env.TEST_DATABASE_URL) throw new Error("TEST_DATABASE_URL es obligatoria");
   const db = createDatabase(process.env.TEST_DATABASE_URL);
   try {

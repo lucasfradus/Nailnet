@@ -19,7 +19,7 @@ import { conReintento } from "./reservas.ts";
 type Tx = Prisma.TransactionClient;
 const fechaDb = (f: string) => new Date(`${f}T00:00:00Z`);
 
-export type AltaAdelanto = { sedeId: string; profesionalId: string; monto: string; medioPago: string; motivo?: string | null; desdeCaja?: boolean };
+export type AltaAdelanto = { sedeId: string; profesionalId: string; monto: string; medioPago: string; motivo?: string | null; desdeCaja?: boolean; cuentaId?: string | null };
 
 /** El mismo lock que la carga de liquidaciones de esa persona en la sede: anular no se cruza con un descuento. */
 const bloquearLiquidacion = (tx: Tx, profesionalId: string, sedeId: string) =>
@@ -48,7 +48,7 @@ export async function registrarAdelantoEn(tx: Tx, actorId: string, organizacionI
   const fecha = await hoyEnSede(tx, alta.sedeId);
   const gasto = await registrarGastoEn(tx, actorId, organizacionId, {
     sedeId: alta.sedeId, categoriaId: await categoriaComisiones(tx, organizacionId), fecha, monto: alta.monto, medioPago: alta.medioPago,
-    descripcion: `Adelanto a ${nombreCompleto(p)}${m.motivo ? ` · ${m.motivo}` : ""}`, comprobante: null, desdeCaja: alta.desdeCaja,
+    descripcion: `Adelanto a ${nombreCompleto(p)}${m.motivo ? ` · ${m.motivo}` : ""}`, comprobante: null, desdeCaja: alta.desdeCaja, cuentaId: alta.cuentaId,
   });
   const g = await tx.gasto.findUniqueOrThrow({ where: { id: gasto.id }, select: { monto: true } });
   const a = await tx.adelanto.create({

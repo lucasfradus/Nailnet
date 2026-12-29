@@ -290,6 +290,10 @@ model Sede {
   giftCards               GiftCard[]
   comprasGiftCard         CompraGiftCard[]
   correccionesProfesional CorreccionProfesional[]
+  cuentas                 CuentaSede[]
+  movimientosCuenta       MovimientoCuenta[]
+  pasesCuenta             PaseCuenta[]
+  pagosLiquidacion        PagoLiquidacion[]
 
   @@unique([organizacionId, id])
   @@unique([organizacionId, slug])
@@ -1312,6 +1316,8 @@ model LiquidacionComision {
   lineas         LineaLiquidacion[]
   /// El recibo que firma la persona (doc 60). Sin recibo: sin pagar, o pagada antes de que existieran.
   recibo         ReciboStaff?
+  /// Los pagos parciales (doc 66): cada uno con su gasto y la caja de la que salió.
+  pagos          PagoLiquidacion[]
 
   @@unique([organizacionId, id])
   @@index([profesionalId, sedeId, hasta])
@@ -1989,6 +1995,7 @@ model Pago {
   checkout         CheckoutPago        @relation(fields: [organizacionId, checkoutId], references: [organizacionId, id], onDelete: Restrict)
   ventas           Venta[]
   comprobantes     ComprobanteFiscal[]
+  movimientoCuenta MovimientoCuenta?
 
   @@unique([proveedor, ambiente, externoId])
   @@index([reservaId])
@@ -2036,31 +2043,33 @@ model CategoriaGasto {
 // por revierteId) lleva el monto negado y la misma sede, categoría, fecha y medio, más el motivo.
 // El total de un período es la suma de los montos: un gasto anulado suma cero.
 model Gasto {
-  id              String               @id @default(uuid()) @db.Uuid
-  organizacionId  String               @db.Uuid
-  sedeId          String               @db.Uuid
-  categoriaId     String               @db.Uuid
-  tipo            TipoMovimientoGasto
+  id               String               @id @default(uuid()) @db.Uuid
+  organizacionId   String               @db.Uuid
+  sedeId           String               @db.Uuid
+  categoriaId      String               @db.Uuid
+  tipo             TipoMovimientoGasto
   // Fecha local de la sede en que se hizo el gasto. El instante de carga (o de anulación) es createdAt.
-  fecha           DateTime             @db.Date
+  fecha            DateTime             @db.Date
   // ARS: positivo en GASTO, negativo en REVERSO.
-  monto           Decimal              @db.Decimal(12, 2)
-  medioPago       MedioPagoGasto
-  descripcion     String
+  monto            Decimal              @db.Decimal(12, 2)
+  medioPago        MedioPagoGasto
+  descripcion      String
   // Referencia libre al comprobante (tipo y número, proveedor). Sin archivo por ahora.
-  comprobante     String?
+  comprobante      String?
   // Quien registró el gasto (o lo anuló, en un REVERSO). Sin FK a Usuario, como los actores de ReservaEvento.
-  registradoPorId String               @db.Uuid
-  revierteId      String?              @db.Uuid
-  motivoAnulacion String?
-  createdAt       DateTime             @default(now())
-  sede            Sede                 @relation(fields: [organizacionId, sedeId], references: [organizacionId, id], onDelete: Restrict)
-  categoria       CategoriaGasto       @relation(fields: [organizacionId, categoriaId], references: [organizacionId, id], onDelete: Restrict)
-  revierte        Gasto?               @relation("ReversoGasto", fields: [organizacionId, revierteId], references: [organizacionId, id], onDelete: Restrict)
-  reverso         Gasto?               @relation("ReversoGasto")
-  movimientoCaja  MovimientoCaja?
-  liquidacion     LiquidacionComision?
-  adelanto        Adelanto?
+  registradoPorId  String               @db.Uuid
+  revierteId       String?              @db.Uuid
+  motivoAnulacion  String?
+  createdAt        DateTime             @default(now())
+  sede             Sede                 @relation(fields: [organizacionId, sedeId], references: [organizacionId, id], onDelete: Restrict)
+  categoria        CategoriaGasto       @relation(fields: [organizacionId, categoriaId], references: [organizacionId, id], onDelete: Restrict)
+  revierte         Gasto?               @relation("ReversoGasto", fields: [organizacionId, revierteId], references: [organizacionId, id], onDelete: Restrict)
+  reverso          Gasto?               @relation("ReversoGasto")
+  movimientoCaja   MovimientoCaja?
+  liquidacion      LiquidacionComision?
+  adelanto         Adelanto?
+  movimientoCuenta MovimientoCuenta?
+  pagoLiquidacion  PagoLiquidacion?
 
   @@unique([organizacionId, id])
   // Un gasto tiene a lo sumo un reverso: dos anulaciones simultáneas no pasan las dos.
@@ -2619,6 +2628,7 @@ model CobroVenta {
   comprobante       ComprobanteFiscal?
   medioPago         MedioPagoSede?     @relation(fields: [organizacionId, sedeId, medioPagoId], references: [organizacionId, sedeId, id], onDelete: Restrict)
   movimientoCaja    MovimientoCaja?
+  movimientoCuenta  MovimientoCuenta?
 
   @@unique([organizacionId, id])
   @@unique([organizacionId, revierteId])
@@ -2656,6 +2666,7 @@ model MedioPagoSede {
   cobros          CobroVenta[]
   preciosServicio ServicioSedePrecioMedio[]
   ventas          Venta[]
+  condiciones     CondicionMedioPago[]
 
   @@unique([organizacionId, id])
   @@unique([organizacionId, sedeId, id])
@@ -2709,6 +2720,9 @@ model MovimientoCaja {
   gasto           Gasto?             @relation(fields: [organizacionId, gastoId], references: [organizacionId, id], onDelete: Restrict)
   revierte        MovimientoCaja?    @relation("ReversoCaja", fields: [organizacionId, revierteId], references: [organizacionId, id], onDelete: Restrict)
   reverso         MovimientoCaja?    @relation("ReversoCaja")
+  /// Doc 66: la pata de un pase entre cajas (ENTRADA o SALIDA). Se anula con el pase entero.
+  paseId          String?            @db.Uuid
+  pase            PaseCuenta?        @relation(fields: [organizacionId, paseId], references: [organizacionId, id], onDelete: Restrict)
 
   @@unique([organizacionId, id])
   @@unique([organizacionId, cobroId])
@@ -2821,4 +2835,185 @@ model ReciboVenta {
   venta          Venta    @relation(fields: [ventaId], references: [id], onDelete: Restrict)
 
   @@unique([sedeId, numero])
+}
+
+// ─── Cajas de la sede (doc 66) ────────────────────────────────────────────────
+
+enum TipoCuenta {
+  // La de recepción: su efectivo vive en Caja y MovimientoCaja (doc 27). Acá solo tiene nombre y orden.
+  RECEPCION
+  EFECTIVO
+  APORTES
+  // Un posnet o una cuenta digital.
+  DIGITAL
+}
+
+enum TipoMovimientoCuenta {
+  COBRO
+  COMISION
+  CASHBACK
+  GASTO
+  PASE
+  APORTE
+  AJUSTE
+  REVERSO
+}
+
+enum CashbackSobre {
+  SALIDAS
+  COBROS
+}
+
+model CuentaSede {
+  id             String               @id @default(uuid()) @db.Uuid
+  organizacionId String               @db.Uuid
+  sedeId         String               @db.Uuid
+  nombre         String
+  tipo           TipoCuenta
+  activa         Boolean              @default(true)
+  orden          Int
+  createdAt      DateTime             @default(now())
+  updatedAt      DateTime             @updatedAt
+  sede           Sede                 @relation(fields: [organizacionId, sedeId], references: [organizacionId, id], onDelete: Restrict)
+  condiciones    CondicionCuenta[]
+  medios         CondicionMedioPago[]
+  movimientos    MovimientoCuenta[]
+  pasesOrigen    PaseCuenta[]         @relation("PaseOrigen")
+  pasesDestino   PaseCuenta[]         @relation("PaseDestino")
+  pagos          PagoLiquidacion[]
+
+  @@unique([organizacionId, id])
+  @@unique([organizacionId, sedeId, id])
+  @@index([sedeId, orden])
+}
+
+/// Cashback de una caja digital desde una fecha. Solo inserción: vale la última con esa fecha o anterior.
+model CondicionCuenta {
+  id             String        @id @default(uuid()) @db.Uuid
+  organizacionId String        @db.Uuid
+  cuentaId       String        @db.Uuid
+  desde          DateTime      @db.Date
+  cashbackPct    Decimal       @db.Decimal(5, 2)
+  cashbackSobre  CashbackSobre
+  creadaPorId    String        @db.Uuid
+  orden          Int           @default(autoincrement())
+  createdAt      DateTime      @default(now())
+  cuenta         CuentaSede    @relation(fields: [organizacionId, cuentaId], references: [organizacionId, id], onDelete: Restrict)
+
+  @@index([cuentaId, desde])
+}
+
+/// Qué cobra el proveedor de un medio, en cuántos días acredita y a qué caja entra, desde una fecha. Solo inserción.
+model CondicionMedioPago {
+  id               String        @id @default(uuid()) @db.Uuid
+  organizacionId   String        @db.Uuid
+  sedeId           String        @db.Uuid
+  medioPagoId      String        @db.Uuid
+  /// null: lo que se cobra con ese medio no entra a ninguna caja.
+  cuentaId         String?       @db.Uuid
+  desde            DateTime      @db.Date
+  comisionPct      Decimal       @db.Decimal(5, 2)
+  acreditacionDias Int
+  creadaPorId      String        @db.Uuid
+  orden            Int           @default(autoincrement())
+  createdAt        DateTime      @default(now())
+  medioPago        MedioPagoSede @relation(fields: [organizacionId, sedeId, medioPagoId], references: [organizacionId, sedeId, id], onDelete: Restrict)
+  cuenta           CuentaSede?   @relation(fields: [organizacionId, sedeId, cuentaId], references: [organizacionId, sedeId, id], onDelete: Restrict)
+
+  @@index([medioPagoId, desde])
+}
+
+/// Un pase de saldo: una salida y una entrada por el mismo importe. Anularlo crea otro pase al revés. Solo inserción.
+model PaseCuenta {
+  id              String             @id @default(uuid()) @db.Uuid
+  organizacionId  String             @db.Uuid
+  sedeId          String             @db.Uuid
+  origenId        String             @db.Uuid
+  destinoId       String             @db.Uuid
+  monto           Decimal            @db.Decimal(12, 2)
+  motivo          String
+  fecha           DateTime           @db.Date
+  revierteId      String?            @db.Uuid
+  registradoPorId String             @db.Uuid
+  createdAt       DateTime           @default(now())
+  sede            Sede               @relation(fields: [organizacionId, sedeId], references: [organizacionId, id], onDelete: Restrict)
+  origen          CuentaSede         @relation("PaseOrigen", fields: [organizacionId, sedeId, origenId], references: [organizacionId, sedeId, id], onDelete: Restrict)
+  destino         CuentaSede         @relation("PaseDestino", fields: [organizacionId, sedeId, destinoId], references: [organizacionId, sedeId, id], onDelete: Restrict)
+  revierte        PaseCuenta?        @relation("ReversoPase", fields: [organizacionId, revierteId], references: [organizacionId, id], onDelete: Restrict)
+  reverso         PaseCuenta?        @relation("ReversoPase")
+  movimientos     MovimientoCuenta[]
+  movimientosCaja MovimientoCaja[]
+
+  @@unique([organizacionId, id])
+  @@unique([organizacionId, revierteId])
+  @@index([sedeId, createdAt])
+}
+
+/// Lo que entra y sale de una caja que no es la de recepción. Solo inserción; se corrige con un REVERSO.
+model MovimientoCuenta {
+  id              String               @id @default(uuid()) @db.Uuid
+  organizacionId  String               @db.Uuid
+  sedeId          String               @db.Uuid
+  cuentaId        String               @db.Uuid
+  tipo            TipoMovimientoCuenta
+  /// ARS con signo: lo que entra, positivo.
+  monto           Decimal              @db.Decimal(12, 2)
+  /// Día local en que se registró, y desde cuándo está disponible (la acreditación).
+  fecha           DateTime             @db.Date
+  disponibleDesde DateTime             @db.Date
+  /// COMISION y CASHBACK: el porcentaje aplicado, congelado.
+  porcentaje      Decimal?             @db.Decimal(5, 2)
+  motivo          String?
+  aportante       String?
+  cobroId         String?              @db.Uuid
+  /// La seña online: el pago de Mercado Pago de una reserva.
+  pagoId          String?              @db.Uuid
+  gastoId         String?              @db.Uuid
+  paseId          String?              @db.Uuid
+  revierteId      String?              @db.Uuid
+  /// La comisión y el cashback apuntan al movimiento que los generó.
+  origenId        String?              @db.Uuid
+  registradoPorId String               @db.Uuid
+  orden           Int                  @default(autoincrement())
+  createdAt       DateTime             @default(now())
+  sede            Sede                 @relation(fields: [organizacionId, sedeId], references: [organizacionId, id], onDelete: Restrict)
+  cuenta          CuentaSede           @relation(fields: [organizacionId, sedeId, cuentaId], references: [organizacionId, sedeId, id], onDelete: Restrict)
+  cobro           CobroVenta?          @relation(fields: [organizacionId, cobroId], references: [organizacionId, id], onDelete: Restrict)
+  pago            Pago?                @relation(fields: [pagoId], references: [id], onDelete: Restrict)
+  gasto           Gasto?               @relation(fields: [organizacionId, gastoId], references: [organizacionId, id], onDelete: Restrict)
+  pase            PaseCuenta?          @relation(fields: [organizacionId, paseId], references: [organizacionId, id], onDelete: Restrict)
+  revierte        MovimientoCuenta?    @relation("ReversoCuenta", fields: [organizacionId, revierteId], references: [organizacionId, id], onDelete: Restrict)
+  reverso         MovimientoCuenta?    @relation("ReversoCuenta")
+  origen          MovimientoCuenta?    @relation("OrigenCuenta", fields: [organizacionId, origenId], references: [organizacionId, id], onDelete: Restrict)
+  derivados       MovimientoCuenta[]   @relation("OrigenCuenta")
+
+  @@unique([organizacionId, id])
+  @@unique([organizacionId, cobroId])
+  @@unique([pagoId])
+  @@unique([organizacionId, gastoId])
+  @@unique([organizacionId, revierteId])
+  @@index([cuentaId, orden])
+  @@index([origenId])
+}
+
+/// Un pago, total o parcial, de una liquidación aprobada, con su gasto. Uno cuyo gasto se anuló no cuenta. Solo inserción.
+model PagoLiquidacion {
+  id              String              @id @default(uuid()) @db.Uuid
+  organizacionId  String              @db.Uuid
+  sedeId          String              @db.Uuid
+  liquidacionId   String              @db.Uuid
+  monto           Decimal             @db.Decimal(12, 2)
+  medioPago       MedioPagoGasto
+  /// null: no salió de ninguna caja de la sede.
+  cuentaId        String?             @db.Uuid
+  gastoId         String              @db.Uuid
+  registradoPorId String              @db.Uuid
+  createdAt       DateTime            @default(now())
+  sede            Sede                @relation(fields: [organizacionId, sedeId], references: [organizacionId, id], onDelete: Restrict)
+  liquidacion     LiquidacionComision @relation(fields: [organizacionId, liquidacionId], references: [organizacionId, id], onDelete: Restrict)
+  cuenta          CuentaSede?         @relation(fields: [organizacionId, sedeId, cuentaId], references: [organizacionId, sedeId, id], onDelete: Restrict)
+  gasto           Gasto               @relation(fields: [organizacionId, gastoId], references: [organizacionId, id], onDelete: Restrict)
+
+  @@unique([organizacionId, gastoId])
+  @@index([liquidacionId])
 }

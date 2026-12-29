@@ -43,7 +43,7 @@ Pedido de Lucas: cada sede carga sus feriados completos o parciales desde una p�
 
 ## Intervalo entre inicios (D17): configurable, sin valor por defecto
 
-Se agregó `pasoGrillaMinutos` a la configuración heredable organización → sede (5–120, múltiplo de 5). Los inicios caen en múltiplos del intervalo desde la medianoche local. Desde el doc 63 se ofrece además el momento en que la profesional termina otro turno.
+Se agregó `pasoGrillaMinutos` a la configuración heredable organización → sede (5–120, múltiplo de 5). Los inicios caen en múltiplos del intervalo desde la medianoche local. Desde el doc 64 se ofrece además el momento en que la profesional termina otro turno.
 
 - **Sin valor:** el motor no genera turnos y responde `ConfiguracionIncompleta` con lo que falta. La pantalla lo indica con un enlace a la configuración de la sede.
 - **Canal online:** además exige horizonte y anticipación definidos (D18).

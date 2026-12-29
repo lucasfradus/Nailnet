@@ -2,10 +2,11 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { AccesoDenegado } from "@nailnet/domain";
 import { aLocal } from "@nailnet/domain/agenda";
-import { MEDIOS_PAGO_GASTO } from "@nailnet/domain/gastos";
 import { DatosInvalidos } from "@nailnet/database/access";
 import { hayCajaAbierta } from "@nailnet/database/caja";
 import { listarCategoriasGasto, listarGastos } from "@nailnet/database/gastos";
+import { cajasParaElegir } from "@nailnet/database/cuentas";
+import { CajaSalida } from "@/components/caja-salida";
 import { Formulario } from "@/components/formulario";
 import { db } from "@/lib/db";
 import { requerirOrganizacion } from "@/lib/contexto";
@@ -37,6 +38,7 @@ export default async function Gastos({ searchParams }: { searchParams: Promise<P
   const lista = consulta.lista ?? await listarGastos(db(), actorId, organizacion.id, { sedeId: sede.id });
   const activas = cats.categorias.filter(c => c.activo);
   const cajaAbierta = await hayCajaAbierta(db(), actorId, organizacion.id, sede.id).catch(e => { if (e instanceof AccesoDenegado) return false; throw e; });
+  const cajas = lista.puedeRegistrar && !lista.soloDesdeCaja ? (await cajasParaElegir(db(), actorId, organizacion.id, sede.id)).cuentas : [];
   const instante = (d: Date) => d.toLocaleString("es-AR", { timeZone: tz, day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
   const fecha = (f: string) => f.split("-").reverse().join("/");
 
@@ -73,13 +75,11 @@ export default async function Gastos({ searchParams }: { searchParams: Promise<P
           <label>Monto ($)<input name="monto" required inputMode="decimal" placeholder="12500,50" pattern="\d{1,10}([.,]\d{1,2})?" title="Pesos, con hasta 2 decimales y sin separador de miles" /></label>
           <label>Categoría<select name="categoriaId" required>{activas.map(c => <option key={c.id} value={c.id}>{c.nombre}{c.global ? "" : " (de la sede)"}</option>)}</select></label>
           {lista.soloDesdeCaja ? <><input type="hidden" name="medioPago" value="EFECTIVO" /><p className="ayuda">Efectivo, sale de la caja abierta.</p></>
-            : <label>Medio de pago<select name="medioPago" defaultValue="EFECTIVO">{MEDIOS_PAGO_GASTO.map(m => <option key={m} value={m}>{MEDIOS[m]}</option>)}</select></label>}
+            : <CajaSalida cajas={cajas} cajaAbierta={cajaAbierta} />}
         </div>
         <label>Descripción<input name="descripcion" required minLength={3} maxLength={500} placeholder="Qué se pagó y a quién" /></label>
         <label>Comprobante (opcional)<input name="comprobante" maxLength={120} placeholder="Tipo y número, p. ej. Factura B 0003-00012345" /></label>
-        {lista.soloDesdeCaja ? <><input type="hidden" name="conCaja" value="1" /><input type="hidden" name="desdeCaja" value="on" /></>
-          : cajaAbierta ? <><input type="hidden" name="conCaja" value="1" /><label className="check"><input type="checkbox" name="desdeCaja" defaultChecked />Si es en efectivo, sale de la caja abierta</label></>
-          : <p className="ayuda">La caja de la sede está cerrada: un gasto en efectivo no se descuenta de ninguna caja.</p>}
+        {lista.soloDesdeCaja && <><input type="hidden" name="conCaja" value="1" /><input type="hidden" name="desdeCaja" value="on" /></>}
         <p className="ayuda">Un gasto no se edita ni se borra. Si te equivocaste, anulalo (queda registrado quién, cuándo y por qué) y cargalo de nuevo.</p>
       </Formulario> : <p className="ayuda">No hay categorías activas para esta sede. Creá una en la pestaña Categorías.</p>}
     </details>}
@@ -90,7 +90,7 @@ export default async function Gastos({ searchParams }: { searchParams: Promise<P
           <h2>{g.descripcion}</h2>
           <span className={g.anulacion ? "tag gasto-anulado" : "tag"}>{pesos(g.monto)}</span>
         </div>
-        <p>{fecha(g.fecha)} · {g.categoria} · {MEDIOS[g.medioPago]}{g.comprobante ? ` · ${g.comprobante}` : ""}</p>
+        <p>{fecha(g.fecha)} · {g.categoria} · {MEDIOS[g.medioPago]}{g.caja ? ` · de ${g.caja}` : ""}{g.comprobante ? ` · ${g.comprobante}` : ""}</p>
         <p className="ayuda">Registrado por {g.registradoPor} el {instante(g.registradoEn)}</p>
         {g.anulacion && <p className="ayuda"><strong>Anulado</strong> por {g.anulacion.por} el {instante(g.anulacion.en)}: {g.anulacion.motivo}</p>}
         {!g.anulacion && lista.puedeAnular && <details><summary>Anular</summary>

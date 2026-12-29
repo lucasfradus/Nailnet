@@ -65,6 +65,15 @@ const permisosVenta: Record<Rol, readonly PermisoVenta[]> = {
   PROFESIONAL: [],
 };
 /**
+ * Cajas de la sede (D42, doc 66). Saldos, aportes, pases y condiciones de cada caja: solo el dueño (franquiciado y
+ * master). [SUPUESTO] Recepción y administración pueden hacer el alivio: pasar efectivo de Recepción a Oficina.
+ */
+export type PermisoCuenta = "cuenta:leer" | "cuenta:operar" | "cuenta:alivio";
+const CUENTAS_DUENIO: readonly PermisoCuenta[] = ["cuenta:leer", "cuenta:operar", "cuenta:alivio"];
+const permisosCuenta: Partial<Record<Rol, readonly PermisoCuenta[]>> = {
+  MASTER_FRANQUICIADOR: CUENTAS_DUENIO, FRANQUICIADO: CUENTAS_DUENIO, ADMIN_SEDE: ["cuenta:alivio"], RECEPCIONISTA: ["cuenta:alivio"],
+};
+/**
  * L03 · Reportes del período (ventas, cobros, turnos, ocupación, clientes y base comisionable). Tabla
  * propia, como ventas. Recepción no: opera ventas y caja del día, pero no ve totales del período ni
  * comisiones (confirmado por el usuario el 2026-10-22). Ver 30-reportes.md.
@@ -111,9 +120,10 @@ export function asignacionValida(a: Asignacion): boolean {
     default: return false;
   }
 }
-export function tienePermiso(a: Asignacion, permiso: Permiso | PermisoGasto | PermisoVenta | PermisoReporte | PermisoComision | PermisoAgenda | PermisoLiquidacion): boolean {
+export function tienePermiso(a: Asignacion, permiso: Permiso | PermisoGasto | PermisoVenta | PermisoReporte | PermisoComision | PermisoAgenda | PermisoLiquidacion | PermisoCuenta): boolean {
   if (!asignacionValida(a)) return false;
   if (permiso.startsWith("liquidacion:")) return permisosLiquidacion[a.rol]?.includes(permiso as PermisoLiquidacion) ?? false;
+  if (permiso.startsWith("cuenta:")) return permisosCuenta[a.rol]?.includes(permiso as PermisoCuenta) ?? false;
   if (permiso.startsWith("agenda:")) return permisosAgenda[a.rol]?.includes(permiso as PermisoAgenda) ?? false;
   if (permiso.startsWith("comision:")) return permisosComision[a.rol]?.includes(permiso as PermisoComision) ?? false;
   if (permiso.startsWith("reporte:")) return permisosReporte[a.rol]?.includes(permiso as PermisoReporte) ?? false;

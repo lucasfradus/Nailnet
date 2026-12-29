@@ -1,6 +1,6 @@
 # Agenda y turnos · 2026-12-28
 
-Cinco cambios pedidos después de la reunión del 2026-12-28. Decisión D38. Continúa los docs 15, 17, 27, 29, 44 y 51. Migración `202701090010_agenda_turnos`.
+Cinco cambios pedidos después de la reunión del 2026-12-28. Decisión D39. Continúa los docs 15, 17, 27, 29, 44 y 51. Migración `202701090010_agenda_turnos`.
 
 ## 1. Turnos seguidos, sin hueco
 

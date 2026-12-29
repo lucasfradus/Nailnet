@@ -15,7 +15,7 @@ Pedido de Lucas del 2026-12-17. Es el **PR 4** de la batería de ese día: la in
    - una fila por reserva, no por evento, agrupadas por clienta y día;
    - cada servicio muestra su profesional, «Eligió cualquiera» y «Cambiar profesional» (doc 43);
    - el «visto» compartido por sede y el contador del menú siguen funcionando.
-3. **Recepción:** «Nuevo turno» no cambia: sigue con hasta 3 servicios (12 desde el doc 63).
+3. **Recepción:** «Nuevo turno» no cambia: sigue con hasta 3 servicios (12 desde el doc 64).
 
 ## Lo que ve la clienta
 

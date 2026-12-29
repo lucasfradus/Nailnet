@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { tienePermiso, type Asignacion } from "../src/access.ts";
-import { NOTA_AUTOMATICA, accionesPermitidas, alcanzaIncidencia, clasificarComprobante, clasificarEmail, clasificarPago, clasificarTrabajo, estadoIncidencia, notaFinal, notaObligatoria, referenciasTrabajo, reintentable, validarNota } from "../src/incidencias.ts";
+import { NOTA_AUTOMATICA, accionesPermitidas, alcanzaIncidencia, clasificarComprobante, clasificarEmail, clasificarPago, clasificarTrabajo, estadoIncidencia, notaFinal, notaObligatoria, referenciasTrabajo, reintentable, validarNota, validarNotaStaff } from "../src/incidencias.ts";
 
 const ahora = new Date("2026-10-14T12:00:00Z");
 const hace = (min: number) => new Date(ahora.getTime() - min * 60_000);
@@ -130,6 +130,21 @@ test("alcance: master todo; franquiciado, admin y recepción solo sus sedes; sin
   assert.equal(alcanzaIncidencia([fran], en(null, null), de), false, "trabajo del sistema");
   assert.equal(alcanzaIncidencia([master], en(null, null), de), true);
   assert.equal(alcanzaIncidencia([master], en("otra-org"), de), false, "sede que no es de la organización");
+});
+
+test("notas del staff (doc 63): las recibe quien administra la sede, no recepción; se validan y se cierran a mano", () => {
+  const de = (id: string) => ({ centro: "franA", norte: "franA" } as Record<string, string>)[id];
+  const en = (sedeId: string) => ({ fuente: "NOTA" as const, organizacionId: "org", sedeId });
+  const admin: Asignacion = { rol: "ADMIN_SEDE", alcance: "SEDE", franquiciadoId: null, sedeId: "centro" };
+  const recepcionNorte: Asignacion = { rol: "RECEPCIONISTA", alcance: "SEDE", franquiciadoId: null, sedeId: "norte" };
+  const fran: Asignacion = { rol: "FRANQUICIADO", alcance: "FRANQUICIADO", franquiciadoId: "franA", sedeId: null };
+  assert.equal(alcanzaIncidencia([admin], en("centro"), de), true);
+  assert.equal(alcanzaIncidencia([fran], en("norte"), de), true);
+  assert.equal(alcanzaIncidencia([admin, recepcionNorte], en("norte"), de), false, "administrar otra sede no alcanza");
+  assert.deepEqual(accionesPermitidas({ tipo: "NOTA_STAFF", estado: "ABIERTA" }), ["REVISADA", "RESUELTA"]);
+  assert.deepEqual([validarNotaStaff("cera"), validarNotaStaff("x".repeat(500))], [null, null]);
+  assert.match(validarNotaStaff("  a ")!, /Escribí/);
+  assert.match(validarNotaStaff("x".repeat(501))!, /hasta 500/);
 });
 
 test("referencias del payload: solo ids válidos", () => {

@@ -122,12 +122,13 @@ export function EstadoReserva({ reserva, onNueva, onOtroHorario }: {
   // Pixel de Meta (doc 46): la seña aprobada es la conversión. `pixel` la mide una sola vez por reserva.
   const senaAprobada = estado?.pago === "APROBADO";
   useEffect(() => {
-    if (senaAprobada && estado) pixel.pagoSena(reserva.token, estado.items.map(i => i.servicio), estado.sena);
+    if (senaAprobada && estado) pixel.pagoSena(reserva.token, estado.items.map(i => i.servicio), estado.sena, estado.sede);
   }, [senaAprobada, reserva.token]);
 
   const [pagando, setPagando] = useState<{ error?: string; enCurso?: boolean }>({});
   async function pagar() {
     setPagando({ enCurso: true });
+    if (estado) pixel.vaAPagarSena(estado.items.map(i => i.servicio), estado.sena, estado.sede);
     try { window.location.assign((await api.pagarSena(reserva.token)).url); }
     catch (e) { setPagando({ error: e instanceof Error ? e.message : "No pudimos iniciar el pago. Probá de nuevo." }); }
   }
@@ -173,7 +174,7 @@ export function EstadoReserva({ reserva, onNueva, onOtroHorario }: {
         <div><dt>Seña</dt><dd>{dinero(estado.sena)}</dd></div>
       </dl>
     </div>
-    {estado.whatsapp && VIGENTES.has(estado.estado) && <p className="contacto-sede">¿Dudas sobre tu turno? <a href={estado.whatsapp.url} target="_blank" rel="noreferrer">Escribinos por WhatsApp</a> al {estado.whatsapp.texto}.</p>}
+    {estado.whatsapp && VIGENTES.has(estado.estado) && <p className="contacto-sede">¿Dudas sobre tu turno? <a href={estado.whatsapp.url} onClick={() => pixel.escribioWhatsapp(estado.sede)} target="_blank" rel="noreferrer">Escribinos por WhatsApp</a> al {estado.whatsapp.texto}.</p>}
     {pagando.error && <p className="error" role="alert">{pagando.error}</p>}
     <div className="acciones">
       {puedePagar && <button type="button" className="principal" onClick={pagar} disabled={pagando.enCurso}>{pagando.enCurso ? "Abriendo Mercado Pago…" : `Pagar seña de ${dinero(estado.sena)}`}</button>}

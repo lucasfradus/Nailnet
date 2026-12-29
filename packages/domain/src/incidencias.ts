@@ -7,10 +7,11 @@ import { cubreSede, tienePermiso, type Asignacion, type FranquiciadoDeSede } fro
  * del estado problemático (el trabajo reintentado se completa, Mercado Pago informa el reembolso), la
  * incidencia deja de existir sola; si vuelve a fallar, reaparece como una ocurrencia nueva.
  *
- * Fuentes: TRABAJO, PAGO, EMAIL y COMPROBANTE (comprobantes fiscales de Facturante, doc 36).
+ * Fuentes: TRABAJO, PAGO, EMAIL, COMPROBANTE (comprobantes fiscales de Facturante, doc 36) y NOTA (lo que el
+ * staff le pide o le avisa a la administración, doc 63): esta no es una falla y solo se cierra a mano.
  */
-export type FuenteIncidencia = "TRABAJO" | "PAGO" | "EMAIL" | "COMPROBANTE";
-export const FUENTES: readonly FuenteIncidencia[] = ["TRABAJO", "PAGO", "EMAIL", "COMPROBANTE"];
+export type FuenteIncidencia = "TRABAJO" | "PAGO" | "EMAIL" | "COMPROBANTE" | "NOTA";
+export const FUENTES: readonly FuenteIncidencia[] = ["TRABAJO", "PAGO", "EMAIL", "COMPROBANTE", "NOTA"];
 
 export type TipoIncidencia =
   // Cola (doc 21): agotó intentos o error permanente; o quedó atrás (worker caído o trabado).
@@ -22,7 +23,9 @@ export type TipoIncidencia =
   // Emails (doc 24): no salió, rebotó o el destinatario lo marcó como spam.
   | "EMAIL_FALLIDO" | "EMAIL_REBOTADO" | "EMAIL_QUEJA"
   // Comprobantes (doc 36): no se pudo emitir; ARCA lo rechazó; no se sabe si salió; ARCA no lo resuelve.
-  | "COMPROBANTE_ERROR" | "COMPROBANTE_RECHAZADO" | "COMPROBANTE_INCIERTO" | "COMPROBANTE_DEMORADO";
+  | "COMPROBANTE_ERROR" | "COMPROBANTE_RECHAZADO" | "COMPROBANTE_INCIERTO" | "COMPROBANTE_DEMORADO"
+  // Nota del staff a la administración (doc 63).
+  | "NOTA_STAFF";
 
 export type TipoAccion = "REVISADA" | "RESUELTA" | "REABIERTA" | "REINTENTADA" | "DEVOLUCION_GESTIONADA";
 export const ACCIONES: readonly TipoAccion[] = ["REVISADA", "RESUELTA", "REABIERTA", "REINTENTADA", "DEVOLUCION_GESTIONADA"];
@@ -39,6 +42,9 @@ export const POLITICA_INCIDENCIAS = {
   comprobanteDemoradoMs: 2 * 60 * 60_000,
   notaMinima: 5,
   notaMaxima: 1000,
+  /** Lo que escribe el staff (doc 63): alcanza con «cera». */
+  notaStaffMinima: 3,
+  notaStaffMaxima: 500,
 } as const;
 
 // ─── Clasificación de cada fuente ─────────────────────────────────────────────
@@ -174,6 +180,13 @@ export function validarNota(nota: string | null | undefined, obligatoria = true)
   return null;
 }
 export const normalizarNota = (nota: string) => nota.normalize("NFC").trim().replace(/\s+/g, " ");
+/** Valida la nota que el staff le deja a la administración (doc 63). Devuelve el error o null. */
+export function validarNotaStaff(texto: string | null | undefined): string | null {
+  const largo = normalizarNota(texto ?? "").length;
+  if (largo < POLITICA_INCIDENCIAS.notaStaffMinima) return "Escribí qué necesitás o qué querés avisar";
+  if (largo > POLITICA_INCIDENCIAS.notaStaffMaxima) return `La nota admite hasta ${POLITICA_INCIDENCIAS.notaStaffMaxima} caracteres`;
+  return null;
+}
 /** La nota que se guarda: la escrita o, si es opcional y quedó vacía, la automática. */
 export const notaFinal = (fuente: FuenteIncidencia, accion: TipoAccion, nota: string | null | undefined) =>
   !notaObligatoria(fuente, accion) && !normalizarNota(nota ?? "") ? NOTA_AUTOMATICA[accion] : normalizarNota(nota ?? "");
@@ -187,14 +200,21 @@ export const notaFinal = (fuente: FuenteIncidencia, accion: TipoAccion, nota: st
  * - sin sede (trabajo de la organización que no apunta a una sede) o sin organización (tareas del
  *   sistema, recuperación de contraseña): solo el alcance de organización, es decir el master.
  * Profesional no tiene el permiso.
+ *
+ * Las notas del staff (doc 63) van dirigidas a la administración: además piden administrar la sede, así que
+ * recepción no las ve.
  */
-export function alcanzaIncidencia(actores: readonly Asignacion[], incidencia: { organizacionId: string | null; sedeId: string | null }, franquiciadoDe: FranquiciadoDeSede): boolean {
+export function alcanzaIncidencia(actores: readonly Asignacion[], incidencia: { fuente?: FuenteIncidencia; organizacionId: string | null; sedeId: string | null }, franquiciadoDe: FranquiciadoDeSede): boolean {
   return actores.some(a => {
     if (!tienePermiso(a, "incidencia:gestionar")) return false;
+    if (incidencia.fuente === "NOTA" && !recibeNotas(a)) return false;
     if (incidencia.organizacionId === null || incidencia.sedeId === null) return a.alcance === "ORGANIZACION";
     return cubreSede(a, incidencia.sedeId, franquiciadoDe);
   });
 }
+
+/** ¿La asignación recibe las notas del staff (en las sedes que cubre)? */
+export const recibeNotas = (a: Asignacion) => tienePermiso(a, "sede:administrar");
 
 /** Referencias que un trabajo lleva en su payload (solo ids, doc 21). Nunca se muestra el payload. */
 export function referenciasTrabajo(payload: unknown): { sedeId: string | null; reservaId: string | null } {

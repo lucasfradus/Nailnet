@@ -1,11 +1,13 @@
 "use client";
 import { startTransition, useActionState, useState } from "react";
-import { NOMBRE_PRENDA, PRENDAS, TALLES, nombrePrenda, type Prenda, type Talle } from "@nailnet/domain/uniformes";
+import { nombrePrenda, type PrendaCatalogo } from "@nailnet/domain/uniformes";
 import { useAvisarGuardado } from "@/components/formulario";
 import { accionBajaUniforme, accionEntregarUniforme } from "./acciones";
 
-type SedeEntrega = { id: string; nombre: string; hoy: string; stock: { prenda: Prenda; talle: Talle; cantidad: number }[] };
-type Propuesta = { prenda: Prenda; talle: Talle | null; cantidad: number }[];
+type SedeEntrega = { id: string; nombre: string; hoy: string; stock: { productoId: string; cantidad: number }[] };
+/** `prenda` es el id. */
+type Propuesta = { prenda: string; talle: string | null; cantidad: number }[];
+type PropsEntrega = { sedes: SedeEntrega[]; sedeInicial: string | null; catalogo: PrendaCatalogo[]; propuesta: Propuesta };
 
 /** Con `action={…}` React vacía el formulario aunque el servidor lo rechace: se envía a mano. */
 function useEnvio(accion: typeof accionBajaUniforme) {
@@ -24,25 +26,27 @@ function useEnvio(accion: typeof accionBajaUniforme) {
 }
 
 /** Entregar uniformes a una persona. `id` cambia después de cada entrega: vuelve a proponer el juego. */
-export function FormEntrega({ id, profesionalId, sedes, sedeInicial, propuesta }: { id: string; profesionalId: string; sedes: SedeEntrega[]; sedeInicial: string | null; propuesta: Propuesta }) {
+export function FormEntrega({ id, profesionalId, ...campos }: { id: string; profesionalId: string } & PropsEntrega) {
   const { ref, enviar, pendiente, mensajes } = useEnvio(accionEntregarUniforme);
   return <form ref={ref} onSubmit={e => enviar(e)} className="formulario">
     <input type="hidden" name="id" value={id} />
     <input type="hidden" name="profesionalId" value={profesionalId} />
-    <CamposEntrega key={id} sedes={sedes} sedeInicial={sedeInicial} propuesta={propuesta} />
+    <CamposEntrega key={id} {...campos} />
     <button disabled={pendiente}>{pendiente ? "Guardando…" : "Registrar entrega"}</button>
     {mensajes}
   </form>;
 }
 
-function CamposEntrega({ sedes, sedeInicial, propuesta }: { sedes: SedeEntrega[]; sedeInicial: string | null; propuesta: Propuesta }) {
+function CamposEntrega({ sedes, sedeInicial, catalogo, propuesta }: PropsEntrega) {
   const [sedeId, setSede] = useState(sedes.some(s => s.id === sedeInicial) ? sedeInicial! : sedes[0]!.id);
   const [anterior, setAnterior] = useState(false);
   const sede = sedes.find(s => s.id === sedeId)!;
   const [fecha, setFecha] = useState(sede.hoy);
-  const [filas, setFilas] = useState(() => propuesta.map((p, i) => ({ clave: i, prenda: p.prenda, talle: p.talle ?? "", cantidad: String(p.cantidad) })));
+  const [filas, setFilas] = useState(() => (propuesta.length ? propuesta : [{ prenda: catalogo[0]!.id, talle: null, cantidad: 1 }]).map((p, i) => ({ clave: i, prenda: p.prenda, talle: p.talle ?? "", cantidad: String(p.cantidad) })));
   const cambiar = (clave: number, c: Partial<(typeof filas)[number]>) => setFilas(fs => fs.map(f => f.clave === clave ? { ...f, ...c } : f));
-  const hay = (prenda: Prenda, talle: string) => sede.stock.find(s => s.prenda === prenda && s.talle === talle)?.cantidad ?? 0;
+  // Si alguien sacó una prenda mientras se completaba el formulario, el servidor avisa.
+  const de = (id: string) => catalogo.find(p => p.id === id) ?? catalogo[0]!;
+  const hay = (prenda: string, talle: string) => { const t = de(prenda).talles.find(x => x.talle === talle); return sede.stock.find(s => s.productoId === t?.productoId)?.cantidad ?? 0; };
   const faltan = anterior ? [] : filas.filter(f => f.talle && Number(f.cantidad) > hay(f.prenda, f.talle));
   return <>
     <fieldset className="opciones-aviso"><legend>¿Qué cargás?</legend>
@@ -54,16 +58,16 @@ function CamposEntrega({ sedes, sedeInicial, propuesta }: { sedes: SedeEntrega[]
       <label>{anterior ? "Fecha en que lo recibió" : "Fecha"}<input type="date" name="fecha" required max={sede.hoy} value={fecha} onChange={e => setFecha(e.target.value)} /></label>
     </div>
     <div className="uniforme-filas">{filas.map(f => <div key={f.clave} className="uniforme-fila">
-      <select name="prenda" aria-label="Prenda" value={f.prenda} onChange={e => cambiar(f.clave, { prenda: e.target.value as Prenda })}>{PRENDAS.map(p => <option key={p} value={p}>{NOMBRE_PRENDA[p]}</option>)}</select>
-      <select name="talle" aria-label={`Talle de ${NOMBRE_PRENDA[f.prenda]}`} required={Number(f.cantidad) > 0} value={f.talle} onChange={e => cambiar(f.clave, { talle: e.target.value })}>
+      <select name="prenda" aria-label="Prenda" value={f.prenda} onChange={e => cambiar(f.clave, { prenda: e.target.value, talle: de(e.target.value).talles.some(t => t.talle === f.talle) ? f.talle : "" })}>{catalogo.map(p => <option key={p.id} value={p.id}>{p.nombre}</option>)}</select>
+      <select name="talle" aria-label={`Talle de ${de(f.prenda).nombre}`} required={Number(f.cantidad) > 0} value={f.talle} onChange={e => cambiar(f.clave, { talle: e.target.value })}>
         <option value="">Talle</option>
-        {TALLES.map(x => <option key={x} value={x}>{anterior ? x : `${x} (hay ${hay(f.prenda, x)})`}</option>)}
+        {de(f.prenda).talles.map(({ talle: x }) => <option key={x} value={x}>{anterior ? x : `${x} (hay ${hay(f.prenda, x)})`}</option>)}
       </select>
-      <input name="cantidad" type="number" inputMode="numeric" min={0} max={20} required aria-label={`Cantidad de ${NOMBRE_PRENDA[f.prenda]}`} value={f.cantidad} onChange={e => cambiar(f.clave, { cantidad: e.target.value })} />
-      <button type="button" className="enlace" disabled={filas.length === 1} onClick={() => setFilas(fs => fs.filter(x => x.clave !== f.clave))} aria-label={`Quitar ${NOMBRE_PRENDA[f.prenda]} ${f.talle}`.trim()}>Quitar</button>
+      <input name="cantidad" type="number" inputMode="numeric" min={0} max={20} required aria-label={`Cantidad de ${de(f.prenda).nombre}`} value={f.cantidad} onChange={e => cambiar(f.clave, { cantidad: e.target.value })} />
+      <button type="button" className="enlace" disabled={filas.length === 1} onClick={() => setFilas(fs => fs.filter(x => x.clave !== f.clave))} aria-label={`Quitar ${de(f.prenda).nombre} ${f.talle}`.trim()}>Quitar</button>
     </div>)}</div>
-    <button type="button" className="secundario" onClick={() => setFilas(fs => [...fs, { clave: Math.max(...fs.map(f => f.clave)) + 1, prenda: "AMBO", talle: "", cantidad: "1" }])}>+ Otra prenda o talle</button>
-    {faltan.length > 0 && <p className="alerta aviso">No alcanza el stock de {sede.nombre}: {faltan.map(f => `${nombrePrenda({ prenda: f.prenda, talle: f.talle as Talle })} (hay ${hay(f.prenda, f.talle)})`).join(", ")}.</p>}
+    <button type="button" className="secundario" onClick={() => setFilas(fs => [...fs, { clave: Math.max(...fs.map(f => f.clave)) + 1, prenda: catalogo[0]!.id, talle: "", cantidad: "1" }])}>+ Otra prenda o talle</button>
+    {faltan.length > 0 && <p className="alerta aviso">No alcanza el stock de {sede.nombre}: {faltan.map(f => `${nombrePrenda({ prenda: de(f.prenda).nombre, talle: f.talle })} (hay ${hay(f.prenda, f.talle)})`).join(", ")}.</p>}
     <label>Nota (opcional)<input name="nota" maxLength={300} /></label>
   </>;
 }

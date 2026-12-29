@@ -5,6 +5,7 @@
 **Versión:** borrador 0.27 — 29 de diciembre de 2026. Completo: capítulos 1 a 16, referencia por pantalla y glosario.
 
 **Novedades de la 0.27:**
+- **Foto del portal**: cada sede puede cambiar el fondo del inicio de las reservas online desde **Configuración → Sedes → Resumen** (referencia por pantalla, «Configuración → Sedes»).
 - **Uniformes → Prendas y talles**: la central suma prendas, elige sus talles y cuántas lleva un juego. Ahora son chaqueta y pantalón del 40 al 52, y chomba (capítulo 12, «Uniformes»).
 
 **Novedades de la 0.26:**
@@ -387,7 +388,11 @@ La web de reservas avisa a Meta (Facebook e Instagram) cada vez que alguien:
 - toca WhatsApp;
 - va a pagar, y cuando paga, la seña o una gift card.
 
-Con eso, en el **Administrador de anuncios** se ve cuántas reservas y señas trajo cada campaña. Para la web de reservas, el resultado a mirar es **Schedule** (turno reservado): la mayoría de los servicios no lleva seña, así que no aparecen como compra. A Meta no se le manda ningún dato de la clienta: ni nombre, ni email, ni teléfono. Desde recepción no hay que hacer nada; los turnos que cargás vos no se miden.
+Con eso, en el **Administrador de anuncios** se ve cuántas reservas y señas trajo cada campaña. Para la web de reservas, el resultado a mirar es **Schedule** (turno reservado): la mayoría de los servicios no lleva seña, así que no aparecen como compra. Desde recepción no hay que hacer nada; los turnos que cargás vos no se miden.
+
+Cuando la central lo activa, el sistema también le avisa a Meta si esa clienta **vino** (**TurnoAtendido**) y cuánto **pagó en el local** (**Purchase**). Para que Meta la reconozca se manda su email y su teléfono convertidos en un código. Nunca se mandan su nombre ni sus alergias. La clienta lo acepta al reservar, en **Medición de nuestra publicidad**.
+
+**Si una clienta pide que no compartamos sus datos:** abrí su ficha, buscá **Medición de nuestra publicidad** en **Consentimientos** y tocá **Registrar revocación**. Desde ese momento no se manda más su email, su teléfono ni sus visitas, aunque vuelva a reservar por la web.
 
 ### La bandeja Reservas web
 
@@ -1738,6 +1743,7 @@ Ver capítulo 16.
   - nombre;
   - **Link de reservas** para compartir con las clientas;
   - contacto para clientas (dirección, enlace de Google Maps y WhatsApp), que se muestra en la confirmación del turno. La dirección también aparece en el portal mientras la clienta reserva, para que vea en qué sucursal saca el turno: conviene tenerla cargada. En la confirmación se puede tocar y abre el mapa. Para el enlace, buscá el local en Google Maps, tocá **Compartir** y pegalo. Sin enlace, la dirección abre una búsqueda en Maps, que a veces no cae justo en el local.
+  - **Foto del portal**: el fondo del inicio de las reservas online de esa sede. Tocá **Elegir archivo**, buscá la foto y después **Subir** (o **Reemplazar**). Conviene una apaisada, con lo importante arriba, porque abajo va el nombre de la sede. Hasta 8 MB: el sistema la achica solo para que la página cargue rápido. Con **Quitar** vuelve la foto general;
 - **Horarios**: **Horario de atención** (los feriados se cargan en **Configuración → Feriados**).
 - **Reservas**:
   - reglas de la reserva online (cuántos días adelante, anticipación mínima, cada cuántos minutos empiezan los turnos y cuánto se retiene un turno pendiente de seña);

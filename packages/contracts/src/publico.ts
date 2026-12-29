@@ -7,8 +7,9 @@
  * `slug`: dirección de la sede en el portal (`/lomada`). `whatsapp`: contacto para consultas (botón flotante
  * del portal); null si la sede no lo cargó. `url` es el enlace wa.me, sin mensaje.
  */
-/** `direccion`: la del local, para que la clienta reconozca la sede al reservar. Null si no se cargó. */
-export type SedePublica = { id: string; slug: string; nombre: string; direccion: string | null; timezone: string; whatsapp: { texto: string; url: string } | null };
+/** `direccion`: la del local, para que la clienta reconozca la sede al reservar. Null si no se cargó.
+ * `portadaUrl`: la foto de portada de la sede; null usa la general del portal. */
+export type SedePublica = { id: string; slug: string; nombre: string; direccion: string | null; timezone: string; whatsapp: { texto: string; url: string } | null; portadaUrl: string | null };
 /**
  * `precio` es el de lista. `preciosMedio`: los precios con descuento por medio de pago (D22, doc 32), uno
  * por precio distinto, con los medios que lo dan. Vacío si la sede no tiene descuentos.
@@ -117,7 +118,15 @@ export type ReservaPublicaSolicitud = {
   /** Opcional (un portal viejo no lo manda). Las alergias van a la ficha si el email está verificado o la ficha es nueva. */
   preferencias?: PreferenciasReserva;
   aceptaTerminos: true;
+  /**
+   * Cookies de Meta del navegador (doc 46), si el portal tiene el pixel. Un valor con otra forma se ignora: la medición
+   * nunca impide reservar.
+   */
+  medicion?: MedicionMeta;
 };
+export type MedicionMeta = { fbp: string | null; fbc: string | null };
+/** «fb.1.<milisegundos>.<valor>»: la forma de `_fbp` y `_fbc`. */
+export const cookieMeta = (v: unknown): string | null => (typeof v === "string" && v.length <= 500 && /^fb\.\d\.\d{1,16}\.[\w.-]+$/.test(v) ? v : null);
 export type EstadoReservaPublico = "PENDIENTE_PAGO" | "PAGO_EN_REVISION" | "CONFIRMADA" | "ATENDIDA" | "AUSENTE" | "CANCELADA" | "EXPIRADA";
 export type ReservaPublicaRespuesta = {
   reservaId: string; estado: EstadoReservaPublico; expiraEn: string | null; sena: string;
@@ -185,6 +194,7 @@ export function validarReservaPublica(cuerpo: unknown): { ok: true; valor: Reser
     }),
     cliente: { nombre: cl.nombre.trim(), apellido: typeof cl.apellido === "string" ? cl.apellido.trim() || null : null, email: cl.email.trim(), telefono: (cl.telefono as string).trim() },
     ...(preferencias ? { preferencias } : {}),
+    ...(c.medicion && typeof c.medicion === "object" ? { medicion: { fbp: cookieMeta((c.medicion as Record<string, unknown>).fbp), fbc: cookieMeta((c.medicion as Record<string, unknown>).fbc) } } : {}),
     aceptaTerminos: true,
   } };
 }

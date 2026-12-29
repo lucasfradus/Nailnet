@@ -4,6 +4,7 @@ import { Pin } from "./pin";
 import { PreguntasServicio, RESPUESTA_VACIA, conRespuestas, reducirFoto, type RespuestaItem } from "./preguntas";
 import { MAXIMO_SERVICIOS_RESERVA, validarReservaPublica, type Alergia, type Conversacion, type ProfesionalPublico, type ReservaPublicaRespuesta, type SedePublica, type ServicioPublico, type TurnoPublico } from "@nailnet/contracts/publico";
 import { api, ErrorApi, urlImagen, useCarga, type Carga } from "./api";
+import { medicionMeta } from "./pixel";
 import { conjuncion, dinero, duracion, fechaEn, fechaLarga, hora, partesDia, sumarDias } from "./formato";
 import { buscarServicios, conFiltro, conjuncionY, filtrosRapidos, itemsDe, mejorPrecio, ordenSecuencia, precioTotal, senaTotal, type ItemCarrito, type NombrePaso } from "./navegacion";
 
@@ -352,7 +353,8 @@ export function PasoDatos({ sede, items, turno, contacto, onContacto, onReservad
     if (intento.current?.cuerpo !== cuerpo) intento.current = { cuerpo, clave: crypto.randomUUID() };
     setEnviando(true); setError(null);
     try {
-      const reserva = await api.reservar(validacion.valor, intento.current.clave, sesion?.token);
+      // `medicion` va aparte del cuerpo que decide la clave: si las cookies cambian entre reintentos, sigue siendo el mismo intento.
+      const reserva = await api.reservar({ ...validacion.valor, medicion: medicionMeta() }, intento.current.clave, sesion?.token);
       // Fotos de referencia, con el token de la reserva recién creada. Si alguna falla, el turno ya está tomado.
       const fallas: string[] = [];
       for (const [n, s] of servicios.entries()) {
@@ -382,7 +384,7 @@ export function PasoDatos({ sede, items, turno, contacto, onContacto, onReservad
     <button type="button" className="principal" onClick={() => onReservada(sinFoto.reserva)}>Continuar</button>
   </Paso>;
 
-  return <Paso titulo="Tus datos" ayuda="Los usamos solo para gestionar el turno y avisarte cambios.">
+  return <Paso titulo="Tus datos" ayuda={`Los usamos para gestionar el turno y avisarte cambios.${terminos.datos?.some(t => t.clave === "publicidad-meta") ? " Abajo te contamos qué compartimos para medir nuestra publicidad." : ""}`}>
     <form className="datos" onSubmit={enviar} noValidate>
       <label>Nombre<input required maxLength={80} autoComplete="given-name" {...campo("nombre")} /></label>
       <label>Apellido<input maxLength={80} autoComplete="family-name" {...campo("apellido")} /></label>

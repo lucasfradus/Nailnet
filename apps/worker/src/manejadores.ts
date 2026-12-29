@@ -6,6 +6,8 @@ import { limpiarDatosPublicos } from "@nailnet/database/publico";
 import { ErrorProveedor, buscarPagos, crearPreferencia, obtenerPago, refrescarTokens } from "@nailnet/integrations/mercadopago";
 import { TIPOS_EMAIL, procesarEmail, type TransporteEmail } from "@nailnet/database/emails";
 import { ErrorResend, enmascararEmail, transporteFalso, transporteResend } from "@nailnet/integrations/resend";
+import { TIPO_JOB_BUSQUEDA_META, TIPO_JOB_META, buscarEventosMeta, procesarEventoMeta, type EnviarMeta } from "@nailnet/database/meta";
+import { ErrorMeta, conversionesMeta } from "@nailnet/integrations/meta";
 import { TIPO_JOB_CONCILIACION_FACTURAS, TIPO_JOB_FACTURA, conciliarComprobantes, emitirComprobante, type Facturador } from "@nailnet/database/facturacion";
 import { consultarComprobante, emitirComprobante as emitirEnFacturante } from "@nailnet/integrations/facturante";
 
@@ -58,6 +60,21 @@ const pasarela: PasarelaMercadoPago = {
   ...(aplicacion ? { renovarTokens: (refreshToken: string) => refrescarTokens(aplicacion, refreshToken) } : {}),
 };
 
+/**
+ * Conversiones de Meta (doc 46): solo con META_PIXEL_ID y META_ACCESS_TOKEN. Mal configurado no tira abajo el worker,
+ * que también confirma señas: avisa en el log y no manda nada.
+ */
+function crearMeta(): EnviarMeta | null {
+  const pixelId = process.env.META_PIXEL_ID?.trim(), token = process.env.META_ACCESS_TOKEN?.trim();
+  if (!pixelId && !token) return null;
+  try {
+    const enviar = conversionesMeta({ pixelId: pixelId ?? "", token: token ?? "", codigoPrueba: process.env.META_TEST_EVENT_CODE?.trim() || undefined });
+    return (evento, signal) => enviar(evento, signal).catch(e => { throw e instanceof ErrorMeta ? new ErrorPermanente(e.message) : e; });
+  } catch (e) { console.warn(`Conversiones de Meta apagadas: ${e instanceof Error ? e.message : "configuración inválida"}`); return null; }
+}
+const meta = crearMeta();
+export const metaHabilitado = meta !== null;
+
 export const TIPO_RENOVACION_MP = "mercadopago.renovacion";
 export const renovacionHabilitada = aplicacion !== null;
 
@@ -84,6 +101,11 @@ export function manejadores(db: Database): Record<string, Manejador> {
     // Renueva los tokens OAuth antes de que venzan, aunque la sede no esté cobrando. Una cuenta que
     // falla no frena a las demás; se vuelve a intentar en la próxima vuelta.
     ...(pasarela.renovarTokens ? { [TIPO_RENOVACION_MP]: () => renovarTokensPorVencer(db, pasarela.renovarTokens!) } : {}),
+    // Doc 46: busca reservas, asistencias y ventas para avisarle a Meta, y manda cada una.
+    ...(meta ? {
+      [TIPO_JOB_BUSQUEDA_META]: () => buscarEventosMeta(db),
+      [TIPO_JOB_META]: ((job, { signal }) => procesarEventoMeta(db, meta, job, signal)) satisfies Manejador,
+    } : {}),
     // P03: confirmación, cancelación y reprogramación de turnos; recuperación de contraseña. Idempotentes:
     // la clave del trabajo es la Idempotency-Key de Resend y la de la evidencia (EnvioEmail).
     ...(transporte ? Object.fromEntries(TIPOS_EMAIL.map(tipo => [tipo, ((job, { signal }) => procesarEmail(db, transporte, job, { signal })) satisfies Manejador])) : {}),
@@ -96,4 +118,5 @@ export const claveRenovacion = (ahora: Date) => `${TIPO_RENOVACION_MP}:${ahora.t
 /** Cada 10 minutos: la conciliación mira checkouts de las últimas horas, no hace falta más seguido. */
 export const claveConciliacion = (ahora: Date) => `${TIPO_JOB_CONCILIACION}:${ahora.toISOString().slice(0, 15)}`;
 export const claveConciliacionFacturas = (ahora: Date) => `${TIPO_JOB_CONCILIACION_FACTURAS}:${ahora.toISOString().slice(0, 15)}`;
-export { TIPO_JOB_CONCILIACION_FACTURAS };
+export const claveBusquedaMeta = (ahora: Date) => `${TIPO_JOB_BUSQUEDA_META}:${ahora.toISOString().slice(0, 15)}`;
+export { TIPO_JOB_BUSQUEDA_META, TIPO_JOB_CONCILIACION_FACTURAS };

@@ -211,7 +211,7 @@ a.fila-enlace:focus-visible{outline:2px solid var(--color-ring);outline-offset:-
 
 /* Imágenes */
 .editor-imagen{display:flex;gap:16px;align-items:flex-start;flex-wrap:wrap;margin:8px 0 12px}.editor-imagen .ayuda{font-size:12px;margin:6px 0 0}
-.miniatura{width:160px;height:120px;object-fit:cover;border-radius:var(--radius-md);border:1px solid var(--color-border);background:var(--gris-50)}.miniatura.retrato{width:96px;height:96px;border-radius:50%}.miniatura.vacia{display:grid;place-items:center;font-size:12px;color:var(--color-muted-foreground)}
+.miniatura{width:160px;height:120px;object-fit:cover;border-radius:var(--radius-md);border:1px solid var(--color-border);background:var(--gris-50)}.miniatura.retrato{width:96px;height:96px;border-radius:50%}.miniatura.portada{width:280px;max-width:100%;height:140px;object-position:50% 12%}.miniatura.vacia{display:grid;place-items:center;font-size:12px;color:var(--color-muted-foreground)}
 /* Foto en la lista del staff: chica en la fila, se agranda al pasar el mouse o enfocarla. */
 .con-avatar{display:flex;align-items:center;gap:10px}
 .tabla.equipo{overflow:visible}.tabla.equipo>.fila:first-child{border-radius:var(--radius) var(--radius) 0 0}.tabla.equipo>.fila:last-child{border-radius:0 0 var(--radius) var(--radius)}

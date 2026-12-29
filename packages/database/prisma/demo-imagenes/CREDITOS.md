@@ -12,4 +12,4 @@ Fotos de stock de [Pexels](https://www.pexels.com/license/) (uso libre, sin atri
 | bea.jpg | Foto de Bea | https://www.pexels.com/photo/happy-young-woman-in-apron-smiling-at-camera-6205635/ |
 | carla.jpg | Foto de Carla | https://www.pexels.com/photo/professional-corporate-headshot-of-smiling-woman-29852895/ |
 
-La portada del portal (`apps/booking/public/portada.webp`) es https://www.pexels.com/photo/person-with-red-manicure-on-white-textile-3997382/.
+La portada del portal (`apps/booking/public/portada*.webp`) y la foto de `og-image.jpg` son una imagen provista por Sicurella.

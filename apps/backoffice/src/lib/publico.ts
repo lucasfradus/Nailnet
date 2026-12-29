@@ -33,6 +33,8 @@ export function urlPortal() {
   if (!ORIGEN_PORTAL) throw new Error("Falta PORTAL_ORIGIN");
   return ORIGEN_PORTAL;
 }
+/** Origen del portal si el pedido viene de ahí; null si no. */
+export const portalDe = (request: Request) => (ORIGEN_PORTAL && request.headers.get("origin") === ORIGEN_PORTAL ? ORIGEN_PORTAL : null);
 export const opciones = (request: Request) => new NextResponse(null, { status: 204, headers: cabeceras(request) });
 export const json = (request: Request, cuerpo: unknown, status = 200, extra: Record<string, string> = {}) => NextResponse.json(cuerpo, { status, headers: cabeceras(request, extra) });
 

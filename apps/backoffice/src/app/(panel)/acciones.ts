@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { AccesoDenegado, type Asignacion } from "@nailnet/domain";
 import { DatosInvalidos, actualizarSede, cambiarEstadoSede, crearFranquiciado, crearSede, listarSedes, zonaHorariaValida } from "@nailnet/database/access";
+import { guardarPortadaSede } from "@nailnet/database/portada-sede";
 import { cambiarEstadoUsuario, cambiarRol, crearUsuario, editarUsuario, emitirInvitacion, otorgarRol, revocarRol, solicitarRestablecimiento } from "@nailnet/database/usuarios";
 import { llaveroEntorno } from "@nailnet/database/configuracion";
 import type { Llavero } from "@nailnet/domain/secretos";
@@ -104,6 +105,11 @@ export async function accionSlugSede(_: Estado, form: FormData) {
 export async function accionContactoSede(_: Estado, form: FormData) {
   const sedeId = texto(form, "sedeId");
   return ejecutar(`/sedes/${sedeId}`, (actor, org) => actualizarSede(db(), actor, org, sedeId, { direccion: texto(form, "direccion"), mapsUrl: texto(form, "mapsUrl"), whatsapp: texto(form, "whatsapp") }), "Contacto actualizado");
+}
+/** Foto de portada de la sede en el portal de reservas. */
+export async function accionPortadaSede(_: Estado, form: FormData) {
+  const sedeId = texto(form, "sedeId"), quitar = texto(form, "quitar") === "1";
+  return ejecutar(`/sedes/${sedeId}`, async (actor, org) => guardarPortadaSede(db(), actor, org, sedeId, await archivoImagen(form)), quitar ? "Portada quitada" : "Portada guardada");
 }
 export async function accionEstadoSede(_: Estado, form: FormData) {
   const activo = texto(form, "activo") === "true";

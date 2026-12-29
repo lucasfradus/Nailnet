@@ -1,6 +1,6 @@
 # Pixel de Meta en el portal · 2026-12-17
 
-Pedido de Lucas del 2026-12-17: conectar el pixel de Meta al portal de reservas (`turnos.sicurella57.ar`) para medir las campañas de Facebook e Instagram. No hay migraciones, rutas nuevas ni cambios en el backoffice.
+Pedido de Lucas del 2026-12-17: conectar el pixel de Meta al portal de reservas (`turnos.sicurella57.ar`) para medir las campañas de Facebook e Instagram. Desde el 2026-12-29 también avisa el servidor (ver «Eventos desde el servidor»).
 
 ## Cómo se activa
 
@@ -35,7 +35,7 @@ Se usan solo eventos estándar, que Ads Manager reconoce sin configuración extr
 - `sede`: nombre de la sede. Con más de una sede, permite una conversión por local.
 - `categoria_servicio`: categorías del catálogo («Nails, Masajes»). No va en `AddPaymentInfo` ni en `Purchase`, que solo conocen los nombres de los servicios.
 - `contents`: id, cantidad y precio de cada servicio, en los mismos eventos que `content_ids`.
-- `Schedule` lleva `eventID = reserva-<id de la reserva>`, para que Meta descarte el repetido el día que también lo mande el servidor. El id no da acceso a la reserva.
+- `Schedule` lleva `eventID = reserva-<id de la reserva>`, para que Meta descarte el repetido que manda el servidor. El id no da acceso a la reserva.
 
 ### Con qué evento optimizar
 
@@ -45,9 +45,41 @@ Se usan solo eventos estándar, que Ads Manager reconoce sin configuración extr
 
 El script de Meta suma solo un `PageView` cuando la página cambia de dirección. El portal la cambia al fijar la sede (`/` pasa a `/verdi`), así que esas visitas contaban doble. `fbq.disablePushState = true` lo apaga. Al publicarlo, los `PageView` bajan sin que haya menos visitas.
 
+## Eventos desde el servidor (2026-12-29, D41)
+
+Lucas aprobó el 2026-12-29 mandar reservas, asistencia y ventas con email y teléfono en hash, y sumar el aviso en los términos. Los manda el **worker** por la API de Conversiones.
+
+| Evento | Qué pasó | Valor | `event_id` |
+|---|---|---|---|
+| `Schedule` (`website`) | Reservó en el portal. Es el mismo que manda el pixel: Meta cuenta uno | Precio de lista del total | `reserva-<id>` |
+| `TurnoAtendido` (`physical_store`, evento propio) | El turno se marcó atendido | — | `atendido-<id>` |
+| `Purchase` (`physical_store`, `content_category: Venta en el local`) | Se cobró la venta del turno | Lo cobrado en el local, **sin la seña** | `venta-<id>` |
+
+- **De qué reservas:** solo las hechas en el portal con el pixel activo, después de publicar esto y con el aviso aceptado. No se manda nada de clientas anteriores ni de turnos tomados en recepción.
+- **Reprogramadas:** la asistencia y la venta se atribuyen a la primera reserva de la cadena.
+- **Demora:** el worker busca cada 10 minutos. La asistencia y la venta esperan una hora, para dar tiempo a corregirlas. Una venta anulada después de esa hora ya fue avisada y Meta no permite retirarla.
+- **La seña** la sigue midiendo solo el pixel, por eso se descuenta de la venta.
+- **Si Meta falla o el token vence**, cada evento se reintenta durante casi un día. Meta no acepta eventos de más de 7 días. La reserva y el cobro nunca dependen de esto.
+
+### Cómo se activa
+
+1. En Meta, **Administrador de eventos → Crece Local → Configuración → API de conversiones**, generar el token de acceso.
+2. En Railway, servicio `worker` de producción: `META_PIXEL_ID` (el mismo id del portal) y `META_ACCESS_TOKEN`. El token es secreto: nunca en el repo ni en un chat.
+3. Para probar, `META_TEST_EVENT_CODE` con el código de **Probar eventos**. Sacarlo al terminar.
+
+Sin las dos primeras variables no se busca ni se encola nada. Si están mal, el worker lo dice en el log y sigue con lo demás.
+
+### El aviso
+
+- Es un término más, con la clave `publicidad-meta` («Medición de nuestra publicidad»). La migración lo publica en las organizaciones que ya tienen términos; en una nueva hay que publicarlo con esa clave. Se acepta junto con los demás al reservar.
+- El texto se cambia en **Configuración → Consentimientos**, con la misma clave. Conviene que lo revise quien se ocupa de lo legal.
+- **Si una clienta pide que no se compartan sus datos**, en su ficha se registra la revocación. Se deja de mandar desde ese momento, incluso lo que ya estaba en la cola, y volver a reservar no lo reactiva. El pixel de su navegador sigue midiendo sin email ni teléfono.
+
 ## Privacidad
 
-- **No se manda ningún dato personal:** nada de nombre, email, teléfono ni alergias. Tampoco va el token de la reserva, que da acceso a ella.
+- **Desde el navegador no se manda ningún dato personal:** nada de nombre, email, teléfono ni alergias. Tampoco va el token de la reserva, que da acceso a ella.
+- **Desde el servidor** van el email y el teléfono en SHA-256, las cookies del pixel (`_fbp`, `_fbc`) y, en `Schedule`, el navegador y la página. Nunca el nombre, las alergias, los servicios ni la IP. El hash no es anónimo: Meta reconoce a la persona si ya tiene su email o su teléfono.
+- El trabajo en la cola guarda solo ids. El origen (`OrigenMeta`) se borra a los 90 días.
 - No se usa Advanced Matching.
 - Si un bloqueador corta el script de Meta, la reserva sigue igual: cada llamada está protegida y no hace nada.
 
@@ -61,10 +93,17 @@ El script de Meta suma solo un `PageView` cuando la página cambia de dirección
   - `App.tsx`: sumar un servicio, elegir el horario, crear la reserva y el WhatsApp flotante.
   - `reserva.tsx`: ir a pagar la seña, la seña aprobada y el WhatsApp de la reserva.
   - `regalar.tsx`: ir a pagar la gift card y la gift card pagada.
-- **Tests:** `apps/booking/tests/pixel.test.ts`.
+  - `pasos.tsx`: al reservar manda `medicion` (las cookies del pixel).
+- **Servidor:**
+  - `packages/database/src/publico.ts`: guarda `OrigenMeta` en la transacción de la reserva.
+  - `packages/database/src/meta.ts`: busca qué avisar y arma cada evento.
+  - `packages/integrations/src/meta.ts`: normaliza, aplica el hash y llama a Meta.
+  - `apps/worker/src/manejadores.ts`: los trabajos `meta.busqueda` y `meta.evento`.
+- **Tests:** `apps/booking/tests/pixel.test.ts`, `packages/integrations/tests/meta.test.ts` y `packages/database/tests/meta.test.ts`.
 
 ## Pendiente
 
-- **API de Conversiones (servidor):** el pixel del navegador pierde parte de los eventos por bloqueadores y por iOS. Mandar el `Purchase` también desde el backoffice, al aprobarse el pago en el webhook de Mercado Pago, con un `event_id` compartido para que Meta deduplique, recuperaría esas conversiones. Para eso hace falta un token de acceso de Meta, que es secreto y va solo en el backoffice.
+- **Activar el envío del servidor:** cargar el token (ver «Cómo se activa») y confirmar en **Probar eventos** que llegan los tres. Falta comprobar con Meta que acepta `TurnoAtendido` como evento del local.
+- **Seña y gift card desde el servidor:** esos `Purchase` salen solo del navegador y se pierden si la clienta no vuelve de Mercado Pago.
 - **Verificar el dominio** `sicurella57.ar` en el Business Manager.
-- **Asistencia y venta real:** de las 159 reservas tomadas del 22 al 28 de diciembre (online y en recepción), 40 se cancelaron y 22 quedaron ausentes. Avisarle a Meta desde el servidor cuándo la clienta vino y cuánto pagó permitiría medir ventas y no solo turnos.
+- **Por qué importa la asistencia:** de las 159 reservas tomadas del 22 al 28 de diciembre (online y en recepción), 40 se cancelaron y 22 quedaron ausentes.

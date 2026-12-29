@@ -243,10 +243,13 @@ model Sede {
   mapsUrl                 String?
   /// WhatsApp de la sede para consultas de las clientas: solo dígitos con código de país (5491112345678).
   whatsapp                String?
+  /// Foto de portada de la sede en el portal de reservas. Null: la general del portal.
+  portadaId               String?                   @db.Uuid
   activo                  Boolean                   @default(true)
   createdAt               DateTime                  @default(now())
   updatedAt               DateTime                  @updatedAt
   franquiciado            Franquiciado              @relation(fields: [organizacionId, franquiciadoId], references: [organizacionId, id], onDelete: Restrict)
+  portada                 Imagen?                   @relation(fields: [organizacionId, portadaId], references: [organizacionId, id], onDelete: Restrict)
   asignaciones            AsignacionRol[]
   configuracionesFiscales ConfiguracionFiscalSede[]
   configuracion           ConfiguracionSede?
@@ -1646,13 +1649,29 @@ model Reserva {
   ventas             Venta[]
   esperas            EsperaRecepcion[] @relation("EsperaCerrada")
   notaAtencion       NotaAtencion?
+  origenMeta         OrigenMeta?
 
   @@unique([organizacionId, id])
   @@index([sedeId, estado])
   @@index([esperaId])
 }
 
-// Un servicio con su profesional e intervalo; snapshots de condiciones al reservar.
+/// Con qué navegador llegó la clienta que reservó en el portal (doc 46), para avisarle a Meta la reserva, la asistencia
+/// y la venta. Solo si aceptó el aviso; se borra a los 90 días. Las reservas reprogramadas usan el de la primera.
+model OrigenMeta {
+  reservaId      String   @id @db.Uuid
+  organizacionId String   @db.Uuid
+  fbp            String?
+  fbc            String?
+  userAgent      String?
+  paginaUrl      String?
+  createdAt      DateTime @default(now())
+  reserva        Reserva  @relation(fields: [organizacionId, reservaId], references: [organizacionId, id], onDelete: Restrict)
+
+  @@unique([organizacionId, reservaId])
+  @@index([createdAt])
+}
+
 /// Doc 65: qué se le hizo a la clienta en un turno atendido (tono, forma, diseño). Una por turno; `autorId` es quien la escribió por última vez.
 model NotaAtencion {
   id             String   @id @default(uuid()) @db.Uuid
@@ -1667,6 +1686,7 @@ model NotaAtencion {
   @@unique([organizacionId, reservaId])
 }
 
+// Un servicio con su profesional e intervalo; snapshots de condiciones al reservar.
 model ReservaItem {
   id                   String               @id @default(uuid()) @db.Uuid
   organizacionId       String               @db.Uuid
@@ -1840,6 +1860,7 @@ model Imagen {
   serviciosSede  ServicioSede[]
   profesionales  Profesional[]
   reservaItems   ReservaItem[]
+  sedesPortada   Sede[]
 
   @@unique([organizacionId, id])
 }

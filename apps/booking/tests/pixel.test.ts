@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { compra, datosServicios, idPixel, primeraVez } from "../src/pixel.ts";
+import { compra, datosServicios, idPixel, leerCookiesMeta, primeraVez } from "../src/pixel.ts";
 
 // Pixel de Meta (doc 46): lo que se manda y cuándo, sin navegador ni script de Meta.
 
@@ -37,4 +37,9 @@ test("primeraVez: mide una sola vez por clave, y sin almacenamiento no se traba"
   assert.equal(primeraVez("sena.t2", almacen), true);
   const roto = { getItem: () => { throw new Error("bloqueado"); }, setItem: () => {} };
   assert.equal(primeraVez("x", roto), true);
+});
+
+test("cookies de Meta: solo las del pixel y con su forma", () => {
+  assert.deepEqual(leerCookiesMeta("a=1; _fbp=fb.1.1798547834672.123456; _fbc=fb.1.1798547834672.IwAR_x-9"), { fbp: "fb.1.1798547834672.123456", fbc: "fb.1.1798547834672.IwAR_x-9" });
+  assert.deepEqual(leerCookiesMeta("x_fbp=fb.1.1.1; _fbc=<script>"), { fbp: null, fbc: null });
 });

@@ -6,6 +6,7 @@
   "exports": {
     "./mercadopago": "./src/mercadopago.ts",
     "./resend": "./src/resend.ts",
+    "./meta": "./src/meta.ts",
     "./facturante": "./src/facturante.ts"
   },
   "scripts": {

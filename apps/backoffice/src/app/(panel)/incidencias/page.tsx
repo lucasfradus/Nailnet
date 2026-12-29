@@ -26,17 +26,17 @@ export default async function Incidencias({ searchParams }: { searchParams: Prom
   const datos = await listarIncidencias(db(), sesion.usuario.id, organizacion.id, { fuente, sedeId: q.sede || undefined, estado })
     .catch(e => { if (e instanceof AccesoDenegado) return null; throw e; });
   if (!datos) notFound();
-  const { incidencias, sedes, organizacional, truncado } = datos;
+  const { incidencias, sedes, fuentes, organizacional, truncado } = datos;
   const variasSedes = sedes.length > 1 || organizacional;
   const ahora = new Date();
 
   return <section className="panel">
     <p className="eyebrow">{organizacion.nombre.toUpperCase()}</p>
     <h1>Incidencias</h1>
-    <p className="intro">Cosas que salieron mal y necesitan que alguien las mire: emails que no le llegaron a una clienta, pagos para devolver, facturas que no salieron. Entrá a cada una para ver qué pasó y qué hacer.</p>
+    <p className="intro">Cosas que salieron mal y necesitan que alguien las mire: emails que no le llegaron a una clienta, pagos para devolver, facturas que no salieron.{fuentes.includes("NOTA") ? " También lo que el staff le pide o le avisa a la administración." : ""} Entrá a cada una para ver qué pasó y qué hacer.</p>
 
     <form className="en-linea">
-      <select name="fuente" defaultValue={fuente ?? ""} aria-label="Tipo"><option value="">Todos los tipos</option>{FUENTES.map(f => <option key={f} value={f}>{FUENTES_ETIQUETA[f]}</option>)}</select>
+      <select name="fuente" defaultValue={fuente ?? ""} aria-label="Tipo"><option value="">Todos los tipos</option>{fuentes.map(f => <option key={f} value={f}>{FUENTES_ETIQUETA[f]}</option>)}</select>
       {variasSedes && <select name="sede" defaultValue={q.sede ?? ""} aria-label="Sede">
         <option value="">Todas mis sedes</option>
         {sedes.map(s => <option key={s.id} value={s.id}>{s.nombre}{s.activo ? "" : " (inactiva)"}</option>)}
@@ -53,7 +53,7 @@ export default async function Incidencias({ searchParams }: { searchParams: Prom
         return <Link key={`${i.fuente}:${i.id}`} href={`/incidencias/${RUTA_FUENTE[i.fuente]}/${i.id}`} className={i.estado === "RESUELTA" ? "fila fila-enlace inactiva" : "fila fila-enlace"}>
           <div className="fila-enlace-texto">
             <h2>{titulo(i)}</h2>
-            <p>{[quien, avisoDe(i), sede, cuando(i.desde, ahora)].filter(Boolean).join(" · ")}</p>
+            <p>{[i.nota?.texto, quien, avisoDe(i), sede, cuando(i.desde, ahora)].filter(Boolean).join(" · ")}</p>
           </div>
           <span className={ESTADOS[i.estado].clase}>{ESTADOS[i.estado].etiqueta}</span>
           <span className="boton secundario">Ver</span>

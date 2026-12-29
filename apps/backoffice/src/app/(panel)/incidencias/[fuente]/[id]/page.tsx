@@ -44,7 +44,9 @@ export default async function Incidencia({ params }: { params: Promise<{ fuente:
 
     <div className="incidencia-tarjeta">
       {explicacion ? <>
-        <div><h2>Qué pasó</h2><p>{explicacion.quePaso}</p></div>
+        {i.nota
+          ? <div><h2>La nota</h2><p>{i.nota.texto}</p></div>
+          : <div><h2>Qué pasó</h2><p>{explicacion.quePaso}</p></div>}
         <div><h2>Qué hacer</h2><p>{explicacion.queHacer}</p></div>
       </> : <div><h2>Ya está normalizada</h2><p>El problema se arregló solo (por ejemplo, la tarea se completó o el pago se devolvió). Queda el historial.</p></div>}
       <dl className="incidencia-datos">{datosClaros(i).map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>
@@ -57,7 +59,7 @@ export default async function Incidencia({ params }: { params: Promise<{ fuente:
       </div>}
     </div>
 
-    <details className="desplegable">
+    {!i.nota && <details className="desplegable">
       <summary>Detalle técnico</summary>
       <p className="ayuda">Para quien administra el sistema: los datos tal como los guardó el sistema y el error que mandó el proveedor.</p>
       <div className="tabla">
@@ -65,7 +67,7 @@ export default async function Incidencia({ params }: { params: Promise<{ fuente:
       </div>
       {envio && <p className="ayuda pie-tabla">Email relacionado: <Link href={`/incidencias/email/${envio.id}`}>{etiquetaEstadoFuente("EMAIL", envio.estado)}</Link>{envio.destinatario ? ` · ${envio.destinatario}` : ""}{envio.motivo ? ` · ${envio.motivo}` : ""}.</p>}
       {trabajo && <p className="ayuda pie-tabla">Tarea automática relacionada: <Link href={`/incidencias/${RUTA_FUENTE.TRABAJO}/${trabajo.id}`}>{etiquetaEstadoFuente("TRABAJO", trabajo.estado)}</Link>.</p>}
-    </details>
+    </details>}
 
     <h2 className="subtitulo">Historial</h2>
     <div className="tabla">
@@ -83,6 +85,7 @@ export default async function Incidencia({ params }: { params: Promise<{ fuente:
 function datosClaros(i: Inc): Dato[] {
   const turno = i.pago?.estadoReserva ? etiquetaEstadoTurno(i.pago.estadoReserva) + (i.pago.reprogramadaA ? " (reprogramado)" : "") : null;
   return ([
+    ["De", i.nota ? <Link key="p" href={`/profesionales/${i.nota.profesional.id}`}>{i.nota.profesional.nombre}</Link> : null],
     ["Clienta", i.cliente ? <Link key="c" href={`/clientes/${i.cliente.id}`}>{i.cliente.nombre}</Link> : null],
     ["Email", i.email?.destinatario ?? null],
     ["Aviso", avisoDe(i)],
@@ -94,7 +97,7 @@ function datosClaros(i: Inc): Dato[] {
     ["Código para buscarla en Facturante", i.tipo === "COMPROBANTE_INCIERTO" ? i.comprobante?.codigoExterno ?? null : null],
     ["Tarea", i.trabajo && !i.trabajo.tipo.startsWith("email.") ? etiquetaTrabajo(i.trabajo.tipo) : null],
     ["Sede", i.sede ?? (i.organizacionId ? "Organización (sin sede)" : "Sistema")],
-    ["Cuándo", cuando(i.desde)],
+    ["Cuándo", i.nota ? fechaHora(i.desde) : cuando(i.desde)],
   ] as [string, React.ReactNode][]).filter((d): d is Dato => d[1] !== null && d[1] !== undefined && d[1] !== "");
 }
 

@@ -142,6 +142,8 @@ const BASE: Record<TipoIncidencia, { quePaso: string; queHacer: string }> = {
     queHacer: "Buscala en el panel de Facturante con el código externo. Si existe, no reintentes: marcá la incidencia como resuelta. Si no existe, reintentá la emisión." },
   COMPROBANTE_DEMORADO: { quePaso: "La factura lleva más de dos horas esperando la autorización de ARCA.",
     queHacer: "El sistema la sigue consultando cada 10 minutos. Si no avanza, revisala en el panel de Facturante." },
+  NOTA_STAFF: { quePaso: "Alguien del staff le dejó una nota a la administración.",
+    queHacer: "Si ya lo tenés en cuenta, marcala como revisada. Cuando esté hecho, marcala como resuelta: quien la escribió ve ese estado en sus notas." },
 };
 
 /**
@@ -213,6 +215,7 @@ const ESTADOS_FUENTE: Record<FuenteIncidencia, Record<string, string>> = {
   PAGO: { EN_PROCESO: "En proceso", APROBADO: "Aprobado", RECHAZADO: "Rechazado", A_DEVOLVER: "A devolver", REEMBOLSADO: "Devuelto" },
   EMAIL: { PENDIENTE: "En espera", ENVIADO: "Enviado", SIMULADO: "Simulado (sin envío real)", ENTREGADO: "Entregado", DEMORADO: "Demorado", REBOTADO: "Rebotado", QUEJA: "Marcado como spam", FALLIDO: "No se pudo mandar", OMITIDO: "No se mandó (a propósito)" },
   COMPROBANTE: { PENDIENTE: "En espera", EMITIENDO: "Emitiéndose", EN_PROCESO: "Esperando a ARCA", AUTORIZADO: "Autorizado", ERROR: "No emitido", RECHAZADO: "Rechazado por ARCA", INCIERTO: "Sin confirmar", DESCARTADO: "Descartado" },
+  NOTA: { ENVIADA: "Enviada" },
 };
 export const etiquetaEstadoFuente = (fuente: FuenteIncidencia, estado: string) => ESTADOS_FUENTE[fuente][estado] ?? legible(estado);
 

@@ -297,6 +297,7 @@ export async function mcpVerClienta(db: Database, usuarioId: string, organizacio
       ...h.resumen,
       ultimasVisitas: h.visitas.slice(0, VISITAS_MCP).map(v => ({
         fecha: v.fecha, sede: v.sede, servicios: v.turnos.flatMap(t => t.servicios.map(({ servicio, profesional, precio, sinCargo }) => ({ servicio, profesional, precio, sinCargo }))),
+        notas: v.turnos.flatMap(t => libre(t.nota?.texto, 500) ?? []),
       })),
     },
   };

@@ -1648,6 +1648,7 @@ model Reserva {
   pagos              Pago[]
   ventas             Venta[]
   esperas            EsperaRecepcion[] @relation("EsperaCerrada")
+  notaAtencion       NotaAtencion?
   origenMeta         OrigenMeta?
 
   @@unique([organizacionId, id])
@@ -1669,6 +1670,20 @@ model OrigenMeta {
 
   @@unique([organizacionId, reservaId])
   @@index([createdAt])
+}
+
+/// Doc 65: qué se le hizo a la clienta en un turno atendido (tono, forma, diseño). Una por turno; `autorId` es quien la escribió por última vez.
+model NotaAtencion {
+  id             String   @id @default(uuid()) @db.Uuid
+  organizacionId String   @db.Uuid
+  reservaId      String   @db.Uuid
+  texto          String
+  autorId        String   @db.Uuid
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+  reserva        Reserva  @relation(fields: [organizacionId, reservaId], references: [organizacionId, id], onDelete: Restrict)
+
+  @@unique([organizacionId, reservaId])
 }
 
 // Un servicio con su profesional e intervalo; snapshots de condiciones al reservar.

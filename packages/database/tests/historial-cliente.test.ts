@@ -9,7 +9,7 @@ import { crearCategoria, guardarServicio, guardarServicioSede } from "../src/cat
 import { crearCliente, vincularCliente } from "../src/clientes.ts";
 import { actualizarConfiguracionOrganizacion } from "../src/configuracion.ts";
 import { corregirProfesionalVenta } from "../src/correcciones-profesional.ts";
-import { historialCliente } from "../src/historial-cliente.ts";
+import { guardarNotaAtencion, historialCliente } from "../src/historial-cliente.ts";
 import { mcpVerClienta } from "../src/mcp.ts";
 import { crearProfesional, guardarHabilidades, guardarHorarioProfesional, guardarHorarioSede, semanaDesdeTextos } from "../src/profesionales.ts";
 import { asignarClienteReserva, cancelarReserva, marcarAtendida, marcarAusente, reprogramarReserva, tomarTurno } from "../src/reservas.ts";
@@ -115,7 +115,33 @@ test("historial de servicios de la clienta (doc 65)", async (t) => {
       await assert.rejects(ver(a.profesional.id), AccesoDenegado);
       await assert.rejects(historialCliente(db, otra.master.id, otra.org.id, lucia), AccesoDenegado);
       const mcp = (await mcpVerClienta(db, R, O, lucia)).historial;
-      assert.deepEqual([mcp.visitas, mcp.ultimasVisitas[0]], [3, { fecha: D4, sede: a.centro.nombre, servicios: [{ servicio: "Semi", profesional: "Ana", precio: "10000.00", sinCargo: null }] }]);
+      assert.deepEqual([mcp.visitas, mcp.ultimasVisitas[0]], [3, { fecha: D4, sede: a.centro.nombre, servicios: [{ servicio: "Semi", profesional: "Ana", precio: "10000.00", sinCargo: null }], notas: [] }]);
+    });
+
+    await t.test("nota por turno: quién y cuándo, sin pisar lo de otra persona, y sin el texto en la auditoría", async () => {
+      const turno = async (actor = R) => (await ver(actor)).visitas.find(v => v.fecha === D1)!.turnos[0]!;
+      const { reservaId } = await turno();
+      const anotar = (texto: string, anterior = "", actor = R, id = reservaId, org = O) => guardarNotaAtencion(db, actor, org, { reservaId: id, texto, anterior });
+      assert.deepEqual([(await turno()).nota, (await turno()).puedeAnotar], [null, true]);
+      await anotar("  Tono 042\r\nCuadradas ");
+      const nota = (await turno()).nota!;
+      assert.deepEqual([nota.texto, nota.autor], ["Tono 042\nCuadradas", "recepcion"]);
+      await assert.rejects(anotar("Otra"), /cambió la nota/, "no pisa la que ya estaba");
+      await anotar("Tono 050", "Tono 042\r\nCuadradas", ADM);
+      assert.deepEqual([(await turno()).nota!.texto, (await turno()).nota!.autor], ["Tono 050", "admin"]);
+      await assert.rejects(anotar("Vieja", "Tono 042\nCuadradas"), /cambió la nota/);
+      await assert.rejects(anotar("x".repeat(1001), "Tono 050"), /hasta 1000/);
+      await assert.rejects(anotar("x", "", a.profesional.id), AccesoDenegado);
+      await assert.rejects(anotar("x", "", otra.master.id, reservaId, otra.org.id), AccesoDenegado);
+      const enSur = (await ver(M)).visitas.find(v => v.sedeId === sur)!.turnos[0]!.reservaId;
+      await assert.rejects(anotar("x", "", R, enSur), AccesoDenegado, "otra sede");
+      const pendiente = await db.reserva.findFirstOrThrow({ where: { clienteId: lucia, estado: "CONFIRMADA" } });
+      await assert.rejects(anotar("x", "", R, pendiente.id), /turno atendido/);
+      assert.deepEqual((await mcpVerClienta(db, R, O, lucia)).historial.ultimasVisitas.at(-1)!.notas, ["«Tono 050»"]);
+      await anotar(" ", "Tono 050");
+      assert.equal((await turno()).nota, null);
+      const log = await db.auditLog.findMany({ where: { accion: "reserva.nota", entidadId: reservaId }, orderBy: { createdAt: "asc" } });
+      assert.deepEqual(log.map(l => l.datos), [{ accion: "crear" }, { accion: "editar" }, { accion: "borrar" }]);
     });
   } finally {
     await db.$disconnect();

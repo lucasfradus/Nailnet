@@ -54,7 +54,7 @@ export default async function Cliente({ params, searchParams }: { params: Promis
       </Formulario>
     </details>}
 
-    <Historial historial={historial} verVentas={puede.verVentas} />
+    <Historial clienteId={cliente.id} historial={historial} verVentas={puede.verVentas} />
 
     <h2 className="subtitulo">Sedes y observaciones</h2>
     <p className="ayuda">Cada sede ve solo sus observaciones. No registrar datos de salud.</p>

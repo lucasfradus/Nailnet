@@ -988,13 +988,14 @@ Si sale "Ya existe un cliente con ese email o documento. Buscalo y vinculalo a t
 - **Sedes y observaciones**: una nota por sede ("prefiere turnos a la mañana", "viene con su hija"). Cada sede ve solo la suya.
 - **Consentimientos**: los textos que la clienta tiene que aceptar (por ejemplo, los términos de la reserva online). Si la clienta lo leyó y aceptó en el local, tocá **Registrar aceptación**; si después lo revoca, **Registrar revocación**. Cuando la central publica una versión nueva, aparece **Aceptó una versión anterior** y hay que volver a registrarla.
 
-⚠️ **Atención:** En las observaciones no anotes datos de salud (diagnósticos, medicación, embarazos). Para lo que importa al atenderla están las alergias.
+⚠️ **Atención:** En las observaciones y en las notas de las visitas no anotes datos de salud (diagnósticos, medicación, embarazos). Para lo que importa al atenderla están las alergias.
 
 ### Historial de servicios
 
 Arriba está el resumen: cuántas veces vino, cuándo fue la última, qué es lo que más se hace y con quién más se atiende. Abajo, cada visita con sus servicios. Se ven las últimas 5; para el resto, tocá **Ver visitas anteriores**. Las ausencias y las cancelaciones están aparte y no cuentan como visitas.
 
-- Se completa solo cuando marcás el turno como atendido o lo cobrás. No hay que cargar nada.
+- Se completa solo cuando marcás el turno como atendido o lo cobrás.
+- **Para anotar qué se le hizo** (tono, forma, diseño), tocá **Agregar nota** en la visita, escribila y tocá **Guardar nota**. Queda con tu nombre y la fecha. Se cambia con **Editar nota**; para borrarla, dejala vacía.
 - Si dice **Sin cobrar**, el turno se atendió pero no tiene una venta.
 - Ves solo las visitas de tus sedes.
 - **Si falta una visita**, puede que se haya atendido sin ficha. Asignale la ficha a ese turno y aparece.

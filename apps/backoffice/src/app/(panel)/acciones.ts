@@ -17,6 +17,7 @@ import { CifradoNoConfigurado } from "@nailnet/domain/secretos";
 import { PARAMETROS, type Parametro } from "@nailnet/domain/configuracion";
 import type { DatosCliente, TipoConsentimiento } from "@nailnet/domain/clientes";
 import { actualizarAlergias, actualizarCliente, actualizarObservaciones, crearCliente, publicarConsentimiento, registrarConsentimiento, vincularCliente } from "@nailnet/database/clientes";
+import { guardarNotaAtencion } from "@nailnet/database/historial-cliente";
 import { anularFirmaStaff, publicarConsentimientoStaff } from "@nailnet/database/consentimiento-staff";
 import type { Sena, TipoSena, Universo } from "@nailnet/domain/catalogo";
 import { guardarCategoria, guardarSkill, guardarTipoRecurso, guardarImagenServicio, guardarImagenServicioSede, guardarServicio, guardarServicioSede, guardarSimultaneos, renombrarServicio } from "@nailnet/database/catalogo";
@@ -255,6 +256,10 @@ export async function accionAlergiasCliente(_: Estado, form: FormData) {
 export async function accionObservaciones(_: Estado, form: FormData) {
   const clienteId = texto(form, "clienteId");
   return ejecutar(`/clientes/${clienteId}`, (actor, org) => actualizarObservaciones(db(), actor, org, clienteId, texto(form, "sedeId"), texto(form, "observaciones")), "Observaciones guardadas");
+}
+/** Doc 65: qué se le hizo en un turno atendido. */
+export async function accionNotaAtencion(_: Estado, form: FormData) {
+  return ejecutar(`/clientes/${texto(form, "clienteId")}`, (actor, org) => guardarNotaAtencion(db(), actor, org, { reservaId: texto(form, "reservaId"), texto: texto(form, "texto"), anterior: texto(form, "anterior") }), "Nota guardada");
 }
 export async function accionConsentimiento(_: Estado, form: FormData) {
   const clienteId = texto(form, "clienteId");

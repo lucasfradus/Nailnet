@@ -1,4 +1,4 @@
-import type { ProfesionalPublico, SedePublica, ServicioPublico, TurnoPublico } from "@nailnet/contracts/publico";
+import type { ProfesionalPublico, SedePublica, ServicioPublico, TerminoPublico, TurnoPublico } from "@nailnet/contracts/publico";
 
 /**
  * Un servicio del carrito (doc 45). `profesional`: `null` es «cualquier profesional» (D16); `undefined`,
@@ -148,4 +148,16 @@ function migrar(sel: SeleccionVieja): Seleccion {
   if (Array.isArray(sel.items) || !sel.servicio) return sel;
   const { servicio, profesional, aLaVez, ...resto } = sel;
   return { ...resto, items: [{ servicio, profesional }, ...(aLaVez ? [{ servicio: aLaVez.servicio, profesional: aLaVez.profesional }] : [])] };
+}
+
+/**
+ * Términos como se muestran al reservar: el aviso de Meta (doc 46) va como último párrafo de los de la reserva, sin
+ * recuadro propio. Se sigue aceptando con su clave. Si es el único término, se muestra solo.
+ */
+export function terminosVisibles(terminos: TerminoPublico[]): { clave: string; titulo: string; parrafos: string[] }[] {
+  const aviso = terminos.find(t => t.clave === "publicidad-meta");
+  const resto = terminos.filter(t => t !== aviso);
+  const destino = resto.find(t => t.clave.startsWith("terminos")) ?? resto[0];
+  if (!aviso || !destino) return terminos.map(t => ({ clave: t.clave, titulo: t.titulo, parrafos: [t.texto] }));
+  return resto.map(t => ({ clave: t.clave, titulo: t.titulo, parrafos: t === destino ? [t.texto, aviso.texto] : [t.texto] }));
 }

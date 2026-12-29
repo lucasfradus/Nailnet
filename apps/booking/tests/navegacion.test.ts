@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { ServicioPublico } from "@nailnet/contracts/publico";
-import { buscarServicios, conFiltro, conjuncionY, filtrosRapidos, mejorPrecio, itemsDe, leerEntrada, ordenSecuencia, pasoVisible, quitarServicio, senaTotal, sumarServicio, type Seleccion } from "../src/navegacion.ts";
+import { buscarServicios, conFiltro, conjuncionY, filtrosRapidos, mejorPrecio, itemsDe, leerEntrada, ordenSecuencia, pasoVisible, quitarServicio, senaTotal, sumarServicio, terminosVisibles, type Seleccion } from "../src/navegacion.ts";
 
 // Carrito del portal (doc 45): lógica pura de la selección, sin React.
 
@@ -83,4 +83,14 @@ test("mejor precio: el medio con descuento más barato, solo si baja el de lista
   assert.deepEqual(mejorPrecio(conMedios), { precio: "29000", medios: ["Efectivo", "Transferencia"] });
   assert.equal(mejorPrecio(servicio("q", "Sin medios")), null);
   assert.equal(mejorPrecio(servicio("r", "Recargo", "x", { precio: "100", preciosMedio: [{ precio: "110", medios: ["Crédito"] }] } as Partial<ServicioPublico>)), null);
+});
+
+test("el aviso de Meta se lee al final de los términos de la reserva, y nunca se pierde", () => {
+  const t = (clave: string) => ({ clave, version: 1, titulo: clave, texto: `texto ${clave}` });
+  assert.deepEqual(terminosVisibles([t("cancelaciones"), t("publicidad-meta"), t("terminos-reserva")]), [
+    { clave: "cancelaciones", titulo: "cancelaciones", parrafos: ["texto cancelaciones"] },
+    { clave: "terminos-reserva", titulo: "terminos-reserva", parrafos: ["texto terminos-reserva", "texto publicidad-meta"] },
+  ]);
+  assert.deepEqual(terminosVisibles([t("publicidad-meta")]).map(x => x.parrafos), [["texto publicidad-meta"]]);
+  assert.deepEqual(terminosVisibles([]), []);
 });

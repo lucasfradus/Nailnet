@@ -64,6 +64,11 @@ test("conversiones de Meta desde el servidor (doc 46)", async t => {
       await db.$executeRawUnsafe(insert);
       await db.$executeRawUnsafe(insert);
       assert.equal(await avisos(), 1);
+      // La versión corta se suma una sola vez y no pisa la anterior.
+      const breve = (await readFile(new URL("../prisma/migrations/202701120010_aviso_meta_breve/migration.sql", import.meta.url), "utf8")).replace(`WHERE c."clave"`, `WHERE c."organizacionId" = '${O}' AND c."clave"`);
+      await db.$executeRawUnsafe(breve); await db.$executeRawUnsafe(breve);
+      const versiones = await db.consentimientoVersion.findMany({ where: { organizacionId: O, clave: CLAVE_AVISO_META }, orderBy: { version: "asc" } });
+      assert.deepEqual(versiones.map(v => [v.version, v.texto.includes("avisanos y listo")]), [[1, false], [2, true]]);
     });
 
     let raiz = "", nueva = "", venta = "";
@@ -100,7 +105,7 @@ test("conversiones de Meta desde el servidor (doc 46)", async t => {
     await t.test("al enviar se respeta lo último: consentimiento retirado o venta anulada", async () => {
       const antes = enviados.length;
       const { clienteId } = await db.reserva.findUniqueOrThrow({ where: { id: raiz } });
-      const version = await db.consentimientoVersion.findFirstOrThrow({ where: { organizacionId: O, clave: CLAVE_AVISO_META } });
+      const version = await db.consentimientoVersion.findFirstOrThrow({ where: { organizacionId: O, clave: CLAVE_AVISO_META }, orderBy: { version: "desc" } });
       await registrarConsentimiento(db, R, O, { clienteId: clienteId!, versionId: version.id, sedeId: centro, accion: "REVOCA" });
       assert.deepEqual(await procesar("Schedule", raiz), { omitido: "sin consentimiento" });
       const otra = await reservar("18:00", "lucia", cookies);

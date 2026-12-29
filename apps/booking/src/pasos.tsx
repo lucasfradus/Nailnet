@@ -6,7 +6,7 @@ import { MAXIMO_SERVICIOS_RESERVA, validarReservaPublica, type Alergia, type Con
 import { api, ErrorApi, urlImagen, useCarga, type Carga } from "./api";
 import { medicionMeta } from "./pixel";
 import { conjuncion, dinero, duracion, fechaEn, fechaLarga, hora, partesDia, sumarDias } from "./formato";
-import { buscarServicios, conFiltro, conjuncionY, filtrosRapidos, itemsDe, mejorPrecio, ordenSecuencia, precioTotal, senaTotal, type ItemCarrito, type NombrePaso } from "./navegacion";
+import { buscarServicios, conFiltro, conjuncionY, filtrosRapidos, itemsDe, mejorPrecio, ordenSecuencia, precioTotal, senaTotal, terminosVisibles, type ItemCarrito, type NombrePaso } from "./navegacion";
 
 /** Días que ofrece el selector. El horizonte real lo aplica el backend por sede: un día fuera de él viene sin turnos. */
 const DIAS_VISIBLES = 14;
@@ -384,7 +384,7 @@ export function PasoDatos({ sede, items, turno, contacto, onContacto, onReservad
     <button type="button" className="principal" onClick={() => onReservada(sinFoto.reserva)}>Continuar</button>
   </Paso>;
 
-  return <Paso titulo="Tus datos" ayuda={`Los usamos para gestionar el turno y avisarte cambios.${terminos.datos?.some(t => t.clave === "publicidad-meta") ? " Abajo te contamos qué compartimos para medir nuestra publicidad." : ""}`}>
+  return <Paso titulo="Tus datos" ayuda={`Los usamos para gestionar el turno y avisarte cambios.${terminos.datos?.some(t => t.clave === "publicidad-meta") ? " En los términos, más abajo, está el detalle." : ""}`}>
     <form className="datos" onSubmit={enviar} noValidate>
       <label>Nombre<input required maxLength={80} autoComplete="given-name" {...campo("nombre")} /></label>
       <label>Apellido<input maxLength={80} autoComplete="family-name" {...campo("apellido")} /></label>
@@ -396,7 +396,7 @@ export function PasoDatos({ sede, items, turno, contacto, onContacto, onReservad
       <CampoConversacion valor={conversacion} onCambio={setConversacion} />
       <CamposAlergias alergias={contacto.alergias} detalle={contacto.alergiasDetalle} onCambio={(alergias, alergiasDetalle) => onContacto({ ...contacto, alergias, alergiasDetalle })} />
       {terminos.error && <p className="error" role="alert">No pudimos cargar los términos. <button type="button" className="enlace" onClick={terminos.recargar}>Reintentar</button></p>}
-      {terminos.datos?.map(t => <details key={t.clave} className="terminos"><summary>{t.titulo}</summary><p>{t.texto}</p></details>)}
+      {terminos.datos && terminosVisibles(terminos.datos).map(t => <details key={t.clave} className="terminos"><summary>{t.titulo}</summary>{t.parrafos.map((p, n) => <p key={n}>{p}</p>)}</details>)}
       <label className="check"><input type="checkbox" checked={acepta} onChange={e => setAcepta(e.target.checked)} disabled={!terminos.datos} />
         <span>Leí y acepto {terminos.datos?.length ? "los términos de la reserva" : "las condiciones de la reserva"}.</span></label>
       {/* Última oportunidad de ver que es otra sede, antes de tomar el turno o pagar la seña. */}

@@ -26,6 +26,7 @@ Una incidencia **no es una tabla propia**. Sale del estado de su fuente; lo úni
 | | Comprobante rechazado por ARCA | `RECHAZADO` |
 | | Comprobante a revisar | `INCIERTO`: no se sabe si salió |
 | | Comprobante demorado en ARCA | `EN_PROCESO` sin cambios hace 2 h (la conciliación lo sigue consultando) |
+| Staff (doc 63) | Nota del staff | `NotaStaff`: lo que alguien del staff le pide o le avisa a la administración. No es una falla y solo se cierra a mano |
 
 - **Pagos de gift cards online** (desde el 2026-12-05): entran en las mismas reglas que las señas. Hay dos excepciones:
   - «Seña sin imputar» no aplica, porque no hay turno.
@@ -80,7 +81,7 @@ Permiso nuevo `incidencia:gestionar`, con el mismo mecanismo de alcance que el r
 | Master | Todo lo de la organización, incluidos trabajos sin sede y trabajos del sistema |
 | Franquiciado | Incidencias de sus sedes |
 | Administración de sede | Incidencias de su sede |
-| Recepción | Incidencias de sus sedes (desde el 2026-12-17), con bandeja, ficha, acciones y contador del menú |
+| Recepción | Incidencias de sus sedes (desde el 2026-12-17), con bandeja, ficha, acciones y contador del menú. **No** ve las notas del staff, que son para la administración (63-notas-staff.md) |
 | Profesional | Nada (ni bandeja, ni ficha, ni aviso) |
 
 - **La sede de una incidencia:**
@@ -97,10 +98,10 @@ Permiso nuevo `incidencia:gestionar`, con el mismo mecanismo de alcance que el r
 ## Pantallas
 
 - **Bandeja** (`/incidencias`): todas las sedes del alcance, de la más urgente a la más reciente. Cada fila: título corto («Email rebotado», «Seña sin turno»), la clienta (o el email si no tiene ficha), el aviso («Confirmación de turno»), la sede si hay más de una y cuándo («hoy 14:32»). Sin la línea técnica (tipo de trabajo, ids, error crudo). Filtros:
-  - tipo: tareas automáticas, pagos, emails, facturas;
+  - tipo: tareas automáticas, pagos, emails, facturas y, para quien administra, notas del staff;
   - sede (solo si el actor tiene más de una), o «sin sede» para el master;
   - estado: pendientes (por defecto), sin revisar, resueltas, todas.
-- **Ficha** (`/incidencias/{trabajo|pago|email|comprobante}/{id}`): una tarjeta con **Qué pasó** y **Qué hacer**, los datos que sirven para actuar (clienta con enlace a su ficha, email, aviso, turno, monto, factura, sede, cuándo) y **un botón principal** según el tipo (`accionPrincipal` en `formato.ts`):
+- **Ficha** (`/incidencias/{trabajo|pago|email|comprobante|nota}/{id}`): una tarjeta con **Qué pasó** y **Qué hacer**, los datos que sirven para actuar (clienta con enlace a su ficha, email, aviso, turno, monto, factura, sede, cuándo) y **un botón principal** según el tipo (`accionPrincipal` en `formato.ts`):
   - rebote o email inválido con clienta conocida → **Corregir email**: `/clientes/{id}?editar=email` abre «Editar datos» con el foco en el email y un aviso. Si el email de la ficha ya no es el que falló, la tarjeta lo dice y el principal pasa a «Marcar resuelta»;
   - gift card devuelta → la venta de la tarjeta;
   - si no, en orden: reintentar, registrar devolución gestionada, marcar resuelta, reabrir.
@@ -140,7 +141,7 @@ Pedido de Lucas: que recepción y administración entiendan y resuelvan las inci
 ## Pendiente
 - **Reembolso desde el sistema** (M01) y política de devoluciones (D5): hoy la devolución se hace en Mercado Pago y se registra acá.
 - **Alertas fuera del panel** (email o canal al master) para trabajos atrasados y pagos a devolver: hoy el aviso se ve al entrar al backoffice.
-- **Paginación:** se leen hasta 200 registros por fuente (los más recientes) y la pantalla avisa si se cortó. Alcanza para el piloto.
+- **Paginación:** se leen hasta 200 registros por fuente (los más recientes) y la pantalla avisa si se cortó. Las notas del staff sin resolver vienen siempre. Alcanza para el piloto.
 - **Trabajos sin organización** con varias organizaciones (ver «Alcance»).
 - **Rebotes:** marcar al cliente para no volver a escribirle (doc 24) sigue pendiente; la incidencia avisa y lleva a corregir el email. Corregir el email no reenvía el aviso que rebotó (el envío tiene clave única); si hace falta, se avisa por WhatsApp.
 - **Capturas del manual** (`img/80-incidencias.png`, `img/81-incidencia-sena.png`): son de la pantalla anterior; hay que rehacerlas con la nueva.

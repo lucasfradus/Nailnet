@@ -4,7 +4,7 @@ import { sesionCliente } from "@nailnet/database/cuenta-cliente";
 import { crearReservaPublica } from "@nailnet/database/publico";
 import { db } from "@/lib/db";
 import { cuentaClientePorEmail } from "@/lib/emails";
-import { bearer, invalido, ipDe, json, leerJson, opciones, responderError } from "@/lib/publico";
+import { bearer, invalido, ipDe, json, leerJson, opciones, portalDe, responderError } from "@/lib/publico";
 
 export const OPTIONS = opciones;
 
@@ -28,7 +28,7 @@ export async function POST(request: Request) {
     const validacion = validarReservaPublica(await leerJson(request));
     if (!validacion.ok) return invalido(request, validacion.mensaje);
     // Con la cuenta disponible (hay envío de códigos), reservar exige el email verificado (reunión con Sicurella, 2026-12-02).
-    const r = await crearReservaPublica(db(), { solicitud: validacion.valor, claveIdempotencia: clave, ip: ipDe(request), emailVerificado: await emailDeSesion(request), exigirEmailVerificado: cuentaClientePorEmail() });
+    const r = await crearReservaPublica(db(), { solicitud: validacion.valor, claveIdempotencia: clave, ip: ipDe(request), userAgent: request.headers.get("user-agent"), portal: portalDe(request), emailVerificado: await emailDeSesion(request), exigirEmailVerificado: cuentaClientePorEmail() });
     return json(request, r.cuerpo, r.codigo);
   } catch (e) { return responderError(request, e); }
 }

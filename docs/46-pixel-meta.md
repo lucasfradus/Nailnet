@@ -36,6 +36,7 @@ Se usan solo eventos estándar, que Ads Manager reconoce sin configuración extr
 - `categoria_servicio`: categorías del catálogo («Nails, Masajes»). No va en `AddPaymentInfo` ni en `Purchase`, que solo conocen los nombres de los servicios.
 - `contents`: id, cantidad y precio de cada servicio, en los mismos eventos que `content_ids`.
 - `Schedule` lleva `eventID = reserva-<id de la reserva>`, para que Meta descarte el repetido que manda el servidor. El id no da acceso a la reserva.
+- `Schedule` lleva `tipo_cliente` (`nuevo` o `habitual`), que calcula el servidor (doc 67). Va solo en el evento del navegador: el del servidor no lo lleva. Falta si no se pudo calcular.
 
 ### Con qué evento optimizar
 
@@ -82,6 +83,7 @@ Sin las dos primeras variables no se busca ni se encola nada. Si están mal, el 
 - **Desde el servidor** van el email y el teléfono en SHA-256, las cookies del pixel (`_fbp`, `_fbc`) y, en `Schedule`, el navegador y la página. Nunca el nombre, las alergias, los servicios ni la IP. El hash no es anónimo: Meta reconoce a la persona si ya tiene su email o su teléfono.
 - El trabajo en la cola guarda solo ids. El origen (`OrigenMeta`) se borra a los 90 días.
 - No se usa Advanced Matching.
+- De dónde vino cada reserva se guarda en NailNet y no se manda a Meta (doc 67).
 - Si un bloqueador corta el script de Meta, la reserva sigue igual: cada llamada está protegida y no hace nada.
 
 ## Código

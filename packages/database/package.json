@@ -51,6 +51,7 @@
     "./agenda-dia": "./src/agenda-dia.ts",
     "./avisos-web": "./src/avisos-web.ts",
     "./origen": "./src/origen.ts",
+    "./origen-reserva": "./src/origen-reserva.ts",
     "./oauth": "./src/oauth.ts",
     "./mcp": "./src/mcp.ts",
     "./mis-turnos": "./src/mis-turnos.ts",

@@ -82,6 +82,10 @@ Se eligió devengar al cobro completo (confirmado por el usuario el 2026-10-22):
 
 `GET /reportes/csv?seccion=…&desde=…&hasta=…`, con las secciones `profesionales`, `servicios`, `cobros`, `turnos`, `ocupacion`, `comisiones`, `recepcion` y `espera`. Mismo alcance que la pantalla. Formato pensado para abrir con doble clic en Excel con configuración regional argentina: separador `;`, coma decimal, importes en pesos sin símbolo y BOM UTF-8. Un texto que empieza con `=`, `+`, `-`, `@`, tabulación o retorno se antepone con `'` para que no se ejecute como fórmula. La pantalla y el CSV salen de la misma definición de tabla (`tablas.ts`), así que muestran lo mismo.
 
+## Origen de las reservas web
+
+Pantalla aparte, enlazada desde Reportes: de dónde vino cada reserva del portal y la comparación con Meta (67-origen-reservas.md).
+
 ## Pendiente
 
 - Desglose de ventas por semana y comparación con el período anterior en esta pantalla. El desglose por día ya lo calcula `reporteSede` (`ventas.porDia`, 2026-12-18) y lo usa el dashboard de Inicio, que compara el mes con el mismo tramo del anterior (doc 48).

@@ -123,13 +123,52 @@ export type ReservaPublicaSolicitud = {
    * nunca impide reservar.
    */
   medicion?: MedicionMeta;
+  /** De dónde vino la visita (doc 67). Como `medicion`: lo que no tenga la forma esperada se ignora y se reserva igual. */
+  origen?: OrigenPortal;
 };
+/** Una entrada al portal: los parámetros del link, la página externa de la que vino y cuándo. */
+export type VisitaPortal = {
+  utmSource: string | null; utmMedium: string | null; utmCampaign: string | null; utmContent: string | null; utmTerm: string | null;
+  campaignId: string | null; adsetId: string | null; adId: string | null; fbclid: string | null; referrer: string | null;
+  /** ISO 8601, con el reloj del navegador. */
+  visitaEn: string;
+};
+/** `principal`: la visita a la que se atribuye. `ultima`: una con UTM, posterior a un anuncio, que no lo reemplaza. */
+export type OrigenPortal = { principal: VisitaPortal; ultima: VisitaPortal | null };
+/** Cuánto dura una visita: la ventana de «7 días por clic» de Meta. */
+export const VIDA_VISITA_MS = 7 * 86_400_000;
+export const tieneUtm = (v: VisitaPortal) => !!(v.utmSource || v.utmMedium || v.utmCampaign || v.utmContent || v.utmTerm);
+
+/** Datos externos: sin caracteres de control, sin espacios de más y con largo máximo. Los ids de Meta son números. */
+const textoVisita = (v: unknown, max: number) => (typeof v === "string" ? v.replace(/\p{Cc}/gu, " ").trim().slice(0, max).trim() || null : null);
+const idMeta = (v: unknown) => (typeof v === "string" && /^\d{1,30}$/.test(v) ? v : null);
+export function validarVisita(v: unknown): VisitaPortal | null {
+  if (!v || typeof v !== "object") return null;
+  const c = v as Record<string, unknown>;
+  const cuando = typeof c.visitaEn === "string" && c.visitaEn.length <= 40 ? Date.parse(c.visitaEn) : NaN;
+  if (Number.isNaN(cuando)) return null;
+  return {
+    utmSource: textoVisita(c.utmSource, 100), utmMedium: textoVisita(c.utmMedium, 100),
+    utmCampaign: textoVisita(c.utmCampaign, 250), utmContent: textoVisita(c.utmContent, 250), utmTerm: textoVisita(c.utmTerm, 250),
+    campaignId: idMeta(c.campaignId), adsetId: idMeta(c.adsetId), adId: idMeta(c.adId),
+    fbclid: typeof c.fbclid === "string" && /^[\w.-]{1,500}$/.test(c.fbclid) ? c.fbclid : null,
+    referrer: textoVisita(c.referrer, 300), visitaEn: new Date(cuando).toISOString(),
+  };
+}
+export function validarOrigen(v: unknown): OrigenPortal | undefined {
+  if (!v || typeof v !== "object") return undefined;
+  const { principal, ultima } = v as Record<string, unknown>;
+  const p = validarVisita(principal);
+  return p ? { principal: p, ultima: validarVisita(ultima) } : undefined;
+}
 export type MedicionMeta = { fbp: string | null; fbc: string | null };
 /** «fb.1.<milisegundos>.<valor>»: la forma de `_fbp` y `_fbc`. */
 export const cookieMeta = (v: unknown): string | null => (typeof v === "string" && v.length <= 500 && /^fb\.\d\.\d{1,16}\.[\w.-]+$/.test(v) ? v : null);
 export type EstadoReservaPublico = "PENDIENTE_PAGO" | "PAGO_EN_REVISION" | "CONFIRMADA" | "ATENDIDA" | "AUSENTE" | "CANCELADA" | "EXPIRADA";
 export type ReservaPublicaRespuesta = {
   reservaId: string; estado: EstadoReservaPublico; expiraEn: string | null; sena: string;
+  /** Si ya tenía reservas al hacer esta (doc 67). Solo para medir; falta si no se pudo calcular. */
+  tipoCliente?: "nuevo" | "habitual";
   /** Token opaco para consultar la reserva. Se muestra una sola vez; guardarlo del lado del cliente. */
   token: string;
 };
@@ -194,6 +233,7 @@ export function validarReservaPublica(cuerpo: unknown): { ok: true; valor: Reser
     }),
     cliente: { nombre: cl.nombre.trim(), apellido: typeof cl.apellido === "string" ? cl.apellido.trim() || null : null, email: cl.email.trim(), telefono: (cl.telefono as string).trim() },
     ...(preferencias ? { preferencias } : {}),
+    ...(c.origen ? { origen: validarOrigen(c.origen) } : {}),
     ...(c.medicion && typeof c.medicion === "object" ? { medicion: { fbp: cookieMeta((c.medicion as Record<string, unknown>).fbp), fbc: cookieMeta((c.medicion as Record<string, unknown>).fbc) } } : {}),
     aceptaTerminos: true,
   } };

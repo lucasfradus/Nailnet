@@ -9,7 +9,7 @@
  * Contact (tocó WhatsApp). `content_category` dice de qué es cada uno: Reserva, Seña o Gift card.
  */
 
-import { cookieMeta, type MedicionMeta } from "@nailnet/contracts/publico";
+import { cookieMeta, type MedicionMeta, type ReservaPublicaRespuesta } from "@nailnet/contracts/publico";
 
 type Fbq = ((...args: unknown[]) => void) & { callMethod?: (...args: unknown[]) => void; queue: unknown[]; push: Fbq; loaded: boolean; version: string; disablePushState?: boolean };
 declare global { interface Window { fbq?: Fbq; _fbq?: Fbq } }
@@ -75,8 +75,10 @@ function medir(evento: Evento, datos: Record<string, unknown>, eventoId?: string
  * Para eventos que se ven más de una vez (la pantalla de la reserva se recarga, se vuelve a abrir el link): el
  * primero se mide y los demás no. La marca queda solo en este navegador.
  */
-export function primeraVez(clave: string, almacen: Pick<Storage, "getItem" | "setItem"> | undefined = globalThis.localStorage): boolean {
+export function primeraVez(clave: string, almacen?: Pick<Storage, "getItem" | "setItem">): boolean {
   try {
+    // Acá adentro: con las cookies bloqueadas, leer `localStorage` tira un error y cortaría el final de la reserva.
+    almacen ??= globalThis.localStorage;
     const k = `nailnet.pixel.${clave}`;
     if (almacen?.getItem(k)) return false;
     almacen?.setItem(k, "1");
@@ -87,8 +89,9 @@ export function primeraVez(clave: string, almacen: Pick<Storage, "getItem" | "se
 export const pixel = {
   sumoServicio: (s: ServicioMedido, sede: string) => medir("AddToCart", datosServicios([s], sede, "Reserva")),
   eligioHorario: (servicios: ServicioMedido[], sede: string) => medir("InitiateCheckout", datosServicios(servicios, sede, "Reserva")),
-  reservo: (r: { token: string; reservaId: string }, servicios: ServicioMedido[], sede: string) => {
-    if (ID && primeraVez(`reserva.${r.token}`)) medir("Schedule", datosServicios(servicios, sede, "Reserva"), `reserva-${r.reservaId}`);
+  /** `tipo_cliente` lo calcula el servidor (doc 67). Se mide toda reserva web, venga de donde venga. */
+  reservo: (r: Pick<ReservaPublicaRespuesta, "token" | "reservaId" | "tipoCliente">, servicios: ServicioMedido[], sede: string) => {
+    if (ID && primeraVez(`reserva.${r.token}`)) medir("Schedule", { ...datosServicios(servicios, sede, "Reserva"), ...(r.tipoCliente ? { tipo_cliente: r.tipoCliente } : {}) }, `reserva-${r.reservaId}`);
   },
   /** Tocó WhatsApp. No lleva el mensaje ni el teléfono. */
   escribioWhatsapp: (sede: string | undefined) => medir("Contact", { content_category: "WhatsApp", ...(sede ? { sede } : {}) }),

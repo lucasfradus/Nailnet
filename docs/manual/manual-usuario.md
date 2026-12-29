@@ -1373,6 +1373,26 @@ Las secciones:
 
 Cada tabla tiene **Descargar CSV**, para abrirla en Excel o Google Sheets. El reporte es siempre de la sede elegida arriba.
 
+### De dónde vienen las reservas web
+
+En **Reportes**, tocá **Origen de las reservas web y comparación con Meta**. Cuenta las reservas por el día en que se hicieron, no por el día del turno.
+
+- **Anuncios de Meta**: llegó por un anuncio de Facebook o Instagram en los 7 días anteriores.
+- **Orgánico**: llegó por un link propio, como el de la bio de Instagram, WhatsApp o Google.
+- **Otro**: llegó por un link con otra marca de campaña.
+- **Sin identificar**: no se sabe por dónde llegó. No quiere decir que sea orgánica.
+- **Sin datos**: la reserva es anterior a esta medición.
+
+**Nuevos** son quienes no tenían ninguna reserva anterior; **Habituales**, quienes ya tenían. Las canceladas y las vencidas sin seña van en su propia columna.
+
+Más abajo están las reservas de cada campaña y cada anuncio, y la **Comparación con Meta**:
+
+1. Elegí un período cerrado de varias semanas y tocá **Ver período**.
+2. En Ads Manager, mirá las reservas de cada campaña en ese mismo período, con 7 días por clic.
+3. Escribí el número en la fila de la campaña y tocá **Guardar**. Si la campaña no está en la lista, usá **Agregar una campaña que no está en la lista**.
+
+El número queda guardado para ese período. Para borrarlo, dejalo vacío y guardá. Es normal que los dos números no coincidan: Meta puede asignar la reserva a la fecha del anuncio.
+
 ### Liquidación de sueldos
 
 En **Liquidación de sueldos** está lo que se le debe a cada persona del staff.
@@ -1716,6 +1736,7 @@ Ver capítulo 14.
 - Pestañas **Toda la sede**, **Manos y pies** y **Tratamientos**.
 - Secciones **Ventas**, **Cobros**, **Turnos y clientes**, **Ocupación**, **Recepción** y **Comisiones**.
 - **Descargar CSV** en cada tabla.
+- **Origen de las reservas web y comparación con Meta**: por dónde llegó cada reserva del portal.
 
 Ver capítulo 16.
 

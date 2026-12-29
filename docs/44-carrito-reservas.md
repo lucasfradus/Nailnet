@@ -6,7 +6,7 @@ Es el **PR 3** de la batería de ese día: motor y API. El **PR 4** hace la inte
 
 ## Decisiones (Lucas, 2026-12-17)
 
-1. **Hasta 5 servicios por reserva**, en una sola reserva con varios ítems.
+1. **Hasta 5 servicios por reserva**, en una sola reserva con varios ítems. (Es el tope del portal; recepción carga hasta 12, doc 63.)
 2. **Uno detrás del otro**, con profesionales distintas si hace falta. Lo que se puede hacer en paralelo se hace en paralelo, con las reglas de simultáneos que ya existían: pares del catálogo (doc 34).
 3. **Una sola seña** por el total de la reserva.
 4. **Se mantiene el límite** de 2 reservas pendientes de pago por email. Una reserva de 5 servicios cuenta como una.

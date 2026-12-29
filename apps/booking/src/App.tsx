@@ -110,7 +110,7 @@ export function App() {
   }
   /** Suma un servicio al carrito; el pixel lo mide solo si es nuevo. */
   function sumar(s: ItemCarrito["servicio"]): Seleccion {
-    if (!sel.items?.some(i => i.servicio.id === s.id)) pixel.sumoServicio(s);
+    if (!sel.items?.some(i => i.servicio.id === s.id)) pixel.sumoServicio(s, sel.sede?.nombre ?? "");
     return sumarServicio(sel, s);
   }
   /**
@@ -206,7 +206,7 @@ export function App() {
       }} />;
   } else if (visible === "horario" || !turno) {
     contenido = <PasoHorario sede={sede} items={items} fecha={sel.fecha ?? fechaEn(sede.timezone)} fechaElegida={!!sel.fecha} elegido={turno} aviso={aviso}
-      onFecha={fecha => setSel(s => ({ ...s, fecha }))} onElegir={t => { pixel.eligioHorario(items.map(i => i.servicio)); irA("datos", { ...sel, turno: t }); }} />;
+      onFecha={fecha => setSel(s => ({ ...s, fecha }))} onElegir={t => { pixel.eligioHorario(items.map(i => i.servicio), sede.nombre); irA("datos", { ...sel, turno: t }); }} />;
   } else if (acceso.cargando && !acceso.datos) {
     contenido = <p className="cargando" role="status">Cargando…</p>;
   } else if (cuentaDisponible && !sesion) {
@@ -220,7 +220,7 @@ export function App() {
       onOtroHorario={() => irA("horario", { ...sel, turno: undefined })} onCambiarSede={puedeCambiarSede ? cambiarSede : null}
       sesion={sesion} onVerificar={() => cambiarSesion(null)}
       onReservada={r => {
-        pixel.reservo(r.token, items.map(i => i.servicio));
+        pixel.reservo(r, items.map(i => i.servicio), sede.nombre);
         terminar({ token: r.token, timezone: sede.timezone });
         // Con la reserva hecha, los pasos del historial ya no sirven: se vuelve al primero para que «atrás» no reabra el formulario.
         irA(primerPaso);
@@ -275,6 +275,6 @@ export function App() {
       cambiarSede={puedeCambiarSede} onCambiar={p => (p === "sede" ? cambiarSede() : irA(p))} />}
     {contenido}
     <footer>Reservá online en pocos pasos. Los horarios se muestran en la hora de la sede.</footer>
-    {whatsapp && <BotonWhatsapp whatsapp={whatsapp} mensaje={mensajeWhatsapp(sede, items[0]?.servicio)} />}
+    {whatsapp && <BotonWhatsapp whatsapp={whatsapp} mensaje={mensajeWhatsapp(sede, items[0]?.servicio)} onAbrir={() => pixel.escribioWhatsapp(sede?.nombre)} />}
   </main>;
 }

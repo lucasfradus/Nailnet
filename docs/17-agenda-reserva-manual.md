@@ -33,7 +33,7 @@ Implementa R01 con las decisiones del 2026-10-01: D3, D4 y D6 confirmadas; D5 si
   - Permiso `reserva:gestionar`: recepción, admin de sede, franquiciado y master.
 - **Nuevo turno**, en tres pasos:
   1. Buscar y elegir cliente.
-  2. Elegir hasta 3 servicios encadenados con profesional opcional y la fecha.
+  2. Elegir hasta 12 servicios encadenados (eran 3 hasta el doc 63) con profesional opcional y la fecha.
   3. Reservar uno de los horarios del motor.
   - Al reservar se revalida todo bajo lock. Si alguien tomó el horario en el medio, se muestra «Ese horario ya no está disponible».
 - **Ficha de sede:** se agregó la política de seña en recepción (sede u organización) con su origen.

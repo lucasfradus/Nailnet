@@ -5,7 +5,7 @@ import { aHora, aLocal } from "@nailnet/domain/agenda";
 import { DatosInvalidos } from "@nailnet/database/access";
 import { catalogoSede } from "@nailnet/database/catalogo";
 import { listarProfesionales } from "@nailnet/database/profesionales";
-import { cambiarServicio, cancelarReserva, quitarServicio, resumenReserva, sumarAReserva } from "@nailnet/database/reservas";
+import { cambiarServicio, cancelarReserva, marcarVieneConOtra, quitarServicio, resumenReserva, sumarAReserva } from "@nailnet/database/reservas";
 import { db } from "@/lib/db";
 import { requerirOrganizacion } from "@/lib/contexto";
 import type { Estado } from "@/components/formulario";
@@ -78,6 +78,16 @@ export async function accionQuitarServicio(datos: { itemId: string; motivo: stri
   } catch (e) { return { error: errorDe(e) }; }
   for (const ruta of ["/agenda", "/reservas-web", "/recepcion"]) revalidatePath(ruta);
   return { ok: "Servicio quitado del turno" };
+}
+
+/** «Viene con otra persona» (doc 63): se marca y se desmarca en cualquier turno que no esté cancelado o vencido. */
+export async function accionVieneConOtra(reservaId: string, vieneConOtra: boolean): Promise<Estado> {
+  try {
+    const { sesion, organizacion } = await requerirOrganizacion();
+    await marcarVieneConOtra(db(), sesion.usuario.id, organizacion.id, reservaId, vieneConOtra === true);
+  } catch (e) { return { error: errorDe(e) }; }
+  for (const ruta of ["/agenda", "/recepcion"]) revalidatePath(ruta);
+  return { ok: vieneConOtra ? "Marcado: viene con otra persona" : "Quitada la marca" };
 }
 
 /** «Cancelar turno» desde Reservas web (doc 54): el mismo `cancelarReserva` de la Agenda, con motivo. */

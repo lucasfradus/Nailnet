@@ -14,16 +14,19 @@ test("id del pixel: solo dígitos; cualquier otra cosa deja el pixel apagado", (
 });
 
 test("servicios: ids, nombres, cantidad y total de lista en ARS", () => {
-  const datos = datosServicios([{ id: "s1", nombre: "Manos", precio: "20000" }, { id: "s2", nombre: "Pies", precio: "15000" }]);
-  assert.deepEqual(datos, { content_type: "product", content_ids: ["s1", "s2"], content_name: "Manos + Pies", num_items: 2, value: 35000, currency: "ARS" });
-  assert.equal(datosServicios([{ id: "s1", nombre: "Manos", precio: "20000" }], "5000").value, 5000);
+  const datos = datosServicios([{ id: "s1", nombre: "Manos", precio: "20000", categoria: "Nails" }, { id: "s2", nombre: "Pies", precio: "15000", categoria: "Nails" }], "Centro", "Reserva");
+  assert.deepEqual(datos, {
+    content_type: "product", content_ids: ["s1", "s2"], content_name: "Manos + Pies",
+    contents: [{ id: "s1", quantity: 1, item_price: 20000 }, { id: "s2", quantity: 1, item_price: 15000 }],
+    num_items: 2, value: 35000, currency: "ARS", content_category: "Reserva", categoria_servicio: "Nails", sede: "Centro",
+  });
 });
 
 test("compra: el valor es lo pagado y no lleva datos personales", () => {
-  const datos = compra(["Manos", "Pies"], "8000", "Seña");
+  const datos = compra(["Manos", "Pies"], "8000", "Seña", "Centro");
   assert.equal(datos.value, 8000);
   assert.equal(datos.content_category, "Seña");
-  assert.deepEqual(Object.keys(datos).sort(), ["content_category", "content_name", "content_type", "currency", "num_items", "value"]);
+  assert.deepEqual(Object.keys(datos).sort(), ["content_category", "content_name", "content_type", "currency", "num_items", "sede", "value"]);
 });
 
 test("primeraVez: mide una sola vez por clave, y sin almacenamiento no se traba", () => {

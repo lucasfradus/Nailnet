@@ -2,7 +2,10 @@
 
 **Para:** la encargada del local y el equipo de recepción
 
-**Versión:** borrador 0.25 — 28 de diciembre de 2026. Completo: capítulos 1 a 16, referencia por pantalla y glosario.
+**Versión:** borrador 0.26 — 29 de diciembre de 2026. Completo: capítulos 1 a 16, referencia por pantalla y glosario.
+
+**Novedades de la 0.26:**
+- **Uniformes → Prendas y talles**: la central suma prendas, elige sus talles y cuántas lleva un juego. Ahora son chaqueta y pantalón del 40 al 52, y chomba (capítulo 12, «Uniformes»).
 
 **Novedades de la 0.25:**
 - **Comisiones** ahora se llama **Liquidación de sueldos**. Se liquida por semana, se puede garantizar un mínimo semanal, y hay sueldo por semana y pago por hora más comisión, con tolerancia por llegada tarde (capítulo 16, «Sueldo, horas y mínimo garantizado»).
@@ -1050,11 +1053,20 @@ Ahí mismo, al abrir la categoría, se cargan los porcentajes de **comisión** (
 
 ### Uniformes
 
-Un juego son 2 ambos y 2 pantalones. Cada prenda tiene su talle, de XS a XXL: alguien puede usar ambo M y pantalón L. Lo maneja la encargada; recepción no lo ve.
+Un juego son 2 chaquetas y 2 pantalones. Cada prenda va con su talle: alguien puede usar chaqueta 42 y pantalón 44. Lo maneja la encargada; recepción no lo ve.
 
 **Ver cómo está la sede:** en **Uniformes** (menú de la izquierda) está cuánto hay de cada talle, con lo que está en 0 en rojo, y qué tiene cada persona. **Sin uniforme** muestra a quién le falta. Quien dejó la sede sigue en la lista hasta que devuelve todo.
 
-**Cargar stock:** los uniformes se compran, ajustan y transfieren como cualquier producto (ver capítulo 14). El botón **Cargar una compra** te lleva ahí: elegí, por ejemplo, «Ambo M».
+**Cargar stock:** los uniformes se compran, ajustan y transfieren como cualquier producto (ver capítulo 14). El botón **Cargar una compra** te lleva ahí: elegí, por ejemplo, «Chaqueta 42».
+
+**Cambiar las prendas o los talles (central):** en **Uniformes**, tocá **Prendas y talles**. Vale para todas las sedes.
+
+- **Agregar talles**: escribilos separados por coma («40, 42, 44» o «S, M, L») y tocá **Guardar**.
+- **Dejar de usar un talle**: desmarcalo y guardá. No se borra y quien lo tiene lo conserva. Si queda stock en alguna sede, avisa y no lo saca. Para volver a usarlo, marcalo de nuevo.
+- **Cuántas lleva un juego**: lo que viene propuesto al entregar. Con 0, esa prenda no se propone, pero se puede agregar a mano.
+- **+ Nueva prenda**: nombre, cuántas lleva un juego y sus talles.
+
+Una prenda sin talles no se puede comprar ni entregar: dice **Faltan los talles**.
 
 **Entregar:**
 
@@ -1618,6 +1630,7 @@ Ver capítulo 14.
 
 - **Stock** por prenda y talle. Cada número abre la ficha del producto.
 - **Cargar una compra**.
+- **Prendas y talles** (central): qué prendas hay, sus talles y cuántas lleva un juego.
 - **Staff**: lo que tiene cada persona, su última entrega y sus recibos sin firmar. Filtro **Sin uniforme**.
 
 Ver capítulo 12.

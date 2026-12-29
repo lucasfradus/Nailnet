@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { AccesoDenegado } from "@nailnet/domain";
-import { NOMBRE_PRENDA, PRENDAS, TALLES, nombrePrenda, resumenPrendas } from "@nailnet/domain/uniformes";
+import { nombrePrenda, resumenPrendas } from "@nailnet/domain/uniformes";
 import { uniformesDeSede } from "@nailnet/database/uniformes";
 import { requerirOrganizacion } from "@/lib/contexto";
 import { db } from "@/lib/db";
@@ -22,18 +22,19 @@ export default async function Uniformes({ searchParams }: { searchParams: Promis
 
   return <section className="panel">
     <p className="eyebrow">UNIFORMES · {sede.nombre.toUpperCase()}</p>
-    <div className="fila-cabecera"><h1>Uniformes</h1>{puede.verStock && <Link href="/stock/compras" className="boton secundario">Cargar una compra</Link>}</div>
+    <div className="fila-cabecera"><h1>Uniformes</h1><div className="uniforme-acciones">
+      {puede.administrarPrendas && <Link href="/uniformes/prendas" className="boton secundario">Prendas y talles</Link>}
+      {puede.verStock && <Link href="/stock/compras" className="boton secundario">Cargar una compra</Link>}</div></div>
 
     <h2 className="subtitulo">Stock</h2>
-    <div className="reporte-tabla uniforme-stock"><table>
-      <thead><tr><th scope="col">Prenda</th>{TALLES.map(t => <th key={t} scope="col" className="num">{t}</th>)}</tr></thead>
-      <tbody>{PRENDAS.map(prenda => <tr key={prenda}>
-        <th scope="row">{NOMBRE_PRENDA[prenda]}</th>
-        {u.stock.filter(s => s.prenda === prenda).map(s => <td key={s.talle} className={s.cantidad ? "num" : "num sin-stock"}>
-          {puede.verStock ? <Link href={`/stock/${s.productoId}`} aria-label={`${nombrePrenda(s)}: ${s.cantidad}`}>{s.cantidad}</Link> : s.cantidad}</td>)}
-      </tr>)}</tbody>
-    </table></div>
-    <p className="ayuda pie-tabla">Tocá un número para ver sus movimientos y ajustarlo.</p>
+    {u.stock.map(p => <div key={p.id} className="reporte-tabla uniforme-stock"><table>
+      <thead><tr><th scope="col">Talle</th>{p.talles.map(t => <th key={t.talle} scope="col" className="num">{t.talle}</th>)}</tr></thead>
+      <tbody><tr><th scope="row">{p.nombre}</th>
+        {p.talles.map(t => <td key={t.talle} className={t.cantidad ? "num" : "num sin-stock"}>
+          {puede.verStock ? <Link href={`/stock/${t.productoId}`} aria-label={`${nombrePrenda({ prenda: p.nombre, talle: t.talle })}: ${t.cantidad}`}>{t.cantidad}</Link> : t.cantidad}</td>)}
+      </tr></tbody>
+    </table></div>)}
+    {u.stock.length ? puede.verStock && <p className="ayuda pie-tabla">Tocá un número para ver sus movimientos y ajustarlo.</p> : <p className="intro">Todavía no hay prendas con talles.</p>}
 
     <h2 className="subtitulo">Staff</h2>
     <nav className="pestanas" aria-label="Qué personas ver">

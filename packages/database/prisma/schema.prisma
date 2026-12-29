@@ -209,6 +209,7 @@ model Organizacion {
   imagenes             Imagen[]
   categoriasGasto      CategoriaGasto[]
   productos            Producto[]
+  prendas              Prenda[]
   codigosCliente       CodigoAccesoCliente[]
   sesionesCliente      SesionCliente[]
 }
@@ -1092,20 +1093,6 @@ model ReciboStaffObservacion {
 }
 
 // Doc 61 · Uniformes del staff. Todo de solo inserción: una entrega mal cargada se anula, no se edita.
-enum PrendaUniforme {
-  AMBO
-  PANTALON
-}
-
-enum TalleUniforme {
-  XS
-  S
-  M
-  L
-  XL
-  XXL
-}
-
 /// Solo DEVOLUCION vuelve al stock. DESCARTE: la devolvió, pero no sirve para otra persona.
 enum TipoBajaUniforme {
   DEVOLUCION
@@ -2131,9 +2118,10 @@ model Producto {
   unidad         UnidadMedida
   vendible       Boolean               @default(false)
   activo         Boolean               @default(true)
-  // Uniformes (doc 61): cada prenda y talle es un producto global fijo (CHECK y trigger). null en el resto.
-  prenda         PrendaUniforme?
-  talle          TalleUniforme?
+  // Uniformes (doc 61): cada prenda y talle es un producto global (CHECK) y no cambia de prenda ni de talle (trigger).
+  // null en el resto. La base conserva sin uso las columnas viejas "prenda" y "talle" (migración 202701100010).
+  prendaId       String?               @db.Uuid
+  talle          String?               @map("talleUniforme")
   createdAt      DateTime              @default(now())
   updatedAt      DateTime              @updatedAt
   organizacion   Organizacion          @relation(fields: [organizacionId], references: [id], onDelete: Restrict)
@@ -2144,10 +2132,28 @@ model Producto {
   itemsCompra    CompraItem[]
   itemsVenta     VentaItem[]
   itemsUniforme  EntregaUniformeItem[]
+  prenda         Prenda?               @relation(fields: [organizacionId, prendaId], references: [organizacionId, id], onDelete: Restrict)
 
   @@unique([organizacionId, id])
-  @@unique([organizacionId, prenda, talle])
+  @@unique([organizacionId, prendaId, talle])
   @@index([organizacionId, sedeId])
+}
+
+// Prenda de uniforme (doc 61). Sus talles son productos: se usa mientras tenga alguno activo. Nombre único sin distinguir
+// mayúsculas (índice en la migración 202701100010).
+model Prenda {
+  id             String       @id @default(uuid()) @db.Uuid
+  organizacionId String       @db.Uuid
+  nombre         String
+  // Cuántas lleva un juego: lo que propone la entrega. 0 = no es parte del juego.
+  porJuego       Int          @default(0)
+  posicion       Int
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+  organizacion   Organizacion @relation(fields: [organizacionId], references: [id], onDelete: Restrict)
+  productos      Producto[]
+
+  @@unique([organizacionId, id])
 }
 
 // Condiciones locales del producto (D12): por ahora solo el precio de venta en la sede.

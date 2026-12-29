@@ -122,19 +122,19 @@ function items<T extends { productoId: string }>(lista: T[]): T[] {
  */
 async function productosDe(tx: Tx, organizacionId: string, sedeId: string, ids: string[], opciones: { activos?: boolean; vendibles?: boolean; /** Un uniforme sale solo por una entrega (doc 61). */ sinUniformes?: boolean } = {}) {
   const unicos = [...new Set(ids)];
-  const productos = await tx.producto.findMany({ where: { organizacionId, id: { in: unicos }, OR: [{ sedeId: null }, { sedeId }] }, select: { id: true, nombre: true, activo: true, vendible: true, sedeId: true, prenda: true } });
+  const productos = await tx.producto.findMany({ where: { organizacionId, id: { in: unicos }, OR: [{ sedeId: null }, { sedeId }] }, select: { id: true, nombre: true, activo: true, vendible: true, sedeId: true, prendaId: true } });
   if (productos.length !== unicos.length) throw new AccesoDenegado();
   for (const p of productos) {
     if (opciones.activos && !p.activo) throw new DatosInvalidos(`«${p.nombre}» está inactivo`);
-    if (opciones.sinUniformes && p.prenda) throw new DatosInvalidos(`«${p.nombre}» es un uniforme: se entrega desde Uniformes`);
+    if (opciones.sinUniformes && p.prendaId) throw new DatosInvalidos(`«${p.nombre}» es un uniforme: se entrega desde Uniformes`);
     if (opciones.vendibles && !p.vendible) throw new DatosInvalidos(`«${p.nombre}» es de consumo interno: no se vende`);
   }
   return new Map(productos.map(p => [p.id, p]));
 }
 
 /** Los uniformes van de a uno: medio ambo no existe. El trigger `movimiento_de_prenda` es el respaldo. */
-function exigirEnteros(productos: Map<string, { nombre: string; prenda: unknown }>, lineas: { productoId: string; cantidad: bigint }[]) {
-  for (const l of lineas) { const p = productos.get(l.productoId); if (p?.prenda && l.cantidad % 1000n) throw new DatosInvalidos(`«${p.nombre}» va en unidades enteras`); }
+function exigirEnteros(productos: Map<string, { nombre: string; prendaId: string | null }>, lineas: { productoId: string; cantidad: bigint }[]) {
+  for (const l of lineas) { const p = productos.get(l.productoId); if (p?.prendaId && l.cantidad % 1000n) throw new DatosInvalidos(`«${p.nombre}» va en unidades enteras`); }
 }
 
 // ─── Productos: globales (master, D12) y propios de sede (doc 39) ─────────────
@@ -183,11 +183,11 @@ export async function guardarProducto(db: Database, actorId: string, organizacio
       let p: { id: string }, sedeId: string | null;
       if (productoId) {
         // Lock de la fila: un movimiento concurrente no se cuela entre la verificación y el cambio de unidad.
-        const [actual] = await tx.$queryRaw<{ unidad: UnidadMedida; sedeId: string | null; uniforme: boolean }[]>`SELECT "unidad"::text AS unidad, "sedeId"::text AS "sedeId", "prenda" IS NOT NULL AS uniforme FROM "Producto" WHERE id = ${productoId}::uuid AND "organizacionId" = ${organizacionId}::uuid FOR UPDATE`;
+        const [actual] = await tx.$queryRaw<{ unidad: UnidadMedida; sedeId: string | null; uniforme: boolean }[]>`SELECT "unidad"::text AS unidad, "sedeId"::text AS "sedeId", "prendaId" IS NOT NULL AS uniforme FROM "Producto" WHERE id = ${productoId}::uuid AND "organizacionId" = ${organizacionId}::uuid FOR UPDATE`;
         if (!actual) throw new AccesoDenegado();
         sedeId = actual.sedeId;
         if (!editaProducto(actor, franquiciadoDe, sedeId)) throw new AccesoDenegado();
-        if (actual.uniforme) throw new DatosInvalidos("Los uniformes son fijos: una prenda por talle. Su stock se carga con compras y ajustes");
+        if (actual.uniforme) throw new DatosInvalidos("Los uniformes se editan desde Uniformes, en «Prendas y talles». Su stock se carga con compras y ajustes");
         await exigirProductoLibre(tx, organizacionId, sedeId, nombre, sku, productoId);
         if (actual.unidad !== datos.unidad && await tx.movimientoStock.count({ where: { organizacionId, productoId } })) {
           throw new DatosInvalidos("La unidad no se puede cambiar: el producto ya tiene movimientos. Creá un producto nuevo.");
@@ -231,7 +231,7 @@ export async function stockSede(db: Database, actorId: string, organizacionId: s
   const { puede, actor, franquiciadoDe } = await exigirSede(db, actorId, organizacionId, sedeId, "stock:leer");
   const productos = await db.producto.findMany({
     where: { organizacionId, OR: [{ sedeId: null }, { sedeId }] },
-    select: { id: true, nombre: true, sku: true, unidad: true, vendible: true, activo: true, sedeId: true, prenda: true, talle: true, saldos: { where: { sedeId }, select: { cantidad: true } }, sedes: { where: { sedeId }, select: { precio: true } } },
+    select: { id: true, nombre: true, sku: true, unidad: true, vendible: true, activo: true, sedeId: true, prendaId: true, prenda: { select: { nombre: true } }, talle: true, saldos: { where: { sedeId }, select: { cantidad: true } }, sedes: { where: { sedeId }, select: { precio: true } } },
     orderBy: [{ activo: "desc" }, { nombre: "asc" }],
   });
   return {
@@ -243,9 +243,9 @@ export async function stockSede(db: Database, actorId: string, organizacionId: s
     },
     productos: productos.map(p => ({
       id: p.id, nombre: p.nombre, sku: p.sku, unidad: p.unidad, vendible: p.vendible, activo: p.activo,
-      propio: p.sedeId !== null, editable: !p.prenda && editaProducto(actor, franquiciadoDe, p.sedeId),
+      propio: p.sedeId !== null, editable: !p.prendaId && editaProducto(actor, franquiciadoDe, p.sedeId),
       /** Prenda y talle si es un uniforme (doc 61). */
-      uniforme: p.prenda && p.talle ? { prenda: p.prenda, talle: p.talle } : null,
+      uniforme: p.prenda && p.talle ? { prenda: p.prenda.nombre, talle: p.talle } : null,
       cantidad: cantidadTexto(desdeDecimal(p.saldos[0]?.cantidad.toFixed(3) ?? "0")), precio: p.sedes[0]?.precio?.toFixed(2) ?? null,
     })),
   };
@@ -257,7 +257,7 @@ export async function fichaProducto(db: Database, actorId: string, organizacionI
   const { puede, actor, franquiciadoDe } = await exigirSede(db, actorId, organizacionId, sedeId, "stock:leer");
   const producto = await db.producto.findFirst({
     where: { id: productoId, organizacionId, OR: [{ sedeId: null }, { sedeId }] },
-    select: { id: true, nombre: true, sku: true, unidad: true, vendible: true, activo: true, sedeId: true, prenda: true, sedes: { where: { sedeId }, select: { precio: true } }, saldos: { select: { sedeId: true, cantidad: true, sede: { select: { nombre: true, activo: true } } } } },
+    select: { id: true, nombre: true, sku: true, unidad: true, vendible: true, activo: true, sedeId: true, prendaId: true, sedes: { where: { sedeId }, select: { precio: true } }, saldos: { select: { sedeId: true, cantidad: true, sede: { select: { nombre: true, activo: true } } } } },
   });
   if (!producto) throw new AccesoDenegado();
   const visibles = producto.saldos.filter(s => s.sede.activo && actor.some(a => tienePermiso(a, "stock:leer") && cubreSede(a, s.sedeId, franquiciadoDe)));
@@ -274,8 +274,8 @@ export async function fichaProducto(db: Database, actorId: string, organizacionI
   const persona = (p?: { nombre: string; apellido: string | null }) => p ? [p.nombre, p.apellido].filter(Boolean).join(" ") : null;
   const otraSede = new Map(contrapartes.map(c => [c.transferenciaId!, c.sede.nombre]));
   return {
-    puede: { consumir: !producto.prenda && puede("stock:consumir"), gestionar: puede("stock:gestionar"), precio: puede("catalogo:precios"), administrar: !producto.prenda && editaProducto(actor, franquiciadoDe, producto.sedeId) },
-    producto: { id: producto.id, nombre: producto.nombre, sku: producto.sku, unidad: producto.unidad, vendible: producto.vendible, activo: producto.activo, propio: producto.sedeId !== null, uniforme: !!producto.prenda, precio: producto.sedes[0]?.precio?.toFixed(2) ?? null },
+    puede: { consumir: !producto.prendaId && puede("stock:consumir"), gestionar: puede("stock:gestionar"), precio: puede("catalogo:precios"), administrar: !producto.prendaId && editaProducto(actor, franquiciadoDe, producto.sedeId) },
+    producto: { id: producto.id, nombre: producto.nombre, sku: producto.sku, unidad: producto.unidad, vendible: producto.vendible, activo: producto.activo, propio: producto.sedeId !== null, uniforme: !!producto.prendaId, precio: producto.sedes[0]?.precio?.toFixed(2) ?? null },
     cantidad: cantidadTexto(desdeDecimal(producto.saldos.find(s => s.sedeId === sedeId)?.cantidad.toFixed(3) ?? "0")),
     otrasSedes: visibles.filter(s => s.sedeId !== sedeId).map(s => ({ sedeId: s.sedeId, sede: s.sede.nombre, cantidad: cantidadTexto(desdeDecimal(s.cantidad.toFixed(3))) })),
     movimientos: movimientos.map(m => ({

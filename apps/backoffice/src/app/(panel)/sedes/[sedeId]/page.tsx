@@ -15,12 +15,13 @@ import { calendarioSede } from "@nailnet/database/profesionales";
 import { listarMediosPago } from "@nailnet/database/medios-pago";
 import { MediosPago } from "./medios-pago";
 import { Formulario } from "@/components/formulario";
+import { EditorImagen } from "@/components/imagen";
 import { CamposSemana, textoSemana } from "@/components/semana";
 import { db } from "@/lib/db";
 import { requerirOrganizacion } from "@/lib/contexto";
 import { aplicacionMercadoPago } from "@/lib/mercadopago";
 import { urlPortal } from "@/lib/publico";
-import { accionActualizarSede, accionConectarMercadoPago, accionContactoSede, accionConfiguracionOrganizacion, accionConfiguracionSede, accionCrearRecurso, accionEliminarCredencial, accionEliminarFiscal, accionEstadoRecurso, accionEstadoSede, accionGuardarCredencial, accionGuardarFiscal, accionHorarioSede, accionSenaRecepcion, accionSlugSede, accionCancelacionOnline, accionFacturaAutomatica, accionProbarFacturante } from "../../acciones";
+import { accionActualizarSede, accionConectarMercadoPago, accionContactoSede, accionConfiguracionOrganizacion, accionConfiguracionSede, accionCrearRecurso, accionEliminarCredencial, accionEliminarFiscal, accionEstadoRecurso, accionEstadoSede, accionGuardarCredencial, accionGuardarFiscal, accionHorarioSede, accionPortadaSede, accionSenaRecepcion, accionSlugSede, accionCancelacionOnline, accionFacturaAutomatica, accionProbarFacturante } from "../../acciones";
 
 export const metadata: Metadata = { title: "Configuración de sede · Sicurella" };
 const AMBIENTES = { PRUEBA: "Prueba", PRODUCCION: "Producción" } as const;
@@ -158,6 +159,13 @@ export default async function ConfiguracionSede({ params, searchParams }: { para
                 WhatsApp con código de país, sin el 0 ni el 15. Un campo vacío lo deja de mostrar.</p>
             </details>}
           </dd></div>
+          {((puede.editarSedes && sede.activo) || sede.portadaId) && <div><dt>Foto del portal</dt><dd>
+            <small>El fondo del inicio de las reservas online, detrás del nombre de la sede.</small>
+            {puede.editarSedes && sede.activo
+              ? <EditorImagen accion={accionPortadaSede} ocultos={{ sedeId: sede.id }} imagenId={sede.portadaId} titulo={`Foto del portal de ${sede.nombre}`} portada
+                confirmarQuitar="¿Quitar la foto? El portal vuelve a mostrar la general." />
+              : <img src={`/api/public/v1/imagenes/${sede.portadaId}?w=640`} alt={`Foto del portal de ${sede.nombre}`} className="miniatura portada" />}
+          </dd></div>}
           <div><dt>Franquiciado</dt><dd>{sede.franquiciado.nombre}</dd></div>
           <div><dt>Zona horaria</dt><dd>{sede.timezone.replace(/_/g, " ")}<small>Se elige al crear la sede y no se cambia: correría los horarios de los turnos ya tomados.</small></dd></div>
         </dl>

@@ -4,7 +4,7 @@ import type { Prisma } from "../generated/client/client.ts";
 /** Borra una imagen que dejó de estar referenciada (después de actualizar la referencia). */
 export async function borrarImagenHuerfana(tx: Prisma.TransactionClient, imagenId: string | null) {
   if (!imagenId) return;
-  await tx.imagen.deleteMany({ where: { id: imagenId, servicios: { none: {} }, serviciosSede: { none: {} }, profesionales: { none: {} }, reservaItems: { none: {} } } });
+  await tx.imagen.deleteMany({ where: { id: imagenId, servicios: { none: {} }, serviciosSede: { none: {} }, profesionales: { none: {} }, reservaItems: { none: {} }, sedesPortada: { none: {} } } });
 }
 
 /**

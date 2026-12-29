@@ -7,10 +7,11 @@ import { createDatabase } from "../src/client.ts";
 import { DatosInvalidos } from "../src/access.ts";
 import { catalogoSede, crearCategoria, guardarImagenServicio, guardarImagenServicioSede, guardarServicio, guardarServicioSede } from "../src/catalogo.ts";
 import { rutaImagen } from "@nailnet/contracts/publico";
-import { anchoImagen, imagenPublica, procesarImagen, reducirImagen } from "../src/imagenes.ts";
+import { PORTADA, anchoImagen, imagenPublica, procesarImagen, reducirImagen } from "../src/imagenes.ts";
 import { imagenEnSede, imagenesPropias } from "../src/imagen-sede.ts";
+import { guardarPortadaSede } from "../src/portada-sede.ts";
 import { crearProfesional, guardarFotoProfesional, guardarHabilidades } from "../src/profesionales.ts";
-import { profesionalesPublicos, serviciosPublicos } from "../src/publico.ts";
+import { profesionalesPublicos, sedesPublicas, serviciosPublicos } from "../src/publico.ts";
 import { crearFixture } from "../prisma/fixture.ts";
 
 /** JPEG sintético con EXIF (incluido un GPS) para comprobar que no llega a la imagen publicada. */
@@ -151,14 +152,68 @@ test("imágenes de servicios y profesionales", async (t) => {
       const propio = (await guardarServicio(db, a.admin.id, O, { ...base, nombre: "Kapping Centro", sena: { tipo: "PORCENTAJE", valor: "30" }, sedeId: a.centro.id }))!.id;
       await assert.rejects(guardarImagenServicioSede(db, a.admin.id, O, a.centro.id, propio, jpg), DatosInvalidos);
     });
+
+    await t.test("portada de la sede: permisos, reemplazo, contrato y vuelta a la general", async () => {
+      const slug = `portada-${O}`;
+      await db.organizacion.update({ where: { id: O }, data: { slug } });
+      const url = async (sedeId: string) => (await sedesPublicas(db, slug)).find(s => s.id === sedeId)!.portadaUrl;
+      const actual = async (sedeId: string) => (await db.sede.findUniqueOrThrow({ where: { id: sedeId } })).portadaId;
+      const jpg = await jpegConExif(2400, 1200);
+      await assert.rejects(guardarPortadaSede(db, a.recepcion.id, O, a.centro.id, jpg), AccesoDenegado, "recepción no");
+      await assert.rejects(guardarPortadaSede(db, a.admin.id, O, a.sur.id, jpg), AccesoDenegado, "el admin de Centro no toca Sur");
+      const otra = await crearFixture(db);
+      await assert.rejects(guardarPortadaSede(db, otra.master.id, otra.org.id, a.centro.id, jpg), AccesoDenegado, "otra organización");
+      assert.equal(await url(a.centro.id), null);
+
+      await guardarPortadaSede(db, a.admin.id, O, a.centro.id, jpg);
+      const primera = (await actual(a.centro.id))!;
+      assert.equal(await url(a.centro.id), rutaImagen(primera));
+      assert.equal(await url(a.sur.id), null, "las otras sedes siguen con la general");
+      assert.equal((await sharp((await imagenPublica(db, primera)).datos).metadata()).width, 1600);
+
+      await assert.rejects(guardarPortadaSede(db, a.admin.id, O, a.centro.id, new TextEncoder().encode("no es una imagen")), DatosInvalidos);
+      assert.equal(await actual(a.centro.id), primera, "un archivo inválido no cambia nada");
+
+      await guardarPortadaSede(db, a.admin.id, O, a.centro.id, await jpegConExif(1800, 900));
+      const segunda = (await actual(a.centro.id))!;
+      await assert.rejects(imagenPublica(db, primera), AccesoDenegado, "la anterior se borró");
+      await guardarPortadaSede(db, a.admin.id, O, a.centro.id, null);
+      assert.equal(await url(a.centro.id), null);
+      assert.equal(await db.imagen.count({ where: { id: { in: [primera, segunda] } } }), 0);
+      await guardarPortadaSede(db, a.admin.id, O, a.centro.id, null); // quitar sin portada: no hace nada
+      const eventos = await db.auditLog.findMany({ where: { organizacionId: O, accion: { startsWith: "sede.portada" } }, orderBy: { createdAt: "asc" }, select: { accion: true } });
+      assert.deepEqual(eventos.map(e => e.accion), ["sede.portada", "sede.portada", "sede.portada.quitar"]);
+    });
   } finally {
     await db.$disconnect();
   }
 });
 
+test("portada: apaisada, hasta 1600 px, sin metadatos y liviana", async () => {
+  const medidas = async (ancho: number, alto: number) => { const p = await procesarImagen(await jpegConExif(ancho, alto), "PORTADA"); return [p.ancho, p.alto]; };
+  assert.deepEqual(await medidas(4000, 2000), [1600, 800], "se achica sin recortar");
+  assert.deepEqual(await medidas(3000, 4000), [1600, 1200], "una vertical se recorta a 4:3");
+  assert.deepEqual(await medidas(800, 400), [800, 400], "una chica no se agranda");
+
+  // Foto de celular guardada de costado: la orientación sale del EXIF, y se mide ya girada.
+  const girada = new Uint8Array(await sharp({ create: { width: 2000, height: 4000, channels: 3, background: "teal" } }).withMetadata({ orientation: 6 }).jpeg().toBuffer());
+  const derecha = await procesarImagen(girada, "PORTADA");
+  assert.deepEqual([derecha.ancho, derecha.alto], [1600, 800]);
+  const meta = await sharp((await procesarImagen(await jpegConExif(2000, 1000), "PORTADA")).datos).metadata();
+  assert.deepEqual([meta.format, meta.exif], ["webp", undefined]);
+
+  // Mucho detalle: a calidad 78 se pasa del peso objetivo, y la compresión baja sola hasta entrar.
+  const detalle = await sharp({ create: { width: 1600, height: 800, channels: 3, background: "gray", noise: { type: "gaussian", mean: 128, sigma: 22 } } }).png().toBuffer();
+  const fija = await sharp(detalle).webp({ quality: PORTADA.calidades[0], effort: 5 }).toBuffer();
+  const liviana = await procesarImagen(new Uint8Array(detalle), "PORTADA");
+  assert.ok(fija.byteLength > PORTADA.pesoObjetivo, `la prueba necesita una foto pesada (${fija.byteLength})`);
+  assert.ok(liviana.datos.byteLength < fija.byteLength, `${liviana.datos.byteLength} < ${fija.byteLength}`);
+});
+
 test("versiones reducidas para miniaturas y tarjetas", async () => {
   assert.equal(anchoImagen("96"), 96);
   assert.equal(anchoImagen("640"), 640);
+  assert.equal(anchoImagen("1080"), 1080);
   for (const v of [null, "", "100", "1200", "96px", "-1"]) assert.equal(anchoImagen(v), null, `«${v}» no es un ancho admitido`);
 
   const original = await procesarImagen(await jpegConExif(2000, 1000), "SERVICIO");

@@ -7,8 +7,9 @@
  * `slug`: dirección de la sede en el portal (`/lomada`). `whatsapp`: contacto para consultas (botón flotante
  * del portal); null si la sede no lo cargó. `url` es el enlace wa.me, sin mensaje.
  */
-/** `direccion`: la del local, para que la clienta reconozca la sede al reservar. Null si no se cargó. */
-export type SedePublica = { id: string; slug: string; nombre: string; direccion: string | null; timezone: string; whatsapp: { texto: string; url: string } | null };
+/** `direccion`: la del local, para que la clienta reconozca la sede al reservar. Null si no se cargó.
+ * `portadaUrl`: la foto de portada de la sede; null usa la general del portal. */
+export type SedePublica = { id: string; slug: string; nombre: string; direccion: string | null; timezone: string; whatsapp: { texto: string; url: string } | null; portadaUrl: string | null };
 /**
  * `precio` es el de lista. `preciosMedio`: los precios con descuento por medio de pago (D22, doc 32), uno
  * por precio distinto, con los medios que lo dan. Vacío si la sede no tiene descuentos.

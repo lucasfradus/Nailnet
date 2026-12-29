@@ -2,7 +2,10 @@
 
 **Para:** la encargada del local y el equipo de recepción
 
-**Versión:** borrador 0.26 — 28 de diciembre de 2026. Completo: capítulos 1 a 16, referencia por pantalla y glosario.
+**Versión:** borrador 0.27 — 29 de diciembre de 2026. Completo: capítulos 1 a 16, referencia por pantalla y glosario.
+
+**Novedades de la 0.27:**
+- **Foto del portal**: cada sede puede cambiar el fondo del inicio de las reservas online desde **Configuración → Sedes → Resumen** (referencia por pantalla, «Configuración → Sedes»).
 
 **Novedades de la 0.26:**
 - **Turnos seguidos**: si alguien del staff termina 12:15, ya se puede dar el turno siguiente a las 12:15, en recepción y en la web (capítulo 4, «Dar un turno»).
@@ -1684,6 +1687,7 @@ Ver capítulo 16.
   - nombre;
   - **Link de reservas** para compartir con las clientas;
   - contacto para clientas (dirección, enlace de Google Maps y WhatsApp), que se muestra en la confirmación del turno. La dirección también aparece en el portal mientras la clienta reserva, para que vea en qué sucursal saca el turno: conviene tenerla cargada. En la confirmación se puede tocar y abre el mapa. Para el enlace, buscá el local en Google Maps, tocá **Compartir** y pegalo. Sin enlace, la dirección abre una búsqueda en Maps, que a veces no cae justo en el local.
+  - **Foto del portal**: el fondo del inicio de las reservas online de esa sede. Tocá **Elegir archivo**, buscá la foto y después **Subir** (o **Reemplazar**). Conviene una apaisada, con lo importante arriba, porque abajo va el nombre de la sede. Hasta 8 MB: el sistema la achica solo para que la página cargue rápido. Con **Quitar** vuelve la foto general;
 - **Horarios**: **Horario de atención** (los feriados se cargan en **Configuración → Feriados**).
 - **Reservas**:
   - reglas de la reserva online (cuántos días adelante, anticipación mínima, cada cuántos minutos empiezan los turnos y cuánto se retiene un turno pendiente de seña);

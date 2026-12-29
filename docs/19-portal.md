@@ -32,7 +32,7 @@ Pensada para el celular, donde llega casi todo el tráfico: menos scroll y la de
 
 Había clientas que sacaban turno en una sucursal que no era la suya. La sede se veía en letra chica y, entrando por el link de una sede, no se podía cambiar.
 
-- **Portada del paso de servicios:** sobre la foto, «Estás reservando en», el nombre de la sede en grande y la dirección. Se muestra siempre en ese paso, también si la sede se eligió a mano. En el paso «Sede» queda la portada de siempre.
+- **Portada del paso de servicios:** sobre la foto, «Estás reservando en», el nombre de la sede en grande y la dirección. Se muestra siempre en ese paso, también si la sede se eligió a mano. En el paso «Sede» queda la portada general. La foto se cambia por sede desde el 2026-12-29 (ver [20-imagenes.md](20-imagenes.md)).
 - **Cambiar sede:** con más de una sede en el portal, debajo de la foto dice «¿No es tu sucursal? Cambiar sede», aunque se haya entrado por link. Con una sola, «Los turnos de esta página son solo para esta sucursal».
 - **Qué pasa al cambiar:** se abre la lista con la sede actual marcada. Tocar la misma conserva lo elegido; tocar otra vacía la reserva (servicios, precios y profesionales son de cada sede), y la lista lo avisa si ya había servicios.
 - **Barra de pasos:** el nombre de la sede queda fijo arriba en todos los pasos.

@@ -107,7 +107,7 @@ async function filtroAutorizado(db: Database, usuarioId: string, organizacionId:
   return { organizacionId, ...estado, OR: alcances };
 }
 
-const datosSede = { id: true, nombre: true, slug: true, timezone: true, direccion: true, mapsUrl: true, whatsapp: true, franquiciadoId: true, activo: true, franquiciado: { select: { nombre: true, activo: true } } } as const;
+const datosSede = { id: true, nombre: true, slug: true, timezone: true, direccion: true, mapsUrl: true, whatsapp: true, portadaId: true, franquiciadoId: true, activo: true, franquiciado: { select: { nombre: true, activo: true } } } as const;
 
 /**
  * Sedes visibles para el actor. sedeId filtra dentro del alcance y rechaza (no amplía) si no es visible.

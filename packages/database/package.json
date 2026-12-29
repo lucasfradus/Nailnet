@@ -41,6 +41,7 @@
     "./sueldos": "./src/sueldos.ts",
     "./caja": "./src/caja.ts",
     "./incidencias": "./src/incidencias.ts",
+    "./notas-staff": "./src/notas-staff.ts",
     "./reportes": "./src/reportes.ts",
     "./dashboard": "./src/dashboard.ts",
     "./tablero": "./src/tablero.ts",

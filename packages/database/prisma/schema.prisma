@@ -271,6 +271,7 @@ model Sede {
   entregasUniforme        EntregaUniforme[]
   adelantos               Adelanto[]
   solicitudesAdelanto     SolicitudAdelanto[]
+  notasStaff              NotaStaff[]
   modalidadesPago         ModalidadPagoStaff[]
   productos               ProductoSede[]
   stock                   StockSede[]
@@ -942,6 +943,7 @@ model Profesional {
   uniformes           EntregaUniforme[]
   adelantos           Adelanto[]
   solicitudesAdelanto SolicitudAdelanto[]
+  notas               NotaStaff[]
   modalidadesPago     ModalidadPagoStaff[]
   // Servicios vendidos que la administración pasó de o a esta persona (doc 57).
   correccionesDe      CorreccionProfesional[] @relation("CorreccionDe")
@@ -2271,6 +2273,8 @@ enum FuenteIncidencia {
   PAGO
   EMAIL
   COMPROBANTE
+  // Nota del staff a la administración (doc 63).
+  NOTA
 }
 
 enum TipoAccionIncidencia {
@@ -2302,6 +2306,25 @@ model AccionIncidencia {
 
   @@index([fuente, entidadId, createdAt])
   @@index([organizacionId, createdAt])
+}
+
+// Nota del staff a la administración de una sede (doc 63). Es una fuente de incidencias: no se edita ni se borra
+// (trigger) y lo que se hace con ella queda en AccionIncidencia.
+model NotaStaff {
+  id             String      @id @default(uuid()) @db.Uuid
+  organizacionId String      @db.Uuid
+  sedeId         String      @db.Uuid
+  profesionalId  String      @db.Uuid
+  /// El usuario que la escribió.
+  autorId        String      @db.Uuid
+  texto          String
+  createdAt      DateTime    @default(now())
+  sede           Sede        @relation(fields: [organizacionId, sedeId], references: [organizacionId, id], onDelete: Restrict)
+  profesional    Profesional @relation(fields: [organizacionId, profesionalId], references: [organizacionId, id], onDelete: Restrict)
+
+  @@index([organizacionId, createdAt])
+  @@index([sedeId, createdAt])
+  @@index([profesionalId, createdAt])
 }
 
 // ─── Ventas y caja ───────────────────────────────────────────────────────────

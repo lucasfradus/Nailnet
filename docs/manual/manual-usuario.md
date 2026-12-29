@@ -232,7 +232,7 @@ Además, la **encargada** (administración de sede) ve:
 - **Reportes**: ventas, cobros, turnos y ocupación del período (ver capítulo 16).
 - **Liquidación de sueldos**: lo que cobra cada persona del staff y las liquidaciones (ver capítulo 16).
 - **Usuarios**, dentro de **Configuración**: quién del equipo tiene acceso y con qué rol (ver capítulo 15).
-- **Incidencias**: pagos, emails y procesos que fallaron. El número al lado dice cuántas faltan revisar (ver capítulo 10).
+- **Incidencias**: pagos, emails y procesos que fallaron, y las notas que deja el staff. El número al lado dice cuántas faltan revisar (ver capítulo 10).
 
 ![Inicio con el usuario de la encargada: más secciones y el aviso de incidencias](img/06-inicio-encargada.png)
 
@@ -917,6 +917,15 @@ La **nota** es opcional, salvo en **pagos**, donde siempre hay que explicar qué
 
 **Consejo:** Muchas incidencias se cierran solas cuando el problema se arregla: un email que se reenvía bien, o un reembolso que Mercado Pago confirma. Revisá la bandeja una vez por día, por ejemplo al cerrar la caja.
 
+### Las notas del staff
+
+Cuando alguien del staff necesita un insumo o quiere avisar algo, lo escribe en el sistema y a la **encargada** le aparece en **Incidencias** como «Nota de Ana Pérez», con lo que escribió, el día y la hora. Las ve la encargada de esa sede, el franquiciado y la central. **Recepción no las ve.**
+
+- **Marcar revisada**: ya la viste. La persona ve su nota como **Vista**.
+- **Marcar resuelta**: ya está hecho. La persona la ve como **Resuelta**. Si agregás una nota al resolver, queda solo para la administración.
+
+Una nota no se cierra sola: queda pendiente hasta que la marques resuelta. Para ver solo estas, filtrá por **Notas del staff**. No descuenta stock ni registra una compra: eso se hace en **Stock** (ver capítulo 14).
+
 ### A quién recurrir
 
 - **Algo del día a día** (un cobro mal cargado, un turno raro, una diferencia de caja): la encargada.
@@ -1245,7 +1254,7 @@ Cada persona que entra al sistema tiene su usuario, con un **rol** que define qu
 
 - **Recepción**: atiende el día a día. Recepción, Agenda, Clientes, Ventas y cobros, Caja, gastos en efectivo de la caja, Stock (ver y consumo interno) e Incidencias de su sede. Consulta Sedes, Catálogo y Staff, pero no los cambia.
 - **Administración de sede (la encargada)**: todo lo de recepción, y además cambia precios, señas y medios de pago de la sede, administra el staff y sus horarios, registra compras y ajustes de stock, anula gastos, ve Reportes, Liquidación de sueldos e Incidencias, carga las liquidaciones del staff y paga las aprobadas (las aprueba el dueño).
-- **Staff**: solo ve **Mis turnos** (sus turnos de la próxima semana) y **Mis comisiones** (lo que va a cobrar).
+- **Staff**: solo ve lo suyo: **Mis turnos** (sus turnos de la próxima semana), **Mis comisiones** (lo que va a cobrar) y **Mi uniforme**. Además, puede dejar **Notas a administración**.
 - **Franquiciado**: lo mismo que la encargada en todas sus sedes, y además da de alta a la encargada y a recepción. Es el **dueño** de sus sedes: aprueba, rechaza y paga las liquidaciones del staff.
 - **Master (la central)**: todo, en todas las sedes. Es quien crea servicios, productos y textos de consentimiento.
 
@@ -1300,6 +1309,16 @@ No ve el apellido, el teléfono, el email ni las notas del turno. Tampoco los tu
 ### Lo que ve el staff: «Mi uniforme»
 
 Muestra qué prendas tiene, con su talle, y el historial de entregas y devoluciones. Desde ahí abre y firma sus recibos. No puede cambiar nada: si algo no coincide, avisa desde el recibo o a la encargada.
+
+### Lo que ve el staff: «Notas a administración»
+
+Para pedir un insumo o avisar algo sin depender de cruzarse con la encargada:
+
+1. Entrá a **Notas a administración** en el menú.
+2. Escribí qué necesitás (por ejemplo, «se está terminando la crema descontracturante»). Si trabajás en más de una sede, elegí a cuál.
+3. Tocá **Enviar nota**. Le llega a la encargada con tu nombre, el día y la hora.
+
+Abajo quedan tus notas y en qué está cada una: **Enviada**, **Vista** o **Resuelta**. Una nota enviada no se edita ni se borra: si te equivocaste, mandá otra.
 
 ### El consentimiento del staff
 
@@ -1649,6 +1668,16 @@ Ver capítulo 12.
 
 Ver capítulo 15.
 
+## Notas a administración
+
+**Para qué:** pedir un insumo o avisarle algo a la administración.
+**Quién:** cada persona del staff, solo las suyas.
+
+- **Tu nota** y **Enviar nota**. Si trabaja en más de una sede, elige a cuál.
+- **Tus notas**, con su estado: **Enviada**, **Vista** o **Resuelta**.
+
+Ver capítulo 15.
+
 ## Configuración → Productos
 
 **Para qué:** la lista de productos y su precio de venta en la sede.
@@ -1772,10 +1801,10 @@ Ver capítulo 15.
 
 ## Incidencias
 
-**Para qué:** lo que falló por detrás (pagos online, emails, comprobantes fiscales, procesos automáticos) y necesita que alguien lo mire.
+**Para qué:** lo que falló por detrás (pagos online, emails, comprobantes fiscales, procesos automáticos) y las notas del staff: todo lo que necesita que alguien lo mire.
 **Quién:** recepción y la encargada, las de su sede; el franquiciado, las de sus sedes. El número al lado del menú dice cuántas faltan revisar.
 
-- Filtros por tipo (**Tareas automáticas**, **Pagos**, **Emails**, **Facturas**), por sede (si tenés más de una) y por estado (**Pendientes**, **Sin revisar**, **Resueltas**, **Todas**).
+- Filtros por tipo (**Tareas automáticas**, **Pagos**, **Emails**, **Facturas** y, para la encargada, **Notas del staff**), por sede (si tenés más de una) y por estado (**Pendientes**, **Sin revisar**, **Resueltas**, **Todas**).
 - Cada fila: qué pasó, la clienta o su email, el aviso (por ejemplo, **Confirmación de turno**) y cuándo. **Ver** abre la tarjeta.
 - **La tarjeta**:
   - **Qué pasó** y **Qué hacer**, en castellano;
@@ -1828,7 +1857,7 @@ Ver capítulo 1.
 - **Comanda:** el detalle de servicios que se le hacen a una clienta en una visita.
 - **Consumo interno:** producto que se usa en el gabinete y no se vende (removedor, algodón).
 - **Gift card:** un regalo por servicios, con un código que se canjea en la sede (ver capítulo 8).
-- **Incidencia:** algo que falló por detrás (un pago online, un email, una factura) y necesita revisión. Las ve la encargada.
+- **Incidencia:** algo que falló por detrás (un pago online, un email, una factura) y necesita revisión, o una nota que dejó el staff. Las ven recepción y la encargada; las notas, solo la encargada.
 - **Jornada:** el horario semanal fijo de una persona del staff en una sede.
 - **Liquidación:** lo que se le debe a una persona del staff por un período. La carga la administración, la aprueba el dueño y la paga el dueño o la administración, y queda como gasto de la sede.
 - **Lista (precio de):** el precio base de un servicio en la sede, antes del ajuste por medio de pago.

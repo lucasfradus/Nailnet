@@ -32,6 +32,7 @@ export default async function Panel({ children }: { children: React.ReactNode })
       ...puede.verReportes ? [{ href: "/reportes", etiqueta: "Reportes", icono: "reportes" } as const] : [],
       ...puede.misTurnos ? [{ href: "/mis-turnos", etiqueta: "Mis turnos", icono: "agenda" } as const] : [],
       ...puede.verComisiones || puede.misComisiones ? [{ href: "/comisiones", etiqueta: puede.verComisiones ? "Liquidación de sueldos" : "Mis comisiones", icono: "comisiones" } as const] : [],
+      ...puede.misNotas ? [{ href: "/notas", etiqueta: "Notas a administración", icono: "notas" } as const] : [],
       ...puede.miUniforme ? [{ href: "/mi-uniforme", etiqueta: "Mi uniforme", icono: "uniformes" } as const] : [],
     ] },
     { titulo: "Configuración", icono: "configuracion", items: [

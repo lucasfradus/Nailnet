@@ -1,10 +1,10 @@
 import type { EstadoIncidencia, FuenteIncidencia, TipoAccion, TipoIncidencia } from "@nailnet/domain/incidencias";
 import { etiquetaEmail, type Explicacion } from "@nailnet/domain/incidencias-textos";
 
-export const FUENTES_ETIQUETA: Record<FuenteIncidencia, string> = { TRABAJO: "Tareas automáticas", PAGO: "Pagos", EMAIL: "Emails", COMPROBANTE: "Facturas" };
+export const FUENTES_ETIQUETA: Record<FuenteIncidencia, string> = { TRABAJO: "Tareas automáticas", PAGO: "Pagos", EMAIL: "Emails", COMPROBANTE: "Facturas", NOTA: "Notas del staff" };
 // Ruta de la ficha: /incidencias/{fuente en minúsculas}/{id}.
-export const RUTA_FUENTE: Record<FuenteIncidencia, string> = { TRABAJO: "trabajo", PAGO: "pago", EMAIL: "email", COMPROBANTE: "comprobante" };
-export const FUENTE_DE_RUTA: Record<string, FuenteIncidencia> = { trabajo: "TRABAJO", pago: "PAGO", email: "EMAIL", comprobante: "COMPROBANTE" };
+export const RUTA_FUENTE: Record<FuenteIncidencia, string> = { TRABAJO: "trabajo", PAGO: "pago", EMAIL: "email", COMPROBANTE: "comprobante", NOTA: "nota" };
+export const FUENTE_DE_RUTA: Record<string, FuenteIncidencia> = { trabajo: "TRABAJO", pago: "PAGO", email: "EMAIL", comprobante: "COMPROBANTE", nota: "NOTA" };
 
 /** Título corto de cada tipo: «qué pasó» en pocas palabras. La explicación larga está en incidencias-textos. */
 export const TIPOS: Record<TipoIncidencia, { titulo: string }> = {
@@ -23,12 +23,14 @@ export const TIPOS: Record<TipoIncidencia, { titulo: string }> = {
   COMPROBANTE_RECHAZADO: { titulo: "Factura rechazada por ARCA" },
   COMPROBANTE_INCIERTO: { titulo: "Factura a revisar" },
   COMPROBANTE_DEMORADO: { titulo: "Factura demorada en ARCA" },
+  NOTA_STAFF: { titulo: "Nota del staff" },
 };
 
-/** Título de una incidencia: un trabajo de email que falló se presenta como el email que no salió. */
-export function titulo(i: { tipo: TipoIncidencia | null; trabajo?: { tipo: string } }) {
+/** Título de una incidencia: un trabajo de email que falló se presenta como el email que no salió; una nota, con quién la dejó. */
+export function titulo(i: { tipo: TipoIncidencia | null; trabajo?: { tipo: string }; nota?: { profesional: { nombre: string } } }) {
   if (!i.tipo) return "Sin incidencia vigente";
   if (i.tipo === "TRABAJO_FALLIDO" && i.trabajo?.tipo.startsWith("email.")) return "Email no enviado";
+  if (i.nota) return `Nota de ${i.nota.profesional.nombre}`;
   return TIPOS[i.tipo].titulo;
 }
 /** El aviso al que se refiere (para emails): «Confirmación de turno». */

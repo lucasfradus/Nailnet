@@ -1,7 +1,7 @@
 import { AccesoDenegado, tienePermiso } from "@nailnet/domain";
 import {
   ACCIONES, FUENTES, POLITICA_INCIDENCIAS, accionesPermitidas, alcanzaIncidencia, clasificarComprobante, clasificarEmail, clasificarPago, clasificarTrabajo,
-  estadoIncidencia, notaFinal, notaObligatoria, referenciasTrabajo, validarNota,
+  estadoIncidencia, notaFinal, notaObligatoria, recibeNotas, referenciasTrabajo, validarNota,
   type EstadoIncidencia, type FuenteIncidencia, type TipoAccion, type TipoIncidencia,
 } from "@nailnet/domain/incidencias";
 import type { Database } from "./client.ts";
@@ -13,14 +13,14 @@ type Tx = Prisma.TransactionClient;
 type Cliente = Database | Tx;
 
 /**
- * Bandeja de incidencias (M04, doc 28). Se arma leyendo las fuentes (Job, Pago, EnvioEmail) y las
+ * Bandeja de incidencias (M04, doc 28). Se arma leyendo las fuentes (Job, Pago, EnvioEmail, ComprobanteFiscal, NotaStaff) y las
  * acciones registradas (AccionIncidencia). No hay una tabla de incidencias que sincronizar: la fuente
  * es la verdad y la acción es la evidencia de quién hizo qué. Nada se borra.
  */
 
 /** Por fuente, como mucho: suficiente para el piloto. La pantalla avisa si se cortó. */
 const LIMITE = 200;
-const ENTIDAD: Record<FuenteIncidencia, string> = { TRABAJO: "Job", PAGO: "Pago", EMAIL: "EnvioEmail", COMPROBANTE: "ComprobanteFiscal" };
+const ENTIDAD: Record<FuenteIncidencia, string> = { TRABAJO: "Job", PAGO: "Pago", EMAIL: "EnvioEmail", COMPROBANTE: "ComprobanteFiscal", NOTA: "NotaStaff" };
 const TURNO_VIGENTE = ["PENDIENTE_PAGO", "PAGO_EN_REVISION", "CONFIRMADA", "ATENDIDA", "AUSENTE"] as const;
 
 export type Incidencia = {
@@ -45,6 +45,8 @@ export type Incidencia = {
   email?: { tipo: string; clave: string; destinatario: string | null; asunto: string | null; reservaId: string | null; intentos: number };
   /** Comprobante fiscal (doc 36): de una venta o de la seña de un turno. */
   comprobante?: { clase: string; origen: string; ambiente: string; monto: string; descripcion: string; numeroCompleto: string | null; codigoExterno: string; intentos: number; ventaId: string | null; reservaId: string | null };
+  /** Nota del staff a la administración (doc 63): qué escribió y quién. */
+  nota?: { texto: string; profesional: { id: string; nombre: string } };
   /** Lo que el actor puede hacer ahora. */
   acciones: TipoAccion[];
 };
@@ -58,10 +60,12 @@ async function alcance(db: Cliente, actorId: string, organizacionId: string) {
   const sedes = await db.sede.findMany({ where: { organizacionId }, select: { id: true, nombre: true, franquiciadoId: true, activo: true }, orderBy: [{ nombre: "asc" }, { id: "asc" }] });
   const mapa = new Map(sedes.map(s => [s.id, s]));
   const franquiciadoDe = (id: string) => mapa.get(id)?.franquiciadoId;
-  const ve = (i: { organizacionId: string | null; sedeId: string | null }) => alcanzaIncidencia(actor, i, franquiciadoDe);
+  const ve = (i: { fuente?: FuenteIncidencia; organizacionId: string | null; sedeId: string | null }) => alcanzaIncidencia(actor, i, franquiciadoDe);
   return {
     organizacionId, ve, mapa,
     organizacional: gestiona.some(a => a.alcance === "ORGANIZACION"),
+    /** Las notas del staff son solo para quien administra (doc 63): a recepción no se le ofrecen ni se le consultan. */
+    fuentes: FUENTES.filter(f => f !== "NOTA" || gestiona.some(recibeNotas)),
     sedes: sedes.filter(s => ve({ organizacionId, sedeId: s.id })),
   };
 }
@@ -200,14 +204,45 @@ async function cargarComprobantes(db: Cliente, ctx: Alcance, c: Carga, ahora: Da
   return { filas, truncado: lista.length === LIMITE };
 }
 
+/**
+ * Notas del staff (doc 63). Una nota no se normaliza sola, así que la bandeja no se puede quedar con «las últimas
+ * 200»: las que nadie resolvió vienen siempre, por viejas que sean, y el límite corre solo para las resueltas.
+ */
+async function cargarNotas(db: Cliente, ctx: Alcance, c: Carga) {
+  const sedes = ctx.sedes.map(s => s.id);
+  if (!sedes.length) return { filas: [], truncado: false };
+  const select = { id: true, organizacionId: true, sedeId: true, texto: true, createdAt: true, profesional: { select: { id: true, nombre: true, apellido: true } } } satisfies Prisma.NotaStaffSelect;
+  const buscar = (donde: Prisma.NotaStaffWhereInput, take?: number) => db.notaStaff.findMany({ where: { AND: [{ organizacionId: ctx.organizacionId, sedeId: { in: sedes } }, donde] }, select, orderBy: [{ createdAt: "desc" }, { id: "asc" }], take });
+  let notas, truncado = false;
+  if (c.ids) notas = await buscar({ id: { in: c.ids } });
+  else {
+    const sinResolver = await db.$queryRaw<{ id: string }[]>`
+      SELECT n.id::text AS id FROM "NotaStaff" n
+      WHERE n."organizacionId" = ${ctx.organizacionId}::uuid AND n."sedeId" = ANY(${sedes}::uuid[])
+        AND (SELECT a."accion" FROM "AccionIncidencia" a WHERE a."fuente" = 'NOTA' AND a."entidadId" = n.id AND a."accion" IN ('RESUELTA', 'REABIERTA')
+             ORDER BY a."createdAt" DESC, a.id DESC LIMIT 1) IS DISTINCT FROM 'RESUELTA'`;
+    const ids = sinResolver.map(n => n.id);
+    const [pendientes, resueltas] = await Promise.all([buscar({ id: { in: ids } }), buscar({ id: { notIn: ids } }, LIMITE)]);
+    notas = [...pendientes, ...resueltas];
+    truncado = resueltas.length === LIMITE;
+  }
+  const filas = notas.map((n): Fila => ({
+    fuente: "NOTA", id: n.id, tipo: "NOTA_STAFF", organizacionId: n.organizacionId, sedeId: n.sedeId, sede: ctx.mapa.get(n.sedeId)?.nombre ?? null,
+    desde: n.createdAt, creado: n.createdAt, estadoFuente: "ENVIADA", detalle: null, cliente: null,
+    nota: { texto: n.texto, profesional: { id: n.profesional.id, nombre: [n.profesional.nombre, n.profesional.apellido].filter(Boolean).join(" ") } },
+  }));
+  return { filas, truncado };
+}
+
 /** Carga, filtra por alcance y calcula estado y acciones posibles con el historial de cada una. */
 async function cargar(db: Cliente, ctx: Alcance, c: Carga, ahora: Date) {
-  const quiere = (f: FuenteIncidencia) => !c.fuente || c.fuente === f;
+  const quiere = (f: FuenteIncidencia) => ctx.fuentes.includes(f) && (!c.fuente || c.fuente === f);
   const partes = await Promise.all([
     quiere("TRABAJO") ? cargarTrabajos(db, ctx, c, ahora) : null,
     quiere("PAGO") ? cargarPagos(db, ctx, c, ahora) : null,
     quiere("EMAIL") ? cargarEmails(db, ctx, c) : null,
     quiere("COMPROBANTE") ? cargarComprobantes(db, ctx, c, ahora) : null,
+    quiere("NOTA") ? cargarNotas(db, ctx, c) : null,
   ]);
   const filas = partes.flatMap(p => p?.filas ?? []).filter(f => (c.ids || f.tipo !== null) && ctx.ve(f));
   const acciones = filas.length ? await db.accionIncidencia.findMany({
@@ -248,7 +283,7 @@ export async function listarIncidencias(db: Database, actorId: string, organizac
     .filter(i => estado === "todas" || (estado === "pendientes" ? i.estado !== "RESUELTA" : estado === "abiertas" ? i.estado === "ABIERTA" : i.estado === "RESUELTA"))
     .sort((a, b) => ORDEN[a.estado] - ORDEN[b.estado] || b.desde.getTime() - a.desde.getTime() || a.id.localeCompare(b.id))
     .map(({ historial, ...i }) => ({ ...i, ultimaAccion: historial.at(-1) ? { accion: historial.at(-1)!.accion, fecha: historial.at(-1)!.createdAt } : null }));
-  return { incidencias: lista, sedes: ctx.sedes.map(s => ({ id: s.id, nombre: s.nombre, activo: s.activo })), organizacional: ctx.organizacional, truncado };
+  return { incidencias: lista, sedes: ctx.sedes.map(s => ({ id: s.id, nombre: s.nombre, activo: s.activo })), fuentes: ctx.fuentes, organizacional: ctx.organizacional, truncado };
 }
 
 /** Incidencias sin revisar (ABIERTA) para el aviso del panel. null si el actor no tiene acceso a la bandeja. */

@@ -1658,10 +1658,27 @@ model Reserva {
   pagos              Pago[]
   ventas             Venta[]
   esperas            EsperaRecepcion[] @relation("EsperaCerrada")
+  origenMeta         OrigenMeta?
 
   @@unique([organizacionId, id])
   @@index([sedeId, estado])
   @@index([esperaId])
+}
+
+/// Con qué navegador llegó la clienta que reservó en el portal (doc 46), para avisarle a Meta la reserva, la asistencia
+/// y la venta. Solo si aceptó el aviso; se borra a los 90 días. Las reservas reprogramadas usan el de la primera.
+model OrigenMeta {
+  reservaId      String   @id @db.Uuid
+  organizacionId String   @db.Uuid
+  fbp            String?
+  fbc            String?
+  userAgent      String?
+  paginaUrl      String?
+  createdAt      DateTime @default(now())
+  reserva        Reserva  @relation(fields: [organizacionId, reservaId], references: [organizacionId, id], onDelete: Restrict)
+
+  @@unique([organizacionId, reservaId])
+  @@index([createdAt])
 }
 
 // Un servicio con su profesional e intervalo; snapshots de condiciones al reservar.

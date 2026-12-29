@@ -13,6 +13,7 @@ import { preciosPortal } from "@nailnet/domain/medios-pago";
 import { enlaceMaps, enlaceWhatsapp, whatsappLegible } from "@nailnet/domain/sedes";
 import { uidTurno } from "@nailnet/domain/calendario";
 import { raizDeReserva } from "./emails.ts";
+import { CLAVE_AVISO_META, aceptaAviso, limpiarOrigenesMeta } from "./meta.ts";
 import { paresSimultaneos } from "./simultaneos.ts";
 import { imagenEnSede, imagenesPropias } from "./imagen-sede.ts";
 import { TurnoNoDisponible, tomarTurno, type Tx } from "./reservas.ts";
@@ -40,7 +41,7 @@ const senaDe = (tipo: string | null, valor: Prisma.Decimal | null): Sena => (tip
 /** Sede pública: activa, de franquiciado y organización activos. Devuelve su organización. */
 async function sedePublica(db: Database | Tx, sedeId: string) {
   exigirIds(sedeId);
-  const sede = await db.sede.findFirst({ where: { id: sedeId, activo: true, franquiciado: { activo: true, organizacion: { activo: true } } }, select: { id: true, nombre: true, organizacionId: true, timezone: true } });
+  const sede = await db.sede.findFirst({ where: { id: sedeId, activo: true, franquiciado: { activo: true, organizacion: { activo: true } } }, select: { id: true, slug: true, nombre: true, organizacionId: true, timezone: true } });
   if (!sede) throw new AccesoDenegado();
   return sede;
 }
@@ -116,7 +117,7 @@ export async function bloquearClave(tx: Tx, clave: string) {
  * responde 422 EMAIL_NO_VERIFICADO sin tomar el turno. La ruta lo activa cuando el portal ofrece la cuenta
  * (hay envío de códigos); si no, se reserva como invitada igual que antes.
  */
-export async function crearReservaPublica(db: Database, entrada: { solicitud: ReservaPublicaSolicitud; claveIdempotencia: string; ip?: string | null; emailVerificado?: string | null; exigirEmailVerificado?: boolean }, ahora = new Date()): Promise<{ codigo: number; cuerpo: ReservaPublicaRespuesta | { error: { codigo: string; mensaje: string } } }> {
+export async function crearReservaPublica(db: Database, entrada: { solicitud: ReservaPublicaSolicitud; claveIdempotencia: string; ip?: string | null; emailVerificado?: string | null; exigirEmailVerificado?: boolean; userAgent?: string | null; portal?: string | null }, ahora = new Date()): Promise<{ codigo: number; cuerpo: ReservaPublicaRespuesta | { error: { codigo: string; mensaje: string } } }> {
   const { solicitud: s } = entrada;
   const sede = await sedePublica(db, s.sedeId);
   const org = sede.organizacionId;
@@ -158,7 +159,7 @@ export async function crearReservaPublica(db: Database, entrada: { solicitud: Re
 
     const p = s.preferencias;
     const alergias = p ? { alergias: p.alergias, alergiasDetalle: p.alergiasDetalle } : {};
-    let clienteId: string | null = null;
+    let clienteId: string | null = null, avisoMeta = false;
     const turno = await tomarTurno(db, null, org, { sedeId: s.sedeId, fecha: s.fecha, canal: "ONLINE", items: s.items, inicio: new Date(s.inicio), conversacion: p?.conversacion ?? null }, ahora, {
       // 3. Dentro de la transacción del turno: cliente invitado, términos y límite por contacto.
       antes: async tx => {
@@ -172,8 +173,11 @@ export async function crearReservaPublica(db: Database, entrada: { solicitud: Re
         const pendientes = await tx.reserva.count({ where: { organizacionId: org, clienteId: cliente.id, estado: { in: ["PENDIENTE_PAGO", "PAGO_EN_REVISION"] }, expiraEn: { gt: ahora } } });
         if (pendientes >= POLITICA_PUBLICA.pendientesPorContacto) throw new LimiteExcedido("Ya tenés turnos pendientes de pago. Completá o esperá a que venzan antes de reservar otro.");
         const terminos = await tx.consentimientoVersion.findMany({ where: { organizacionId: org, tipo: "TERMINOS" }, orderBy: [{ clave: "asc" }, { version: "desc" }], distinct: ["clave"] });
-        for (const v of terminos) await tx.clienteConsentimiento.create({ data: { organizacionId: org, clienteId: cliente.id, versionId: v.id, sedeId: s.sedeId, accion: "ACEPTA", canal: "PORTAL", evidencia: { ip: entrada.ip ? sha(`ip:${entrada.ip}`) : null, idempotencia: entrada.claveIdempotencia } } });
+        // Doc 46: quien pidió que no compartamos sus datos no lo vuelve a aceptar al reservar; solo se cambia en su ficha.
+        const rechazoMeta = await aceptaAviso(tx, org, cliente.id) === false;
+        for (const v of terminos) if (v.clave !== CLAVE_AVISO_META || !rechazoMeta) await tx.clienteConsentimiento.create({ data: { organizacionId: org, clienteId: cliente.id, versionId: v.id, sedeId: s.sedeId, accion: "ACEPTA", canal: "PORTAL", evidencia: { ip: entrada.ip ? sha(`ip:${entrada.ip}`) : null, idempotencia: entrada.claveIdempotencia } } });
         clienteId = cliente.id;
+        avisoMeta = !rechazoMeta && terminos.some(v => v.clave === CLAVE_AVISO_META);
         return { clienteId: cliente.id };
       },
       despues: async (tx, t) => {
@@ -181,6 +185,8 @@ export async function crearReservaPublica(db: Database, entrada: { solicitud: Re
         await exigirSinSuperposicion(tx, org, clienteId!, t.reservaId, ahora);
         // Respuestas a las preguntas de cada servicio (doc 40), en la misma transacción que el turno.
         await guardarRespuestas(tx, org, t.reservaId, s.items);
+        // Doc 46: solo si el portal mide y la clienta acaba de aceptar el aviso.
+        if (s.medicion && avisoMeta) await tx.origenMeta.create({ data: { organizacionId: org, reservaId: t.reservaId, ...s.medicion, userAgent: entrada.userAgent?.slice(0, 500) || null, paginaUrl: entrada.portal ? `${entrada.portal}/${sede.slug}` : null } });
       },
     });
 
@@ -255,5 +261,6 @@ export async function limpiarDatosPublicos(db: Database, ahora = new Date()) {
   ]);
   // Fotos de referencia (doc 40): se borran un tiempo después del turno.
   const fotos = await borrarFotosReferenciaViejas(db, ahora);
-  return { claves: claves.count, eventos: eventos.count, tokens: tokens.count, codigos: codigos.count, sesiones: sesiones.count, fotos };
+  const origenesMeta = await limpiarOrigenesMeta(db, ahora);
+  return { claves: claves.count, eventos: eventos.count, tokens: tokens.count, codigos: codigos.count, sesiones: sesiones.count, fotos, origenesMeta };
 }

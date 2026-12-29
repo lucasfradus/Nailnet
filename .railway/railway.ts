@@ -84,6 +84,8 @@ export default defineRailway((ctx) => {
       // Variables públicas: Vite las incrusta en el bundle durante el build. Nunca secretos.
       VITE_API_URL: dominio("backoffice"),
       VITE_ORGANIZACION: staging ? "demo" : preserve(),
+      // Pixel de Meta (doc 46): cargado a mano, solo en producción.
+      VITE_META_PIXEL_ID: preserve(),
       VITE_SENTRY_DSN: SENTRY_DSN.booking,
       VITE_SENTRY_ENVIRONMENT: staging ? "staging" : "production",
       // Mismo token que el backoffice, por referencia.
@@ -118,6 +120,10 @@ export default defineRailway((ctx) => {
       RESEND_API_KEY: preserve(),
       RESEND_FROM: preserve(),
       RESEND_REPLY_TO: preserve(),
+      // Conversiones de Meta (doc 46): solo en producción. El token es secreto.
+      META_PIXEL_ID: preserve(),
+      META_ACCESS_TOKEN: preserve(),
+      META_TEST_EVENT_CODE: preserve(),
       ...(staging ? { EMAIL_SIMULADO: "true" } : {}),
       NAILNET_AMBIENTE: ambiente,
       SENTRY_DSN: SENTRY_DSN.worker,

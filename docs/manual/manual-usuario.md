@@ -384,7 +384,11 @@ La web de reservas avisa a Meta (Facebook e Instagram) cada vez que alguien:
 - toca WhatsApp;
 - va a pagar, y cuando paga, la seña o una gift card.
 
-Con eso, en el **Administrador de anuncios** se ve cuántas reservas y señas trajo cada campaña. Para la web de reservas, el resultado a mirar es **Schedule** (turno reservado): la mayoría de los servicios no lleva seña, así que no aparecen como compra. A Meta no se le manda ningún dato de la clienta: ni nombre, ni email, ni teléfono. Desde recepción no hay que hacer nada; los turnos que cargás vos no se miden.
+Con eso, en el **Administrador de anuncios** se ve cuántas reservas y señas trajo cada campaña. Para la web de reservas, el resultado a mirar es **Schedule** (turno reservado): la mayoría de los servicios no lleva seña, así que no aparecen como compra. Desde recepción no hay que hacer nada; los turnos que cargás vos no se miden.
+
+Cuando la central lo activa, el sistema también le avisa a Meta si esa clienta **vino** (**TurnoAtendido**) y cuánto **pagó en el local** (**Purchase**). Para que Meta la reconozca se manda su email y su teléfono convertidos en un código. Nunca se mandan su nombre ni sus alergias. La clienta lo acepta al reservar, en **Medición de nuestra publicidad**.
+
+**Si una clienta pide que no compartamos sus datos:** abrí su ficha, buscá **Medición de nuestra publicidad** en **Consentimientos** y tocá **Registrar revocación**. Desde ese momento no se manda más su email, su teléfono ni sus visitas, aunque vuelva a reservar por la web.
 
 ### La bandeja Reservas web
 

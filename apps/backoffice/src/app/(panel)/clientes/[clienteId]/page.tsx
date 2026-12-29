@@ -3,12 +3,14 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { AccesoDenegado } from "@nailnet/domain";
 import { obtenerCliente } from "@nailnet/database/clientes";
+import { historialCliente } from "@nailnet/database/historial-cliente";
 import { Formulario } from "@/components/formulario";
 import { db } from "@/lib/db";
 import { requerirOrganizacion } from "@/lib/contexto";
 import { ALERGIAS, LARGO_MAXIMO_ALERGIAS_DETALLE, textoAlergias } from "@nailnet/contracts/publico";
 import { accionActualizarCliente, accionAlergiasCliente, accionConsentimiento, accionObservaciones } from "../../acciones";
 import { CamposCliente } from "../campos";
+import { Historial } from "../historial";
 
 export const metadata: Metadata = { title: "Cliente · Sicurella" };
 const ESTADOS = { VIGENTE: "Aceptado", DESACTUALIZADO: "Aceptó una versión anterior", REVOCADO: "Revocado", NUNCA: "Sin registrar" } as const;
@@ -18,9 +20,10 @@ const TIPOS = { PRACTICA: "Práctica", TERMINOS: "Términos", MARKETING: "Comuni
 export default async function Cliente({ params, searchParams }: { params: Promise<{ clienteId: string }>; searchParams: Promise<{ editar?: string }> }) {
   const { clienteId } = await params;
   const editarEmail = (await searchParams).editar === "email";
-  const { sesion, organizacion } = await requerirOrganizacion();
+  const { sesion, organizacion, puede } = await requerirOrganizacion();
   const cliente = await obtenerCliente(db(), sesion.usuario.id, organizacion.id, clienteId).catch(e => { if (e instanceof AccesoDenegado) return null; throw e; });
   if (!cliente) notFound();
+  const historial = await historialCliente(db(), sesion.usuario.id, organizacion.id, clienteId);
   const editables = cliente.sedes.filter(s => s.editable);
 
   return <section className="panel">
@@ -50,6 +53,8 @@ export default async function Cliente({ params, searchParams }: { params: Promis
         <label className="campo">Otra<input name="alergiasDetalle" maxLength={LARGO_MAXIMO_ALERGIAS_DETALLE} defaultValue={cliente.alergiasDetalle ?? ""} autoComplete="off" /></label>
       </Formulario>
     </details>}
+
+    <Historial historial={historial} verVentas={puede.verVentas} />
 
     <h2 className="subtitulo">Sedes y observaciones</h2>
     <p className="ayuda">Cada sede ve solo sus observaciones. No registrar datos de salud.</p>

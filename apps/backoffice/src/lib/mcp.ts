@@ -225,7 +225,7 @@ async function registrarLectura(server: McpServer, acceso: AccesoMcp) {
   }, ({ texto: t, sedeId }) => ejecutar(async () => json("Clientas:", await mcpBuscarClientas(db(), u, o, { texto: t, sedeId }))));
 
   if (visibles.has("ver_clienta")) server.registerTool("ver_clienta", {
-    title: "Ver una clienta", description: "Ficha de una clienta: contacto, alergias, observaciones de cada sede y consentimientos.",
+    title: "Ver una clienta", description: "Ficha de una clienta: contacto, alergias, observaciones de cada sede, consentimientos e historial de servicios (resumen y últimas 10 visitas: qué se hizo, con quién y precio). Usala para «¿qué se hizo la última vez?».",
     inputSchema: { clienteId: id("la clienta (de buscar_clientas o agenda_dia)") }, annotations: SOLO_LECTURA,
   }, ({ clienteId }) => ejecutar(async () => json(`Ficha. ${LIBRE}`, await mcpVerClienta(db(), u, o, clienteId))));
 

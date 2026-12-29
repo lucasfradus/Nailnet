@@ -70,6 +70,7 @@ export const contextoPanel = cache(async () => {
     // Doc 61: los uniformes de la sede, quien administra las fichas; el propio, quien tiene una ficha con su usuario.
     verUniformes: actor.some(a => tienePermiso(a, "profesional:administrar")),
     miUniforme: !!ficha,
+    administrarPrendas: actor.some(a => tienePermiso(a, "producto:administrar")),
     // Página «Asistente» (doc 38): solo la administración; recepción y staff pueden conectarlo desde Mi cuenta.
     usarAsistente: actor.some(a => ROLES_ASISTENTE.has(a.rol)),
     crearSedeEn: (franquiciadoId: string) => puedeCrearSede(actor, franquiciadoId),
@@ -77,7 +78,7 @@ export const contextoPanel = cache(async () => {
   return { sesion, organizaciones: membresias.map(m => m.organizacion), organizacion, sedes, sede, puede, asignaciones: membresias.find(m => m.organizacion.id === organizacion.id)?.asignaciones ?? [] };
 });
 
-const sinPermisos = { verSedes: false, editarSedes: false, crearSedes: false, administrarFranquiciados: false, verUsuarios: false, administrarUsuarios: false, verClientes: false, editarClientes: false, administrarConsentimientos: false, administrarCatalogo: false, verGastos: false, verStock: false, verVentas: false, verCaja: false, verReportes: false, verComisiones: false, misComisiones: false, misTurnos: false, misNotas: false, verUniformes: false, miUniforme: false, usarAsistente: false, crearSedeEn: () => false };
+const sinPermisos = { verSedes: false, editarSedes: false, crearSedes: false, administrarFranquiciados: false, verUsuarios: false, administrarUsuarios: false, verClientes: false, editarClientes: false, administrarConsentimientos: false, administrarCatalogo: false, verGastos: false, verStock: false, verVentas: false, verCaja: false, verReportes: false, verComisiones: false, misComisiones: false, misTurnos: false, misNotas: false, verUniformes: false, miUniforme: false, administrarPrendas: false, usarAsistente: false, crearSedeEn: () => false };
 
 export async function requerirOrganizacion() {
   const ctx = await contextoPanel();

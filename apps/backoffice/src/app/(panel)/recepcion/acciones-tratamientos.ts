@@ -61,9 +61,9 @@ export async function accionMoverTurno(reservaId: string, destino: { fecha: stri
 }
 
 /** Reservar en un inicio libre de la grilla, con la profesional y la cabina que eligió recepción. */
-export async function accionReservarTurno(datos: { fecha: string; minutos: number; servicioId: string; profesionalId: string; recursoIds: string[]; clienteId: string; notas: string }) {
+export async function accionReservarTurno(datos: { fecha: string; minutos: number; servicioId: string; profesionalId: string; recursoIds: string[]; clienteId: string; notas: string; vieneConOtra?: boolean }) {
   return ejecutar(async (actor, org, sede) => (await tomarTurno(db(), actor, org, {
-    sedeId: sede.id, fecha: datos.fecha, canal: "RECEPCION", clienteId: datos.clienteId, notas: datos.notas,
+    sedeId: sede.id, fecha: datos.fecha, canal: "RECEPCION", clienteId: datos.clienteId, notas: datos.notas, vieneConOtra: datos.vieneConOtra === true,
     items: [{ servicioId: datos.servicioId, profesionalId: datos.profesionalId, ...(datos.recursoIds.length ? { recursoIds: datos.recursoIds } : {}) }],
     inicio: instante(datos.fecha, datos.minutos, sede.timezone),
   })).reservaId, "Turno reservado");

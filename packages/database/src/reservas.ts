@@ -1,12 +1,13 @@
 import { AccesoDenegado } from "@nailnet/domain";
 import { aHora, aLocal, aUtc, validarFecha } from "@nailnet/domain/agenda";
 import { aCentavos } from "@nailnet/domain/catalogo";
-import { asignarEn, puedeOcupar } from "@nailnet/domain/disponibilidad";
+import { asignarEn, MAXIMO_SERVICIOS_RECEPCION, puedeOcupar } from "@nailnet/domain/disponibilidad";
 import type { Database } from "./client.ts";
 import { Prisma } from "../generated/client/client.ts";
 import type { Conversacion, Ocasion, Presion } from "../generated/client/enums.ts";
 import { avisosTurno } from "@nailnet/contracts/publico";
 import { DatosInvalidos, auditar, exigirIds, sedesConPermiso } from "./access.ts";
+import { agregadosAlCobrar, conAgregadoDe } from "./agregados-cobro.ts";
 import { configuracionEfectiva } from "./configuracion.ts";
 import { ConfiguracionIncompleta, TURNO_PISABLE, cargarConsulta, reservaActiva, type OpcionesConsulta, type Pedido } from "./disponibilidad.ts";
 import { encolarEmailReserva } from "./emails.ts";
@@ -75,7 +76,7 @@ export type DespuesDeTomar = (tx: Tx, turno: TurnoTomado) => Promise<void>;
  * `consulta`: opciones del motor (doc 31, etapa 3a: `pisar` para «sentar igual»). Con `pisar`, el evento de
  * creación guarda en `pisadas` los turnos sin empezar que el nuevo pisa. Solo la pasa `sentarEspera`.
  */
-export async function tomarTurno(db: Database, actorId: string | null, organizacionId: string, pedido: Pedido & { inicio: Date; clienteId?: string | null; clienteProvisional?: string | null; notas?: string | null; sinTurnoPrevio?: boolean; esperaId?: string | null; conversacion?: Conversacion | null }, ahora = new Date(), opciones: { antes?: AntesDeTomar; despues?: DespuesDeTomar; evento?: Record<string, Prisma.InputJsonValue>; consulta?: OpcionesConsulta } = {}): Promise<TurnoTomado> {
+export async function tomarTurno(db: Database, actorId: string | null, organizacionId: string, pedido: Pedido & { inicio: Date; clienteId?: string | null; clienteProvisional?: string | null; notas?: string | null; sinTurnoPrevio?: boolean; vieneConOtra?: boolean; esperaId?: string | null; conversacion?: Conversacion | null }, ahora = new Date(), opciones: { antes?: AntesDeTomar; despues?: DespuesDeTomar; evento?: Record<string, Prisma.InputJsonValue>; consulta?: OpcionesConsulta } = {}): Promise<TurnoTomado> {
   if (actorId) {
     exigirIds(pedido.sedeId);
     const { ids } = await sedesConPermiso(db, actorId, organizacionId, "reserva:gestionar");
@@ -118,7 +119,7 @@ export async function tomarTurno(db: Database, actorId: string | null, organizac
     // Sin turno previo la clienta ya está en el local: la atención empieza con el turno (doc 29).
     // Doc 43: en el portal, un ítem sin profesional es «cualquier profesional» (la asignó el motor).
     const cualquiera = pedido.canal === "ONLINE" ? pedido.items.map(i => !i.profesionalId) : undefined;
-    const r = await escribirTurno(tx, organizacionId, { sedeId: pedido.sedeId, clienteId, clienteProvisional: clienteId ? null : provisional, canal: pedido.canal, estado, expiraEn, notas, creadoPor: actorId, sinTurnoPrevio, iniciadaEn: sinTurnoPrevio ? pedido.inicio : null, esperaId: pedido.esperaId ?? null, conversacion: pedido.conversacion ?? null }, turno, efectivos, undefined, cualquiera);
+    const r = await escribirTurno(tx, organizacionId, { sedeId: pedido.sedeId, clienteId, clienteProvisional: clienteId ? null : provisional, canal: pedido.canal, estado, expiraEn, notas, creadoPor: actorId, sinTurnoPrevio, vieneConOtra: pedido.canal === "RECEPCION" && !!pedido.vieneConOtra, iniciadaEn: sinTurnoPrevio ? pedido.inicio : null, esperaId: pedido.esperaId ?? null, conversacion: pedido.conversacion ?? null }, turno, efectivos, undefined, cualquiera);
     await registrarEvento(tx, organizacionId, r.reservaId, "CREADA", null, estado, actorId, { canal: pedido.canal, exigeSena, ...(sinTurnoPrevio ? { sinTurnoPrevio } : {}), ...opciones.evento, ...(pisadas.length ? { pisadas } : {}) });
     await opciones.despues?.(tx, r);
     return r;
@@ -154,7 +155,7 @@ export const PROFESIONAL_OCUPADA ="Esa persona del staff no está libre ahora (t
  * manual (R01): mismos locks y el mismo motor, sin grilla porque el inicio es «ahora». Queda confirmado,
  * sin seña y marcado `sinTurnoPrevio` para reportes. No manda email de confirmación.
  */
-export async function atenderAhora(db: Database, actorId: string, organizacionId: string, datos: { sedeId: string; clienteId: string; items: { servicioId: string; profesionalId: string; conAnterior?: boolean }[]; notas?: string | null; esperaId?: string | null }, ahora = new Date()) {
+export async function atenderAhora(db: Database, actorId: string, organizacionId: string, datos: { sedeId: string; clienteId: string; items: { servicioId: string; profesionalId: string; conAnterior?: boolean }[]; notas?: string | null; esperaId?: string | null; vieneConOtra?: boolean }, ahora = new Date()) {
   if (!datos.items.length) throw new DatosInvalidos("Elegí al menos un servicio");
   if (datos.items.some(i => !i.profesionalId)) throw new DatosInvalidos("Elegí quién hace cada servicio");
   if (!datos.clienteId) throw new DatosInvalidos("Elegí o creá el cliente");
@@ -177,7 +178,7 @@ export async function atenderAhora(db: Database, actorId: string, organizacionId
       sedeId: datos.sedeId, fecha: aLocal(inicio, sede.timezone).fecha, canal: "RECEPCION", clienteId: datos.clienteId, notas: datos.notas,
       items: datos.items.map((i, n) => ({ servicioId: i.servicioId, profesionalId: i.profesionalId, conAnterior: n > 0 && !!i.conAnterior })), inicio, sinTurnoPrevio: true,
       // Doc 31, etapa 3b: el turno apunta a la espera de la que salió (el cobro la encuentra por acá).
-      esperaId: datos.esperaId || null,
+      esperaId: datos.esperaId || null, vieneConOtra: datos.vieneConOtra,
     }, inicio, { despues });
   } catch (e) {
     if (e instanceof TurnoNoDisponible) throw new DatosInvalidos(PROFESIONAL_OCUPADA);
@@ -202,7 +203,7 @@ const congelar = (it: { precio: Prisma.Decimal; sena: Prisma.Decimal | null; eli
  * Escribe reserva, ítems y recursos. `congelados` (por posición) conserva precio, seña y respuestas de una
  * reserva anterior. `cualquiera` (por posición): la clienta no eligió profesional en el portal (doc 43).
  */
-async function escribirTurno(tx: Tx, organizacionId: string, base: { sedeId: string; clienteId: string | null; clienteProvisional?: string | null; canal: "ONLINE" | "RECEPCION"; estado: Estado; expiraEn: Date | null; notas: string | null; creadoPor: string | null; reemplazaId?: string; sinTurnoPrevio?: boolean; iniciadaEn?: Date | null; llegoEn?: Date | null; esperaId?: string | null; conversacion?: Conversacion | null }, turno: Asignado, efectivos: Efectivos, congelados?: Map<number, Congelado>, cualquiera?: readonly boolean[]): Promise<TurnoTomado> {
+async function escribirTurno(tx: Tx, organizacionId: string, base: { sedeId: string; clienteId: string | null; clienteProvisional?: string | null; canal: "ONLINE" | "RECEPCION"; estado: Estado; expiraEn: Date | null; notas: string | null; creadoPor: string | null; reemplazaId?: string; sinTurnoPrevio?: boolean; vieneConOtra?: boolean; iniciadaEn?: Date | null; llegoEn?: Date | null; esperaId?: string | null; conversacion?: Conversacion | null }, turno: Asignado, efectivos: Efectivos, congelados?: Map<number, Congelado>, cualquiera?: readonly boolean[]): Promise<TurnoTomado> {
   const reserva = await tx.reserva.create({ data: { organizacionId, ...base }, select: { id: true } });
   if (base.clienteId) await tx.clienteSede.upsert({ where: { clienteId_sedeId: { clienteId: base.clienteId, sedeId: base.sedeId } }, create: { organizacionId, clienteId: base.clienteId, sedeId: base.sedeId }, update: {} });
   const items = await escribirItems(tx, organizacionId, reserva.id, turno.items, efectivos, 0, congelados, cualquiera);
@@ -230,6 +231,9 @@ async function escribirItems(tx: Tx, organizacionId: string, reservaId: string, 
   return items;
 }
 
+/** Doc 63: más servicios que los que entran en una comanda no se podrían cobrar juntos. */
+const TURNO_COMPLETO = `El turno ya tiene ${MAXIMO_SERVICIOS_RECEPCION} servicios, el máximo que se cobra junto: cargá lo demás en otro turno`;
+
 /** Compatibilidad con C05: retener = tomar turno. */
 export const retenerTurno = tomarTurno;
 
@@ -238,6 +242,8 @@ const sumarDias = (f: string, n: number) => new Date(Date.parse(`${f}T00:00:00Z`
 /**
  * Agenda de la sede (día o semana). Muestra turnos firmes y pendientes vigentes; cancelados y
  * vencidos se ven si se pide `incluirCerrados`. Los datos del cliente se limitan a lo operativo.
+ * `agregados` (doc 63): los servicios que se sumaron al cobrar esos turnos, sin horario. Al filtrar por una
+ * profesional también vienen, enteros, los turnos donde solo figura por un servicio agregado al cobrar.
  */
 export async function agendaSede(db: Database, actorId: string, organizacionId: string, filtro: { sedeId: string; desde: string; dias: number; profesionalId?: string | null; incluirCerrados?: boolean }, ahora = new Date()) {
   exigirIds(filtro.sedeId, filtro.profesionalId);
@@ -249,18 +255,19 @@ export async function agendaSede(db: Database, actorId: string, organizacionId: 
   const items = await db.reservaItem.findMany({
     where: {
       organizacionId, inicio: { gte: desde, lt: hasta }, reserva: { sedeId: filtro.sedeId, ...(filtro.incluirCerrados ? {} : reservaActiva(ahora)) },
-      ...(filtro.profesionalId ? { profesionalId: filtro.profesionalId } : {}),
+      ...(filtro.profesionalId ? { OR: [{ profesionalId: filtro.profesionalId }, { reserva: { AND: [conAgregadoDe(filtro.profesionalId), { items: { none: { profesionalId: filtro.profesionalId } } }] } }] } : {}),
     },
     include: {
-      reserva: { select: { id: true, estado: true, canal: true, sinTurnoPrevio: true, expiraEn: true, notas: true, conversacion: true, clienteProvisional: true, iniciadaEn: true, cliente: { select: { id: true, nombre: true, apellido: true, telefono: true, alergias: true, alergiasDetalle: true } } } },
+      reserva: { select: { id: true, estado: true, canal: true, sinTurnoPrevio: true, vieneConOtra: true, expiraEn: true, notas: true, conversacion: true, clienteProvisional: true, iniciadaEn: true, cliente: { select: { id: true, nombre: true, apellido: true, telefono: true, alergias: true, alergiasDetalle: true } } } },
       servicio: { select: { nombre: true } }, profesional: { select: { id: true, nombre: true, apellido: true } },
       recursos: { select: { recurso: { select: { nombre: true } } } },
     },
     orderBy: [{ inicio: "asc" }, { posicion: "asc" }],
   });
-  return { timezone: sede.timezone, items: items.map(i => ({
+  const agregados = await agregadosAlCobrar(db, organizacionId, items.map(i => i.reservaId));
+  return { timezone: sede.timezone, agregados, items: items.map(i => ({
     itemId: i.id, reservaId: i.reservaId, posicion: i.posicion, inicio: i.inicio, fin: i.fin,
-    estado: i.reserva.estado, canal: i.reserva.canal, sinTurnoPrevio: i.reserva.sinTurnoPrevio, expiraEn: i.reserva.expiraEn, notas: i.reserva.notas,
+    estado: i.reserva.estado, canal: i.reserva.canal, sinTurnoPrevio: i.reserva.sinTurnoPrevio, vieneConOtra: i.reserva.vieneConOtra, expiraEn: i.reserva.expiraEn, notas: i.reserva.notas,
     // Alergias de la ficha, preferencia de conversación del turno y respuestas de este servicio, para quien atiende.
     avisos: avisosTurno(i.reserva.cliente, i.reserva.conversacion, [i]),
     // Foto de referencia que subió la clienta (doc 40); se ve en /api/referencias/{id} con sesión.
@@ -580,7 +587,7 @@ export async function sentarTurno(db: Database, actorId: string, organizacionId:
       const congelados = new Map(original.items.map((it, i) => [i, congelar(it)]));
       const nueva = await escribirTurno(tx, organizacionId, {
         sedeId: original.sedeId, clienteId: original.clienteId, clienteProvisional: original.clienteProvisional, canal: original.canal, estado: "CONFIRMADA", expiraEn: null,
-        notas: original.notas, creadoPor: actorId, reemplazaId: original.id, sinTurnoPrevio: original.sinTurnoPrevio, iniciadaEn: inicio, llegoEn: actual.llegoEn, esperaId: actual.esperaId, conversacion: original.conversacion,
+        notas: original.notas, creadoPor: actorId, reemplazaId: original.id, sinTurnoPrevio: original.sinTurnoPrevio, vieneConOtra: original.vieneConOtra, iniciadaEn: inicio, llegoEn: actual.llegoEn, esperaId: actual.esperaId, conversacion: original.conversacion,
       }, turno, efectivos, congelados);
       await registrarEvento(tx, organizacionId, original.id, "REPROGRAMADA", "CONFIRMADA", "CANCELADA", actorId, { nuevaReservaId: nueva.reservaId, sentada: true });
       await registrarEvento(tx, organizacionId, nueva.reservaId, "CREADA", null, "CONFIRMADA", actorId, { reprogramadaDesde: original.id, sentada: true, ...(pisadas.length ? { pisadas } : {}) });
@@ -640,6 +647,7 @@ export async function sumarEnAtencion(db: Database, actorId: string, organizacio
       // Doc 50: un servicio que ya está en el turno sin terminar no se suma otra vez (quedaría dos veces en la
       // comanda); para que lo haga otra persona está «Pasar».
       const repetido = r.items.find(i => !i.terminadoEn && nuevos.some(n => n.servicioId === i.servicioId));
+      if (r.items.length + nuevos.length > MAXIMO_SERVICIOS_RECEPCION) throw new DatosInvalidos(TURNO_COMPLETO);
       if (repetido) throw new DatosInvalidos(`${repetido.servicio.nombre} ya está en este turno con ${nombreDe(repetido.profesional)}, sin terminar: para que lo haga otra persona, usá «Pasar» en su tarjeta`);
       if (nuevos.some(n => r.items.some(i => i.profesionalId === n.profesionalId && !i.terminadoEn))) throw new DatosInvalidos("Esa persona ya tiene un servicio sin terminar en este turno: elegí a otra");
       if (!r.clienteId && await tx.servicioConsentimiento.count({ where: { organizacionId, servicioId: { in: nuevos.map(i => i.servicioId) } } }))
@@ -726,6 +734,7 @@ export async function sumarAReserva(db: Database, actorId: string, organizacionI
       const r = await tx.reserva.findUniqueOrThrow({ where: { id: datos.reservaId }, select: { estado: true, iniciadaEn: true, clienteId: true, items: { orderBy: { posicion: "asc" }, select: { id: true, posicion: true, inicio: true, fin: true } } } });
       if (r.estado !== "CONFIRMADA") throw new DatosInvalidos(`Solo se suma un servicio a un turno confirmado; este está ${ETIQUETA[r.estado as Estado]}`);
       if (r.iniciadaEn) throw new DatosInvalidos("La atención ya empezó: sumalo con «+ servicio» en Recepción");
+      if (r.items.length >= MAXIMO_SERVICIOS_RECEPCION) throw new DatosInvalidos(TURNO_COMPLETO);
       const { inicio, indice, limite } = ubicar(r.items);
       if (inicio.getTime() !== plan.inicio.getTime()) throw new DatosInvalidos("El turno cambió mientras tanto; actualizá la pantalla");
       if (inicio < ahora) throw new DatosInvalidos(`Ese servicio empezaría a las ${hora(inicio)}, que ya pasó: si la clienta está, sentala y sumalo con «+ servicio» en Recepción`);
@@ -1259,7 +1268,7 @@ export async function reprogramarReserva(db: Database, actorId: string, organiza
     const turno = asignarEn(consulta, destino.inicio.getTime());
     if (!turno) throw new TurnoNoDisponible();
     const congelados = new Map(original.items.map(i => [i.posicion, congelar(i)]));
-    const nueva = await escribirTurno(tx, organizacionId, { sedeId: original.sedeId, clienteId: original.clienteId, clienteProvisional: original.clienteProvisional, canal: original.canal, estado: "CONFIRMADA", expiraEn: null, notas: original.notas, creadoPor: actorId, reemplazaId: original.id, sinTurnoPrevio: original.sinTurnoPrevio, llegoEn: original.llegoEn, esperaId: original.esperaId, conversacion: original.conversacion }, turno, efectivos, congelados);
+    const nueva = await escribirTurno(tx, organizacionId, { sedeId: original.sedeId, clienteId: original.clienteId, clienteProvisional: original.clienteProvisional, canal: original.canal, estado: "CONFIRMADA", expiraEn: null, notas: original.notas, creadoPor: actorId, reemplazaId: original.id, sinTurnoPrevio: original.sinTurnoPrevio, vieneConOtra: original.vieneConOtra, llegoEn: original.llegoEn, esperaId: original.esperaId, conversacion: original.conversacion }, turno, efectivos, congelados);
     await registrarEvento(tx, organizacionId, original.id, "REPROGRAMADA", "CONFIRMADA", "CANCELADA", actorId, { nuevaReservaId: nueva.reservaId });
     await registrarEvento(tx, organizacionId, nueva.reservaId, "CREADA", null, "CONFIRMADA", actorId, { reprogramadaDesde: original.id });
     return nueva;
@@ -1284,6 +1293,23 @@ export async function resumenReserva(db: Database, actorId: string, organizacion
   const { ids } = await sedesConPermiso(db, actorId, organizacionId, "reserva:gestionar");
   if (!ids.has(r.sedeId)) throw new AccesoDenegado();
   return { id: r.id, sedeId: r.sedeId, estado: r.estado as Estado, clienteId: r.clienteId, cliente: r.cliente, clienteProvisional: r.clienteProvisional, items: r.items.map(i => ({ itemId: i.id, servicioId: i.servicioId, servicio: i.servicio.nombre, profesionalId: i.profesionalId, inicio: i.inicio, fin: i.fin })), iniciadaEn: r.iniciadaEn };
+}
+
+/**
+ * Doc 63: marca o desmarca «Viene con otra persona». Es un aviso para recepción: no cambia el horario, los
+ * servicios ni a la clienta, y vale en cualquier turno que no esté cancelado o vencido. Queda en la auditoría.
+ */
+export async function marcarVieneConOtra(db: Database, actorId: string, organizacionId: string, reservaId: string, vieneConOtra: boolean): Promise<void> {
+  exigirIds(reservaId);
+  const r = await db.reserva.findFirst({ where: { id: reservaId, organizacionId }, select: { sedeId: true } });
+  if (!r) throw new AccesoDenegado();
+  const { ids } = await sedesConPermiso(db, actorId, organizacionId, "reserva:gestionar");
+  if (!ids.has(r.sedeId)) throw new AccesoDenegado();
+  await db.$transaction(async tx => {
+    const { count } = await tx.reserva.updateMany({ where: { id: reservaId, estado: { notIn: ["CANCELADA", "EXPIRADA"] } }, data: { vieneConOtra } });
+    if (count !== 1) throw new DatosInvalidos("El turno está cancelado o vencido");
+    await auditar(tx, organizacionId, actorId, "reserva.viene_con_otra", "Reserva", reservaId, { vieneConOtra });
+  });
 }
 
 /**

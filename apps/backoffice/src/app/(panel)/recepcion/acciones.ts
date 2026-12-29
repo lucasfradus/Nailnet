@@ -1,6 +1,7 @@
 "use server";
 import { revalidatePath } from "next/cache";
 import { AccesoDenegado } from "@nailnet/domain";
+import { MAXIMO_SERVICIOS_RECEPCION } from "@nailnet/domain/disponibilidad";
 import { DatosInvalidos } from "@nailnet/database/access";
 import { aLocal } from "@nailnet/domain/agenda";
 import { destinosDeTurno } from "@nailnet/database/agenda-dia";
@@ -48,7 +49,7 @@ export async function accionTermino(_: Estado, form: FormData) {
 export async function accionAgregarEspera(_: Estado, form: FormData) {
   return ejecutar((actor, org) => agregarEspera(db(), actor, org, {
     sedeId: texto(form, "sedeId"), nombre: texto(form, "nombre"), telefono: texto(form, "telefono"), clienteId: texto(form, "clienteId") || null,
-    servicioIds: [texto(form, "s_0"), texto(form, "s_1")], profesionalId: texto(form, "profesionalId") || null, notas: texto(form, "notas"),
+    servicioIds: Array.from({ length: MAXIMO_SERVICIOS_RECEPCION }, (_, i) => texto(form, `s_${i}`)), profesionalId: texto(form, "profesionalId") || null, notas: texto(form, "notas"),
     igual: texto(form, "igual") === "1",
   }), "Anotada en la lista de espera");
 }
@@ -59,7 +60,7 @@ export async function accionAgregarEspera(_: Estado, form: FormData) {
  */
 export async function accionSentar(_: Estado, form: FormData) {
   const items: { servicioId: string; profesionalId: string }[] = [];
-  for (let i = 0; i < 3; i++) {
+  for (let i = 0; i < MAXIMO_SERVICIOS_RECEPCION; i++) {
     const servicioId = texto(form, `s_${i}`);
     if (servicioId) items.push({ servicioId, profesionalId: texto(form, `p_${i}`) });
   }

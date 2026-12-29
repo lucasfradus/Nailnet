@@ -6,6 +6,7 @@ import { avisosTurno } from "@nailnet/contracts/publico";
 import type { Database } from "./client.ts";
 import { DatosInvalidos, exigirIds, sedesConPermiso } from "./access.ts";
 import { configuracionEfectiva } from "./configuracion.ts";
+import { agregadosAlCobrar } from "./agregados-cobro.ts";
 import { cargarConsulta, reservaActiva, semanal, type Pedido } from "./disponibilidad.ts";
 
 // Grilla del día de Tratamientos (doc 31, etapa 4): lo que la pantalla necesita para mostrar un día por
@@ -33,6 +34,10 @@ export type EstadoGrilla = "PENDIENTE_PAGO" | "CONFIRMADA" | "EN_SESION" | "POR_
  * - turnos: solo los servicios del universo. De una visita mixta (manos con una profesional y un masaje
  *   con otra) cada grilla muestra lo suyo; `itemsDeLaReserva` dice que el turno tiene más servicios.
  * Sin `universo`, todo. Cancelados y vencidos no se muestran.
+ *
+ * Doc 63: `agregados` son los servicios que se sumaron al cobrar esos turnos, con quien los hizo y sin horario
+ * (la pantalla no inventa uno ni les reserva lugar). Sin `universo`, quien solo figura por un agregado también
+ * está en `profesionales`.
  */
 export async function agendaDia(db: Database, actorId: string, organizacionId: string, filtro: { sedeId: string; fecha: string; universo?: Universo | null }, ahora = new Date()) {
   if (!validarFecha(filtro.fecha)) throw new DatosInvalidos("Fecha inválida");
@@ -52,7 +57,7 @@ export async function agendaDia(db: Database, actorId: string, organizacionId: s
 
   const ofrecidos = await db.servicioSede.findMany({
     where: { organizacionId, sedeId, habilitado: true, servicio: { activo: true } },
-    select: { duracionMinutos: true, servicio: { select: { id: true, nombre: true, duracionMinutos: true, skills: { select: { skillId: true } }, recursos: { select: { tipoRecursoId: true, cantidad: true } }, categoria: { select: { universo: true, nombre: true, orden: true } } } } },
+    select: { duracionMinutos: true, servicio: { select: { id: true, nombre: true, duracionMinutos: true, bufferAntesMinutos: true, bufferDespuesMinutos: true, skills: { select: { skillId: true } }, recursos: { select: { tipoRecursoId: true, cantidad: true } }, categoria: { select: { universo: true, nombre: true, orden: true } } } } },
     orderBy: { servicio: { nombre: "asc" } },
   });
   const universoDe = new Map(ofrecidos.map(s => [s.servicio.id, s.servicio.categoria.universo as Universo]));
@@ -67,7 +72,7 @@ export async function agendaDia(db: Database, actorId: string, organizacionId: s
       servicio: { select: { nombre: true, categoria: { select: { universo: true } } } },
       recursos: { select: { recursoId: true }, orderBy: { recursoId: "asc" } },
       reserva: { select: {
-        estado: true, canal: true, expiraEn: true, notas: true, iniciadaEn: true, conversacion: true,
+        estado: true, canal: true, expiraEn: true, notas: true, iniciadaEn: true, conversacion: true, clienteProvisional: true, vieneConOtra: true,
         cliente: { select: { id: true, nombre: true, apellido: true, telefono: true, alergias: true, alergiasDetalle: true } },
         _count: { select: { items: true, ventas: { where: { estado: { not: "ANULADA" } } } } },
       } },
@@ -86,6 +91,8 @@ export async function agendaDia(db: Database, actorId: string, organizacionId: s
       recursoIds: f.recursos.map(x => x.recursoId), inicio: f.inicio, fin: f.fin, ocupaDesde: f.ocupaDesde, ocupaHasta: f.ocupaHasta,
       servicioId: f.servicioId, servicio: f.servicio.nombre, notas: r.notas, canal: r.canal, expiraEn: r.expiraEn, estado,
       cliente: r.cliente && { id: r.cliente.id, nombre: r.cliente.nombre, apellido: r.cliente.apellido, telefono: r.cliente.telefono },
+      // Sentada con solo el nombre (doc 31): se muestra ese nombre, no «Sin ficha» a secas.
+      clienteProvisional: r.clienteProvisional, vieneConOtra: r.vieneConOtra,
       // Alergias de la ficha, preferencia de conversación y respuestas de este servicio (doc 40), para quien atiende.
       avisos: avisosTurno(r.cliente, r.conversacion, [f]), fotoReferenciaId: f.fotoReferenciaId,
       // Además del contrato: para distinguir un servicio ya terminado de un turno que todavía no empezó.
@@ -97,7 +104,8 @@ export async function agendaDia(db: Database, actorId: string, organizacionId: s
 
   // Profesionales: activas de la sede del universo, más las que tienen un turno en la grilla. Quien no
   // atiende turnos (doc 42) no tiene columna.
-  const conTurno = [...new Set(turnos.map(t => t.profesionalId))];
+  const agregados = await agregadosAlCobrar(db, organizacionId, turnos.map(t => t.reservaId));
+  const conTurno = [...new Set([...turnos.map(t => t.profesionalId), ...(universo ? [] : agregados.flatMap(a => a.profesionalId ?? []))])];
   const candidatas = await db.profesional.findMany({
     where: { organizacionId, OR: [{ activo: true, atiendeTurnos: true, sedes: { some: { sedeId, activo: true } } }, { id: { in: conTurno } }] },
     select: { id: true, nombre: true, apellido: true, activo: true, sedes: { where: { sedeId, activo: true }, select: { sedeId: true } }, servicios: { select: { servicioId: true } }, skills: { select: { skillId: true } } },
@@ -133,9 +141,9 @@ export async function agendaDia(db: Database, actorId: string, organizacionId: s
       ausencias: ausencias.filter(a => a.profesionalId === p.id).map(a => ({ desde: a.inicio, hasta: a.fin, motivo: a.motivo })),
       servicioIds: delUniverso.filter(s => puede(p, s)).map(s => s.servicio.id),
     })),
-    servicios: delUniverso.map(s => ({ id: s.servicio.id, nombre: s.servicio.nombre, duracionMinutos: s.duracionMinutos ?? s.servicio.duracionMinutos, recursos: s.servicio.recursos, categoria: s.servicio.categoria.nombre, ordenCategoria: s.servicio.categoria.orden })),
+    servicios: delUniverso.map(s => ({ id: s.servicio.id, nombre: s.servicio.nombre, duracionMinutos: s.duracionMinutos ?? s.servicio.duracionMinutos, bufferAntesMinutos: s.servicio.bufferAntesMinutos, bufferDespuesMinutos: s.servicio.bufferDespuesMinutos, recursos: s.servicio.recursos, categoria: s.servicio.categoria.nombre, ordenCategoria: s.servicio.categoria.orden })),
     recursos: recursos.map(r => ({ id: r.id, nombre: r.nombre, tipoRecursoId: r.tipoRecursoId, tipo: r.tipoRecurso.nombre })),
-    turnos,
+    turnos, agregados,
   };
 }
 

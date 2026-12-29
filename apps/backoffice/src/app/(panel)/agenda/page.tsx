@@ -67,6 +67,8 @@ export default async function Agenda({ searchParams }: { searchParams: Promise<P
     if (i.estado === "PENDIENTE_PAGO" || i.estado === "PAGO_EN_REVISION") return { texto: ESTADOS[i.estado]!, tono: "aviso" };
     return { texto: ESTADOS[i.estado] ?? i.estado, tono: "gris", atenuar: i.estado === "AUSENTE" };
   };
+  /** Doc 63: servicios que se sumaron al cobrar ese turno, sin horario. */
+  const agregadosDe = (reservaId: string) => agenda.agregados.filter(a => a.reservaId === reservaId);
   const enlace = (extra: Record<string, string>) => `/agenda?${new URLSearchParams({ fecha, vista: semana ? "semana" : "dia", ...(q.profesional ? { profesional: q.profesional } : {}), ...extra })}`;
 
   return <section className="panel">
@@ -91,7 +93,7 @@ export default async function Agenda({ searchParams }: { searchParams: Promise<P
         {o.profesional.nombre} {Math.round(100 * o.ocupadoMinutos / o.disponibleMinutos)}% · {horas(o.ocupadoMinutos)} de {horas(o.disponibleMinutos)}
       </span>)}</div>}
 
-    {linea && <LineaDeTiempo dia={linea}ahora={ahora} profesionalId={q.profesional || null} />}
+    {linea && <LineaDeTiempo dia={linea} ahora={ahora} profesionalId={q.profesional || null} />}
 
     {!agenda.items.length && <p className="intro">Sin turnos{semana ? " esta semana" : " este día"}.</p>}
     {[...porDia.entries()].map(([d, items]) => <div key={d}>
@@ -103,9 +105,11 @@ export default async function Agenda({ searchParams }: { searchParams: Promise<P
         const venta = ventas.get(p.reservaId);
         const etiquetas = [...new Set(r.flatMap(i => i.recursos))];
         const avisos = [...new Set(r.flatMap(i => i.avisos))];
+        const agregados = agregadosDe(p.reservaId);
         const notas = r.find(i => i.notas)?.notas;
         return <article key={p.reservaId} className={["turno", ["CANCELADA", "EXPIRADA"].includes(p.estado) ? "inactiva" : "", estado.atenuar ? "atenuada" : ""].filter(Boolean).join(" ")}>
           {r.map(i => <span key={i.itemId} id={`t-${i.itemId}`} className="ancla" />)}
+          <span id={`r-${p.reservaId}`} className="ancla" />
           <div className="turno-hora">{hora(p.inicio)}<small>{hora(new Date(Math.max(...r.map(i => i.fin.getTime()))))}</small></div>
           <div className="turno-cuerpo">
             <h2>{multiple ? `${r.length} servicios` : p.servicio}</h2>
@@ -116,7 +120,11 @@ export default async function Agenda({ searchParams }: { searchParams: Promise<P
               <span>{i.servicio}{k > 0 && i.inicio.getTime() === r[k - 1]!.inicio.getTime() && <span className="etiqueta">a la vez</span>}</span>
               <span>{i.profesional.nombre} {i.profesional.apellido}</span>
             </li>)}</ul>}
+            {agregados.length > 0 && <ul className="turno-agregados" aria-label="Agregado al cobrar">{agregados.map(a => <li key={a.id}>
+              <span>{a.servicio}{a.cantidad > 1 ? ` × ${a.cantidad}` : ""}</span>{a.profesional && <span className="ayuda">{a.profesional}</span>}<span className="etiqueta">Agregado al cobrar</span>
+            </li>)}</ul>}
             <div className="turno-etiquetas">
+              {p.vieneConOtra && <span className="etiqueta">Viene con otra persona</span>}
               {etiquetas.map(e => <span key={e} className="etiqueta">{e}</span>)}
               {p.canal === "ONLINE" && <span className="etiqueta">Online</span>}
               {p.sinTurnoPrevio && <span className="etiqueta">Sin turno previo</span>}
@@ -135,6 +143,7 @@ export default async function Agenda({ searchParams }: { searchParams: Promise<P
             reprogramar={confirmada ? `/agenda/nuevo?fecha=${aLocal(p.inicio, tz).fecha}&reprogramar=${p.reservaId}` : null}
             sumar={confirmada && sinEmpezar}
             items={r.map(i => ({ itemId: i.itemId, servicio: `${i.servicio} (${hora(i.inicio)})`, cambiarServicio: confirmada && sinEmpezar, cambiarProfesional: CAMBIABLE.includes(i.estado) && sinEmpezar, quitar: confirmada && sinEmpezar }))}
+            conOtra={["CANCELADA", "EXPIRADA"].includes(p.estado) ? undefined : p.vieneConOtra}
             ausente={confirmada ? <Formulario accion={accionAusente} boton="Marcar ausente" className="menu-form" secundario confirmar="¿Marcar ausente?"><input type="hidden" name="reservaId" value={p.reservaId} /></Formulario> : null}
             cancelar={CAMBIABLE.includes(p.estado) ? <Formulario accion={accionCancelarReserva} boton="Cancelar turno" className="en-linea" secundario confirmar="¿Cancelar el turno? El horario se libera en el acto.">
               <input type="hidden" name="reservaId" value={p.reservaId} />

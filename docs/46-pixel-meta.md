@@ -16,15 +16,34 @@ Se usan solo eventos estándar, que Ads Manager reconoce sin configuración extr
 | Evento | Cuándo | Valor |
 |---|---|---|
 | `PageView` | Se abre el portal (una vez por carga; los pasos no recargan la página) | — |
+| `Contact` | Se toca WhatsApp: el botón flotante o el de la reserva | — |
 | `AddToCart` | Se suma un servicio a la reserva, desde Servicio o con «Sumar otro servicio» | Precio de lista del servicio |
-| `InitiateCheckout` | Se elige día y horario | Precio de lista del total |
+| `InitiateCheckout` (`Reserva`) | Se elige día y horario | Precio de lista del total |
+| `InitiateCheckout` (`Gift card`) | Se toca «Pagar» en una gift card | El total de la gift card |
 | `Schedule` | La reserva se crea (la clienta mandó sus datos) | Precio de lista del total |
+| `AddPaymentInfo` (`Seña`) | Se toca «Pagar seña» | La seña |
 | `Purchase` (`content_category: Seña`) | Mercado Pago aprueba la seña (`pago = APROBADO`) | La seña pagada |
 | `Purchase` (`content_category: Gift card`) | Se acredita una gift card comprada online (doc 35) | El total de la gift card |
 
 - Todos los eventos van en ARS. Se mandan los ids y nombres de los servicios (`content_ids`, `content_name`) y la cantidad (`num_items`).
 - Una reserva sin seña llega hasta `Schedule` y no genera `Purchase`.
 - Tanto `Schedule` como los dos `Purchase` se miden **una sola vez por reserva o compra en ese navegador**, con una marca en `localStorage` (`nailnet.pixel.*`). Por eso no se repiten al recargar la pantalla de la reserva ni al volver de Mercado Pago.
+
+### Parámetros (2026-12-29)
+
+- `content_category`: de qué es el evento (`Reserva`, `Seña`, `Gift card` o `WhatsApp`). Separa, por ejemplo, el `InitiateCheckout` de un turno del de una gift card.
+- `sede`: nombre de la sede. Con más de una sede, permite una conversión por local.
+- `categoria_servicio`: categorías del catálogo («Nails, Masajes»). No va en `AddPaymentInfo` ni en `Purchase`, que solo conocen los nombres de los servicios.
+- `contents`: id, cantidad y precio de cada servicio, en los mismos eventos que `content_ids`.
+- `Schedule` lleva `eventID = reserva-<id de la reserva>`, para que Meta descarte el repetido el día que también lo mande el servidor. El id no da acceso a la reserva.
+
+### Con qué evento optimizar
+
+**`Schedule`**, no `Purchase`. Casi todo lo que se reserva online no lleva seña (el 2026-12-29, 66 de 79 servicios), así que esas reservas nunca generan un `Purchase`: entre el 4 y el 29 de diciembre entraron 148 `Schedule` y ningún `Purchase`. Del 22 al 28, el pixel midió 96 `Schedule` contra 103 reservas online del sistema.
+
+### PageView duplicado (corregido el 2026-12-29)
+
+El script de Meta suma solo un `PageView` cuando la página cambia de dirección. El portal la cambia al fijar la sede (`/` pasa a `/verdi`), así que esas visitas contaban doble. `fbq.disablePushState = true` lo apaga. Al publicarlo, los `PageView` bajan sin que haya menos visitas.
 
 ## Privacidad
 
@@ -39,12 +58,13 @@ Se usan solo eventos estándar, que Ads Manager reconoce sin configuración extr
   - `pixel.*` agrupa un método por evento.
   - `primeraVez()` evita repetir un evento.
 - **Llamadas:**
-  - `App.tsx`: sumar un servicio, elegir el horario y crear la reserva.
-  - `reserva.tsx`: la seña aprobada.
-  - `regalar.tsx`: la gift card pagada.
+  - `App.tsx`: sumar un servicio, elegir el horario, crear la reserva y el WhatsApp flotante.
+  - `reserva.tsx`: ir a pagar la seña, la seña aprobada y el WhatsApp de la reserva.
+  - `regalar.tsx`: ir a pagar la gift card y la gift card pagada.
 - **Tests:** `apps/booking/tests/pixel.test.ts`.
 
 ## Pendiente
 
 - **API de Conversiones (servidor):** el pixel del navegador pierde parte de los eventos por bloqueadores y por iOS. Mandar el `Purchase` también desde el backoffice, al aprobarse el pago en el webhook de Mercado Pago, con un `event_id` compartido para que Meta deduplique, recuperaría esas conversiones. Para eso hace falta un token de acceso de Meta, que es secreto y va solo en el backoffice.
-- **Verificar el dominio** `sicurella57.ar` en el Business Manager y priorizar `Purchase` en la configuración de eventos.
+- **Verificar el dominio** `sicurella57.ar` en el Business Manager.
+- **Asistencia y venta real:** de las 159 reservas tomadas del 22 al 28 de diciembre (online y en recepción), 40 se cancelaron y 22 quedaron ausentes. Avisarle a Meta desde el servidor cuándo la clienta vino y cuánto pagó permitiría medir ventas y no solo turnos.

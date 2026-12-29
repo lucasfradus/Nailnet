@@ -449,7 +449,7 @@ export async function accionReservar(_: Estado, form: FormData) {
   try {
     const r = await ejecutar("/agenda", async (actor, org) => {
       await tomarTurno(db(), actor, org, {
-        sedeId, fecha, canal: "RECEPCION", clienteId: texto(form, "clienteId"), notas: texto(form, "notas"),
+        sedeId, fecha, canal: "RECEPCION", clienteId: texto(form, "clienteId"), notas: texto(form, "notas"), vieneConOtra: texto(form, "vieneConOtra") === "1",
         // Doc 49: «a la vez que el anterior» (recepción combina cualquier par).
         items: servicios.map((servicioId, i) => ({ servicioId, profesionalId: profesionales[i] || null, conAnterior: i > 0 && juntos[i] === "1" })), inicio: new Date(texto(form, "inicio")),
       });

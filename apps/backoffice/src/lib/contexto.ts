@@ -65,6 +65,8 @@ export const contextoPanel = cache(async () => {
     misComisiones: actor.some(a => tienePermiso(a, "comision:propia")),
     // Doc 42: el staff ve sus próximos turnos.
     misTurnos: conAgendaPropia,
+    // Doc 63: el staff le deja notas a la administración; a ella le llegan como incidencias.
+    misNotas: actor.some(a => tienePermiso(a, "comision:propia")),
     // Doc 61: los uniformes de la sede, quien administra las fichas; el propio, quien tiene una ficha con su usuario.
     verUniformes: actor.some(a => tienePermiso(a, "profesional:administrar")),
     miUniforme: !!ficha,
@@ -75,7 +77,7 @@ export const contextoPanel = cache(async () => {
   return { sesion, organizaciones: membresias.map(m => m.organizacion), organizacion, sedes, sede, puede, asignaciones: membresias.find(m => m.organizacion.id === organizacion.id)?.asignaciones ?? [] };
 });
 
-const sinPermisos = { verSedes: false, editarSedes: false, crearSedes: false, administrarFranquiciados: false, verUsuarios: false, administrarUsuarios: false, verClientes: false, editarClientes: false, administrarConsentimientos: false, administrarCatalogo: false, verGastos: false, verStock: false, verVentas: false, verCaja: false, verReportes: false, verComisiones: false, misComisiones: false, misTurnos: false, verUniformes: false, miUniforme: false, usarAsistente: false, crearSedeEn: () => false };
+const sinPermisos = { verSedes: false, editarSedes: false, crearSedes: false, administrarFranquiciados: false, verUsuarios: false, administrarUsuarios: false, verClientes: false, editarClientes: false, administrarConsentimientos: false, administrarCatalogo: false, verGastos: false, verStock: false, verVentas: false, verCaja: false, verReportes: false, verComisiones: false, misComisiones: false, misTurnos: false, misNotas: false, verUniformes: false, miUniforme: false, usarAsistente: false, crearSedeEn: () => false };
 
 export async function requerirOrganizacion() {
   const ctx = await contextoPanel();

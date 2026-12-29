@@ -47,19 +47,20 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ u
     ["/comisiones", "comisiones", "Liquidación de sueldos", "Lo que cobra cada persona del staff: comisiones, horas y sueldos.", puede.verComisiones],
     ["/mis-turnos", "agenda", "Mis turnos", "Tus turnos de la próxima semana.", puede.misTurnos],
     ["/comisiones", "comisiones", "Mis comisiones", "Tus servicios del período y lo que vas a cobrar.", puede.misComisiones && !puede.verComisiones],
+    ["/notas", "notas", "Notas a administración", "Pedí insumos o avisá algo a la administración.", puede.misNotas],
     ["/mi-uniforme", "uniformes", "Mi uniforme", "Lo que tenés y tus recibos.", puede.miUniforme],
     ["/sedes", "sedes", "Sedes", "Datos, horarios e integraciones.", puede.verSedes],
     ["/catalogo", "catalogo", "Catálogo", "Servicios, precios y señas.", puede.verSedes],
     ["/profesionales", "profesionales", "Staff", "Equipo, habilidades y disponibilidad.", puede.verSedes],
     ["/usuarios", "usuarios", "Usuarios", "Accesos y roles del backoffice.", puede.verUsuarios],
     ["/consentimientos", "consentimientos", "Consentimientos", "Textos legales que firman los clientes.", puede.administrarConsentimientos],
-    ["/incidencias", "incidencias", "Incidencias", "Emails que no llegaron, pagos a devolver y facturas.", incidencias !== null],
+    ["/incidencias", "incidencias", "Incidencias", puede.editarSedes ? "Emails que no llegaron, pagos a devolver, facturas y notas del staff." : "Emails que no llegaron, pagos a devolver y facturas.", incidencias !== null],
   ];
   return <section className="panel">
     <p className="eyebrow">{organizacion?.nombre ?? "Sin organización"}{sede ? ` · ${sede.nombre}` : ""}</p>
     <h1>Inicio</h1>
     {!!incidencias && <p className="alerta error" role="status">
-      {incidencias === 1 ? "Hay 1 incidencia sin revisar" : `Hay ${incidencias} incidencias sin revisar`} (emails, pagos o facturas). <Link href="/incidencias">Ver incidencias</Link>
+      {incidencias === 1 ? "Hay 1 incidencia sin revisar" : `Hay ${incidencias} incidencias sin revisar`} ({puede.editarSedes ? "emails, pagos, facturas o notas del staff" : "emails, pagos o facturas"}). <Link href="/incidencias">Ver incidencias</Link>
     </p>}
 
     {porFirmar.length > 0 && <>

@@ -2,7 +2,14 @@
 
 **Para:** la encargada del local y el equipo de recepción
 
-**Versión:** borrador 0.25 — 28 de diciembre de 2026. Completo: capítulos 1 a 16, referencia por pantalla y glosario.
+**Versión:** borrador 0.26 — 28 de diciembre de 2026. Completo: capítulos 1 a 16, referencia por pantalla y glosario.
+
+**Novedades de la 0.26:**
+- **Turnos seguidos**: si alguien del staff termina 12:15, ya se puede dar el turno siguiente a las 12:15, en recepción y en la web (capítulo 4, «Dar un turno»).
+- **Más servicios por turno**: hasta 12 en **Nuevo turno**, **Atender ahora** y la lista de espera. En la web siguen siendo hasta 5.
+- **Agregado al cobrar**: lo que se suma en la comanda se ve en la **Agenda**, con quién lo hizo (capítulo 8, «La comanda: qué se hizo»).
+- **Viene con otra persona**: una marca en el turno, para que recepción lo sepa (capítulo 4, «Confirmar»).
+- Quien se atendió sin ficha aparece en la línea de tiempo con su nombre.
 
 **Novedades de la 0.25:**
 - **Comisiones** ahora se llama **Liquidación de sueldos**. Se liquida por semana, se puede garantizar un mínimo semanal, y hay sueldo por semana y pago por hora más comisión, con tolerancia por llegada tarde (capítulo 16, «Sueldo, horas y mínimo garantizado»).
@@ -222,7 +229,7 @@ Además, la **encargada** (administración de sede) ve:
 - **Reportes**: ventas, cobros, turnos y ocupación del período (ver capítulo 16).
 - **Liquidación de sueldos**: lo que cobra cada persona del staff y las liquidaciones (ver capítulo 16).
 - **Usuarios**, dentro de **Configuración**: quién del equipo tiene acceso y con qué rol (ver capítulo 15).
-- **Incidencias**: pagos, emails y procesos que fallaron. El número al lado dice cuántas faltan revisar (ver capítulo 10).
+- **Incidencias**: pagos, emails y procesos que fallaron, y las notas que deja el staff. El número al lado dice cuántas faltan revisar (ver capítulo 10).
 
 ![Inicio con el usuario de la encargada: más secciones y el aviso de incidencias](img/06-inicio-encargada.png)
 
@@ -289,7 +296,7 @@ Una clienta llama o escribe por WhatsApp para reservar. El turno se carga en **A
 
 1. En **Buscá un servicio…** escribí parte del nombre o de la categoría ("semi", "pies", "cejas") y tocá el servicio en la lista. No importan las tildes ni el orden de las palabras. También podés moverte con las flechas y elegir con Enter.
 2. A la derecha, dejá **Cualquiera del staff** o elegí a alguien en particular si la clienta lo pidió.
-3. Si quiere más de un servicio, usá **+ Agregar otro servicio** (hasta tres). Los servicios se hacen uno detrás del otro. Para sacar uno, tocá la **×** de su buscador.
+3. Si quiere más de un servicio, usá **+ Agregar otro servicio** (hasta 12). Los servicios se hacen uno detrás del otro. Para sacar uno, tocá la **×** de su buscador.
 4. Si dos servicios se hacen al mismo tiempo (por ejemplo, manos y pies con dos personas del staff), marcá **A la vez que el anterior** en el de abajo. Empiezan juntos y los horarios que se ofrecen ya lo tienen en cuenta.
 
 Debajo se ve la duración total y el precio.
@@ -297,7 +304,7 @@ Debajo se ve la duración total y el precio.
 ### Paso 2 — ¿Cuándo?
 
 1. Elegí el día: hoy y los seis siguientes están a un toque; con **›** pasás a la semana siguiente, y con **Otra fecha** elegís cualquier día.
-2. El sistema muestra solo los horarios en que hay alguien libre que hace ese servicio, agrupados en mañana, tarde y noche. Si pasás el mouse por un horario, te dice con quién sería.
+2. El sistema muestra solo los horarios en que hay alguien libre que hace ese servicio, agrupados en mañana, tarde y noche. Si pasás el mouse por un horario, te dice con quién sería. Además de los horarios de siempre aparece la hora justa en que alguien termina otro turno (por ejemplo, 12:15), para darlos seguidos.
 3. Tocá el horario que la clienta acepta. En el **Resumen** de la derecha queda el día, la hora, quién la atiende y el total.
 
 ![Nuevo turno con el servicio y el horario elegidos, buscando a la clienta](img/21-nuevo-turno-buscar.png)
@@ -313,7 +320,7 @@ Debajo se ve la duración total y el precio.
 
 ### Confirmar
 
-Si querés, dejá una nota (por ejemplo, "trae su esmalte") y tocá **Confirmar turno**.
+Si viene acompañada, marcá **Viene con otra persona**: no hace falta cargar quién. Se ve en la **Agenda** y en **Recepción**, y después se cambia con **⋯** → **Viene con otra persona**. Si querés, dejá una nota (por ejemplo, "trae su esmalte") y tocá **Confirmar turno**.
 
 ![Todo listo para confirmar](img/22-nuevo-turno-listo.png)
 
@@ -365,7 +372,7 @@ Desde el 17/12/2026 la clienta puede sumar **hasta 5 servicios en una misma rese
 - Si el servicio **no pide seña**, la web no habla de seña y el último botón dice **Confirmar turno**. Si la pide (peinados y maquillaje, por ejemplo), lo dice en el servicio y en el botón.
 - Lo que va eligiendo queda resumido en **una línea** arriba; tocándola lo ve completo y puede cambiarlo.
 
-Desde **Nuevo turno** en recepción se siguen cargando hasta 3 servicios, como siempre.
+Desde **Nuevo turno** en recepción se cargan hasta 12 servicios.
 
 ### Medición de las campañas (pixel de Meta)
 
@@ -374,9 +381,10 @@ La web de reservas avisa a Meta (Facebook e Instagram) cada vez que alguien:
 - suma un servicio;
 - elige un horario;
 - reserva;
-- paga la seña o compra una gift card.
+- toca WhatsApp;
+- va a pagar, y cuando paga, la seña o una gift card.
 
-Con eso, en el **Administrador de anuncios** se ve cuántas reservas y señas trajo cada campaña. A Meta no se le manda ningún dato de la clienta: ni nombre, ni email, ni teléfono. Desde recepción no hay que hacer nada; los turnos que cargás vos no se miden.
+Con eso, en el **Administrador de anuncios** se ve cuántas reservas y señas trajo cada campaña. Para la web de reservas, el resultado a mirar es **Schedule** (turno reservado): la mayoría de los servicios no lleva seña, así que no aparecen como compra. A Meta no se le manda ningún dato de la clienta: ni nombre, ni email, ni teléfono. Desde recepción no hay que hacer nada; los turnos que cargás vos no se miden.
 
 ### La bandeja Reservas web
 
@@ -468,7 +476,7 @@ El staff que no atiende turnos (por ejemplo, administración) no aparece en **Li
 
 1. En **Llegó sin turno** escribí el nombre de la clienta (el teléfono es opcional). Mientras escribís, el sistema busca si ya tiene ficha: si aparece, elegila. Si dice "Ninguna ficha coincide: se anota sin ficha", seguí igual; la ficha se completa al cobrar.
 2. En **Servicio…** escribí parte del nombre (por ejemplo "semi") y elegí el servicio. Al lado de cada uno ves cuánto dura y cuántas personas del staff libres lo hacen ahora.
-3. Si quiere dos cosas a la vez (manos y pies), agregá **+ Otro servicio**. Con dos servicios, cada uno lo hace una persona distinta, al mismo tiempo.
+3. Si quiere dos cosas a la vez (manos y pies), agregá **+ Otro servicio** (aparece otro renglón cada vez, hasta 12). Los que sientes juntos los hace una persona distinta cada uno, al mismo tiempo; también podés sentar algunos y dejar el resto esperando.
 4. Si pidió a alguien en particular, elegila en **Pidió a**.
 5. Tocá **Anotar y elegir quién la atiende**.
 
@@ -561,11 +569,11 @@ Algunos servicios exigen que la clienta haya firmado un consentimiento (por ejem
 
 ### Otra forma: Atender ahora
 
-El botón **Atender ahora** (arriba a la derecha del tablero y en la agenda) carga una atención que empieza en este momento, eligiendo clienta, servicios y quién la atiende en un formulario. Sirve para casos que el tablero no cubre, como un tratamiento que llega sin turno. Para el día a día de Manos y pies es más rápido el tablero.
+El botón **Atender ahora** (arriba a la derecha del tablero y en la agenda) carga una atención que empieza en este momento, eligiendo clienta, servicios (hasta 12) y quién la atiende en un formulario. Sirve para casos que el tablero no cubre, como un tratamiento que llega sin turno. Para el día a día de Manos y pies es más rápido el tablero.
 
 ## 7. Cambiar, mover o cancelar un turno
 
-Una clienta llama para cambiar el horario, avisa que no puede venir, o directamente no aparece. Todo se resuelve desde la **Agenda**. Debajo de la línea de tiempo, cada reserva es una fila (si tiene varios servicios, van adentro de la misma fila). A la derecha está el botón de lo que toca en ese momento (**Atendido**, **Cobrar** o **Ver venta**) y el botón **⋯** (**Más acciones**), que abre todo lo demás: **Reprogramar**, **Sumar servicio**, **Cambiar servicio**, **Cambiar profesional**, **Quitar servicio** (si tiene más de uno), **Marcar ausente** y **Cancelar turno**. Lo que hay que completar se abre debajo de la fila; **Cerrar** lo oculta.
+Una clienta llama para cambiar el horario, avisa que no puede venir, o directamente no aparece. Todo se resuelve desde la **Agenda**. Debajo de la línea de tiempo, cada reserva es una fila (si tiene varios servicios, van adentro de la misma fila). A la derecha está el botón de lo que toca en ese momento (**Atendido**, **Cobrar** o **Ver venta**) y el botón **⋯** (**Más acciones**), que abre todo lo demás: **Reprogramar**, **Sumar servicio**, **Cambiar servicio**, **Cambiar profesional**, **Quitar servicio** (si tiene más de uno), **Viene con otra persona**, **Marcar ausente** y **Cancelar turno**. Lo que hay que completar se abre debajo de la fila; **Cerrar** lo oculta.
 
 El estado va al lado de los botones: en ámbar lo que está pendiente (sin cobrar, pendiente de seña, en atención) y atenuados los turnos ya cobrados.
 
@@ -682,7 +690,7 @@ Arriba aparecen la clienta y los servicios del turno. Si se sentó sin ficha, pr
 
 Compará con la comanda en papel y corregí lo que haga falta:
 
-- **Se hizo algo más:** **+ Agregar servicio**, buscalo por nombre y elegí quién lo hizo. No ocupa lugar en la agenda: ya está hecho.
+- **Se hizo algo más:** **+ Agregar servicio**, buscalo por nombre y elegí quién lo hizo. En la **Agenda** queda en el turno, con quien lo hizo y la marca **Agregado al cobrar**. No tiene horario ni ocupa lugar: ya está hecho.
 - **No se hizo algo del turno:** tocá la **×** de esa línea.
 - **Lo hizo otra persona:** cambiala en la lista de esa línea. Esto define a quién le corresponde la comisión, así que el sistema te muestra de quién era el turno y te pide el motivo; queda registrado. Si la cambiaste sin querer, tocá **Volver a** (el nombre). Primero aparecen quienes hacen ese servicio; si elegís a alguien que no lo tiene habilitado, te avisa.
 - **Un precio distinto, por excepción:** **Cambiar precio** y escribilo. Ese precio queda fijo y no se ajusta según el medio de pago. Para volver al calculado, **Usar el calculado**.
@@ -906,6 +914,15 @@ La **nota** es opcional, salvo en **pagos**, donde siempre hay que explicar qué
 ⚠️ **Atención:** El sistema todavía **no devuelve plata solo**. Toda devolución de seña se hace desde la cuenta de Mercado Pago de la sede, y después se registra en la incidencia.
 
 **Consejo:** Muchas incidencias se cierran solas cuando el problema se arregla: un email que se reenvía bien, o un reembolso que Mercado Pago confirma. Revisá la bandeja una vez por día, por ejemplo al cerrar la caja.
+
+### Las notas del staff
+
+Cuando alguien del staff necesita un insumo o quiere avisar algo, lo escribe en el sistema y a la **encargada** le aparece en **Incidencias** como «Nota de Ana Pérez», con lo que escribió, el día y la hora. Las ve la encargada de esa sede, el franquiciado y la central. **Recepción no las ve.**
+
+- **Marcar revisada**: ya la viste. La persona ve su nota como **Vista**.
+- **Marcar resuelta**: ya está hecho. La persona la ve como **Resuelta**. Si agregás una nota al resolver, queda solo para la administración.
+
+Una nota no se cierra sola: queda pendiente hasta que la marques resuelta. Para ver solo estas, filtrá por **Notas del staff**. No descuenta stock ni registra una compra: eso se hace en **Stock** (ver capítulo 14).
 
 ### A quién recurrir
 
@@ -1237,7 +1254,7 @@ Cada persona que entra al sistema tiene su usuario, con un **rol** que define qu
 
 - **Recepción**: atiende el día a día. Recepción, Agenda, Clientes, Ventas y cobros, Caja, gastos en efectivo de la caja, Stock (ver y consumo interno) e Incidencias de su sede. Consulta Sedes, Catálogo y Staff, pero no los cambia.
 - **Administración de sede (la encargada)**: todo lo de recepción, y además cambia precios, señas y medios de pago de la sede, administra el staff y sus horarios, registra compras y ajustes de stock, anula gastos, ve Reportes, Liquidación de sueldos e Incidencias, carga las liquidaciones del staff y paga las aprobadas (las aprueba el dueño).
-- **Staff**: solo ve **Mis turnos** (sus turnos de la próxima semana) y **Mis comisiones** (lo que va a cobrar).
+- **Staff**: solo ve lo suyo: **Mis turnos** (sus turnos de la próxima semana), **Mis comisiones** (lo que va a cobrar) y **Mi uniforme**. Además, puede dejar **Notas a administración**.
 - **Franquiciado**: lo mismo que la encargada en todas sus sedes, y además da de alta a la encargada y a recepción. Es el **dueño** de sus sedes: aprueba, rechaza y paga las liquidaciones del staff.
 - **Master (la central)**: todo, en todas las sedes. Es quien crea servicios, productos y textos de consentimiento.
 
@@ -1292,6 +1309,16 @@ No ve el apellido, el teléfono, el email ni las notas del turno. Tampoco los tu
 ### Lo que ve el staff: «Mi uniforme»
 
 Muestra qué prendas tiene, con su talle, y el historial de entregas y devoluciones. Desde ahí abre y firma sus recibos. No puede cambiar nada: si algo no coincide, avisa desde el recibo o a la encargada.
+
+### Lo que ve el staff: «Notas a administración»
+
+Para pedir un insumo o avisar algo sin depender de cruzarse con la encargada:
+
+1. Entrá a **Notas a administración** en el menú.
+2. Escribí qué necesitás (por ejemplo, «se está terminando la crema descontracturante»). Si trabajás en más de una sede, elegí a cuál.
+3. Tocá **Enviar nota**. Le llega a la encargada con tu nombre, el día y la hora.
+
+Abajo quedan tus notas y en qué está cada una: **Enviada**, **Vista** o **Resuelta**. Una nota enviada no se edita ni se borra: si te equivocaste, mandá otra.
 
 ### El consentimiento del staff
 
@@ -1640,6 +1667,16 @@ Ver capítulo 12.
 
 Ver capítulo 15.
 
+## Notas a administración
+
+**Para qué:** pedir un insumo o avisarle algo a la administración.
+**Quién:** cada persona del staff, solo las suyas.
+
+- **Tu nota** y **Enviar nota**. Si trabaja en más de una sede, elige a cuál.
+- **Tus notas**, con su estado: **Enviada**, **Vista** o **Resuelta**.
+
+Ver capítulo 15.
+
 ## Configuración → Productos
 
 **Para qué:** la lista de productos y su precio de venta en la sede.
@@ -1763,10 +1800,10 @@ Ver capítulo 15.
 
 ## Incidencias
 
-**Para qué:** lo que falló por detrás (pagos online, emails, comprobantes fiscales, procesos automáticos) y necesita que alguien lo mire.
+**Para qué:** lo que falló por detrás (pagos online, emails, comprobantes fiscales, procesos automáticos) y las notas del staff: todo lo que necesita que alguien lo mire.
 **Quién:** recepción y la encargada, las de su sede; el franquiciado, las de sus sedes. El número al lado del menú dice cuántas faltan revisar.
 
-- Filtros por tipo (**Tareas automáticas**, **Pagos**, **Emails**, **Facturas**), por sede (si tenés más de una) y por estado (**Pendientes**, **Sin revisar**, **Resueltas**, **Todas**).
+- Filtros por tipo (**Tareas automáticas**, **Pagos**, **Emails**, **Facturas** y, para la encargada, **Notas del staff**), por sede (si tenés más de una) y por estado (**Pendientes**, **Sin revisar**, **Resueltas**, **Todas**).
 - Cada fila: qué pasó, la clienta o su email, el aviso (por ejemplo, **Confirmación de turno**) y cuándo. **Ver** abre la tarjeta.
 - **La tarjeta**:
   - **Qué pasó** y **Qué hacer**, en castellano;
@@ -1819,7 +1856,7 @@ Ver capítulo 1.
 - **Comanda:** el detalle de servicios que se le hacen a una clienta en una visita.
 - **Consumo interno:** producto que se usa en el gabinete y no se vende (removedor, algodón).
 - **Gift card:** un regalo por servicios, con un código que se canjea en la sede (ver capítulo 8).
-- **Incidencia:** algo que falló por detrás (un pago online, un email, una factura) y necesita revisión. Las ve la encargada.
+- **Incidencia:** algo que falló por detrás (un pago online, un email, una factura) y necesita revisión, o una nota que dejó el staff. Las ven recepción y la encargada; las notas, solo la encargada.
 - **Jornada:** el horario semanal fijo de una persona del staff en una sede.
 - **Liquidación:** lo que se le debe a una persona del staff por un período. La carga la administración, la aprueba el dueño y la paga el dueño o la administración, y queda como gasto de la sede.
 - **Lista (precio de):** el precio base de un servicio en la sede, antes del ajuste por medio de pago.

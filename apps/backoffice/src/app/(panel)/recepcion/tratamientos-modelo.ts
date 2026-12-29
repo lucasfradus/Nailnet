@@ -13,6 +13,9 @@ export type TurnoGrilla = {
   profesionalId: string; recursoIds: string[]; servicioId: string; servicio: string;
   inicio: number; fin: number; ocupaDesde: number; ocupaHasta: number;
   cliente: { id: string; nombre: string; telefono: string | null } | null;
+  /** Nombre de la clienta sentada sin ficha. */
+  provisional: string | null;
+  vieneConOtra: boolean;
   notas: string | null;
   /** Alergias de la ficha y preferencia de conversación del turno («Prefiere disfrutarlo en silencio»). */
   avisos: string[];
@@ -36,9 +39,11 @@ export type DatosGrilla = {
   fecha: string; hoy: string; esHoy: boolean; ahora: number | null; paso: number;
   apertura: Intervalo[];
   profesionales: { id: string; nombre: string; servicioIds: string[]; disponible: Intervalo[]; ausencias: (Intervalo & { motivo: string | null })[] }[];
-  servicios: { id: string; nombre: string; duracion: number; recursos: Requisito[]; categoria: string; ordenCategoria: number }[];
+  servicios: { id: string; nombre: string; duracion: number; antes: number; despues: number; recursos: Requisito[]; categoria: string; ordenCategoria: number }[];
   recursos: { id: string; nombre: string; tipoRecursoId: string; tipo: string }[];
   turnos: TurnoGrilla[];
+  /** Doc 63: servicios que se sumaron al cobrar, sin horario. */
+  agregados: { id: string; reservaId: string; servicio: string; cantidad: number; profesional: string }[];
   moviendo: Moviendo | null;
   vista: "profesional" | "cabina";
   /** Parámetros de la URL que se conservan al navegar (universo, fecha, vista, mover). */
@@ -77,18 +82,20 @@ export function crearCuentas(d: DatosGrilla) {
   const profesional = new Map(d.profesionales.map(p => [p.id, p]));
   const servicio = new Map(d.servicios.map(s => [s.id, s]));
   const recurso = new Map(d.recursos.map(r => [r.id, r]));
-  // Desde cuándo se puede reservar: hoy, desde el próximo paso; otro día pasado, nunca.
-  const desdeMin = d.fecha < d.hoy ? Infinity : d.esHoy && d.ahora !== null ? Math.ceil(d.ahora / d.paso) * d.paso : -Infinity;
+  // Desde cuándo se puede reservar: hoy, desde este minuto; otro día pasado, nunca.
+  const desdeMin = d.fecha < d.hoy ? Infinity : d.esHoy && d.ahora !== null ? d.ahora : -Infinity;
+  /** Lo que ocupa un servicio con su preparación, como en el motor. */
+  const conPreparacion = (servicioId: string, x: Intervalo) => { const s = servicio.get(servicioId); return { desde: x.desde - (s?.antes ?? 0), hasta: x.hasta + (s?.despues ?? 0) }; };
 
-  const profesionalLibre = (id: string, x: Intervalo, ignorar?: string) => {
+  const profesionalLibre = (id: string, x: Intervalo, ocupa = x) => {
     const p = profesional.get(id);
-    if (!p || !dentro(x, p.disponible) || p.ausencias.some(a => cruzan(a, x))) return false;
-    return !ocupaciones(d.turnos, t => t.profesionalId === id && t.reservaId !== ignorar).some(o => cruzan(o, x));
+    if (!p || !dentro(x, p.disponible) || p.ausencias.some(a => cruzan(a, ocupa))) return false;
+    return !ocupaciones(d.turnos, t => t.profesionalId === id).some(o => cruzan(o, ocupa));
   };
-  const cabinaLibre = (id: string, x: Intervalo) => dentro(x, d.apertura) && !ocupaciones(d.turnos, t => t.recursoIds.includes(id)).some(o => cruzan(o, x));
+  const cabinaLibre = (id: string, x: Intervalo, ocupa = x) => dentro(x, d.apertura) && !ocupaciones(d.turnos, t => t.recursoIds.includes(id)).some(o => cruzan(o, ocupa));
   /** Cabinas libres de cada requisito del servicio en el intervalo. */
   const cabinasLibres = (servicioId: string, x: Intervalo) => (servicio.get(servicioId)?.recursos ?? []).map(q => ({
-    ...q, libres: d.recursos.filter(r => r.tipoRecursoId === q.tipoRecursoId && cabinaLibre(r.id, x)).map(r => r.id),
+    ...q, libres: d.recursos.filter(r => r.tipoRecursoId === q.tipoRecursoId && cabinaLibre(r.id, x, conPreparacion(servicioId, x))).map(r => r.id),
   }));
   const hayCabinas = (servicioId: string, x: Intervalo, cabinaId?: string) => cabinasLibres(servicioId, x).every(q =>
     q.libres.length >= q.cantidad && (!cabinaId || recurso.get(cabinaId)?.tipoRecursoId !== q.tipoRecursoId || q.libres.includes(cabinaId)));
@@ -100,7 +107,7 @@ export function crearCuentas(d: DatosGrilla) {
     if (!s || inicio < desdeMin || !profesional.get(profesionalId)?.servicioIds.includes(servicioId)) return false;
     const x = { desde: inicio, hasta: inicio + s.duracion };
     if (cabinaId && !usaCabina(servicioId, cabinaId)) return false;
-    return profesionalLibre(profesionalId, x) && hayCabinas(servicioId, x, cabinaId);
+    return profesionalLibre(profesionalId, x, conPreparacion(servicioId, x)) && hayCabinas(servicioId, x, cabinaId);
   };
   /** Un inicio de la grilla se ofrece si entra algún servicio de la profesional (o de alguien en esa cabina). */
   const inicioLibreProfesional = (profesionalId: string, inicio: number) =>
@@ -108,16 +115,30 @@ export function crearCuentas(d: DatosGrilla) {
   const inicioLibreCabina = (cabinaId: string, inicio: number) =>
     d.servicios.some(s => usaCabina(s.id, cabinaId) && d.profesionales.some(p => entra(s.id, p.id, inicio, cabinaId)));
 
+  /**
+   * Doc 63, turnos seguidos: inicios fuera de la grilla donde la profesional termina otro turno (más la
+   * preparación del servicio, de a 5 minutos, como `inicioPegado` del motor) y le entra algún servicio.
+   */
+  const pegadosDe = (profesionalId: string, entraAhi: (servicioId: string, inicio: number) => boolean) => {
+    const finales = d.turnos.filter(t => t.profesionalId === profesionalId).map(t => t.ocupaHasta);
+    const inicios = (profesional.get(profesionalId)?.servicioIds ?? []).flatMap(s => finales
+      .map(f => Math.ceil((f + (servicio.get(s)?.antes ?? 0)) / 5) * 5).filter(m => m % d.paso !== 0 && entraAhi(s, m)));
+    return [...new Set(inicios)].sort((a, b) => a - b);
+  };
+  const pegadosProfesional = (profesionalId: string) => pegadosDe(profesionalId, (s, m) => entra(s, profesionalId, m));
+  const pegadosCabina = (cabinaId: string) => [...new Set(d.profesionales.flatMap(p => pegadosDe(p.id, (s, m) => entra(s, p.id, m, cabinaId))))].sort((a, b) => a - b);
+
   /** Huecos de una hora o más por profesional, para ofrecer por teléfono. */
   const huecos = () => d.profesionales.filter(p => p.servicioIds.length).flatMap(p => {
     const ocupado = [...p.ausencias, ...ocupaciones(d.turnos, t => t.profesionalId === p.id)];
+    const pegados = pegadosProfesional(p.id);
     return restar(p.disponible, ocupado)
-      .map(x => ({ desde: Math.max(x.desde, Math.ceil(Math.max(x.desde, desdeMin) / d.paso) * d.paso), hasta: x.hasta }))
+      .map(x => ({ desde: Math.min(Math.ceil(Math.max(x.desde, desdeMin) / d.paso) * d.paso, ...pegados.filter(m => m >= x.desde && m < x.hasta)), hasta: x.hasta }))
       .filter(x => x.hasta - x.desde >= 60)
       .map(x => ({ ...x, profesionalId: p.id, nombre: p.nombre }));
   }).sort((a, b) => a.desde - b.desde || a.nombre.localeCompare(b.nombre));
 
-  return { profesional, servicio, recurso, desdeMin, profesionalLibre, cabinaLibre, cabinasLibres, entra, usaCabina, inicioLibreProfesional, inicioLibreCabina, huecos };
+  return { profesional, servicio, recurso, desdeMin, profesionalLibre, cabinaLibre, cabinasLibres, entra, usaCabina, inicioLibreProfesional, inicioLibreCabina, pegadosProfesional, pegadosCabina, huecos };
 }
 
 export const hora = (m: number) => `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(((m % 60) + 60) % 60).padStart(2, "0")}`;

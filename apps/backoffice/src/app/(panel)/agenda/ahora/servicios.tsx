@@ -12,17 +12,19 @@ type Fila = { servicio: string; profesional: string; juntos: boolean };
  * solo ofrece a las profesionales que pueden empezarlo en este minuto; el resto aparece deshabilitado con
  * el motivo. Lo que va a continuación solo filtra por quién hace el servicio: el motor lo valida al tomar.
  */
-export function ServiciosAhora({ servicios, profesionales, filas: cantidad, clienteId, inicial }: {
-  servicios: ServicioAhora[]; profesionales: ProfesionalAhora[]; filas: number; clienteId: string; inicial: { servicio?: string; profesional?: string };
+export function ServiciosAhora({ servicios, profesionales, maximo, clienteId, inicial }: {
+  servicios: ServicioAhora[]; profesionales: ProfesionalAhora[]; maximo: number; clienteId: string; inicial: { servicios: string[]; profesional?: string };
 }) {
-  const [filas, setFilas] = useState<Fila[]>(() => Array.from({ length: cantidad }, (_, i) => ({ servicio: i === 0 ? inicial.servicio ?? "" : "", profesional: i === 0 ? inicial.profesional ?? "" : "", juntos: false })));
+  const [filas, setFilas] = useState<Fila[]>(() => Array.from({ length: maximo }, (_, i) => ({ servicio: inicial.servicios[i] ?? "", profesional: i === 0 ? inicial.profesional ?? "" : "", juntos: false })));
   const cambiar = (i: number, cambio: Partial<Fila>) => setFilas(fs => fs.map((f, n) => n === i ? { ...f, ...cambio } : f));
   // Cuántas pueden empezar cada servicio ya: se muestra en el buscador del primero.
   const libres = useMemo(() => new Map(servicios.map(s => [s.id, profesionales.filter(p => p.entranAhora.includes(s.id)).length])), [servicios, profesionales]);
+  // Doc 63: aparece un renglón vacío a medida que se completan los anteriores.
+  const visibles = filas.slice(0, Math.max(0, ...filas.map((f, i) => (f.servicio ? i + 1 : 0))) + 1);
   const primero = servicios.find(s => s.id === filas[0]!.servicio);
 
   return <>
-    {filas.map((f, i) => {
+    {visibles.map((f, i) => {
       const ahora = i === 0 || f.juntos;
       const opciones = profesionales.filter(p => !f.servicio || p.servicioIds.includes(f.servicio)).map(p => ({ ...p, ...disponibilidad(p, f.servicio, ahora) }))
         .sort((a, b) => Number(b.puede) - Number(a.puede) || Number(b.presente) - Number(a.presente));

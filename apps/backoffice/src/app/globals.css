@@ -812,4 +812,4 @@ button.aviso-web-cerrar{flex:none;padding:0 6px;border:0;background:none;box-sha
 .fila h3{margin:0;font-size:14px;font-weight:600}
 .historial-turno{display:flex;justify-content:space-between;align-items:baseline;gap:12px;margin-top:6px;font-size:13px}.historial-turno ul{list-style:none;margin:0;padding:0;display:grid;gap:4px}.historial-turno>a,.historial-turno>.ayuda{flex:none;margin:0}
 #historial{scroll-margin-top:calc(var(--alto-barra) + 12px)}.historial-precio{white-space:nowrap}
-.historial-nota{white-space:pre-line;border-left:3px solid var(--teal-200);padding-left:10px;overflow-wrap:anywhere}.historial-nota small{display:block;color:var(--color-muted-foreground)}
+.fila .historial-nota{color:var(--color-foreground);white-space:pre-line;border-left:3px solid var(--teal-200);padding-left:10px;overflow-wrap:anywhere}.historial-nota small{display:block;color:var(--color-muted-foreground)}

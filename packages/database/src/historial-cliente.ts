@@ -1,6 +1,9 @@
-// Doc 65 · Historial de servicios de una clienta. No guarda nada: lee los turnos y las ventas que ya existen.
+// Doc 65 · Historial de servicios de una clienta: sale de los turnos y las ventas. Lo único que se carga es la nota.
+import { AccesoDenegado } from "@nailnet/domain";
 import { aLocal } from "@nailnet/domain/agenda";
 import type { Database } from "./client.ts";
+import { Prisma } from "../generated/client/client.ts";
+import { DatosInvalidos, auditar, exigirIds, sedesConPermiso } from "./access.ts";
 import { asignacion, conCorrecciones, nombrePersona } from "./asignacion-venta.ts";
 import { sedesVisibles } from "./clientes.ts";
 
@@ -9,7 +12,9 @@ export type ServicioHistorial = {
   /** Por qué no se le cobró, si no se le cobró. */
   sinCargo: "BONIFICADO" | "GIFT_CARD" | null;
 };
-export type TurnoHistorial = { reservaId: string; inicio: Date; ventaId: string | null; servicios: ServicioHistorial[] };
+export type NotaHistorial = { texto: string; autor: string; fecha: string };
+export type TurnoHistorial = { reservaId: string; inicio: Date; ventaId: string | null; servicios: ServicioHistorial[]; nota: NotaHistorial | null; puedeAnotar: boolean };
+export const LARGO_MAXIMO_NOTA = 1000;
 /** Todo lo que se hizo en una sede el mismo día es una sola visita, aunque sean varios turnos (doc 50). */
 export type VisitaHistorial = { fecha: string; sedeId: string; sede: string; turnos: TurnoHistorial[] };
 export type TurnoPerdido = { reservaId: string; estado: "AUSENTE" | "CANCELADA"; fecha: string; sede: string; servicios: string[] };
@@ -36,6 +41,7 @@ export async function historialCliente(db: Database, actorId: string, organizaci
     select: {
       id: true, estado: true, sede: { select: { id: true, nombre: true, timezone: true } },
       items: { orderBy: { posicion: "asc" }, select: { servicioId: true, inicio: true, precio: true, servicio: { select: { nombre: true } }, profesional: persona } },
+      notaAtencion: { select: { texto: true, autorId: true, updatedAt: true } },
       ventas: {
         where: { estado: { not: "ANULADA" } }, take: 1,
         select: { id: true, items: { where: { tipo: "SERVICIO" }, orderBy: { posicion: "asc" }, select: {
@@ -45,6 +51,11 @@ export async function historialCliente(db: Database, actorId: string, organizaci
       },
     },
   });
+
+  const editables = (await sedesConPermiso(db, actorId, organizacionId, "cliente:editar")).ids;
+  const autores = new Map((await db.usuario.findMany({
+    where: { id: { in: [...new Set(reservas.flatMap(r => r.notaAtencion?.autorId ?? []))] } }, select: { id: true, nombre: true },
+  })).map(u => [u.id, u.nombre]));
 
   const visitas = new Map<string, VisitaHistorial>();
   const perdidos: (TurnoPerdido & { inicio: Date })[] = [];
@@ -67,7 +78,11 @@ export async function historialCliente(db: Database, actorId: string, organizaci
     const clave = `${r.sede.id} ${fecha}`;
     const visita = visitas.get(clave) ?? { fecha, sedeId: r.sede.id, sede: r.sede.nombre, turnos: [] };
     // Dentro de la visita, en el orden en que pasaron.
-    visita.turnos.unshift({ reservaId: r.id, inicio, ventaId: venta?.id ?? null, servicios });
+    const n = r.notaAtencion;
+    visita.turnos.unshift({
+      reservaId: r.id, inicio, ventaId: venta?.id ?? null, servicios, puedeAnotar: editables.has(r.sede.id),
+      nota: n && { texto: n.texto, autor: autores.get(n.autorId) ?? "", fecha: aLocal(n.updatedAt, r.sede.timezone).fecha },
+    });
     visitas.set(clave, visita);
   }
 
@@ -82,4 +97,37 @@ export async function historialCliente(db: Database, actorId: string, organizaci
     visitas: lista,
     perdidos: perdidos.map(({ reservaId, estado, fecha, sede, servicios }): TurnoPerdido => ({ reservaId, estado, fecha, sede, servicios })),
   };
+}
+
+/**
+ * Guarda la nota de un turno atendido; vacía, la borra. `anterior` es el texto que veía quien escribe: si otra persona
+ * la cambió mientras tanto, se rechaza en lugar de pisarla.
+ */
+export async function guardarNotaAtencion(db: Database, actorId: string, organizacionId: string, datos: { reservaId: string; texto: string; anterior: string }) {
+  exigirIds(datos.reservaId);
+  const limpiar = (t: string) => t.replace(/\r\n?/g, "\n").trim();
+  const texto = limpiar(datos.texto), anterior = limpiar(datos.anterior);
+  if (texto.length > LARGO_MAXIMO_NOTA) throw new DatosInvalidos(`La nota puede tener hasta ${LARGO_MAXIMO_NOTA} caracteres`);
+  const cambio = () => new DatosInvalidos("Alguien cambió la nota mientras tanto; actualizá la pantalla");
+  try {
+    await db.$transaction(async tx => {
+      const { ids } = await sedesConPermiso(tx, actorId, organizacionId, "cliente:editar");
+      const r = await tx.reserva.findFirst({ where: { id: datos.reservaId, organizacionId, sedeId: { in: [...ids] } }, select: { estado: true, clienteId: true } });
+      if (!r) throw new AccesoDenegado();
+      if (r.estado !== "ATENDIDA" || !r.clienteId) throw new DatosInvalidos("La nota se carga en un turno atendido y con ficha");
+      if (texto === anterior) return;
+      const clave = { organizacionId, reservaId: datos.reservaId };
+      if (!anterior) await tx.notaAtencion.create({ data: { ...clave, texto, autorId: actorId } });
+      else {
+        const where = { ...clave, texto: anterior };
+        const { count } = texto ? await tx.notaAtencion.updateMany({ where, data: { texto, autorId: actorId } }) : await tx.notaAtencion.deleteMany({ where });
+        if (count !== 1) throw cambio();
+      }
+      // El hecho, no el texto: la auditoría no guarda datos de la clienta.
+      await auditar(tx, organizacionId, actorId, "reserva.nota", "Reserva", datos.reservaId, { accion: !anterior ? "crear" : texto ? "editar" : "borrar" });
+    });
+  } catch (e) {
+    if (e instanceof Prisma.PrismaClientKnownRequestError && e.code === "P2002") throw cambio();
+    throw e;
+  }
 }

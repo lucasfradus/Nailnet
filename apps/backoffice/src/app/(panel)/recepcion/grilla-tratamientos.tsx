@@ -132,7 +132,7 @@ export function GrillaTratamientos({ datos: d }: { datos: DatosGrilla }) {
     return r.sort((a, b) => a.inicio - b.inicio);
   };
 
-  /** Inicios libres para «Nuevo turno»: los de la grilla y los pegados al final de otro turno (doc 63). */
+  /** Inicios libres para «Nuevo turno»: los de la grilla y los pegados al final de otro turno (doc 64). */
   const iniciosDe = (col: Columna) => {
     if (col.tipo === "sin-cabina") return [];
     const libres = pasos.filter(m => col.tipo === "profesional" ? c.inicioLibreProfesional(col.id, m) : c.inicioLibreCabina(col.id, m));

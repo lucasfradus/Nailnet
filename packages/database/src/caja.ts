@@ -52,14 +52,14 @@ export async function cajaAbiertaBloqueada(tx: Tx, organizacionId: string, sedeI
   return { id: caja.id, montoInicial, esperado: montoInicial + centavos(suma!.total) };
 }
 
-export type NuevoMovimiento = { tipo: TipoMovimientoCaja; monto: bigint; motivo?: string | null; cobroId?: string; gastoId?: string; revierteId?: string };
+export type NuevoMovimiento = { tipo: TipoMovimientoCaja; monto: bigint; motivo?: string | null; cobroId?: string; gastoId?: string; revierteId?: string; paseId?: string };
 
 /** Inserta un movimiento en una caja ya bloqueada. El efectivo nunca queda negativo. */
 export async function asentarMovimiento(tx: Tx, organizacionId: string, sedeId: string, actorId: string, caja: CajaBloqueada, m: NuevoMovimiento) {
   if (!signoValidoCaja(m.tipo, m.monto)) throw new DatosInvalidos("Movimiento de caja inválido");
   if (dejaNegativo(caja.esperado, m.monto)) throw new DatosInvalidos(`La caja no tiene efectivo suficiente: hay ${pesos(caja.esperado)} y se necesitan ${pesos(-m.monto)}`);
   const mov = await tx.movimientoCaja.create({
-    data: { organizacionId, sedeId, cajaId: caja.id, tipo: m.tipo, monto: importe(m.monto), motivo: m.motivo ?? null, cobroId: m.cobroId, gastoId: m.gastoId, revierteId: m.revierteId, registradoPorId: actorId },
+    data: { organizacionId, sedeId, cajaId: caja.id, tipo: m.tipo, monto: importe(m.monto), motivo: m.motivo ?? null, cobroId: m.cobroId, gastoId: m.gastoId, revierteId: m.revierteId, paseId: m.paseId, registradoPorId: actorId },
     select: { id: true },
   });
   caja.esperado += m.monto;
@@ -115,10 +115,12 @@ export async function revertirMovimientoCaja(db: Database, actorId: string, orga
   if ("error" in m) throw new DatosInvalidos(m.error);
   try {
     return await conReintento(() => db.$transaction(async tx => {
-      const original = await tx.movimientoCaja.findFirst({ where: { id: movimientoId, organizacionId }, select: { sedeId: true, tipo: true, monto: true, reverso: { select: { id: true } } } });
+      const original = await tx.movimientoCaja.findFirst({ where: { id: movimientoId, organizacionId }, select: { sedeId: true, tipo: true, monto: true, paseId: true, reverso: { select: { id: true } } } });
       if (!original) throw new AccesoDenegado();
       await exigirSedeVenta(tx, actorId, organizacionId, original.sedeId, "caja:operar");
       if (!revertibleDesdeCaja(original.tipo)) throw new DatosInvalidos("Desde la caja solo se revierten entradas y salidas manuales. Un cobro se anula desde la venta y un gasto desde Gastos");
+      // Doc 66: un pase tiene dos patas; revertir una sola descuadraría la otra caja.
+      if (original.paseId) throw new DatosInvalidos("Es un pase entre cajas: lo anula el dueño, entero, desde «Todas las cajas»");
       if (original.reverso) throw new DatosInvalidos("Ese movimiento ya fue revertido");
       const caja = await cajaAbiertaBloqueada(tx, organizacionId, original.sedeId);
       if (!caja) throw new DatosInvalidos(SIN_CAJA);
@@ -170,7 +172,8 @@ async function detalle(db: Cliente, organizacionId: string, cajaId: string) {
   const caja = await db.caja.findFirstOrThrow({ where: { id: cajaId, organizacionId } });
   const movimientos = await db.movimientoCaja.findMany({
     where: { organizacionId, cajaId }, orderBy: { orden: "asc" },
-    select: { id: true, tipo: true, monto: true, motivo: true, createdAt: true, registradoPorId: true, revierteId: true, reverso: { select: { id: true } },
+    select: { id: true, tipo: true, monto: true, motivo: true, createdAt: true, registradoPorId: true, revierteId: true, paseId: true, reverso: { select: { id: true } },
+      pase: { select: { origen: { select: { nombre: true } }, destino: { select: { nombre: true } } } },
       cobro: { select: { ventaId: true } }, gasto: { select: { id: true, descripcion: true } } },
   });
   const cobros = await db.cobroVenta.findMany({ where: { organizacionId, cajaId }, select: { medio: true, monto: true } });
@@ -191,7 +194,8 @@ async function detalle(db: Cliente, organizacionId: string, cajaId: string) {
     movimientos: movimientos.map(m => ({
       id: m.id, tipo: m.tipo, monto: m.monto.toFixed(2), motivo: m.motivo, fecha: m.createdAt, por: nombre.get(m.registradoPorId) ?? "—",
       ventaId: m.cobro?.ventaId ?? null, gasto: m.gasto?.descripcion ?? null, revierteId: m.revierteId,
-      revertido: !!m.reverso, revertible: revertibleDesdeCaja(m.tipo) && !m.reverso,
+      pase: m.pase ? `${m.pase.origen.nombre} → ${m.pase.destino.nombre}` : null,
+      revertido: !!m.reverso, revertible: revertibleDesdeCaja(m.tipo) && !m.reverso && !m.paseId,
     })),
   };
 }

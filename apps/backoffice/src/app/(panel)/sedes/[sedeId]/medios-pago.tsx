@@ -62,7 +62,7 @@ export function MediosPago({ sedeId, medios, redondeo, puedeEditar }: { sedeId: 
 
     {puedeEditar && <article>
       <h2>Agregar un medio</h2>
-      <p className="ayuda">Por ejemplo, «Cuenta DNI» como transferencia. Se agrega activo y al final de la lista.</p>
+      <p className="ayuda">Por ejemplo, «Cuenta DNI» como transferencia. Se agrega activo y al final de la lista. Si la sede tiene factura automática, cada cobro con un medio de tipo Mercado Pago se factura solo, también el de un posnet. Para que no se facture solo, elegí un tipo de tarjeta: el tipo no se cambia después.</p>
       <Formulario accion={accionCrearMedioPago} boton="Agregar medio" className="en-linea">
         <input type="hidden" name="sedeId" value={sedeId} />
         <input name="nombre" placeholder="Cuenta DNI" required maxLength={40} aria-label="Nombre del medio" />

@@ -1,13 +1,14 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { MEDIOS_PAGO_GASTO } from "@nailnet/domain/gastos";
 import { formatoPesos } from "@nailnet/domain/ventas";
 import { bandejaAdelantos, personasParaAdelanto } from "@nailnet/database/solicitudes-adelanto";
+import { hayCajaAbierta } from "@nailnet/database/caja";
+import { cajasParaElegir } from "@nailnet/database/cuentas";
+import { CajaSalida } from "@/components/caja-salida";
 import { Formulario } from "@/components/formulario";
 import { db } from "@/lib/db";
 import { requerirOrganizacion } from "@/lib/contexto";
-import { MEDIOS } from "../../gastos/comun";
 import { accionAprobarAdelanto, accionCancelarAdelanto, accionPagarAdelanto, accionPedirAdelanto, accionRechazarAdelanto } from "../acciones";
 import { CamposPedido, FilaPedido } from "../adelantos-vista";
 
@@ -36,6 +37,9 @@ export default async function Adelantos() {
   const b = await bandejaAdelantos(db(), sesion.usuario.id, organizacion.id);
   if (!b) notFound();
   const personas = sede ? await personasParaAdelanto(db(), sesion.usuario.id, organizacion.id, sede.id) : [];
+  const cajasDe = new Map(await Promise.all([...new Set(b.porPagar.map(s => s.sedeId))].map(async id => [id, {
+    cajas: (await cajasParaElegir(db(), sesion.usuario.id, organizacion.id, id)).cuentas, cajaAbierta: await hayCajaAbierta(db(), sesion.usuario.id, organizacion.id, id),
+  }] as const)));
   const varias = new Set([...b.porAprobar, ...b.porPagar, ...b.cerradas].map(s => s.sede)).size > 1;
 
   return <section className="panel comisiones">
@@ -70,8 +74,7 @@ export default async function Adelantos() {
         <summary>Pagar</summary>
         <Formulario accion={accionPagarAdelanto} boton={`Pagar ${formatoPesos(s.monto)}`}>
           <Ids s={s} />
-          <label>Medio<select name="medioPago" defaultValue="EFECTIVO">{MEDIOS_PAGO_GASTO.map(m => <option key={m} value={m}>{MEDIOS[m]}</option>)}</select></label>
-          <label className="check"><input type="checkbox" name="desdeCaja" value="si" defaultChecked />En efectivo, sale de la caja abierta de la sede</label>
+          <div className="grilla"><CajaSalida {...cajasDe.get(s.sedeId)!} /></div>
           <p className="ayuda">Se entrega hoy y queda como gasto «Comisiones» de la sede. {s.profesional.conUsuario ? "Se descuenta de su próxima liquidación cuando confirme desde su usuario que lo recibió." : "No tiene acceso al sistema: queda confirmado al pagarlo y se descuenta de su próxima liquidación."}</p>
         </Formulario>
       </details>

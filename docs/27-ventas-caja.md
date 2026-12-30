@@ -12,6 +12,8 @@ Implementa O01 (cobros manuales y ventas mixtas), O02 (caja y cierres) y la part
 
 Ver «Respuestas de Sicurella» en 04-decisiones.md.
 
+**Actualización 2026-12-29:** esta es la caja de **recepción**. La sede tiene además otras (Oficina, Aportes, posnets y cuentas digitales), y el alivio pasa efectivo de esta a Oficina. Ver [66-cajas.md](66-cajas.md).
+
 ## Flujo de recepción
 
 1. **Llega el cliente.**
@@ -99,7 +101,7 @@ Al cobrar cualquier turno atendido, recepción carga la comanda de la profesiona
 ## Atender ahora (cliente sin turno)
 
 - **Cliente rápido:** se busca un cliente existente o se crea uno con **nombre y un teléfono o email**. Es el mínimo que hoy exige el modelo de clientes (doc 12: «Indicá al menos un email o un teléfono de contacto»). Se reutiliza ese alta sin cambiar la regla, porque el contacto sirve para recontactar y para la ficha. El resto se completa después.
-- **Turno:** recepción elige profesional y servicios (hasta 12 desde el doc 63, encadenados). `atenderAhora` (`packages/database/src/reservas.ts`) llama a `tomarTurno` de la reserva manual (R01):
+- **Turno:** recepción elige profesional y servicios (hasta 12 desde el doc 64, encadenados). `atenderAhora` (`packages/database/src/reservas.ts`) llama a `tomarTurno` de la reserva manual (R01):
   - mismos locks de agenda y mismo motor;
   - inicio en el minuto actual, sin grilla. El motor ya acepta cualquier inicio y valida jornada, ausencias, otros turnos y recursos.
 - **Si la profesional no está libre** (otro turno, un bloqueo o fuera de su horario), se rechaza con: «La profesional no está libre ahora… Elegí otra profesional o reservá un turno para más tarde».

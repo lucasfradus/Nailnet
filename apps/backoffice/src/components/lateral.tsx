@@ -11,7 +11,9 @@ type Item = { href: string; etiqueta: string; icono: Icono; aviso?: number };
 /** Un grupo con `icono` se muestra como ítem desplegable (submenú); sin icono, sus ítems van sueltos. */
 export type GrupoMenu = { titulo?: string; icono?: Icono; items: Item[] };
 
-const activo = (ruta: string, href: string) => href === "/" ? ruta === "/" : ruta === href || ruta.startsWith(href + "/");
+const activo = (ruta: string, href: string): boolean => href === "/" ? ruta === "/" : ruta === href || ruta.startsWith(href + "/")
+  // Doc 66: la de recepción es una de las cajas; para el dueño no tiene ítem propio.
+  || (href === "/cajas" && activo(ruta, "/caja"));
 
 function Enlace({ item, ruta }: { item: Item; ruta: string }) {
   // Reservas web (doc 41): el contador se actualiza en vivo sin recargar la página.

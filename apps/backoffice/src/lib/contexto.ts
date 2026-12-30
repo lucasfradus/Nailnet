@@ -59,6 +59,8 @@ export const contextoPanel = cache(async () => {
     verStock: actor.some(a => tienePermiso(a, "stock:leer")),
     verVentas: actor.some(a => tienePermiso(a, "venta:leer")),
     verCaja: actor.some(a => tienePermiso(a, "caja:leer")),
+    // Doc 66: los saldos de todas las cajas, solo el dueño.
+    verCajas: actor.some(a => tienePermiso(a, "cuenta:leer")),
     verReportes: actor.some(a => tienePermiso(a, "reporte:leer")),
     // L01 (doc 33): la administración ve las comisiones de su sede; la profesional, las suyas.
     verComisiones: actor.some(a => tienePermiso(a, "comision:leer")),
@@ -78,7 +80,7 @@ export const contextoPanel = cache(async () => {
   return { sesion, organizaciones: membresias.map(m => m.organizacion), organizacion, sedes, sede, puede, asignaciones: membresias.find(m => m.organizacion.id === organizacion.id)?.asignaciones ?? [] };
 });
 
-const sinPermisos = { verSedes: false, editarSedes: false, crearSedes: false, administrarFranquiciados: false, verUsuarios: false, administrarUsuarios: false, verClientes: false, editarClientes: false, administrarConsentimientos: false, administrarCatalogo: false, verGastos: false, verStock: false, verVentas: false, verCaja: false, verReportes: false, verComisiones: false, misComisiones: false, misTurnos: false, misNotas: false, verUniformes: false, miUniforme: false, administrarPrendas: false, usarAsistente: false, crearSedeEn: () => false };
+const sinPermisos = { verSedes: false, editarSedes: false, crearSedes: false, administrarFranquiciados: false, verUsuarios: false, administrarUsuarios: false, verClientes: false, editarClientes: false, administrarConsentimientos: false, administrarCatalogo: false, verGastos: false, verStock: false, verVentas: false, verCaja: false, verCajas: false, verReportes: false, verComisiones: false, misComisiones: false, misTurnos: false, misNotas: false, verUniformes: false, miUniforme: false, administrarPrendas: false, usarAsistente: false, crearSedeEn: () => false };
 
 export async function requerirOrganizacion() {
   const ctx = await contextoPanel();

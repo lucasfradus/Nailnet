@@ -13,6 +13,7 @@ import type { Database } from "./client.ts";
 import { Prisma } from "../generated/client/client.ts";
 import { DatosInvalidos, auditar, exigirIds } from "./access.ts";
 import { asignacion, conCorrecciones, nombrePersona } from "./asignacion-venta.ts";
+import { ingresarCobro, revertirMovimientos } from "./cuentas.ts";
 import { SIN_CAJA, asentarMovimiento, cajaAbiertaBloqueada, centavos, exigirSedeVenta, hayCajaAbierta } from "./caja.ts";
 import { conReintento } from "./reservas.ts";
 import { egresarPorVenta, reponerPorAnulacionVenta, type ItemCantidad } from "./stock.ts";
@@ -85,6 +86,8 @@ async function asentarCobros(tx: Tx, organizacionId: string, actorId: string, ve
       select: { id: true },
     });
     if (esEfectivo(c.medio)) await asentarMovimiento(tx, organizacionId, venta.sedeId, actorId, caja!, { tipo: "INGRESO_COBRO", monto: c.monto, cobroId: cobro.id });
+    // Doc 66: lo demás entra a la caja de su medio, con la comisión y el plazo del proveedor.
+    else await ingresarCobro(tx, { organizacionId, sedeId: venta.sedeId, actorId }, { medioPagoId: c.medioPagoId, cobroId: cobro.id, monto: c.monto });
     // Doc 36: lo que entra por Mercado Pago se factura solo (si la sede no lo apagó y tiene la facturación configurada).
     if (c.medio === "MERCADO_PAGO") await facturarCobroMercadoPago(tx, organizacionId, actorId, { id: cobro.id, ventaId: venta.id, sedeId: venta.sedeId, monto: c.monto });
     venta.cobrado += c.monto;
@@ -555,7 +558,7 @@ async function anularVentaEn(tx: Tx, actorId: string, organizacionId: string, ve
   await tx.giftCardItem.updateMany({ where: { organizacionId, ventaItem: { ventaId } }, data: { canjeadoEn: null, ventaItemId: null } });
   // Orden de locks: venta → saldos de stock → caja.
   const repuestos = datos.reponerStock ? await reponerPorAnulacionVenta(tx, actorId, organizacionId, { sedeId: venta.sedeId, ventaId, motivo: `Anulación de venta: ${m.motivo}`.slice(0, 300) }) : 0;
-  const cobros = await tx.cobroVenta.findMany({ where: { organizacionId, ventaId, tipo: "COBRO", reverso: null }, orderBy: { createdAt: "asc" }, select: { id: true, medio: true, medioPagoId: true, medioNombre: true, monto: true, movimientoCaja: { select: { id: true } } } });
+  const cobros = await tx.cobroVenta.findMany({ where: { organizacionId, ventaId, tipo: "COBRO", reverso: null }, orderBy: { createdAt: "asc" }, select: { id: true, medio: true, medioPagoId: true, medioNombre: true, monto: true, movimientoCaja: { select: { id: true } }, movimientoCuenta: { select: { id: true } } } });
   const caja = cobros.length ? await cajaAbiertaBloqueada(tx, organizacionId, venta.sedeId) : null;
   if (!caja && cobros.some(c => c.medio === "EFECTIVO")) throw new DatosInvalidos(`${SIN_CAJA}: la anulación devuelve el efectivo cobrado`);
   for (const c of cobros) {
@@ -564,6 +567,7 @@ async function anularVentaEn(tx: Tx, actorId: string, organizacionId: string, ve
       select: { id: true },
     });
     if (c.medio === "EFECTIVO") await asentarMovimiento(tx, organizacionId, venta.sedeId, actorId, caja!, { tipo: "REVERSO", monto: -centavos(c.monto), motivo: m.motivo, cobroId: reverso.id, revierteId: c.movimientoCaja!.id });
+    else if (c.movimientoCuenta) await revertirMovimientos(tx, { organizacionId, sedeId: venta.sedeId, actorId }, c.movimientoCuenta.id, m.motivo, { cobroId: reverso.id });
   }
   // Doc 36: cada factura emitida recibe su nota de crédito; las que no llegaron a emitirse se descartan.
   const facturas = await revertirFacturasDeVenta(tx, organizacionId, actorId, ventaId);

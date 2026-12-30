@@ -242,7 +242,7 @@ const sumarDias = (f: string, n: number) => new Date(Date.parse(`${f}T00:00:00Z`
 /**
  * Agenda de la sede (día o semana). Muestra turnos firmes y pendientes vigentes; cancelados y
  * vencidos se ven si se pide `incluirCerrados`. Los datos del cliente se limitan a lo operativo.
- * `agregados` (doc 63): los servicios que se sumaron al cobrar esos turnos, sin horario. Al filtrar por una
+ * `agregados` (doc 64): los servicios que se sumaron al cobrar esos turnos, sin horario. Al filtrar por una
  * profesional también vienen, enteros, los turnos donde solo figura por un servicio agregado al cobrar.
  */
 export async function agendaSede(db: Database, actorId: string, organizacionId: string, filtro: { sedeId: string; desde: string; dias: number; profesionalId?: string | null; incluirCerrados?: boolean }, ahora = new Date()) {

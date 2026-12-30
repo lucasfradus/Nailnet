@@ -7,6 +7,8 @@ import { Formulario } from "@/components/formulario";
 import { db } from "@/lib/db";
 import { requerirOrganizacion } from "@/lib/contexto";
 import { instante, pesos } from "../ventas/comun";
+import { cajasParaElegir } from "@nailnet/database/cuentas";
+import { FormularioPase, PestanasCaja } from "../cajas/comun";
 import { accionAbrirCaja, accionCerrarCaja, accionMovimientoCaja } from "./acciones";
 import { MovimientosCaja, ResumenCaja } from "./detalle";
 import { CamposCierre } from "./campos-cierre";
@@ -23,11 +25,15 @@ export default async function Caja({ searchParams }: { searchParams: Promise<{ d
   if (!estado) notFound();
   const tz = sede.timezone;
   const caja = estado.abierta;
+  // Doc 66: el alivio, de recepción a la oficina.
+  const cajas = estado.puedeOperar && caja ? (await cajasParaElegir(db(), sesion.usuario.id, organizacion.id, sede.id)).cuentas : [];
+  const recepcion = cajas.filter(c => c.tipo === "RECEPCION"), oficinas = cajas.filter(c => c.tipo === "EFECTIVO");
 
   return <section className="panel">
     <p className="eyebrow">CAJA · {sede.nombre.toUpperCase()}</p>
     <div className="fila-cabecera"><h1>{caja ? "Caja abierta" : "Caja cerrada"}</h1>
       {caja && <span className="tag estado-completada">Abierta por {caja.abiertaPor} el {instante(caja.abiertaEn, tz)}</span>}</div>
+    {puede.verCajas && <PestanasCaja actual="recepcion" />}
 
     {!caja && (estado.puedeOperar ? <details className="desplegable" open>
       <summary>Abrir caja</summary>
@@ -41,6 +47,11 @@ export default async function Caja({ searchParams }: { searchParams: Promise<{ d
     {caja && <>
       <ResumenCaja caja={caja} />
       {estado.puedeOperar && <div className="resumen">
+        {oficinas.length > 0 && <details className="desplegable">
+          <summary>Alivio: pasar efectivo a {oficinas.length === 1 ? oficinas[0]!.nombre : "otra caja"}</summary>
+          <FormularioPase sedeId={sede.id} origenes={recepcion} destinos={oficinas} boton="Registrar alivio" ejemplo="Alivio de la tarde" />
+          <p className="ayuda">Sale del efectivo de esta caja y queda en {oficinas.length === 1 ? oficinas[0]!.nombre : "la otra"}. Si te equivocaste, lo anula el dueño.</p>
+        </details>}
         <details className="desplegable">
           <summary>+ Entrada o salida de efectivo</summary>
           <Formulario accion={accionMovimientoCaja} boton="Registrar">

@@ -43,6 +43,7 @@
     "./solicitudes-adelanto": "./src/solicitudes-adelanto.ts",
     "./sueldos": "./src/sueldos.ts",
     "./caja": "./src/caja.ts",
+    "./cuentas": "./src/cuentas.ts",
     "./incidencias": "./src/incidencias.ts",
     "./notas-staff": "./src/notas-staff.ts",
     "./reportes": "./src/reportes.ts",

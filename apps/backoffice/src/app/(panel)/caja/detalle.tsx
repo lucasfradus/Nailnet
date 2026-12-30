@@ -34,7 +34,7 @@ export function MovimientosCaja({ caja, tz, puedeRevertir }: { caja: Caja; tz: s
   return <div className="tabla">
     {[...caja.movimientos].reverse().map(m => <article key={m.id} className={m.revertido ? "fila inactiva" : "fila"}>
       <div className="fila-cabecera">
-        <span>{TIPOS_MOVIMIENTO_CAJA[m.tipo]}{m.gasto ? ` · ${m.gasto}` : ""}{m.motivo ? ` · ${m.motivo}` : ""}
+        <span>{TIPOS_MOVIMIENTO_CAJA[m.tipo]}{m.pase ? ` · pase ${m.pase}` : ""}{m.gasto ? ` · ${m.gasto}` : ""}{m.motivo ? ` · ${m.motivo}` : ""}
           {m.ventaId && <> · <Link href={`/ventas/${m.ventaId}`}>ver venta</Link></>}</span>
         <span className={m.monto.startsWith("-") ? "tag importe-negativo" : "tag"}>{pesos(m.monto)}</span>
       </div>

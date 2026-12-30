@@ -95,12 +95,12 @@ export async function cancelarSolicitudAdelanto(db: Database, actorId: string, o
  * La administración paga un pedido aprobado: registra el adelanto entregado hoy, con su gasto (en efectivo, de la caja
  * abierta con `desdeCaja`). El staff tiene que confirmar que lo recibió; quien no tiene usuario queda confirmado.
  */
-export async function pagarSolicitudAdelanto(db: Database, actorId: string, organizacionId: string, solicitudId: string, pago: { medioPago: string; desdeCaja?: boolean }) {
+export async function pagarSolicitudAdelanto(db: Database, actorId: string, organizacionId: string, solicitudId: string, pago: { medioPago: string; desdeCaja?: boolean; cuentaId?: string | null }) {
   return conReintento(() => db.$transaction(async tx => {
     const s = await bloquear(tx, organizacionId, solicitudId);
     if (!await puedeEnSede(tx, actorId, organizacionId, s.sedeId, "liquidacion:cargar")) throw new AccesoDenegado();
     if (s.estado !== "APROBADA") throw new DatosInvalidos(s.estado === "PENDIENTE" ? "Todavía falta que el dueño lo apruebe" : YA_CERRADO[s.estado]);
-    const a = await registrarAdelantoEn(tx, actorId, organizacionId, { sedeId: s.sedeId, profesionalId: s.profesionalId, monto: s.monto.toFixed(2), motivo: s.motivo, medioPago: pago.medioPago, desdeCaja: pago.desdeCaja });
+    const a = await registrarAdelantoEn(tx, actorId, organizacionId, { sedeId: s.sedeId, profesionalId: s.profesionalId, monto: s.monto.toFixed(2), motivo: s.motivo, medioPago: pago.medioPago, desdeCaja: pago.desdeCaja, cuentaId: pago.cuentaId });
     await tx.solicitudAdelanto.update({ where: { id: s.id }, data: { estado: "PAGADA", cerradaEn: new Date(), cerradaPorId: actorId, adelantoId: a.id } });
     await auditar(tx, organizacionId, actorId, "comision.adelanto.pagar", "SolicitudAdelanto", s.id, { adelantoId: a.id, medioPago: pago.medioPago });
     return { adelantoId: a.id, gastoId: a.gastoId, confirmado: a.confirmado };

@@ -4,11 +4,13 @@
 import { AccesoDenegado, cubreSede, tienePermiso, type Asignacion, type FranquiciadoDeSede, type PermisoGasto } from "@nailnet/domain";
 import { aLocal } from "@nailnet/domain/agenda";
 import { importe } from "@nailnet/domain/catalogo";
+import { medioValidoParaCuenta } from "@nailnet/domain/cuentas";
 import { afectaCajaEfectivo, categoriaAplicaASede, mesDe, puedeAdministrarCategoriaGasto, resumirGastos, validarGasto, validarMotivoAnulacion, validarNombreCategoria, validarPeriodo, type AltaGasto, type MedioPagoGasto } from "@nailnet/domain/gastos";
 import type { Database } from "./client.ts";
 import { Prisma } from "../generated/client/client.ts";
 import { DatosInvalidos, asignacionesActor, auditar, bloquearOrganizacion, exigirIds, mapaSedes } from "./access.ts";
 import { SIN_CAJA, asentarMovimiento, cajaAbiertaBloqueada } from "./caja.ts";
+import { cuentaDeSede, egresarGasto, revertirMovimientos } from "./cuentas.ts";
 import { conReintento } from "./reservas.ts";
 
 type Cliente = Database | Prisma.TransactionClient;
@@ -119,6 +121,11 @@ export type DatosGasto = AltaGasto & {
    * false no toca la caja (lo pagó alguien desde afuera); sin indicar, sale de la caja si hay una abierta.
    */
   desdeCaja?: boolean;
+  /**
+   * Doc 66. La caja de la sede de la que sale. La de recepción equivale a `desdeCaja: true`; de cualquier otra se
+   * descuenta su saldo. null: no sale de ninguna. Sin indicar, vale `desdeCaja`.
+   */
+  cuentaId?: string | null;
 };
 
 /**
@@ -145,6 +152,9 @@ export async function registrarGastoEn(tx: Prisma.TransactionClient, actorId: st
     if (!sede) throw new AccesoDenegado();
     const v = validarGasto(datos, aLocal(new Date(), sede.timezone).fecha);
     if ("error" in v) throw new DatosInvalidos(v.error);
+    const cuenta = datos.cuentaId ? await cuentaDeSede(tx, organizacionId, datos.sedeId, datos.cuentaId) : null;
+    if (cuenta && !medioValidoParaCuenta(cuenta.tipo, v.gasto.medioPago)) throw new DatosInvalidos(cuenta.tipo === "DIGITAL" ? `De «${cuenta.nombre}» no sale efectivo: elegí otro medio` : `De «${cuenta.nombre}» sale efectivo: elegí ese medio`);
+    if (datos.cuentaId !== undefined) datos = { ...datos, desdeCaja: cuenta?.tipo === "RECEPCION" };
     if (soloDesdeCaja && (!afectaCajaEfectivo(v.gasto.medioPago) || datos.desdeCaja === false)) throw new DatosInvalidos(SOLO_DESDE_CAJA);
     if (soloDesdeCaja) datos = { ...datos, desdeCaja: true };
     const categoria = await tx.categoriaGasto.findFirst({ where: { id: datos.categoriaId, organizacionId }, select: { sedeId: true, activo: true } });
@@ -168,7 +178,8 @@ export async function registrarGastoEn(tx: Prisma.TransactionClient, actorId: st
         egresoCaja = true;
       }
     }
-    await auditar(tx, organizacionId, actorId, "gasto.registrar", "Gasto", gasto.id, { sedeId: datos.sedeId, fecha: g.fecha, monto: importe(g.montoCentavos), medioPago: g.medioPago, egresoCaja });
+    if (cuenta && cuenta.tipo !== "RECEPCION") await egresarGasto(tx, { organizacionId, sedeId: datos.sedeId, actorId }, cuenta, { id: gasto.id, monto: g.montoCentavos });
+    await auditar(tx, organizacionId, actorId, "gasto.registrar", "Gasto", gasto.id, { sedeId: datos.sedeId, fecha: g.fecha, monto: importe(g.montoCentavos), medioPago: g.medioPago, egresoCaja, ...cuenta ? { cuenta: cuenta.nombre } : {} });
     return { ...gasto, egresoCaja };
   }
 }
@@ -197,7 +208,7 @@ export async function anularGasto(db: Database, actorId: string, organizacionId:
 
 /** Lo mismo que `anularGasto`, dentro de la transacción de quien llama (anular un adelanto, doc 42). El motivo ya validado. */
 export async function anularGastoEn(tx: Prisma.TransactionClient, actorId: string, organizacionId: string, gastoId: string, motivo: string) {
-  const original = await tx.gasto.findFirst({ where: { id: gastoId, organizacionId, tipo: "GASTO" }, include: { reverso: { select: { id: true } }, movimientoCaja: { select: { id: true } } } });
+  const original = await tx.gasto.findFirst({ where: { id: gastoId, organizacionId, tipo: "GASTO" }, include: { reverso: { select: { id: true } }, movimientoCaja: { select: { id: true } }, movimientoCuenta: { select: { id: true } } } });
   if (!original) throw new AccesoDenegado();
   await exigirSede(tx, actorId, organizacionId, original.sedeId, "gasto:anular");
   if (original.reverso) throw new DatosInvalidos("El gasto ya fue anulado");
@@ -216,6 +227,8 @@ export async function anularGastoEn(tx: Prisma.TransactionClient, actorId: strin
     if (!caja) throw new DatosInvalidos(`${SIN_CAJA}: el gasto salió de la caja y su anulación devuelve el efectivo`);
     await asentarMovimiento(tx, organizacionId, original.sedeId, actorId, caja, { tipo: "REVERSO", monto: centavos(original.monto), motivo: motivo, gastoId: reverso.id, revierteId: original.movimientoCaja.id });
   }
+  // Doc 66: si salió de otra caja, vuelve a ella.
+  if (original.movimientoCuenta) await revertirMovimientos(tx, { organizacionId, sedeId: original.sedeId, actorId }, original.movimientoCuenta.id, motivo, { gastoId: reverso.id });
   await auditar(tx, organizacionId, actorId, "gasto.anular", "Gasto", original.id, { reversoId: reverso.id, motivo: motivo });
   return reverso;
 }
@@ -237,7 +250,7 @@ export async function listarGastos(db: Database, actorId: string, organizacionId
   if (error) throw new DatosInvalidos(error);
   const movimientos = await db.gasto.findMany({
     where: { organizacionId, sedeId: filtro.sedeId, fecha: { gte: fechaDb(desde), lte: fechaDb(hasta) }, ...(filtro.categoriaId ? { categoriaId: filtro.categoriaId } : {}) },
-    include: { categoria: { select: { nombre: true } } },
+    include: { categoria: { select: { nombre: true } }, movimientoCaja: { select: { id: true } }, movimientoCuenta: { select: { cuenta: { select: { nombre: true } } } } },
     orderBy: [{ fecha: "desc" }, { createdAt: "desc" }, { id: "asc" }],
     take: MAX_FILAS + 1,
   });
@@ -257,6 +270,7 @@ export async function listarGastos(db: Database, actorId: string, organizacionId
       const r = reversos.get(m.id);
       return {
         id: m.id, fecha: fechaTexto(m.fecha), categoriaId: m.categoriaId, categoria: m.categoria.nombre, monto: m.monto.toFixed(2),
+        caja: m.movimientoCaja ? "Recepción" : m.movimientoCuenta?.cuenta.nombre ?? null,
         medioPago: m.medioPago as MedioPagoGasto, descripcion: m.descripcion, comprobante: m.comprobante,
         registradoPor: nombre.get(m.registradoPorId) ?? "—", registradoEn: m.createdAt,
         anulacion: r ? { motivo: r.motivoAnulacion!, por: nombre.get(r.registradoPorId) ?? "—", en: r.createdAt } : null,

@@ -21,9 +21,11 @@
 // se liquidó (correccionId; null = la de la venta), se le descuenta a quien ya no le corresponde y se le suma a la otra.
 import { AccesoDenegado, cubreSede, tienePermiso, type PermisoLiquidacion } from "@nailnet/domain";
 import { aLocal } from "@nailnet/domain/agenda";
-import { importe } from "@nailnet/domain/catalogo";
+import { aCentavos, importe } from "@nailnet/domain/catalogo";
 import { MAX_DIAS_PERIODO, armarLiquidacion, descontarAdelantos, desdePorcentajeDecimal, diaSiguiente, periodosSeSuperponen, porcentajeDecimal, validarMotivoRechazoLiquidacion, validarPeriodoLiquidacion, type CandidatoLiquidacion, type ComisionAnulada } from "@nailnet/domain/comisiones";
 import { MEDIOS_PAGO_GASTO, type MedioPagoGasto } from "@nailnet/domain/gastos";
+import { TIPO_MEDIO_ETIQUETA } from "@nailnet/domain/medios-pago";
+import { formatoPesos } from "@nailnet/domain/ventas";
 import { contenidoReciboPago, estadoRecibo } from "@nailnet/domain/recibos-staff";
 import { domingoDe, lineasHoras, lineasMinimo, lineasSueldo, lineasSueldoSemanal, lunesDe, modalidadDelDia, necesitaPresencia, periodoSugerido, vaAComision, validarAjusteManual } from "@nailnet/domain/sueldos";
 import { horasDelPeriodo, modalidadesDe, reglasLiquidacion } from "./sueldos.ts";
@@ -407,56 +409,78 @@ export async function rechazarLiquidacion(db: Database, actorId: string, organiz
     await exigirEnSede(tx, actorId, organizacionId, l.sedeId, "liquidacion:aprobar");
     if (l.estado === "PAGADA") throw new DatosInvalidos("Una liquidación pagada no se rechaza: anulá su gasto y registrá la corrección en la próxima");
     if (l.estado === "RECHAZADA") throw new DatosInvalidos("La liquidación ya está rechazada");
+    if (await pagadoDe(tx, l.id) > 0n) throw new DatosInvalidos("La liquidación ya tiene pagos: anulá sus gastos antes de rechazarla");
     await tx.liquidacionComision.update({ where: { id: l.id }, data: { estado: "RECHAZADA", rechazadaEn: new Date(), rechazadaPorId: actorId, motivoRechazo: m.motivo } });
     await tx.lineaLiquidacion.updateMany({ where: { liquidacionId: l.id, vigente: true }, data: { vigente: false } });
     await auditar(tx, organizacionId, actorId, "comision.liquidacion.rechazar", "LiquidacionComision", l.id, { motivo: m.motivo, estadoAnterior: l.estado });
   });
 }
 
+/** Lo ya pagado de una liquidación: los pagos cuyo gasto no se anuló. */
+async function pagadoDe(tx: Tx, liquidacionId: string) {
+  const s = await tx.pagoLiquidacion.aggregate({ where: { liquidacionId, gasto: { reverso: null } }, _sum: { monto: true } });
+  return s._sum.monto ? centavos(s._sum.monto) : 0n;
+}
+
 /**
- * El dueño o la administración de la sede (doc 62) marca pagada una liquidación aprobada y registra su gasto «Comisiones» en la sede, con el medio elegido. En
- * efectivo sale de la caja abierta (`desdeCaja` como en Gastos: true la exige, false no la toca). Con total 0
- * no hay gasto. Deja el recibo para que lo firme la persona (doc 60), también con total 0.
+ * El dueño o la administración de la sede (doc 62) paga una liquidación aprobada, entera o en partes y desde distintas
+ * cajas (doc 66). Cada pago registra su gasto «Comisiones» en la sede, con el medio y la caja elegidos; en efectivo de
+ * recepción sale de la caja abierta. Queda PAGADA al completar el total, que nunca se supera, y ahí deja el recibo para
+ * que lo firme la persona (doc 60). Con total 0 (todo cubierto por adelantos) no hay gasto.
  */
-export async function pagarLiquidacion(db: Database, actorId: string, organizacionId: string, liquidacionId: string, pago: { medioPago: string; desdeCaja?: boolean }) {
+export async function pagarLiquidacion(db: Database, actorId: string, organizacionId: string, liquidacionId: string, pago: { medioPago: string; desdeCaja?: boolean; cuentaId?: string | null; monto?: string | null }) {
   if (!(MEDIOS_PAGO_GASTO as readonly string[]).includes(pago.medioPago)) throw new DatosInvalidos("Elegí con qué medio se pagó");
   return conReintento(() => db.$transaction(async tx => {
     const l = await bloquear(tx, organizacionId, liquidacionId);
     await exigirEnSede(tx, actorId, organizacionId, l.sedeId, "liquidacion:pagar");
     if (l.estado !== "APROBADA") throw new DatosInvalidos({ PENDIENTE: "Primero hay que aprobarla", PAGADA: "La liquidación ya está pagada", RECHAZADA: "La liquidación está rechazada" }[l.estado]);
+    const total = centavos(l.total), saldo = total - await pagadoDe(tx, l.id);
+    const texto = (pago.monto ?? "").trim(), monto = texto ? aCentavos(texto) : saldo;
+    if (monto === null || (total > 0n && monto <= 0n)) throw new DatosInvalidos("Monto inválido: mayor a cero, con hasta 2 decimales");
+    if (monto > saldo) throw new DatosInvalidos(`El pago supera lo que falta: ${formatoPesos(saldo)}`);
     let gastoId: string | null = null;
-    if (!l.total.isZero()) {
+    if (total > 0n) {
       const gasto = await registrarGastoEn(tx, actorId, organizacionId, {
-        sedeId: l.sedeId, categoriaId: await categoriaComisiones(tx, organizacionId), fecha: await hoyEnSede(tx, l.sedeId), monto: l.total.toFixed(2), medioPago: pago.medioPago,
-        descripcion: `Comisiones de ${nombreCompleto(l.profesional)} · ${fechaCorta(fechaTexto(l.desde))} al ${fechaCorta(fechaTexto(l.hasta))}`,
-        comprobante: `Liquidación ${l.id.slice(0, 8)}`, desdeCaja: pago.desdeCaja,
+        sedeId: l.sedeId, categoriaId: await categoriaComisiones(tx, organizacionId), fecha: await hoyEnSede(tx, l.sedeId), monto: importe(monto), medioPago: pago.medioPago,
+        descripcion: `Comisiones de ${nombreCompleto(l.profesional)} · ${fechaCorta(fechaTexto(l.desde))} al ${fechaCorta(fechaTexto(l.hasta))}${monto < total ? " (pago parcial)" : ""}`,
+        comprobante: `Liquidación ${l.id.slice(0, 8)}`, desdeCaja: pago.desdeCaja, cuentaId: pago.cuentaId,
       });
       gastoId = gasto.id;
+      await tx.pagoLiquidacion.create({ data: { organizacionId, sedeId: l.sedeId, liquidacionId: l.id, monto: importe(monto), medioPago: pago.medioPago as MedioPagoGasto, cuentaId: pago.cuentaId ?? null, gastoId, registradoPorId: actorId } });
     }
+    const falta = saldo - monto;
+    await auditar(tx, organizacionId, actorId, "comision.liquidacion.pagar", "LiquidacionComision", l.id, { medioPago: pago.medioPago, gastoId, monto: importe(monto), falta: importe(falta), total: l.total.toFixed(2) });
+    if (falta > 0n) return { gastoId, reciboId: null, falta };
     await tx.liquidacionComision.update({ where: { id: l.id }, data: { estado: "PAGADA", pagadaEn: new Date(), pagadaPorId: actorId, medioPago: pago.medioPago as MedioPagoGasto, gastoId } });
-    await auditar(tx, organizacionId, actorId, "comision.liquidacion.pagar", "LiquidacionComision", l.id, { medioPago: pago.medioPago, gastoId, total: l.total.toFixed(2) });
     const [d, org] = [await obtenerLiquidacion(tx, actorId, organizacionId, l.id), await tx.organizacion.findUniqueOrThrow({ where: { id: organizacionId }, select: { nombre: true } })];
+    const medios = new Set(d.pagos.map(p => p.medioPago));
     const recibo = await tx.reciboStaff.create({
       data: {
         organizacionId, sedeId: l.sedeId, profesionalId: l.profesionalId, tipo: "PAGO", liquidacionId: l.id,
-        contenido: contenidoReciboPago({ organizacion: org.nombre, sede: d.sede, nombre: d.profesional.nombre, desde: d.desde, hasta: d.hasta, pagadoEl: await hoyEnSede(tx, l.sedeId), medioPago: pago.medioPago, total: d.total, lineas: d.lineas }),
+        contenido: contenidoReciboPago({ organizacion: org.nombre, sede: d.sede, nombre: d.profesional.nombre, desde: d.desde, hasta: d.hasta, pagadoEl: await hoyEnSede(tx, l.sedeId),
+          // Con varios medios, cuánto con cada uno.
+          medioPago: medios.size > 1 ? [...medios].map(x => `${TIPO_MEDIO_ETIQUETA[x]} ${formatoPesos(d.pagos.filter(p => p.medioPago === x).reduce((s, p) => s + p.monto, 0n))}`).join(" + ") : pago.medioPago,
+          total: d.total, lineas: d.lineas }),
       }, select: { id: true },
     });
-    return { gastoId, reciboId: recibo.id };
+    return { gastoId, reciboId: recibo.id, falta };
   }));
 }
 
 // ─── Lectura ──────────────────────────────────────────────────────────────────
 
 export type EstadoLiquidacion = "PENDIENTE" | "APROBADA" | "PAGADA" | "RECHAZADA";
-const resumenLiquidacion = (l: { id: string; sedeId: string; desde: Date; hasta: Date; estado: string; total: Prisma.Decimal; createdAt: Date; aprobadaEn: Date | null; pagadaEn: Date | null; medioPago: string | null; sede: { nombre: string }; profesional: { id: string; nombre: string; apellido: string | null }; recibo: { id: string; firma: { tipo: "DIGITAL" | "PAPEL" } | null; observaciones: { id: string }[] } | null }) => ({
+const resumenLiquidacion = (l: Prisma.LiquidacionComisionGetPayload<{ select: typeof selResumen }>) => ({
   id: l.id, sedeId: l.sedeId, sede: l.sede.nombre, profesional: { id: l.profesional.id, nombre: nombreCompleto(l.profesional) },
   desde: fechaTexto(l.desde), hasta: fechaTexto(l.hasta), estado: l.estado as EstadoLiquidacion, total: centavos(l.total),
   cargadaEn: l.createdAt, aprobadaEn: l.aprobadaEn, pagadaEn: l.pagadaEn, medioPago: l.medioPago,
   /** El recibo que firma la persona (doc 60). null: sin pagar, o pagada antes de que existieran. */
   recibo: l.recibo && { id: l.recibo.id, estado: estadoRecibo(l.recibo) },
+  /** Los pagos que valen (doc 66): uno con su gasto anulado no cuenta mientras la liquidación siga sin pagar. */
+  pagado: l.pagos.reduce((s, p) => s + centavos(p.monto), 0n),
+  pagos: l.pagos.map(p => ({ monto: centavos(p.monto), medioPago: p.medioPago, caja: p.cuenta?.nombre ?? (p.gasto.movimientoCaja ? "Recepción" : null), en: p.createdAt })),
 });
-const selResumen = { id: true, sedeId: true, desde: true, hasta: true, estado: true, total: true, createdAt: true, aprobadaEn: true, pagadaEn: true, medioPago: true, sede: { select: { nombre: true } }, profesional: { select: { id: true, nombre: true, apellido: true } }, recibo: { select: { id: true, firma: { select: { tipo: true } }, observaciones: { take: 1, select: { id: true } } } } } satisfies Prisma.LiquidacionComisionSelect;
+const selResumen = { id: true, sedeId: true, desde: true, hasta: true, estado: true, total: true, createdAt: true, aprobadaEn: true, pagadaEn: true, medioPago: true, sede: { select: { nombre: true } }, profesional: { select: { id: true, nombre: true, apellido: true } }, recibo: { select: { id: true, firma: { select: { tipo: true } }, observaciones: { take: 1, select: { id: true } } } }, pagos: { where: { gasto: { reverso: null } }, orderBy: { createdAt: "asc" }, select: { monto: true, medioPago: true, createdAt: true, cuenta: { select: { nombre: true } }, gasto: { select: { movimientoCaja: { select: { id: true } } } } } } } satisfies Prisma.LiquidacionComisionSelect;
 
 /**
  * Liquidaciones, de la más reciente a la más vieja. La administración: las de una sede (y, si indica, de una
@@ -541,7 +565,7 @@ export async function obtenerLiquidacion(db: Cliente, actorId: string, organizac
     ajusteManual: lineas.filter(x => x.tipo === "AJUSTE_MANUAL").reduce((s, x) => s + x.monto, 0n),
     adelantosEnEspera: enEspera,
     puede: {
-      aprobar: aprueba && l.estado === "PENDIENTE", rechazar: aprueba && (l.estado === "PENDIENTE" || l.estado === "APROBADA"),
+      aprobar: aprueba && l.estado === "PENDIENTE", rechazar: aprueba && (l.estado === "PENDIENTE" || (l.estado === "APROBADA" && !l.pagos.length)),
       pagar: paga && l.estado === "APROBADA", verVentas: admin,
     },
   };

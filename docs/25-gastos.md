@@ -68,6 +68,8 @@ Los anulados siguen a la vista, tachados, con quién, cuándo y por qué. El per
 
 ## Preparado para caja (O02)
 
+**Actualización 2026-12-29:** al registrar un gasto se elige de qué caja sale, no solo si sale de la de recepción. Ver [66-cajas.md](66-cajas.md).
+
 **Actualización 2026-10-14:** la caja ya existe y la propuesta de abajo se implementó tal cual, con una casilla «sale de la caja». Ver [27-ventas-caja.md](27-ventas-caja.md). Se conserva el texto original:
 
 - El medio de pago queda guardado en cada movimiento. `afectaCajaEfectivo(medio)` (dominio) define que solo `EFECTIVO` sale del efectivo de la sede. El listado ya separa el subtotal en efectivo.

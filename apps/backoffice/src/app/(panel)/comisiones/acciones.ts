@@ -11,6 +11,7 @@ import { aprobarLiquidacion, cargarLiquidacion, pagarLiquidacion, rechazarLiquid
 import { anularAdelanto, responderAdelanto } from "@nailnet/database/adelantos";
 import { aprobarSolicitudAdelanto, cancelarSolicitudAdelanto, pagarSolicitudAdelanto, rechazarSolicitudAdelanto, solicitarAdelanto } from "@nailnet/database/solicitudes-adelanto";
 import { corregirSalida, guardarConfiguracionLiquidacion, guardarModalidad } from "@nailnet/database/sueldos";
+import { formatoPesos } from "@nailnet/domain/ventas";
 import { redirect } from "next/navigation";
 import { db } from "@/lib/db";
 import { requerirOrganizacion } from "@/lib/contexto";
@@ -26,6 +27,7 @@ async function ejecutar(fn: (actorId: string, organizacionId: string) => Promise
     await fn(sesion.usuario.id, organizacion.id);
     revalidatePath(`/profesionales/${profesionalId}`);
     revalidatePath("/comisiones", "layout");
+    revalidatePath("/cajas", "layout");
     revalidatePath("/");
     return { ok: exito };
   } catch (e) {
@@ -61,10 +63,12 @@ export async function accionCargarLiquidacion(_: Estado, form: FormData): Promis
   redirect(`/comisiones/liquidaciones/${id}`);
 }
 
+/** Doc 66: entera o en partes, desde la caja elegida («» = ninguna). */
 export async function accionPagarLiquidacion(_: Estado, form: FormData): Promise<Estado> {
-  const medioPago = texto(form, "medioPago");
-  return ejecutar((actor, org) => pagarLiquidacion(db(), actor, org, texto(form, "liquidacionId"), { medioPago, desdeCaja: medioPago === "EFECTIVO" ? form.get("desdeCaja") === "si" : undefined }),
+  let falta = 0n;
+  const r = await ejecutar(async (actor, org) => { falta = (await pagarLiquidacion(db(), actor, org, texto(form, "liquidacionId"), { medioPago: texto(form, "medioPago"), cuentaId: texto(form, "cuentaId") || null, monto: texto(form, "monto") })).falta; },
     "Liquidación pagada: el gasto quedó registrado en la sede", texto(form, "profesionalId"));
+  return r?.ok && falta > 0n ? { ok: `Pago registrado. Faltan ${formatoPesos(falta)}` } : r;
 }
 
 export async function accionAprobarLiquidacion(_: Estado, form: FormData): Promise<Estado> {
@@ -117,10 +121,9 @@ export async function accionCancelarAdelanto(_: Estado, form: FormData): Promise
   return ejecutar((actor, org) => cancelarSolicitudAdelanto(db(), actor, org, texto(form, "solicitudId")), "Pedido cancelado", texto(form, "profesionalId"));
 }
 
-/** La administración paga un pedido aprobado: sale con su gasto; en efectivo, de la caja si se marca. */
+/** La administración paga un pedido aprobado: sale con su gasto, de la caja elegida (doc 66). */
 export async function accionPagarAdelanto(_: Estado, form: FormData): Promise<Estado> {
-  const medioPago = texto(form, "medioPago");
-  return ejecutar((actor, org) => pagarSolicitudAdelanto(db(), actor, org, texto(form, "solicitudId"), { medioPago, desdeCaja: medioPago === "EFECTIVO" ? form.get("desdeCaja") === "si" : undefined }),
+  return ejecutar((actor, org) => pagarSolicitudAdelanto(db(), actor, org, texto(form, "solicitudId"), { medioPago: texto(form, "medioPago"), cuentaId: texto(form, "cuentaId") || null }),
     "Adelanto pagado, con su gasto en la sede", texto(form, "profesionalId"));
 }
 

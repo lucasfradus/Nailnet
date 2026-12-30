@@ -7,7 +7,7 @@ import { accionAgregarEspera, accionBuscarFichas, type Ficha } from "./acciones"
 import { nombreCompleto, type Tablero } from "./comun";
 
 /**
- * «Llegó sin turno»: nombre, teléfono opcional, los servicios (aparece otro buscador al elegir uno, doc 63) y la profesional que pidió. Mientras se
+ * «Llegó sin turno»: nombre, teléfono opcional, los servicios (aparece otro buscador al elegir uno, doc 64) y la profesional que pidió. Mientras se
  * escribe el nombre o el teléfono busca fichas (desde 3 letras, con una pausa entre teclas) para anotarla
  * con su ficha; si no, queda con solo el nombre y la ficha se completa al cobrar.
  */

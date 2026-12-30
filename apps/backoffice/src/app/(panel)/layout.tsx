@@ -25,7 +25,7 @@ export default async function Panel({ children }: { children: React.ReactNode })
       ...avisosWeb ? [{ href: RUTA_AVISOS_WEB, etiqueta: "Reservas web", icono: "campana", aviso: avisosWeb.pendientes } as const] : [],
       ...puede.verClientes ? [{ href: "/clientes", etiqueta: "Clientes", icono: "clientes" } as const] : [],
       ...puede.verVentas ? [{ href: "/ventas", etiqueta: "Ventas", icono: "ventas" } as const] : [],
-      ...puede.verCaja ? [{ href: "/caja", etiqueta: "Caja", icono: "caja" } as const] : [],
+      ...puede.verCajas ? [{ href: "/cajas", etiqueta: "Cajas", icono: "caja" } as const] : puede.verCaja ? [{ href: "/caja", etiqueta: "Caja", icono: "caja" } as const] : [],
       ...puede.verGastos ? [{ href: "/gastos", etiqueta: "Gastos", icono: "gastos" } as const] : [],
       ...puede.verStock ? [{ href: "/stock", etiqueta: "Stock", icono: "stock" } as const] : [],
       ...puede.verUniformes ? [{ href: "/uniformes", etiqueta: "Uniformes", icono: "uniformes" } as const] : [],

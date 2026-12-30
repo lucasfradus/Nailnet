@@ -127,7 +127,7 @@ Migración `202610220010_servicios_a_la_vez`. Pruebas en `packages/domain/tests/
 
 ## Etapa 3: lista de espera · 2026-10-22
 
-> Desde el doc 63 cada espera admite hasta 12 servicios, y las tarjetas muestran «Viene con otra persona».
+> Desde el doc 64 cada espera admite hasta 12 servicios, y las tarjetas muestran «Viene con otra persona».
 
 Migración `202610220020_lista_espera`. Repositorio en `packages/database/src/tablero.ts` (`agregarEspera`, `esperaSeFue` y la lista en `tableroSede`). Pruebas en `packages/database/tests/tablero.test.ts`.
 

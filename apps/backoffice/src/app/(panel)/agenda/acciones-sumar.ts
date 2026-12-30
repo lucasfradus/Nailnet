@@ -80,7 +80,7 @@ export async function accionQuitarServicio(datos: { itemId: string; motivo: stri
   return { ok: "Servicio quitado del turno" };
 }
 
-/** «Viene con otra persona» (doc 63): se marca y se desmarca en cualquier turno que no esté cancelado o vencido. */
+/** «Viene con otra persona» (doc 64): se marca y se desmarca en cualquier turno que no esté cancelado o vencido. */
 export async function accionVieneConOtra(reservaId: string, vieneConOtra: boolean): Promise<Estado> {
   try {
     const { sesion, organizacion } = await requerirOrganizacion();

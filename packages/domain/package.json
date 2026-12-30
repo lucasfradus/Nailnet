@@ -29,6 +29,7 @@
     "./uniformes": "./src/uniformes.ts",
     "./gift-cards": "./src/gift-cards.ts",
     "./caja": "./src/caja.ts",
+    "./cuentas": "./src/cuentas.ts",
     "./incidencias": "./src/incidencias.ts",
     "./incidencias-textos": "./src/incidencias-textos.ts",
     "./reportes": "./src/reportes.ts",

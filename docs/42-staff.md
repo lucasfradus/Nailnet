@@ -91,6 +91,7 @@ El detalle de estados, permisos y pantallas está en el doc 33 («Liquidación»
 - **Corregir:** no se edita una liquidación cargada. El dueño la rechaza con motivo y la administración la vuelve a cargar. Los servicios y los adelantos descontados quedan libres. «Rechazar» reemplazó a «Anular». También se rechaza una aprobada sin pagar, si el dueño ve el error después de aprobarla.
 - **Pagar:** solo una aprobada, igual que antes:
   - se elige el medio y se registra el gasto «Comisiones» de la sede;
+  - (desde el 2026-12-29 se elige la caja y se puede pagar en partes, [66-cajas.md](66-cajas.md))
   - en efectivo, con «sale de la caja», sale de la caja abierta; si no, queda solo el gasto (el dueño pudo pagar por fuera de la caja).
 - **Bandeja del dueño:** «Liquidaciones para aprobar» y «Liquidaciones aprobadas sin pagar» en el inicio. El mail quedó afuera de esta etapa.
 - **Lo ya cargado:** en la migración, `CERRADA` pasa a `APROBADA` (aprobada en la fecha y por la persona que la cerró) y `ANULADA` a `RECHAZADA`. Se probó sobre una copia local con los tres casos.

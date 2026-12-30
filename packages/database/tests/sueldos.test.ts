@@ -147,7 +147,7 @@ test("sueldo mensual y por hora (doc 42, etapa 5)", async (t) => {
       await assert.rejects(aprobarLiquidacion(db, ADM, O, id), AccesoDenegado);
       await aprobarLiquidacion(db, F, O, id);
       const { reciboId } = await pagarLiquidacion(db, ADM, O, id, { medioPago: "TRANSFERENCIA" });
-      const r = await obtenerRecibo(db, ADM, O, reciboId);
+      const r = await obtenerRecibo(db, ADM, O, reciboId!);
       assert.match(JSON.stringify(r.contenido), /Comisiones .*3\.000.*mínimo .*10\.000.*se paga el mínimo.*"concepto":"Mínimo garantizado"/);
       // La semana siguiente no vuelve a contar la primera.
       const sig = await propuestaLiquidacion(db, ADM, O, { sedeId: centro, profesionalId: fer, ...S2 });

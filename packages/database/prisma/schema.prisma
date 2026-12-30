@@ -275,6 +275,7 @@ model Sede {
   adelantos               Adelanto[]
   solicitudesAdelanto     SolicitudAdelanto[]
   notasStaff              NotaStaff[]
+  reservasMeta            ReservasMeta[]
   modalidadesPago         ModalidadPagoStaff[]
   productos               ProductoSede[]
   stock                   StockSede[]
@@ -1656,6 +1657,7 @@ model Reserva {
   esperas            EsperaRecepcion[] @relation("EsperaCerrada")
   notaAtencion       NotaAtencion?
   origenMeta         OrigenMeta?
+  origenWeb          OrigenReserva?
 
   @@unique([organizacionId, id])
   @@index([sedeId, estado])
@@ -1664,6 +1666,63 @@ model Reserva {
 
 /// Con qué navegador llegó la clienta que reservó en el portal (doc 46), para avisarle a Meta la reserva, la asistencia
 /// y la venta. Solo si aceptó el aviso; se borra a los 90 días. Las reservas reprogramadas usan el de la primera.
+enum OrigenWeb {
+  META_PAGO
+  ORGANICO
+  OTRO
+  SIN_IDENTIFICAR
+}
+
+enum TipoCliente {
+  NUEVO
+  HABITUAL
+}
+
+/// Doc 67: de dónde vino una reserva web. Sin fila, «sin datos» (anterior a la medición). Las del local se reconocen
+/// por `Reserva.canal`. `fbclid` y `referrer` se borran a los 90 días.
+model OrigenReserva {
+  reservaId      String      @id @db.Uuid
+  organizacionId String      @db.Uuid
+  origen         OrigenWeb
+  tipoCliente    TipoCliente
+  utmSource      String?
+  utmMedium      String?
+  utmCampaign    String?
+  utmContent     String?
+  utmTerm        String?
+  campaignId     String?
+  adsetId        String?
+  adId           String?
+  fbclid         String?
+  referrer       String?
+  visitaEn       DateTime?
+  /// Visita con UTM posterior al anuncio, que no le quita la reserva. Solo UTM y fecha.
+  ultimaVisita   Json?
+  createdAt      DateTime    @default(now())
+  reserva        Reserva     @relation(fields: [organizacionId, reservaId], references: [organizacionId, id], onDelete: Restrict)
+
+  @@unique([organizacionId, reservaId])
+  @@index([createdAt])
+}
+
+/// Doc 67: reservas que informa Meta, cargadas a mano por campaña y período. `campana`: el id de Meta o, sin él, `nombre:…`.
+model ReservasMeta {
+  id             String   @id @default(uuid()) @db.Uuid
+  organizacionId String   @db.Uuid
+  sedeId         String   @db.Uuid
+  campana        String
+  nombre         String
+  desde          DateTime @db.Date
+  hasta          DateTime @db.Date
+  reservas       Int
+  cargadoPorId   String   @db.Uuid
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+  sede           Sede     @relation(fields: [organizacionId, sedeId], references: [organizacionId, id], onDelete: Restrict)
+
+  @@unique([sedeId, desde, hasta, campana])
+}
+
 model OrigenMeta {
   reservaId      String   @id @db.Uuid
   organizacionId String   @db.Uuid

@@ -33,6 +33,7 @@
     "./incidencias": "./src/incidencias.ts",
     "./incidencias-textos": "./src/incidencias-textos.ts",
     "./reportes": "./src/reportes.ts",
+    "./origen-reserva": "./src/origen-reserva.ts",
     "./sedes": "./src/sedes.ts",
     "./fiscal": "./src/fiscal.ts",
     "./manual": "./src/manual.ts",

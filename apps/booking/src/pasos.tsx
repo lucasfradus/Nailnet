@@ -4,6 +4,7 @@ import { Pin } from "./pin";
 import { PreguntasServicio, RESPUESTA_VACIA, conRespuestas, reducirFoto, type RespuestaItem } from "./preguntas";
 import { MAXIMO_SERVICIOS_RESERVA, validarReservaPublica, type Alergia, type Conversacion, type ProfesionalPublico, type ReservaPublicaRespuesta, type SedePublica, type ServicioPublico, type TurnoPublico } from "@nailnet/contracts/publico";
 import { api, ErrorApi, urlImagen, useCarga, type Carga } from "./api";
+import { origenGuardado } from "./origen";
 import { medicionMeta } from "./pixel";
 import { conjuncion, dinero, duracion, fechaEn, fechaLarga, hora, partesDia, sumarDias } from "./formato";
 import { buscarServicios, conFiltro, conjuncionY, filtrosRapidos, itemsDe, mejorPrecio, ordenSecuencia, precioTotal, senaTotal, terminosVisibles, type ItemCarrito, type NombrePaso } from "./navegacion";
@@ -353,8 +354,8 @@ export function PasoDatos({ sede, items, turno, contacto, onContacto, onReservad
     if (intento.current?.cuerpo !== cuerpo) intento.current = { cuerpo, clave: crypto.randomUUID() };
     setEnviando(true); setError(null);
     try {
-      // `medicion` va aparte del cuerpo que decide la clave: si las cookies cambian entre reintentos, sigue siendo el mismo intento.
-      const reserva = await api.reservar({ ...validacion.valor, medicion: medicionMeta() }, intento.current.clave, sesion?.token);
+      // `medicion` y `origen` van aparte del cuerpo que decide la clave: si cambian entre reintentos, sigue siendo el mismo intento.
+      const reserva = await api.reservar({ ...validacion.valor, medicion: medicionMeta(), origen: origenGuardado() }, intento.current.clave, sesion?.token);
       // Fotos de referencia, con el token de la reserva recién creada. Si alguna falla, el turno ya está tomado.
       const fallas: string[] = [];
       for (const [n, s] of servicios.entries()) {

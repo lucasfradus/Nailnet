@@ -117,3 +117,7 @@ La venta de gift cards va en su propio rubro (`giftCards`), aparte de servicios 
   - dos canjes simultáneos;
   - tarjeta vencida.
 - En el navegador, con base local: venta de una gift card con débito, ficha con el código, canje en el cobro de un turno (el esmaltado a $0 y el resto cobrado), detalle de la venta y tarjeta en estado «Usada».
+
+## Packs · 2026-12-31
+
+Los packs de sesiones son personales y tienen modelo propio (doc 69).

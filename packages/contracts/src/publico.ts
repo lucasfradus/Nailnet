@@ -21,6 +21,11 @@ export type ServicioPublico = {
   /** Qué preguntarle a la clienta al reservarlo (doc 40). Vacío si nada. Un portal viejo lo ignora. */
   preguntas: PreguntaServicio[];
 };
+/**
+ * Pack de sesiones que se puede empezar desde el portal (doc 69). Se reserva solo el primer turno, sin seña, y se paga
+ * completo en el local ese día. `sesiones`: «4 + 1».
+ */
+export type PackPublico = { id: string; nombre: string; servicioId: string; sesiones: string; total: number; precio: string; preciosMedio: { precio: string; medios: string[] }[]; vigenciaDias: number };
 /** Términos vigentes que el invitado acepta al reservar (uno por clave, última versión). */
 export type TerminoPublico = { clave: string; version: number; titulo: string; texto: string };
 export type ProfesionalPublico = { id: string; nombre: string; fotoUrl: string | null };
@@ -125,6 +130,8 @@ export type ReservaPublicaSolicitud = {
   medicion?: MedicionMeta;
   /** De dónde vino la visita (doc 67). Como `medicion`: lo que no tenga la forma esperada se ignora y se reserva igual. */
   origen?: OrigenPortal;
+  /** Primer turno de un pack (doc 69): un solo servicio, el del pack. Un portal viejo no lo manda. */
+  packId?: string;
 };
 /** Una entrada al portal: los parámetros del link, la página externa de la que vino y cuándo. */
 export type VisitaPortal = {
@@ -183,6 +190,8 @@ export type ReservaPublicaEstado = {
   /** UID del turno para el `.ics` del portal: el mismo que el del email, así agregarlo dos veces no lo duplica. */
   calendarioUid: string;
   items: { servicio: string; imagenUrl: string | null; profesional: string; fotoUrl: string | null; inicio: string; fin: string }[];
+  /** Si es el primer turno de un pack sin pagar (doc 69): lo que se paga en el local. Un API viejo no lo manda. */
+  pack?: { nombre: string; sesiones: string; precio: string } | null;
 };
 /** Ruta pública de una imagen, relativa al origen de la API. */
 export const rutaImagen = (imagenId: string | null) => (imagenId ? `/api/public/v1/imagenes/${imagenId}` : null);
@@ -216,6 +225,8 @@ export function validarReservaPublica(cuerpo: unknown): { ok: true; valor: Reser
   if (typeof cl.email !== "string" || cl.email.length > 254 || !EMAIL.test(cl.email.trim())) return { ok: false, mensaje: "Email inválido" };
   if (!esTexto(cl.telefono, 30)) return { ok: false, mensaje: "Teléfono obligatorio" };
   if (c.aceptaTerminos !== true) return { ok: false, mensaje: "Hay que aceptar los términos" };
+  if (c.packId != null && (typeof c.packId !== "string" || !UUID.test(c.packId))) return { ok: false, mensaje: "packId inválido" };
+  if (c.packId != null && c.items.length !== 1) return { ok: false, mensaje: "El primer turno de un pack se reserva solo, sin otros servicios" };
   let preferencias: PreferenciasReserva | undefined;
   if (c.preferencias != null) {
     const p = c.preferencias as Record<string, unknown>;
@@ -233,6 +244,7 @@ export function validarReservaPublica(cuerpo: unknown): { ok: true; valor: Reser
     }),
     cliente: { nombre: cl.nombre.trim(), apellido: typeof cl.apellido === "string" ? cl.apellido.trim() || null : null, email: cl.email.trim(), telefono: (cl.telefono as string).trim() },
     ...(preferencias ? { preferencias } : {}),
+    ...(c.packId ? { packId: c.packId as string } : {}),
     ...(c.origen ? { origen: validarOrigen(c.origen) } : {}),
     ...(c.medicion && typeof c.medicion === "object" ? { medicion: { fbp: cookieMeta((c.medicion as Record<string, unknown>).fbp), fbc: cookieMeta((c.medicion as Record<string, unknown>).fbc) } } : {}),
     aceptaTerminos: true,

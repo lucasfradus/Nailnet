@@ -8,6 +8,7 @@ import { asignarClienteReserva } from "@nailnet/database/reservas";
 import { anularVenta, cambiarPrecioVenta, registrarCobro, registrarVenta, type ServicioComanda } from "@nailnet/database/ventas";
 import { corregirProfesionalVenta } from "@nailnet/database/correcciones-profesional";
 import { buscarGiftCard, giftCardDeVenta } from "@nailnet/database/gift-cards";
+import { devolverSesion, guardarPack } from "@nailnet/database/packs";
 import { MAX_SERVICIOS_GIFT_CARD } from "@nailnet/domain/gift-cards";
 import { emitirRecibo, enviarComprobantePorEmail, enviarReciboPorEmail, facturarVenta, reintentarComprobante } from "@nailnet/database/facturacion";
 import { db } from "@/lib/db";
@@ -70,16 +71,24 @@ function servicios(form: FormData) {
       motivoCambioProfesional: texto(form, `motivoCambio_${i}`) || null,
       // Doc 35: el servicio de la gift card que se canjea en esta línea.
       giftCardItemId: texto(form, `giftCard_${i}`) || null,
+      // Doc 69: la sesión de un pack con la que se paga esta línea.
+      sesionPack: texto(form, `pack_${i}`) || null,
     });
   }
   return lista;
+}
+
+/** «packId:<id>» (uno del catálogo) o «packClienteId:<id>» (el que reservó en el portal). */
+function packVendido(form: FormData) {
+  const [tipo, id] = texto(form, "packVenta").split(":");
+  return id ? tipo === "packClienteId" ? { packClienteId: id } : { packId: id } : null;
 }
 
 export async function accionRegistrarVenta(_: Estado, form: FormData): Promise<Estado> {
   const reservaId = texto(form, "reservaId") || null;
   if (reservaId && servicios(form).some(s => !s.profesionalId)) return { error: "Elegí quién hizo cada servicio" };
   const r = await ejecutar((actor, org) => registrarVenta(db(), actor, org, {
-    sedeId: texto(form, "sedeId"), reservaId, servicios: reservaId ? servicios(form) : undefined, productos: productos(form),
+    sedeId: texto(form, "sedeId"), reservaId, servicios: reservaId ? servicios(form) : undefined, productos: productos(form), pack: reservaId ? packVendido(form) : null,
     descuento: texto(form, "descuento"), saldoAFavor: texto(form, "saldoAFavor") || null, claveIdempotencia: texto(form, "clave"),
     // D22: precio del medio elegido (vacío = lista). «Registrar sin cobrar» guarda el precio y no cobra.
     medioPrecio: texto(form, "medioPrecio") || null,
@@ -107,6 +116,41 @@ export async function accionVenderGiftCard(_: Estado, form: FormData): Promise<E
   });
   if ("error" in r) return r;
   redirect(r.ok ? `/ventas/gift-cards/${r.ok.id}?emitida=1` : "/ventas/gift-cards");
+}
+
+/** Venta de un pack sin turno (doc 69): se cobra completo en el acto, con el precio del medio elegido. */
+export async function accionVenderPack(_: Estado, form: FormData): Promise<Estado> {
+  const medio = texto(form, "medio"), clienteId = texto(form, "clienteId"), packId = texto(form, "packId");
+  if (!clienteId) return { error: "Elegí la clienta" };
+  if (!packId) return { error: "Elegí el pack" };
+  if (!medio) return { error: "Elegí cómo paga" };
+  const r = await ejecutar((actor, org) => registrarVenta(db(), actor, org, {
+    sedeId: texto(form, "sedeId"), productos: [], cobros: [], claveIdempotencia: texto(form, "clave"),
+    medioPrecio: medio, cobroTotal: { medio, referencia: texto(form, "referencia") || null }, pack: { packId, clienteId },
+  }));
+  if ("error" in r) return r;
+  redirect(`/clientes/${clienteId}?pack=1#packs`);
+}
+
+/** Doc 69: le devuelve al pack una sesión perdida. */
+export async function accionDevolverSesion(_: Estado, form: FormData): Promise<Estado> {
+  const r = await ejecutar((actor, org) => devolverSesion(db(), actor, org, texto(form, "sesionId"), texto(form, "motivo")));
+  if ("error" in r) return r;
+  revalidatePath("/clientes", "layout");
+  return { ok: "Sesión devuelta al pack" };
+}
+
+/** Alta o edición de un pack de la sede (doc 69). */
+export async function accionGuardarPack(_: Estado, form: FormData): Promise<Estado> {
+  const packId = texto(form, "packId") || null;
+  const r = await ejecutar((actor, org) => guardarPack(db(), actor, org, texto(form, "sedeId"), {
+    nombre: texto(form, "nombre"), servicioId: texto(form, "servicioId"), sesionesPagas: texto(form, "sesionesPagas"), sesionesBonificadas: texto(form, "sesionesBonificadas"),
+    precio: texto(form, "precio"), vigenciaDias: texto(form, "vigenciaDias"), comisionSesion: texto(form, "comisionSesion"), comisionVenta: texto(form, "comisionVenta"),
+    reservableOnline: form.get("reservableOnline") === "on", activo: packId ? form.get("activo") === "on" : true,
+  }, packId));
+  if ("error" in r) return r;
+  revalidatePath("/catalogo", "layout");
+  return { ok: packId ? "Pack guardado. Los ya vendidos conservan sus condiciones." : "Pack creado" };
 }
 
 /** Busca una gift card por código para canjearla en el cobro (doc 35). Devuelve datos planos para la pantalla. */
@@ -161,7 +205,7 @@ export async function accionCambiarPrecio(_: Estado, form: FormData): Promise<Es
 export async function accionCorregirProfesional(_: Estado, form: FormData): Promise<Estado> {
   const profesionalId = texto(form, "profesionalId");
   if (!profesionalId) return { error: "Elegí quién lo hizo" };
-  const r = await ejecutar((actor, org) => corregirProfesionalVenta(db(), actor, org, { ventaItemId: texto(form, "ventaItemId"), profesionalId, figuraId: texto(form, "figura"), motivo: texto(form, "motivo") }));
+  const r = await ejecutar((actor, org) => corregirProfesionalVenta(db(), actor, org, { ventaItemId: texto(form, "ventaItemId"), profesionalId, figuraId: texto(form, "figura") || null, motivo: texto(form, "motivo") }));
   if ("error" in r) return r;
   revalidatePath("/comisiones", "layout");
   const { de, a, conComision, liquidacion } = r.ok;

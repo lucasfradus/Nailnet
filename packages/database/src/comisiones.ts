@@ -225,22 +225,25 @@ export async function congelarComisiones(tx: Tx, organizacionId: string, sedeId:
 
 // ─── Consultas del período ────────────────────────────────────────────────────
 
-/** Servicios de ventas no anuladas del período, a nombre de quien los hizo (con las correcciones, doc 57). */
+/**
+ * Servicios de ventas no anuladas del período, a nombre de quien los hizo (con las correcciones, doc 57), y las ventas
+ * de packs que le corresponden a alguien (doc 69).
+ */
 async function itemsDelPeriodo(db: Cliente, organizacionId: string, filtro: { profesionalIds?: string[]; sedes: Set<string> | null; desde: string; hasta: string }) {
   const items = await db.ventaItem.findMany({
     where: {
-      organizacionId, tipo: "SERVICIO",
+      organizacionId, tipo: { in: ["SERVICIO", "PACK"] },
       ...filtro.profesionalIds ? leCorresponde(filtro.profesionalIds) : {},
       venta: { estado: { in: ["PENDIENTE", "COMPLETADA"] }, fecha: { gte: fechaDb(filtro.desde), lte: fechaDb(filtro.hasta) }, ...filtro.sedes ? { sedeId: { in: [...filtro.sedes] } } : {} },
     },
     orderBy: [{ venta: { fecha: "desc" } }, { venta: { createdAt: "desc" } }, { posicion: "asc" }],
     select: {
-      id: true, profesionalId: true, precioEfectivo: true, comisionPct: true, bonificado: true, motivoBonificacion: true,
+      id: true, tipo: true, descripcion: true, profesionalId: true, precioEfectivo: true, comisionPct: true, bonificado: true, motivoBonificacion: true,
       servicio: { select: { nombre: true } }, bonificaA: { select: { nombre: true, apellido: true } }, correcciones: conCorrecciones,
-      venta: { select: { id: true, fecha: true, estado: true, sede: { select: { nombre: true } }, reserva: { select: { clienteProvisional: true, cliente: { select: { nombre: true, apellido: true } } } } } },
+      venta: { select: { id: true, fecha: true, estado: true, sede: { select: { nombre: true } }, reserva: { select: { clienteProvisional: true, cliente: { select: { nombre: true, apellido: true } } } }, pack: { select: { cliente: { select: { nombre: true, apellido: true } } } } } },
     },
   });
-  return items.map(i => ({ ...i, ...asignacion(i) }));
+  return items.map(i => ({ ...i, ...asignacion(i) })).filter(i => i.profesionalId);
 }
 
 const DIA_MS = 86_400_000;
@@ -262,21 +265,21 @@ async function correccionesDe(db: Cliente, organizacionId: string, filtro: { pro
     orderBy: [{ createdAt: "desc" }, { numero: "desc" }], take: 200,
     select: {
       id: true, createdAt: true, motivo: true, aProfesionalId: true, deProfesional: { select: { nombre: true, apellido: true } }, aProfesional: { select: { nombre: true, apellido: true } }, sede: { select: { nombre: true, timezone: true } },
-      ventaItem: { select: { descripcion: true, servicio: { select: { nombre: true } }, venta: { select: { id: true, fecha: true, reserva: { select: { clienteProvisional: true, cliente: { select: { nombre: true, apellido: true } } } } } } } },
+      ventaItem: { select: { descripcion: true, servicio: { select: { nombre: true } }, venta: { select: { id: true, fecha: true, reserva: { select: { clienteProvisional: true, cliente: { select: { nombre: true, apellido: true } } } }, pack: { select: { cliente: { select: { nombre: true, apellido: true } } } } } } } },
     },
   });
   const dentro = (f: string) => f >= filtro.desde && f <= filtro.hasta;
   return filas.map(c => ({
     id: c.id, corregidaEl: aLocal(c.createdAt, c.sede.timezone).fecha, fecha: fechaTexto(c.ventaItem.venta.fecha), sede: c.sede.nombre, ventaId: c.ventaItem.venta.id,
-    servicio: c.ventaItem.servicio?.nombre ?? c.ventaItem.descripcion, clienta: clientaCorta(c.ventaItem.venta.reserva?.cliente, c.ventaItem.venta.reserva?.clienteProvisional),
+    servicio: c.ventaItem.servicio?.nombre ?? c.ventaItem.descripcion, clienta: clientaCorta(c.ventaItem.venta.reserva?.cliente ?? c.ventaItem.venta.pack?.cliente, c.ventaItem.venta.reserva?.clienteProvisional),
     /** true: el servicio pasó a ser suyo; false: pasó a otra persona. */
-    suma: c.aProfesionalId === filtro.profesionalId, de: nombrePersona(c.deProfesional), a: nombrePersona(c.aProfesional), motivo: c.motivo,
+    suma: c.aProfesionalId === filtro.profesionalId, de: nombrePersona(c.deProfesional) || "Nadie", a: nombrePersona(c.aProfesional), motivo: c.motivo,
   })).filter(c => dentro(c.fecha) || dentro(c.corregidaEl));
 }
 
-const comoRealizado = (i: { precioEfectivo: Prisma.Decimal | null; comisionPct: Prisma.Decimal | null; bonificado: boolean; venta: { estado: string } }): ServicioRealizado => ({
+const comoRealizado = (i: { tipo: string; precioEfectivo: Prisma.Decimal | null; comisionPct: Prisma.Decimal | null; bonificado: boolean; venta: { estado: string } }): ServicioRealizado => ({
   estadoVenta: i.venta.estado as "PENDIENTE" | "COMPLETADA",
-  bonificado: i.bonificado,
+  bonificado: i.bonificado, ventaPack: i.tipo === "PACK",
   base: i.precioEfectivo === null ? null : centavos(i.precioEfectivo),
   porcentaje: i.comisionPct === null ? null : desdePorcentajeDecimal(i.comisionPct.toFixed(2)),
 });
@@ -326,8 +329,8 @@ export async function comisionesProfesional(db: Database, actorId: string, organ
         id: i.id,
         // El detalle de la venta es de la administración; la profesional no lo abre.
         ventaId: a.propia ? null : i.venta.id,
-        fecha: fechaTexto(i.venta.fecha), sede: i.venta.sede.nombre, servicio: i.servicio?.nombre ?? "",
-        clienta: clientaCorta(i.venta.reserva?.cliente, i.venta.reserva?.clienteProvisional),
+        fecha: fechaTexto(i.venta.fecha), sede: i.venta.sede.nombre, servicio: i.servicio?.nombre ?? i.descripcion,
+        clienta: clientaCorta(i.venta.reserva?.cliente ?? i.venta.pack?.cliente, i.venta.reserva?.clienteProvisional),
         estado: estadoComision(r), base: r.base, porcentaje: r.porcentaje, comision: comisionServicio(r),
         bonificado: i.bonificado, motivo: i.motivoBonificacion, trabajoDe: i.bonificaA ? nombreCompleto(i.bonificaA) : null,
       };

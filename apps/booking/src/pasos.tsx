@@ -2,12 +2,12 @@ import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "rea
 import { CamposAlergias, CampoConversacion } from "./preferencias";
 import { Pin } from "./pin";
 import { PreguntasServicio, RESPUESTA_VACIA, conRespuestas, reducirFoto, type RespuestaItem } from "./preguntas";
-import { MAXIMO_SERVICIOS_RESERVA, validarReservaPublica, type Alergia, type Conversacion, type ProfesionalPublico, type ReservaPublicaRespuesta, type SedePublica, type ServicioPublico, type TurnoPublico } from "@nailnet/contracts/publico";
+import { MAXIMO_SERVICIOS_RESERVA, validarReservaPublica, type Alergia, type Conversacion, type PackPublico, type ProfesionalPublico, type ReservaPublicaRespuesta, type SedePublica, type ServicioPublico, type TurnoPublico } from "@nailnet/contracts/publico";
 import { api, ErrorApi, urlImagen, useCarga, type Carga } from "./api";
 import { origenGuardado } from "./origen";
 import { medicionMeta } from "./pixel";
 import { conjuncion, dinero, duracion, fechaEn, fechaLarga, hora, partesDia, sumarDias } from "./formato";
-import { buscarServicios, conFiltro, conjuncionY, filtrosRapidos, itemsDe, mejorPrecio, ordenSecuencia, precioTotal, senaTotal, terminosVisibles, type ItemCarrito, type NombrePaso } from "./navegacion";
+import { buscarServicios, conFiltro, conjuncionY, filtrosRapidos, itemsDe, mejorPrecio, ordenSecuencia, packDe, precioTotal, senaTotal, terminosVisibles, type ItemCarrito, type NombrePaso } from "./navegacion";
 
 /** Días que ofrece el selector. El horizonte real lo aplica el backend por sede: un día fuera de él viene sin turnos. */
 const DIAS_VISIBLES = 14;
@@ -64,15 +64,17 @@ export function PasoSede({ carga, elegida, conServicios, aviso, onElegir }: { ca
  * reserva se ve arriba, con lo ya elegido y la opción de quitarlo. El buscador filtra por nombre, categoría y
  * descripción, sin importar tildes.
  */
-export function PasoServicio({ sede, items, onElegir, onQuitar, onContinuar }: {
+export function PasoServicio({ sede, items, onElegir, onPack, onQuitar, onContinuar }: {
   sede: SedePublica; items: ItemCarrito[];
-  onElegir: (servicio: ServicioPublico) => void; onQuitar: (servicioId: string) => void; onContinuar: () => void;
+  onElegir: (servicio: ServicioPublico) => void; onPack: (pack: PackPublico, servicio: ServicioPublico) => void; onQuitar: (servicioId: string) => void; onContinuar: () => void;
 }) {
   const carga = useCarga(s => api.servicios(sede.id, s), [sede.id]);
+  const packs = useCarga(s => api.packs(sede.id, s), [sede.id]);
+  const packElegido = packDe(items);
   const [consulta, setConsulta] = useState("");
   // Filtro rápido elegido en cada categoría larga (null: todos).
   const [filtros, setFiltros] = useState<Record<string, string | null>>({});
-  const elegidos = new Set(items.map(i => i.servicio.id));
+  const elegidos = new Set(items.filter(i => !i.pack).map(i => i.servicio.id));
   const lleno = items.length >= MAXIMO_SERVICIOS_RESERVA;
   /**
    * Fila compacta: foto chica, nombre y duración, y a la derecha el precio más bajo (el del medio con descuento, si
@@ -96,17 +98,35 @@ export function PasoServicio({ sede, items, onElegir, onQuitar, onContinuar }: {
       </button>
     </li>;
   };
+  /** Pack de sesiones (doc 69): se reserva el primer turno y se paga completo en el local. */
+  const tarjetaPack = (p: PackPublico, s: ServicioPublico) => {
+    const mejor = mejorPrecio({ ...s, precio: p.precio, preciosMedio: p.preciosMedio });
+    return <li key={p.id}>
+      <button type="button" className="servicio" aria-current={marcada(packElegido?.id === p.id)} onClick={() => onPack(p, s)}>
+        <Foto ruta={s.imagenUrl} nombre={p.nombre} className="servicio-foto" />
+        <span className="servicio-cuerpo">
+          <strong>{p.nombre}</strong>
+          <span className="servicio-datos">{p.total} sesiones de {s.nombre}, para usar en {p.vigenciaDias} días{mejor && <> · {dinero(p.precio)}</>}</span>
+        </span>
+        <span className="servicio-precio">
+          <strong className="precio">{dinero(mejor?.precio ?? p.precio)}</strong>
+          {mejor && <small>{conjuncion(mejor.medios).toLowerCase()}</small>}
+        </span>
+      </button>
+    </li>;
+  };
   // La explicación de la seña solo si algún servicio de la sede la pide.
   const conSena = (carga.datos ?? []).filter(s => Number(s.sena) > 0).length;
   const ayudaSena = !conSena ? undefined : conSena === carga.datos?.length
     ? "La seña se descuenta del precio y se abona al reservar."
     : "Los servicios con seña la indican: se descuenta del precio y se abona al reservar.";
-  return <Paso titulo={items.length ? "Sumá otro servicio" : "Elegí el servicio"}
-    ayuda={items.length ? `Tocá otro servicio para sumarlo a la misma reserva (hasta ${MAXIMO_SERVICIOS_RESERVA}).` : ayudaSena}>
+  return <Paso titulo={packElegido ? "Cambiá lo que elegiste" : items.length ? "Sumá otro servicio" : "Elegí el servicio"}
+    ayuda={packElegido ? "El primer turno de un pack va solo: si tocás otro servicio, lo reemplaza." : items.length ? `Tocá otro servicio para sumarlo a la misma reserva (hasta ${MAXIMO_SERVICIOS_RESERVA}).` : ayudaSena}>
     {items.length > 0 && <Carrito items={items} lleno={lleno} onQuitar={onQuitar} onContinuar={onContinuar} />}
     <Cargado carga={carga} vacio="Esta sede todavía no tiene servicios para reservar online.">
       {lista => {
         const encontrados = buscarServicios(lista, consulta);
+        const ofrecidos = (packs.datos ?? []).flatMap(p => { const s = lista.find(x => x.id === p.servicioId); return s ? [[p, s] as const] : []; });
         const abierta = lista.find(s => s.id === items.at(-1)?.servicio.id)?.categoria;
         return <>
           <label className="buscador">
@@ -132,6 +152,11 @@ export function PasoServicio({ sede, items, onElegir, onQuitar, onContinuar }: {
                 <ul className="servicios">{(filtro ? conFiltro(deCategoria, filtro) : deCategoria).map(tarjeta)}</ul>
               </details>;
             })}
+          {!consulta.trim() && ofrecidos.length > 0 && <details className="categoria" open={!!packElegido}>
+            <summary><span>Packs</span><small>{ofrecidos.length} {ofrecidos.length === 1 ? "pack" : "packs"}</small></summary>
+            <p className="ayuda">Reservás el primer turno, sin seña, y pagás el pack completo ese día en el local. Los demás turnos los coordinás con la sede. Los días para usarlo corren desde el primer turno.</p>
+            <ul className="servicios">{ofrecidos.map(([p, s]) => tarjetaPack(p, s))}</ul>
+          </details>}
         </>;
       }}
     </Cargado>
@@ -175,7 +200,7 @@ export function PasoProfesional({ sede, items, onElegir, onCambiar, onSumar, onQ
   const lleno = items.length >= MAXIMO_SERVICIOS_RESERVA;
 
   // Sumar algo más va al final: primero la decisión del paso (con quién), después la oferta.
-  const sumarMas = !lleno && <fieldset className="preferencia a-la-vez">
+  const sumarMas = !lleno && !packDe(items) && <fieldset className="preferencia a-la-vez">
     <legend>¿Sumás algo más?</legend>
     <p className="ayuda">{sugeridos.length ? "Lo marcado «a la vez» lo hace otra profesional al mismo tiempo, y terminás antes. Lo demás va a continuación." : "Va en la misma reserva, a continuación."}</p>
     <div className="chips">
@@ -325,6 +350,7 @@ export function PasoDatos({ sede, items, turno, contacto, onContacto, onReservad
   const [conversacion, setConversacion] = useState<Conversacion | null>(null);
   // Respuestas a las preguntas de cada servicio, por posición en el pedido (doc 40).
   const servicios = items.map(i => i.servicio);
+  const pack = packDe(items);
   const [respuestas, setRespuestas] = useState<RespuestaItem[]>(servicios.map(() => RESPUESTA_VACIA));
   const responder = (n: number, v: RespuestaItem) => setRespuestas(rs => rs.map((r, i) => (i === n ? v : r)));
   // Reservado, pero alguna foto no subió: se avisa antes de seguir (el turno no depende de la foto).
@@ -348,6 +374,7 @@ export function PasoDatos({ sede, items, turno, contacto, onContacto, onReservad
       cliente: { nombre: contacto.nombre, apellido: contacto.apellido || null, email: sesion?.email ?? contacto.email, telefono: contacto.telefono },
       preferencias: { conversacion, alergias: contacto.alergias, alergiasDetalle: contacto.alergiasDetalle || null },
       aceptaTerminos: acepta,
+      ...(pack ? { packId: pack.id } : {}),
     });
     if (!validacion.ok) { setError({ mensaje: validacion.mensaje }); return; }
     const cuerpo = JSON.stringify(validacion.valor);
@@ -406,6 +433,7 @@ export function PasoDatos({ sede, items, turno, contacto, onContacto, onReservad
         <div>
           <p>{fechaLarga(turno.inicio, sede.timezone)}, {hora(turno.inicio, sede.timezone)} h</p>
           <p>{conjuncionY(servicios.map(s => s.nombre))}</p>
+          {pack && <p>Ese día pagás en el local el pack completo: {dinero(pack.precio)}{pack.preciosMedio.map(m => ` (${dinero(m.precio)} con ${conjuncion(m.medios)})`).join("")}. Los otros turnos los coordinás con la sede.</p>}
           {onCambiarSede && <button type="button" className="enlace cambiar" onClick={onCambiarSede}>Cambiar sede</button>}
         </div>
       </section>

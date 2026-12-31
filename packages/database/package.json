@@ -27,6 +27,7 @@
     "./emails": "./src/emails.ts",
     "./meta": "./src/meta.ts",
     "./gift-cards": "./src/gift-cards.ts",
+    "./packs": "./src/packs.ts",
     "./gift-cards-online": "./src/gift-cards-online.ts",
     "./imagenes": "./src/imagenes.ts",
     "./portada-sede": "./src/portada-sede.ts",

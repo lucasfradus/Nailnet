@@ -8,6 +8,7 @@ Implementa R05. Migración `202610010010_portal_publico`. Contrato en `packages/
 |---|---|---|
 | `GET /organizaciones/{slug}/sedes` | Sedes activas de la organización | 200, 404 |
 | `GET /organizaciones/{slug}/terminos` | Términos vigentes que se aceptan al reservar (agregado con P01, doc 19) | 200, 404 |
+| `GET /sedes/{sedeId}/packs` | Packs de sesiones que se pueden empezar online (doc 69) | 200, 404 |
 | `GET /sedes/{sedeId}/servicios` | Solo servicios reservables online (habilitados, con precio y seña definida, D3) | 200, 404 |
 | `GET /sedes/{sedeId}/profesionales?servicioId=` | Profesionales aptos; nombre e inicial del apellido | 200, 404 |
 | `GET /sedes/{sedeId}/disponibilidad?fecha=&servicio=&profesional=` | Turnos con reglas online (anticipación, horizonte). `servicio` y `profesional` se repiten en orden para varios servicios; sin IDs de recursos | 200, 404, 422 |

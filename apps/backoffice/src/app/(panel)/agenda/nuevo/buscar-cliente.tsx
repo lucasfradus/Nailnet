@@ -8,9 +8,11 @@ import { accionBuscarFichas, type Ficha } from "../../recepcion/acciones";
  * flechas + Enter. Antes era un formulario GET con «Buscar» y links: había que apretar el botón y
  * recargar la pantalla en cada intento, y el click en el resultado no siempre llegaba.
  */
-export function BuscarCliente({ base }: {
+export function BuscarCliente({ base, ruta = "/agenda/nuevo" }: {
   /** URL de la pantalla sin `cliente`; se le agrega el cliente elegido. */
   base: string;
+  /** Pantalla que recibe `?cliente=`. */
+  ruta?: string;
 }) {
   const router = useRouter();
   const [texto, setTexto] = useState("");
@@ -34,7 +36,7 @@ export function BuscarCliente({ base }: {
 
   const elegir = (f: Ficha) => {
     const u = new URLSearchParams(base); u.set("cliente", f.id);
-    iniciar(() => router.replace(`/agenda/nuevo?${u}`, { scroll: false }));
+    iniciar(() => router.replace(`${ruta}?${u}`, { scroll: false }));
   };
   const teclas = (e: React.KeyboardEvent<HTMLInputElement>) => {
     if (!lista?.length) return;

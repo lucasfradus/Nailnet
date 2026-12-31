@@ -43,8 +43,9 @@ export default async function Venta({ params, searchParams }: { params: Promise<
 
     <div className="tabla">
       {v.items.map((i, n) => <article key={n} className="fila fila-cabecera">
-        <span>{i.descripcion}{i.tipo === "PRODUCTO" && i.unidad ? ` × ${cantidad(i.cantidad, i.unidad)} a ${pesos(i.precioUnitario)}` : ""}{!i.bonificacion && !i.giftCard && i.precioLista && i.precioLista !== i.precioUnitario ? ` (lista ${pesos(i.precioLista)}${i.precioMedio && i.precioMedio !== i.precioUnitario ? `, con ${v.precioAplicado?.nombre ?? "el medio"} ${pesos(i.precioMedio)}: precio editado` : ""})` : ""}
-          {i.loHizo && <> <span className="tag">Lo hizo {i.loHizo}</span></>}
+        <span>{i.descripcion}{i.tipo === "PRODUCTO" && i.unidad ? ` × ${cantidad(i.cantidad, i.unidad)} a ${pesos(i.precioUnitario)}` : ""}{!i.bonificacion && !i.giftCard && !i.sesionPack && i.precioLista && i.precioLista !== i.precioUnitario ? ` (lista ${pesos(i.precioLista)}${i.precioMedio && i.precioMedio !== i.precioUnitario ? `, con ${v.precioAplicado?.nombre ?? "el medio"} ${pesos(i.precioMedio)}: precio editado` : ""})` : ""}
+          {i.loHizo && <> <span className="tag">{i.tipo === "PACK" ? "Comisión de" : "Lo hizo"} {i.loHizo}</span></>}
+          {i.sesionPack && <> <span className="tag bonificado">Pack</span> <small className="ayuda">{i.sesionPack.pack}: sesión {i.sesionPack.numero} de {i.sesionPack.total}, no se le cobra</small></>}
           {i.bonificacion && <> <span className="tag bonificado">Bonificado</span> <small className="ayuda">{i.bonificacion.motivo}{i.bonificacion.trabajoDe ? ` · trabajo de ${i.bonificacion.trabajoDe}` : ""}</small></>}
           {i.giftCard && <> <span className="tag bonificado">Gift card</span> <small className="ayuda">Canjeado con <Link href={`/ventas/gift-cards/${i.giftCard.id}`}>{i.giftCard.codigo}</Link>: no se le cobra</small></>}
           {i.tipo === "GIFT_CARD" && giftCard && <> <small className="ayuda"><Link href={`/ventas/gift-cards/${giftCard.id}`}>{giftCard.codigo}</Link></small></>}</span>

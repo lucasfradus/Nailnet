@@ -12,6 +12,8 @@ import { ALERGIAS, LARGO_MAXIMO_ALERGIAS_DETALLE, textoAlergias } from "@nailnet
 import { accionActualizarCliente, accionAlergiasCliente, accionConsentimiento, accionObservaciones } from "../../acciones";
 import { CamposCliente } from "../campos";
 import { Historial } from "../historial";
+import { packsDeFicha } from "@nailnet/database/packs";
+import { Packs } from "../packs";
 import { SaldoAFavor } from "../saldo-favor";
 
 export const metadata: Metadata = { title: "Cliente · Sicurella" };
@@ -19,14 +21,15 @@ const ESTADOS = { VIGENTE: "Aceptado", DESACTUALIZADO: "Aceptó una versión ant
 const TIPOS = { PRACTICA: "Práctica", TERMINOS: "Términos", MARKETING: "Comunicaciones" } as const;
 
 /** `?editar=email` (desde «Corregir email» de una incidencia, doc 28): abre la edición con el foco en el email. */
-export default async function Cliente({ params, searchParams }: { params: Promise<{ clienteId: string }>; searchParams: Promise<{ editar?: string }> }) {
+export default async function Cliente({ params, searchParams }: { params: Promise<{ clienteId: string }>; searchParams: Promise<{ editar?: string; pack?: string }> }) {
   const { clienteId } = await params;
-  const editarEmail = (await searchParams).editar === "email";
+  const q = await searchParams, editarEmail = q.editar === "email";
   const { sesion, organizacion, puede } = await requerirOrganizacion();
   const cliente = await obtenerCliente(db(), sesion.usuario.id, organizacion.id, clienteId).catch(e => { if (e instanceof AccesoDenegado) return null; throw e; });
   if (!cliente) notFound();
   const historial = await historialCliente(db(), sesion.usuario.id, organizacion.id, clienteId);
   const saldos = await saldoAFavorDeFicha(db(), sesion.usuario.id, organizacion.id, clienteId);
+  const packs = await packsDeFicha(db(), sesion.usuario.id, organizacion.id, clienteId);
   const editables = cliente.sedes.filter(s => s.editable);
 
   return <section className="panel">
@@ -56,6 +59,9 @@ export default async function Cliente({ params, searchParams }: { params: Promis
         <label className="campo">Otra<input name="alergiasDetalle" maxLength={LARGO_MAXIMO_ALERGIAS_DETALLE} defaultValue={cliente.alergiasDetalle ?? ""} autoComplete="off" /></label>
       </Formulario>
     </details>}
+
+    {q.pack && <p className="alerta ok" role="status">Pack vendido. Los turnos se cargan desde la agenda.</p>}
+    <Packs clienteId={cliente.id} packs={packs} verVentas={puede.verVentas} />
 
     <SaldoAFavor sedes={saldos} verVentas={puede.verVentas} />
 

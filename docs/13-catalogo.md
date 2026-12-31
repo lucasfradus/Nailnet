@@ -54,3 +54,7 @@ Los cambios de precio, duración o seña no alteran reservas ya tomadas: la rese
   - el admin de sede fija $30.000 y ve la seña heredada de $9.000;
   - recepción consulta sin poder editar.
   - No se probó en un navegador real.
+
+## Packs · 2026-12-31
+
+Los packs de sesiones se cargan por sede en **Catálogo → Packs** (doc 69).

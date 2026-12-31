@@ -115,7 +115,8 @@ async function calcular(db: Cliente, organizacionId: string, sel: SeleccionLiqui
   const inicio = [sel.desde, ...previas.map(p => p.desde)].sort()[0]!;
   const items = (await db.ventaItem.findMany({
     where: {
-      organizacionId, tipo: "SERVICIO",
+      // Doc 69: también la comisión por la venta de un pack.
+      organizacionId, tipo: { in: ["SERVICIO", "PACK"] },
       venta: { sedeId: sel.sedeId, estado: { in: ["PENDIENTE", "COMPLETADA"] }, fecha: { lte: fechaDb(sel.hasta) } },
       OR: [
         { profesionalId: sel.profesionalId, correcciones: { none: {} }, venta: { fecha: { gte: fechaDb(inicio) } }, lineasLiquidacion: { none: { vigente: true, tipo: "COMISION" } } },
@@ -193,12 +194,12 @@ async function detalleServicios(db: Cliente, ids: string[]) {
     where: { id: { in: ids } },
     select: {
       id: true, servicio: { select: { nombre: true } }, descripcion: true, correcciones: conCorrecciones,
-      venta: { select: { id: true, fecha: true, estado: true, reserva: { select: { clienteProvisional: true, cliente: { select: { nombre: true, apellido: true } } } } } },
+      venta: { select: { id: true, fecha: true, estado: true, reserva: { select: { clienteProvisional: true, cliente: { select: { nombre: true, apellido: true } } } }, pack: { select: { cliente: { select: { nombre: true, apellido: true } } } } } },
     },
   });
   return new Map(items.map(i => [i.id, {
     fecha: fechaTexto(i.venta.fecha), ventaId: i.venta.id, ventaAnulada: i.venta.estado === "ANULADA",
-    servicio: i.servicio?.nombre ?? i.descripcion, clienta: clientaCorta(i.venta.reserva?.cliente, i.venta.reserva?.clienteProvisional),
+    servicio: i.servicio?.nombre ?? i.descripcion, clienta: clientaCorta(i.venta.reserva?.cliente ?? i.venta.pack?.cliente, i.venta.reserva?.clienteProvisional),
     correcciones: i.correcciones,
   }]));
 }
@@ -208,7 +209,7 @@ async function detalleServicios(db: Cliente, ids: string[]) {
  * (`reemplazo`: en un AJUSTE, el porqué del descuento; si es null, se anuló la venta). Doc 57.
  */
 function correccionesDeLinea(correcciones: readonly Correccion[], correccionId: string | null) {
-  const texto = (c: Correccion | null | undefined) => c ? { de: nombrePersona(c.deProfesional), a: nombrePersona(c.aProfesional), motivo: c.motivo } : null;
+  const texto = (c: Correccion | null | undefined) => c ? { de: nombrePersona(c.deProfesional) || "Nadie", a: nombrePersona(c.aProfesional), motivo: c.motivo } : null;
   return { recibido: texto(correccionId ? correcciones.find(c => c.id === correccionId) : null), reemplazo: texto(reemplazoDe(correcciones, correccionId)) };
 }
 

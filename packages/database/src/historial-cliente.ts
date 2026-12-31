@@ -10,7 +10,7 @@ import { sedesVisibles } from "./clientes.ts";
 export type ServicioHistorial = {
   servicioId: string; servicio: string; profesional: string; precio: string;
   /** Por qué no se le cobró, si no se le cobró. */
-  sinCargo: "BONIFICADO" | "GIFT_CARD" | null;
+  sinCargo: "BONIFICADO" | "GIFT_CARD" | "PACK" | null;
 };
 export type NotaHistorial = { texto: string; autor: string; fecha: string };
 export type TurnoHistorial = { reservaId: string; inicio: Date; ventaId: string | null; servicios: ServicioHistorial[]; nota: NotaHistorial | null; puedeAnotar: boolean };
@@ -46,7 +46,7 @@ export async function historialCliente(db: Database, actorId: string, organizaci
         where: { estado: { not: "ANULADA" } }, take: 1,
         select: { id: true, items: { where: { tipo: "SERVICIO" }, orderBy: { posicion: "asc" }, select: {
           servicioId: true, descripcion: true, subtotal: true, bonificado: true, profesionalId: true, comisionPct: true,
-          canjeGiftCard: { select: { id: true } }, servicio: { select: { nombre: true } }, profesional: persona, correcciones: conCorrecciones,
+          canjeGiftCard: { select: { id: true } }, sesionPack: { select: { id: true } }, servicio: { select: { nombre: true } }, profesional: persona, correcciones: conCorrecciones,
         } } },
       },
     },
@@ -72,7 +72,7 @@ export async function historialCliente(db: Database, actorId: string, organizaci
       ? venta.items.map(i => ({
         servicioId: i.servicioId!, servicio: i.servicio?.nombre ?? i.descripcion,
         profesional: nombrePersona(asignacion(i).correccion?.aProfesional ?? i.profesional), precio: i.subtotal.toFixed(2),
-        sinCargo: i.bonificado ? "BONIFICADO" : i.canjeGiftCard ? "GIFT_CARD" : null,
+        sinCargo: i.bonificado ? "BONIFICADO" : i.canjeGiftCard ? "GIFT_CARD" : i.sesionPack ? "PACK" : null,
       }))
       : r.items.map(i => ({ servicioId: i.servicioId, servicio: i.servicio.nombre, profesional: nombrePersona(i.profesional), precio: i.precio.toFixed(2), sinCargo: null }));
     const clave = `${r.sede.id} ${fecha}`;

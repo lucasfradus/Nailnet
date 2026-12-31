@@ -11,6 +11,7 @@ import { agregadosAlCobrar, conAgregadoDe } from "./agregados-cobro.ts";
 import { configuracionEfectiva } from "./configuracion.ts";
 import { ConfiguracionIncompleta, TURNO_PISABLE, cargarConsulta, reservaActiva, type OpcionesConsulta, type Pedido } from "./disponibilidad.ts";
 import { encolarEmailReserva } from "./emails.ts";
+import { asignarSesion, crearPackCliente, sesionesTrasEvento } from "./packs.ts";
 import { acreditarSena } from "./saldo-favor.ts";
 
 type Tx = Prisma.TransactionClient;
@@ -42,8 +43,11 @@ export async function conReintento<T>(fn: () => Promise<T>): Promise<T> {
   }
 }
 
-export async function registrarEvento(tx: Tx, organizacionId: string, reservaId: string, tipo: "CREADA" | "CONFIRMADA" | "EXPIRADA" | "CANCELADA" | "REPROGRAMADA" | "ATENDIDA" | "AUSENTE" | "SERVICIO_SUMADO" | "PROFESIONAL_CAMBIADA" | "SERVICIO_CAMBIADO" | "SERVICIO_QUITADO", estadoAnterior: Estado | null, estadoNuevo: Estado, actorId: string | null, detalle?: Prisma.InputJsonValue) {
+export async function registrarEvento(tx: Tx, organizacionId: string, reservaId: string, tipo: "CREADA" | "CONFIRMADA" | "EXPIRADA" | "CANCELADA" | "REPROGRAMADA" | "ATENDIDA" | "AUSENTE" | "SERVICIO_SUMADO" | "PROFESIONAL_CAMBIADA" | "SERVICIO_CAMBIADO" | "SERVICIO_QUITADO", estadoAnterior: Estado | null, estadoNuevo: Estado, actorId: string | null, detalle?: Prisma.InputJsonValue, ahora = new Date()) {
   await tx.reservaEvento.create({ data: { organizacionId, reservaId, tipo, estadoAnterior, estadoNuevo, actorId, detalle } });
+  // Doc 69: las sesiones de un pack siguen a su turno por cualquier camino.
+  const nuevaReservaId = tipo === "REPROGRAMADA" ? (detalle as { nuevaReservaId?: string } | undefined)?.nuevaReservaId ?? null : null;
+  await sesionesTrasEvento(tx, organizacionId, reservaId, { estadoAnterior, estadoNuevo, nuevaReservaId }, ahora);
   // P03: confirmación, cancelación y reprogramación avisan al cliente por email, en esta misma transacción (outbox).
   await encolarEmailReserva(tx, { organizacionId, reservaId, tipo, estadoNuevo, detalle });
 }
@@ -77,13 +81,15 @@ export type DespuesDeTomar = (tx: Tx, turno: TurnoTomado) => Promise<void>;
  * `consulta`: opciones del motor (doc 31, etapa 3a: `pisar` para «sentar igual»). Con `pisar`, el evento de
  * creación guarda en `pisadas` los turnos sin empezar que el nuevo pisa. Solo la pasa `sentarEspera`.
  */
-export async function tomarTurno(db: Database, actorId: string | null, organizacionId: string, pedido: Pedido & { inicio: Date; clienteId?: string | null; clienteProvisional?: string | null; notas?: string | null; sinTurnoPrevio?: boolean; vieneConOtra?: boolean; esperaId?: string | null; conversacion?: Conversacion | null }, ahora = new Date(), opciones: { antes?: AntesDeTomar; despues?: DespuesDeTomar; evento?: Record<string, Prisma.InputJsonValue>; consulta?: OpcionesConsulta } = {}): Promise<TurnoTomado> {
+export async function tomarTurno(db: Database, actorId: string | null, organizacionId: string, pedido: Pedido & { inicio: Date; clienteId?: string | null; clienteProvisional?: string | null; notas?: string | null; sinTurnoPrevio?: boolean; vieneConOtra?: boolean; esperaId?: string | null; conversacion?: Conversacion | null; packs?: (PackDelTurno | null)[] }, ahora = new Date(), opciones: { antes?: AntesDeTomar; despues?: DespuesDeTomar; evento?: Record<string, Prisma.InputJsonValue>; consulta?: OpcionesConsulta } = {}): Promise<TurnoTomado> {
   if (actorId) {
     exigirIds(pedido.sedeId);
     const { ids } = await sedesConPermiso(db, actorId, organizacionId, "reserva:gestionar");
     if (!ids.has(pedido.sedeId)) throw new AccesoDenegado();
   } else if (pedido.canal !== "ONLINE") throw new AccesoDenegado();
   exigirIds(pedido.clienteId, pedido.esperaId);
+  // Doc 69: solo el portal reserva el primer turno de un pack sin pagar; un pack ya comprado lo usa recepción.
+  if (pedido.packs?.some(p => p && ("packId" in p) !== (pedido.canal === "ONLINE"))) throw new AccesoDenegado();
   // Doc 31, etapa 2: solo recepción sienta a una clienta sin ficha, con su nombre (lo usa `sentarEspera`).
   // Quien no lo pide (la reserva manual, «Atender ahora») sigue necesitando el cliente.
   const provisional = pedido.clienteProvisional?.trim().slice(0, 80) || null;
@@ -110,7 +116,7 @@ export async function tomarTurno(db: Database, actorId: string | null, organizac
     if (!turno) throw new TurnoNoDisponible();
     const pisadas = opciones.consulta?.pisar ? await reservasPisadas(tx, turno.items, ahora) : [];
 
-    const senaTotal = turno.items.reduce((t, i) => t + (aCentavos(efectivos.get(i.servicioId)!.sena ?? "0") ?? 0n), 0n);
+    const senaTotal = turno.items.reduce((t, i, n) => t + (pedido.packs?.[n] ? 0n : aCentavos(efectivos.get(i.servicioId)!.sena ?? "0") ?? 0n), 0n);
     // Un cliente atendido en el momento (sin turno previo) no deja seña: ya está en la sede.
     const exigeSena = senaTotal > 0n && !pedido.sinTurnoPrevio && (pedido.canal === "ONLINE" || config.recepcionExigeSena);
     const estado: Estado = exigeSena ? "PENDIENTE_PAGO" : "CONFIRMADA";
@@ -122,9 +128,27 @@ export async function tomarTurno(db: Database, actorId: string | null, organizac
     const cualquiera = pedido.canal === "ONLINE" ? pedido.items.map(i => !i.profesionalId) : undefined;
     const r = await escribirTurno(tx, organizacionId, { sedeId: pedido.sedeId, clienteId, clienteProvisional: clienteId ? null : provisional, canal: pedido.canal, estado, expiraEn, notas, creadoPor: actorId, sinTurnoPrevio, vieneConOtra: pedido.canal === "RECEPCION" && !!pedido.vieneConOtra, iniciadaEn: sinTurnoPrevio ? pedido.inicio : null, esperaId: pedido.esperaId ?? null, conversacion: pedido.conversacion ?? null }, turno, efectivos, undefined, cualquiera);
     await registrarEvento(tx, organizacionId, r.reservaId, "CREADA", null, estado, actorId, { canal: pedido.canal, exigeSena, ...(sinTurnoPrevio ? { sinTurnoPrevio } : {}), ...opciones.evento, ...(pisadas.length ? { pisadas } : {}) });
-    await opciones.despues?.(tx, r);
-    return r;
+    await ponerPacks(tx, organizacionId, pedido, clienteId, r.reservaId, actorId);
+    const tomado = pedido.packs ? { ...r, items: r.items.map((i, n) => pedido.packs![n] ? { ...i, sena: null } : i) } : r;
+    await opciones.despues?.(tx, tomado);
+    return tomado;
   }, { maxWait: 10_000, timeout: 20_000 }));
+}
+
+/** Sesiones de pack de un turno recién tomado, por servicio (doc 69). El turno que usa un pack no pide seña. */
+export type PackDelTurno = { packClienteId: string } | { packId: string };
+async function ponerPacks(tx: Tx, organizacionId: string, pedido: { sedeId: string; packs?: (PackDelTurno | null)[] }, clienteId: string | null, reservaId: string, actorId: string | null) {
+  if (!pedido.packs?.some(Boolean)) return;
+  if (!clienteId) throw new DatosInvalidos("Para usar un pack elegí la ficha de la clienta");
+  const items = await tx.reservaItem.findMany({ where: { organizacionId, reservaId }, orderBy: { posicion: "asc" }, select: { id: true, posicion: true, servicioId: true, inicio: true } });
+  for (const it of items) {
+    const pack = pedido.packs[it.posicion];
+    if (!pack) continue;
+    const nuevo = "packId" in pack;
+    const packClienteId = nuevo ? (await crearPackCliente(tx, organizacionId, { packId: pack.packId, sedeId: pedido.sedeId, clienteId, ventaId: null, actorId })).id : pack.packClienteId;
+    await tx.reservaItem.update({ where: { id: it.id }, data: { sena: null } });
+    await asignarSesion(tx, organizacionId, { packClienteId, clienteId, sedeId: pedido.sedeId, servicioId: it.servicioId, reservaId, reservaItemId: it.id, inicio: it.inicio, estado: "RESERVADA", porCobrar: nuevo });
+  }
 }
 
 /**
@@ -319,10 +343,10 @@ async function reservaParaOperar(tx: Tx, actorId: string, organizacionId: string
   return { ...reserva, estado: actual.estado as Estado, expiraEn: actual.expiraEn, iniciadaEn: actual.iniciadaEn };
 }
 
-async function transicion(tx: Tx, organizacionId: string, reservaId: string, de: Estado, a: Estado, tipo: Parameters<typeof registrarEvento>[3], actorId: string | null, detalle?: Prisma.InputJsonValue) {
+async function transicion(tx: Tx, organizacionId: string, reservaId: string, de: Estado, a: Estado, tipo: Parameters<typeof registrarEvento>[3], actorId: string | null, detalle?: Prisma.InputJsonValue, ahora = new Date()) {
   const { count } = await tx.reserva.updateMany({ where: { id: reservaId, estado: de }, data: { estado: a, ...(a === "CANCELADA" || a === "CONFIRMADA" ? { expiraEn: null } : {}) } });
   if (count !== 1) throw new DatosInvalidos("El turno cambió mientras tanto; actualizá la agenda");
-  await registrarEvento(tx, organizacionId, reservaId, tipo, de, a, actorId, detalle);
+  await registrarEvento(tx, organizacionId, reservaId, tipo, de, a, actorId, detalle, ahora);
 }
 
 /**
@@ -336,7 +360,7 @@ export async function cancelarReserva(db: Database, actorId: string, organizacio
     const r = await reservaParaOperar(tx, actorId, organizacionId, reservaId);
     const vigentePendiente = PENDIENTES.includes(r.estado) && r.expiraEn !== null && r.expiraEn > ahora;
     if (r.estado !== "CONFIRMADA" && !vigentePendiente) throw new DatosInvalidos(`No se puede cancelar un turno ${ETIQUETA[r.estado]}`);
-    await transicion(tx, organizacionId, reservaId, r.estado, "CANCELADA", "CANCELADA", actorId, { motivo: texto });
+    await transicion(tx, organizacionId, reservaId, r.estado, "CANCELADA", "CANCELADA", actorId, { motivo: texto }, ahora);
     await acreditarSena(tx, organizacionId, reservaId, actorId);
   });
 }
@@ -359,7 +383,7 @@ export async function cancelarReservaDeCliente(db: Database, organizacionId: str
     if ((estado !== "CONFIRMADA" && !vigentePendiente) || actual.iniciadaEn || actual.llegoEn) throw new DatosInvalidos(`No se puede cancelar un turno ${actual.iniciadaEn || actual.llegoEn ? "en curso" : ETIQUETA[estado]}`);
     // Una retención sin pagar se puede soltar siempre; un turno confirmado, solo dentro del plazo.
     if (estado === "CONFIRMADA" && !cancelableConfirmado(reserva.items[0]!.inicio, desde.minutos, ahora)) throw new DatosInvalidos("Ya pasó el plazo para cancelar online. Comunicate con la sede.");
-    await transicion(tx, organizacionId, reservaId, estado, "CANCELADA", "CANCELADA", null, { motivo: `Cancelado por la clienta desde ${desde.canal === "EMAIL" ? "el email" : "el portal"}`, canal: desde.canal });
+    await transicion(tx, organizacionId, reservaId, estado, "CANCELADA", "CANCELADA", null, { motivo: `Cancelado por la clienta desde ${desde.canal === "EMAIL" ? "el email" : "el portal"}`, canal: desde.canal }, ahora);
     await acreditarSena(tx, organizacionId, reservaId, null);
   });
 }

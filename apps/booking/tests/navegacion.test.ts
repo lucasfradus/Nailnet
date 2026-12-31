@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { ServicioPublico } from "@nailnet/contracts/publico";
-import { buscarServicios, conFiltro, conjuncionY, filtrosRapidos, mejorPrecio, itemsDe, leerEntrada, ordenSecuencia, pasoVisible, quitarServicio, senaTotal, sumarServicio, terminosVisibles, type Seleccion } from "../src/navegacion.ts";
+import { buscarServicios, empezarPack, packDe, precioTotal, conFiltro, conjuncionY, filtrosRapidos, mejorPrecio, itemsDe, leerEntrada, ordenSecuencia, pasoVisible, quitarServicio, senaTotal, sumarServicio, terminosVisibles, type Seleccion } from "../src/navegacion.ts";
 
 // Carrito del portal (doc 45): lógica pura de la selección, sin React.
 
@@ -93,4 +93,16 @@ test("el aviso de Meta se lee al final de los términos de la reserva, y nunca s
   ]);
   assert.deepEqual(terminosVisibles([t("publicidad-meta")]).map(x => x.parrafos), [["texto publicidad-meta"]]);
   assert.deepEqual(terminosVisibles([]), []);
+});
+
+test("el primer turno de un pack va solo, sin seña y con el precio del pack (doc 69)", () => {
+  const masaje = servicio("masaje", "Masaje", "Corporales", { precio: "75000.00", sena: "22500.00", simultaneos: ["otro"] });
+  const pack = { id: "p1", nombre: "Masajes 4 + 1", servicioId: "masaje", sesiones: "4 + 1", total: 5, precio: "300000.00", preciosMedio: [], vigenciaDias: 90 };
+  const sel = empezarPack({ items: [{ servicio: manos }] }, pack, masaje);
+  assert.equal(sel.items!.length, 1);
+  assert.deepEqual([senaTotal(sel.items!), precioTotal(sel.items!), packDe(sel.items!)?.id], ["0", "300000", "p1"]);
+  assert.deepEqual(itemsDe(sel.items!), [{ servicioId: "masaje", profesionalId: null }]);
+  assert.equal(empezarPack(sel, pack, masaje), sel, "volver a tocarlo no pierde lo elegido");
+  // Elegir un servicio suelto reemplaza al pack, aunque sea el mismo servicio.
+  assert.deepEqual(sumarServicio(sel, masaje).items, [{ servicio: masaje }]);
 });

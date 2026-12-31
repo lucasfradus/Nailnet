@@ -5,7 +5,7 @@ import { CancelarDesdeEmail } from "./cancelar";
 import { Entrar, MiCuenta, guardarSesion, leerSesion, type Sesion } from "./cuenta";
 import { enlaceCancelar, olvidarEnlaceCancelar } from "./enlace-cancelar";
 import { fechaEn } from "./formato";
-import { entradaHistorial, leerEntrada, NOMBRES, ORDEN, pasoVisible, quitarServicio, rutaDeSede, slugDeRuta, sumarServicio, type ItemCarrito, type NombrePaso, type Seleccion } from "./navegacion";
+import { empezarPack, entradaHistorial, leerEntrada, NOMBRES, ORDEN, pasoVisible, quitarServicio, rutaDeSede, slugDeRuta, sumarServicio, type ItemCarrito, type NombrePaso, type Seleccion } from "./navegacion";
 import { pixel } from "./pixel";
 import { DireccionSede, PasoDatos, PasoHorario, PasoProfesional, PasoSede, PasoServicio, Resumen, type Contacto } from "./pasos";
 import { Pin } from "./pin";
@@ -203,6 +203,7 @@ export function App() {
   } else if (visible === "servicio" || !items.length) {
     // Tocar un servicio lo suma (o, si ya estaba, lo deja) y sigue a elegir profesional: con uno solo, como siempre.
     contenido = <PasoServicio sede={sede} items={items} onElegir={s => irA("profesional", sumar(s))}
+      onPack={(p, s) => irA("profesional", empezarPack(sel, p, s))}
       onQuitar={id => setSel(quitarServicio(sel, id))} onContinuar={() => irA("profesional")} />;
   } else if (visible === "profesional" || !conProfesional) {
     contenido = <PasoProfesional sede={sede} items={items}

@@ -11,6 +11,7 @@ import { catalogoSede } from "@nailnet/database/catalogo";
 import { obtenerCliente } from "@nailnet/database/clientes";
 import { ConfiguracionIncompleta, consultarDisponibilidad } from "@nailnet/database/disponibilidad";
 import { listarProfesionales } from "@nailnet/database/profesionales";
+import { packsParaReservar } from "@nailnet/database/packs";
 import { resumenReserva } from "@nailnet/database/reservas";
 import { Formulario } from "@/components/formulario";
 import { FormularioVivo } from "@/components/formulario-vivo";
@@ -102,6 +103,8 @@ export default async function NuevoTurno({ searchParams }: { searchParams: Promi
   const desde = sumar(fecha, -3) < hoy ? hoy : sumar(fecha, -3);
   const dias = Array.from({ length: 7 }, (_, i) => sumar(desde, i));
   const franja = (iso: string) => FRANJAS.findIndex(f => Number(hora(iso).slice(0, 2)) < f.hasta);
+  // Doc 69: los packs de la clienta que cubren algún servicio de este turno.
+  const packs = cliente && !original ? (await packsParaReservar(db(), actorId, organizacion.id, sedeId, cliente.id).catch(e => { if (e instanceof AccesoDenegado) return []; throw e; })).filter(k => elegidos.includes(k.servicioId)) : [];
   const faltan = [!elegidos.length && "servicio", !turno && "horario", !cliente && !original && "cliente"].filter(Boolean);
   const sugerido = q.buscar?.trim() ?? "";
   const valoresNuevo = sugerido.includes("@") ? { email: sugerido } : /^[\d\s+()-]+$/.test(sugerido) ? { telefono: sugerido } : { nombre: sugerido };
@@ -209,6 +212,13 @@ export default async function NuevoTurno({ searchParams }: { searchParams: Promi
               <input type="hidden" name="clienteId" value={cliente.id} /><input type="hidden" name="inicio" value={turno.inicio} />
               {/* Se envía el profesional asignado: si «cualquiera» cambió mientras tanto, se revalida igual bajo lock. */}
               {turno.items.map((i, k) => <span key={k}><input type="hidden" name="s" value={i.servicioId} /><input type="hidden" name="p" value={prefer[k] || i.profesionalId} /><input type="hidden" name="j" value={juntos[k] ? "1" : "0"} /></span>)}
+              {turno.items.map((i, k) => {
+                const suyos = packs.filter(x => x.servicioId === i.servicioId);
+                return suyos.length ? <label key={k}>{elegidos.length > 1 ? `Pack para ${servicio.get(i.servicioId)?.nombre}` : "¿Usa su pack?"}<select name="k" defaultValue={elegidos.indexOf(i.servicioId) === k ? suyos[0]!.packClienteId : ""}>
+                  {suyos.map(x => <option key={x.packClienteId} value={x.packClienteId}>{x.nombre}: le {x.disponibles === 1 ? "queda 1" : `quedan ${x.disponibles}`}{x.vence ? `, vence el ${x.vence.split("-").reverse().join("/")}` : ""}</option>)}
+                  <option value="">No, se cobra aparte</option>
+                </select></label> : <input key={k} type="hidden" name="k" value="" />;
+              })}
               <label className="check"><input type="checkbox" name="vieneConOtra" value="1" />Viene con otra persona</label>
               <label>Notas (opcional)<textarea name="notas" rows={2} maxLength={1000} /></label>
             </Formulario>

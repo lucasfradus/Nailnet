@@ -8,7 +8,7 @@ Un pack es personal y vale solo en la sede donde se compró. Por eso tiene model
 
 **Catálogo → Packs**, por sede, con permiso `catalogo:precios`: servicio, sesiones que paga, sesiones de regalo, precio de lista, días para usarlo, comisión por sesión, comisión por la venta, si se empieza desde el portal y si se vende. No hay ningún valor fijo en el código.
 
-- El precio lleva el ajuste de cada medio de pago, como cualquier servicio (doc 32). **[SUPUESTO]**
+- El precio lleva el ajuste de cada medio de pago, como cualquier servicio (doc 32). Confirmado el 2026-12-31.
 - Al venderlo se copian todas las condiciones a `PackCliente`: editar el pack no cambia los vendidos.
 
 ## Sesiones
@@ -55,8 +55,8 @@ La clienta reserva **solo el primer turno**, sin seña, y ve que ese día paga e
 Se liquidan junto con las demás (docs 33 y 62), con los porcentajes de cada pack.
 
 - **Por sesión:** a quien la hace, también en las de regalo, sobre el precio en efectivo del servicio. Reemplaza a su porcentaje habitual para ese servicio.
-- **Por la venta:** una sola vez, cuando el pack queda pagado por completo, sobre el precio en efectivo del pack. **[SUPUESTO]**
-- **A quién le toca la venta:** la última persona que le hizo a la clienta un servicio de la misma categoría que el del pack, en esa sede. **[SUPUESTO]** Si lo compra al cobrar un turno, cuenta esa misma visita. **[SUPUESTO]** Si lo reservó en el portal, solo lo anterior a esa reserva. **[SUPUESTO]** Si nadie la había atendido, no se paga.
+- **Por la venta:** una sola vez, cuando el pack queda pagado por completo, sobre el precio en efectivo del pack. Confirmado el 2026-12-31.
+- **A quién le toca la venta:** la última persona que le hizo a la clienta un servicio de la misma categoría que el del pack, en esa sede. Si lo compra al cobrar un turno, cuenta esa misma visita, aunque sea la primera. Confirmado el 2026-12-31. Si lo reservó en el portal, solo lo anterior a esa reserva. **[SUPUESTO]** Si nadie la había atendido, no se paga.
 - **Cambiar a quién le toca:** la administración, desde la venta, con motivo y auditoría, mientras no esté en una liquidación.
 - **Si se anula la venta** ya liquidada, se descuenta en la próxima, como con cualquier servicio.
 

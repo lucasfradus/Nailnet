@@ -15,6 +15,7 @@ export const TIPOS: Record<TipoIncidencia, { titulo: string }> = {
   PAGO_SIN_IMPUTAR: { titulo: "Seña sin turno" },
   PAGO_AMBIGUO: { titulo: "Pago sin confirmar" },
   PAGO_REEMBOLSADO_CON_TURNO: { titulo: "Seña devuelta con el turno en pie" },
+  PAGO_DEVUELTO_SALDO_USADO: { titulo: "Seña devuelta y ya usada como saldo" },
   PAGO_GIFT_CARD_DEVUELTA: { titulo: "Gift card devuelta y todavía vigente" },
   EMAIL_FALLIDO: { titulo: "Email no enviado" },
   EMAIL_REBOTADO: { titulo: "Email rebotado" },

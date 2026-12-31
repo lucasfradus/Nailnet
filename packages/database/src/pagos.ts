@@ -14,6 +14,7 @@ import { ErrorPermanente, encolarJob } from "./jobs.ts";
 import { LimiteExcedido, tokenConFormato } from "./publico.ts";
 import { bloquearAgenda, conReintento, registrarEvento, type Tx } from "./reservas.ts";
 import { aplicarPagoCompra } from "./gift-cards-online.ts";
+import { retirarSena } from "./saldo-favor.ts";
 import { facturarSena, revertirFacturaDeSena } from "./facturacion.ts";
 import { ACTOR_SISTEMA } from "./ventas.ts";
 
@@ -261,6 +262,8 @@ export async function aplicarPago(db: Database, cuenta: { sedeId: string; ambien
       const devuelto = await guardar("REEMBOLSADO", existente?.motivo ?? null);
       // Doc 36: si la seña estaba facturada, su factura se descarta (no salió) o recibe su nota de crédito.
       await revertirFacturaDeSena(tx, devuelto.id, ACTOR_SISTEMA);
+      // Doc 68: si había quedado a favor de la clienta, sale de su saldo.
+      await retirarSena(tx, devuelto.id, null);
       return { resultado: "REEMBOLSADO" };
     }
     if (existente && ["APROBADO", "A_DEVOLVER", "REEMBOLSADO"].includes(existente.estado)) return { resultado: "SIN_CAMBIOS" };

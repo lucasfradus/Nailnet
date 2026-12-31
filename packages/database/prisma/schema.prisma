@@ -257,6 +257,7 @@ model Sede {
   recibos                 ReciboVenta[]
   credenciales            CredencialProveedor[]
   clientes                ClienteSede[]
+  saldosAFavor            MovimientoSaldoFavor[]
   consentimientos         ClienteConsentimiento[]
   servicios               ServicioSede[]
   profesionales           ProfesionalSede[]
@@ -545,9 +546,11 @@ model ConfiguracionOrganizacion {
   retencionMinutos          Int?
   // D6: si recepción exige seña por Mercado Pago. null = heredar; sin valor en ningún nivel = no exige.
   recepcionExigeSena        Boolean?
-  // Cuenta de cliente (doc 33): hasta cuántas horas antes del turno la clienta puede cancelarlo desde el
-  // portal. null = 24 h. Pasado ese plazo, el portal la deriva a la sede.
+  // Sin uso desde el doc 68 (el plazo se guarda en minutos). Se borra en otra migración.
   cancelacionOnlineHoras    Int?
+  // Hasta cuántos minutos antes del turno la clienta puede cancelarlo desde el email o el portal. null = 30
+  // minutos. Pasado ese plazo, se la deriva a la sede.
+  cancelacionOnlineMinutos  Int?
   updatedAt                 DateTime     @updatedAt
   organizacion              Organizacion @relation(fields: [organizacionId], references: [id], onDelete: Restrict)
 }
@@ -624,6 +627,7 @@ model Cliente {
   consentimientos ClienteConsentimiento[]
   reservas        Reserva[]
   esperas         EsperaRecepcion[]
+  saldoAFavor     MovimientoSaldoFavor[]
 
   @@unique([organizacionId, id])
   @@unique([organizacionId, email])
@@ -644,6 +648,51 @@ model ClienteSede {
 
   @@id([clienteId, sedeId])
   @@index([organizacionId, sedeId])
+}
+
+// Saldo a favor de la clienta en una sede (doc 68). La seña de un turno cancelado la ACREDITA; cobrar una venta la USA
+// (una o más veces); anular la venta la devuelve; y si Mercado Pago reembolsa la seña, se RETIRA lo que quede. De solo
+// inserción: el saldo es la suma. Cada acreditación es un crédito aparte y nunca queda en negativo (trigger).
+enum TipoMovimientoSaldoFavor {
+  ACREDITACION
+  USO
+  DEVOLUCION_USO
+  RETIRO
+}
+
+model MovimientoSaldoFavor {
+  id              String                   @id @default(uuid()) @db.Uuid
+  organizacionId  String                   @db.Uuid
+  sedeId          String                   @db.Uuid
+  clienteId       String                   @db.Uuid
+  tipo            TipoMovimientoSaldoFavor
+  // Positivo suma saldo, negativo resta.
+  monto           Decimal                  @db.Decimal(12, 2)
+  // ACREDITACION: la seña y el turno que se canceló.
+  pagoId          String?                  @unique @db.Uuid
+  reservaId       String?                  @db.Uuid
+  // Los demás: la acreditación que tocan.
+  acreditacionId  String?                  @db.Uuid
+  ventaId         String?                  @db.Uuid
+  revierteId      String?                  @unique @db.Uuid
+  motivo          String?
+  // null: la clienta canceló sola o fue el sistema.
+  registradoPorId String?                  @db.Uuid
+  createdAt       DateTime                 @default(now())
+  sede            Sede                     @relation(fields: [organizacionId, sedeId], references: [organizacionId, id], onDelete: Restrict)
+  cliente         Cliente                  @relation(fields: [organizacionId, clienteId], references: [organizacionId, id], onDelete: Restrict)
+  pago            Pago?                    @relation(fields: [pagoId], references: [id], onDelete: Restrict)
+  reserva         Reserva?                 @relation(fields: [organizacionId, reservaId], references: [organizacionId, id], onDelete: Restrict)
+  venta           Venta?                   @relation(fields: [organizacionId, ventaId], references: [organizacionId, id], onDelete: Restrict)
+  acreditacion    MovimientoSaldoFavor?    @relation("CreditoSaldoFavor", fields: [acreditacionId], references: [id], onDelete: Restrict)
+  movimientos     MovimientoSaldoFavor[]   @relation("CreditoSaldoFavor")
+  revierte        MovimientoSaldoFavor?    @relation("ReversoSaldoFavor", fields: [revierteId], references: [id], onDelete: Restrict)
+  reverso         MovimientoSaldoFavor?    @relation("ReversoSaldoFavor")
+
+  @@index([clienteId, sedeId])
+  @@index([acreditacionId])
+  @@index([ventaId])
+  @@index([reservaId])
 }
 
 // Texto versionado e inmutable. Cambiar el texto es crear otra versión.
@@ -1612,10 +1661,10 @@ model BloqueoRecurso {
 // Reserva: agrupa uno o más ítems consecutivos (D15) de un cliente en una sede.
 // Ocupa agenda mientras está CONFIRMADA/ATENDIDA/AUSENTE, o pendiente con expiraEn futuro.
 model Reserva {
-  id                 String            @id @default(uuid()) @db.Uuid
-  organizacionId     String            @db.Uuid
-  sedeId             String            @db.Uuid
-  clienteId          String?           @db.Uuid
+  id                 String                 @id @default(uuid()) @db.Uuid
+  organizacionId     String                 @db.Uuid
+  sedeId             String                 @db.Uuid
+  clienteId          String?                @db.Uuid
   // Universos, etapa 2 (doc 31): clienta sentada desde la espera con solo el nombre, sin ficha todavía.
   // Nunca a la vez que clienteId (CHECK en la migración); asignar la ficha lo borra.
   clienteProvisional String?
@@ -1626,13 +1675,13 @@ model Reserva {
   /// Preferencia de conversación elegida al reservar (se pregunta en cada turno, no queda en la ficha).
   conversacion       Conversacion?
   // Reprogramación: la reserva nueva apunta a la que reemplaza (cancelada en la misma transacción).
-  reemplazaId        String?           @unique @db.Uuid
-  reemplaza          Reserva?          @relation("Reprogramacion", fields: [reemplazaId], references: [id], onDelete: Restrict)
-  reemplazadaPor     Reserva?          @relation("Reprogramacion")
+  reemplazaId        String?                @unique @db.Uuid
+  reemplaza          Reserva?               @relation("Reprogramacion", fields: [reemplazaId], references: [id], onDelete: Restrict)
+  reemplazadaPor     Reserva?               @relation("Reprogramacion")
   // O01 «Atender ahora» (doc 27): cliente que llegó sin turno; el turno arranca al crearse. Para reportes.
-  sinTurnoPrevio     Boolean           @default(false)
+  sinTurnoPrevio     Boolean                @default(false)
   /// Doc 63: recepción marca que la clienta viene con otra persona. Sin nombre, edad ni ficha de quien viene.
-  vieneConOtra       Boolean           @default(false)
+  vieneConOtra       Boolean                @default(false)
   // Tablero de recepción (doc 29): la atención empezó (al despachar a una clienta sin turno, o cuando llega
   // la clienta con turno) y terminó («Terminó» libera a la profesional y recorta la agenda a ese minuto).
   iniciadaEn         DateTime?
@@ -1641,21 +1690,22 @@ model Reserva {
   // Nunca en una atención sin turno previo (CHECK en la migración).
   llegoEn            DateTime?
   // La espera de la que salió el turno: une la visita en una sola comanda y precarga la ficha al cobrar.
-  esperaId           String?           @db.Uuid
-  espera             EsperaRecepcion?  @relation("TurnoDeEspera", fields: [organizacionId, esperaId], references: [organizacionId, id], onDelete: Restrict)
-  creadoPor          String?           @db.Uuid
-  createdAt          DateTime          @default(now())
-  updatedAt          DateTime          @updatedAt
-  sede               Sede              @relation(fields: [organizacionId, sedeId], references: [organizacionId, id], onDelete: Restrict)
-  cliente            Cliente?          @relation(fields: [organizacionId, clienteId], references: [organizacionId, id], onDelete: Restrict)
+  esperaId           String?                @db.Uuid
+  espera             EsperaRecepcion?       @relation("TurnoDeEspera", fields: [organizacionId, esperaId], references: [organizacionId, id], onDelete: Restrict)
+  creadoPor          String?                @db.Uuid
+  createdAt          DateTime               @default(now())
+  updatedAt          DateTime               @updatedAt
+  sede               Sede                   @relation(fields: [organizacionId, sedeId], references: [organizacionId, id], onDelete: Restrict)
+  cliente            Cliente?               @relation(fields: [organizacionId, clienteId], references: [organizacionId, id], onDelete: Restrict)
   items              ReservaItem[]
   eventos            ReservaEvento[]
   tokens             TokenReserva[]
   checkouts          CheckoutPago[]
   pagos              Pago[]
   ventas             Venta[]
-  esperas            EsperaRecepcion[] @relation("EsperaCerrada")
+  esperas            EsperaRecepcion[]      @relation("EsperaCerrada")
   notaAtencion       NotaAtencion?
+  saldoAFavor        MovimientoSaldoFavor[]
   origenMeta         OrigenMeta?
   origenWeb          OrigenReserva?
 
@@ -2030,31 +2080,33 @@ model CompraGiftCard {
 // R04. Un pago del proveedor (puede haber varios por checkout: rechazado y después aprobado, o duplicado).
 // Se identifica por su id externo: notificaciones repetidas actualizan la misma fila.
 model Pago {
-  id               String              @id @default(uuid()) @db.Uuid
-  organizacionId   String              @db.Uuid
-  sedeId           String              @db.Uuid
+  id               String                @id @default(uuid()) @db.Uuid
+  organizacionId   String                @db.Uuid
+  sedeId           String                @db.Uuid
   /// Como su checkout: de una reserva o de una compra de gift card (doc 35), uno solo (CHECK).
-  reservaId        String?             @db.Uuid
-  compraGiftCardId String?             @db.Uuid
-  checkoutId       String              @db.Uuid
+  reservaId        String?               @db.Uuid
+  compraGiftCardId String?               @db.Uuid
+  checkoutId       String                @db.Uuid
   proveedor        Proveedor
   ambiente         Ambiente
   externoId        String
-  monto            Decimal             @db.Decimal(12, 2)
+  monto            Decimal               @db.Decimal(12, 2)
   moneda           String
   estado           EstadoPago
   estadoExterno    String
   detalleExterno   String?
   motivo           String?
   aprobadoEn       DateTime?
-  createdAt        DateTime            @default(now())
-  updatedAt        DateTime            @updatedAt
-  reserva          Reserva?            @relation(fields: [organizacionId, reservaId], references: [organizacionId, id], onDelete: Restrict)
-  compraGiftCard   CompraGiftCard?     @relation(fields: [organizacionId, compraGiftCardId], references: [organizacionId, id], onDelete: Restrict)
-  checkout         CheckoutPago        @relation(fields: [organizacionId, checkoutId], references: [organizacionId, id], onDelete: Restrict)
+  createdAt        DateTime              @default(now())
+  updatedAt        DateTime              @updatedAt
+  reserva          Reserva?              @relation(fields: [organizacionId, reservaId], references: [organizacionId, id], onDelete: Restrict)
+  compraGiftCard   CompraGiftCard?       @relation(fields: [organizacionId, compraGiftCardId], references: [organizacionId, id], onDelete: Restrict)
+  checkout         CheckoutPago          @relation(fields: [organizacionId, checkoutId], references: [organizacionId, id], onDelete: Restrict)
   ventas           Venta[]
   comprobantes     ComprobanteFiscal[]
   movimientoCuenta MovimientoCuenta?
+  /// Doc 68: la seña de un turno cancelado que quedó a favor de la clienta.
+  saldoAFavor      MovimientoSaldoFavor?
 
   @@unique([proveedor, ambiente, externoId])
   @@index([reservaId])
@@ -2534,43 +2586,46 @@ enum TipoMovimientoCaja {
 // aprobada de la reserva) cubre parte del total y nunca es un ingreso de caja. Los importes y los ítems
 // no cambian: solo el estado avanza (PENDIENTE → COMPLETADA → ANULADA), controlado por trigger.
 model Venta {
-  id                String              @id @default(uuid()) @db.Uuid
-  organizacionId    String              @db.Uuid
-  sedeId            String              @db.Uuid
+  id                String                 @id @default(uuid()) @db.Uuid
+  organizacionId    String                 @db.Uuid
+  sedeId            String                 @db.Uuid
   // Turno atendido que se cobra (opcional: una venta de productos sueltos no tiene reserva).
-  reservaId         String?             @db.Uuid
+  reservaId         String?                @db.Uuid
   // Fecha local de la sede en que se registró la venta.
-  fecha             DateTime            @db.Date
-  subtotal          Decimal             @db.Decimal(12, 2)
-  descuento         Decimal             @default(0) @db.Decimal(12, 2)
-  total             Decimal             @db.Decimal(12, 2)
+  fecha             DateTime               @db.Date
+  subtotal          Decimal                @db.Decimal(12, 2)
+  descuento         Decimal                @default(0) @db.Decimal(12, 2)
+  total             Decimal                @db.Decimal(12, 2)
   // Seña de Mercado Pago aplicada (0 si no hubo) y el pago que la respalda.
-  anticipo          Decimal             @default(0) @db.Decimal(12, 2)
-  pagoAnticipoId    String?             @db.Uuid
+  anticipo          Decimal                @default(0) @db.Decimal(12, 2)
+  pagoAnticipoId    String?                @db.Uuid
+  // Doc 68: lo pagado con saldo a favor de la clienta (sus movimientos dicen de qué señas salió). No es un cobro.
+  saldoAFavor       Decimal                @default(0) @db.Decimal(12, 2)
   // D22 (doc 32): medio cuyo precio se aplicó (null = lista), con su ajuste y el redondeo congelados.
-  medioPrecioId     String?             @db.Uuid
-  ajustePct         Decimal             @default(0) @db.Decimal(5, 2)
+  medioPrecioId     String?                @db.Uuid
+  ajustePct         Decimal                @default(0) @db.Decimal(5, 2)
   redondeoPaso      Int?
   redondeoSentido   SentidoRedondeo?
   estado            EstadoVenta
   // Clave del formulario: un doble envío devuelve la misma venta en vez de crear otra.
   claveIdempotencia String
-  registradoPorId   String              @db.Uuid
-  createdAt         DateTime            @default(now())
+  registradoPorId   String                 @db.Uuid
+  createdAt         DateTime               @default(now())
   completadaEn      DateTime?
   anuladaEn         DateTime?
-  anuladaPorId      String?             @db.Uuid
+  anuladaPorId      String?                @db.Uuid
   motivoAnulacion   String?
-  sede              Sede                @relation(fields: [organizacionId, sedeId], references: [organizacionId, id], onDelete: Restrict)
-  reserva           Reserva?            @relation(fields: [organizacionId, reservaId], references: [organizacionId, id], onDelete: Restrict)
-  pagoAnticipo      Pago?               @relation(fields: [pagoAnticipoId], references: [id], onDelete: Restrict)
+  sede              Sede                   @relation(fields: [organizacionId, sedeId], references: [organizacionId, id], onDelete: Restrict)
+  reserva           Reserva?               @relation(fields: [organizacionId, reservaId], references: [organizacionId, id], onDelete: Restrict)
+  pagoAnticipo      Pago?                  @relation(fields: [pagoAnticipoId], references: [id], onDelete: Restrict)
   items             VentaItem[]
   cobros            CobroVenta[]
   comprobantes      ComprobanteFiscal[]
   recibo            ReciboVenta?
   movimientosStock  MovimientoStock[]
   giftCard          GiftCard?
-  medioPrecio       MedioPagoSede?      @relation(fields: [organizacionId, sedeId, medioPrecioId], references: [organizacionId, sedeId, id], onDelete: Restrict)
+  movimientosSaldo  MovimientoSaldoFavor[]
+  medioPrecio       MedioPagoSede?         @relation(fields: [organizacionId, sedeId, medioPrecioId], references: [organizacionId, sedeId, id], onDelete: Restrict)
 
   @@unique([organizacionId, id])
   @@unique([organizacionId, claveIdempotencia])

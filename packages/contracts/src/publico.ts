@@ -263,13 +263,34 @@ export type PerfilCliente = { email: string; nombre: string | null; apellido: st
 export type PerfilClienteSolicitud = { nombre: string; apellido: string | null; telefono: string; alergias?: Alergia[]; alergiasDetalle?: string | null };
 export type TurnoCliente = {
   id: string; estado: EstadoReservaPublico; sena: string; pago: EstadoPagoPublico | null;
-  sede: { id: string; slug: string; nombre: string; timezone: string };
+  sede: { id: string; slug: string; nombre: string; timezone: string; whatsapp: SedePublica["whatsapp"] };
   items: { servicioId: string; servicio: string; imagenUrl: string | null; profesionalId: string; profesional: string; fotoUrl: string | null; inicio: string; fin: string }[];
   /** Hasta cuándo se puede cancelar desde el portal (null si ya no aplica: pasado, cancelado, atendido). */
   cancelableHasta: string | null;
   puedeCancelar: boolean;
 };
-export type TurnosCliente = { proximos: TurnoCliente[]; anteriores: TurnoCliente[]; plazoCancelacionHoras: number };
+/** `saldosAFavor`: señas de turnos cancelados que la clienta tiene para usar, por sede (doc 68). `plazoCancelacionHoras`: para un portal viejo. */
+export type TurnosCliente = { proximos: TurnoCliente[]; anteriores: TurnoCliente[]; plazoCancelacionMinutos: number; plazoCancelacionHoras: number; saldosAFavor: { sede: string; monto: string }[] };
+
+// ─── Cancelar desde el email (doc 68) ────────────────────────────────────────
+
+/** El turno del enlace «Cancelar turno». `sena`: lo que quedaría a favor al cancelar; `saldoAFavor`: lo que quedó al cancelarlo. */
+export type TurnoACancelar = {
+  estado: EstadoReservaPublico | "REPROGRAMADA"; puedeCancelar: boolean; plazoMinutos: number; sena: string | null; saldoAFavor: string | null;
+  sede: { nombre: string; direccion: string | null; timezone: string; whatsapp: SedePublica["whatsapp"] };
+  items: { servicio: string; profesional: string; inicio: string; fin: string }[];
+};
+
+/** Un turno confirmado se cancela online hasta `minutos` antes de empezar, con ese minuto incluido. */
+export const cancelableConfirmado = (inicio: Date, minutos: number, ahora: Date) => inicio.getTime() - minutos * 60_000 >= ahora.getTime();
+
+/** «hasta 30 minutos antes», «hasta 2 horas antes», «hasta 1 h 30 min antes», «hasta la hora del turno». */
+export function plazoCancelacion(minutos: number): string {
+  if (minutos <= 0) return "hasta la hora del turno";
+  const h = Math.floor(minutos / 60), m = minutos % 60;
+  const cuanto = !h ? `${m} ${m === 1 ? "minuto" : "minutos"}` : m ? `${h} h ${m} min` : `${h} ${h === 1 ? "hora" : "horas"}`;
+  return `hasta ${cuanto} antes`;
+}
 
 export const validarEmail = (email: unknown): email is string => typeof email === "string" && email.length <= 254 && EMAIL.test(email.trim());
 export const codigoAccesoValido = (codigo: unknown): codigo is string => typeof codigo === "string" && /^\d{6}$/.test(codigo);

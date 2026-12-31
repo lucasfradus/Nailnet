@@ -50,7 +50,7 @@ export async function accionAusenteTurno(reservaId: string) {
   return ejecutar((actor, org) => marcarAusente(db(), actor, org, reservaId), "Marcado como ausente");
 }
 export async function accionCancelarTurno(reservaId: string, motivo: string) {
-  return ejecutar((actor, org) => cancelarReserva(db(), actor, org, reservaId, motivo), "Turno cancelado: el horario queda libre. Si hubo seña, la devolución es manual por ahora.");
+  return ejecutar((actor, org) => cancelarReserva(db(), actor, org, reservaId, motivo), "Turno cancelado: el horario queda libre. Si había seña, quedó a favor de la clienta.");
 }
 
 /** Mover: horario, profesional y cabina de cada servicio (null: cualquiera libre). Devuelve el turno nuevo. */

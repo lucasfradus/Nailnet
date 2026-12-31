@@ -244,7 +244,7 @@ function FilaReserva({ r, c }: { r: ReservaWeb; c: Contexto }) {
       {!r.cancelada && r.estadoReserva === "CONFIRMADA" && <SumarServicio reservaId={r.reservaId} />}
       {/* Doc 54: la clienta pide cancelar por WhatsApp o teléfono (desde el portal lo hace ella). */}
       {!r.cancelada && r.estadoReserva === "CONFIRMADA" && <CancelarTurno reservaId={r.reservaId} />}
-      {/* Cancelado por la clienta o por recepción: sin montos (la seña a devolver queda en Incidencias). */}
+      {/* Cancelado por la clienta o por recepción: sin montos (la seña queda a su favor, en la ficha). */}
       {!r.cancelada && !canceladaEnRecepcion && <Montos total={r.total} sena={r.sena} pagada={r.conSena} h={h} />}
       {!r.cancelada && !canceladaEnRecepcion && <Avisos avisos={r.avisos} notas={r.notas} />}
       {liberado && <p className="liberado">Se liberó {h.hora(r.inicio!)}{r.fin && `–${h.hora(r.fin)}`} con {[...new Set(r.items.map(i => i.profesional))].join(" y ")}.

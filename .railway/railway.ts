@@ -120,6 +120,8 @@ export default defineRailway((ctx) => {
       RESEND_API_KEY: preserve(),
       RESEND_FROM: preserve(),
       RESEND_REPLY_TO: preserve(),
+      // Botón «Cancelar turno» de los emails (doc 68): el mismo portal que conoce el backoffice.
+      PORTAL_ORIGIN: "${{backoffice.PORTAL_ORIGIN}}",
       // Conversiones de Meta (doc 46): solo en producción. El token es secreto.
       META_PIXEL_ID: preserve(),
       META_ACCESS_TOKEN: preserve(),

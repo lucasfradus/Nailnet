@@ -19,7 +19,7 @@ export type TipoIncidencia =
   // Pagos (doc 23): cobrado sin turno que confirmar; seña aprobada de un turno cancelado o reprogramado;
   // estado intermedio que no se resolvió; reembolso o contracargo de una seña con el turno vigente; o del pago
   // de una gift card online (doc 35) cuya tarjeta sigue vigente.
-  | "PAGO_A_DEVOLVER" | "PAGO_SIN_IMPUTAR" | "PAGO_AMBIGUO" | "PAGO_REEMBOLSADO_CON_TURNO" | "PAGO_GIFT_CARD_DEVUELTA"
+  | "PAGO_A_DEVOLVER" | "PAGO_SIN_IMPUTAR" | "PAGO_AMBIGUO" | "PAGO_REEMBOLSADO_CON_TURNO" | "PAGO_GIFT_CARD_DEVUELTA" | "PAGO_DEVUELTO_SALDO_USADO"
   // Emails (doc 24): no salió, rebotó o el destinatario lo marcó como spam.
   | "EMAIL_FALLIDO" | "EMAIL_REBOTADO" | "EMAIL_QUEJA"
   // Comprobantes (doc 36): no se pudo emitir; ARCA lo rechazó; no se sabe si salió; ARCA no lo resuelve.
@@ -69,18 +69,22 @@ export type DatosPago = {
   otroAprobado: boolean;
   /** Gift card online: la tarjeta que pagó este pago existe y no está anulada. */
   giftCardVigente?: boolean;
+  /** Doc 68: la seña pasó a saldo a favor de la clienta. `usado`: una parte ya se descontó en una venta vigente. */
+  saldoAFavor?: { usado: boolean } | null;
 };
 export function clasificarPago(p: DatosPago, ahora: Date): TipoIncidencia | null {
   switch (p.estado) {
     case "A_DEVOLVER": return "PAGO_A_DEVOLVER";
     case "EN_PROCESO": return ahora.getTime() - p.actualizado.getTime() >= POLITICA_INCIDENCIAS.pagoAmbiguoMs ? "PAGO_AMBIGUO" : null;
-    // Cancelar o reprogramar un turno pagado no toca su pago (doc 23): la seña queda sin destino.
-    case "APROBADO": return p.reserva && ["CANCELADA", "EXPIRADA"].includes(p.reserva.estado) ? "PAGO_SIN_IMPUTAR" : null;
+    // Reprogramar un turno pagado, o cancelar el de alguien sin ficha, no toca su pago (doc 23): queda sin destino.
+    // Con saldo a favor (doc 68) ya tiene destino.
+    case "APROBADO": return p.reserva && !p.saldoAFavor && ["CANCELADA", "EXPIRADA"].includes(p.reserva.estado) ? "PAGO_SIN_IMPUTAR" : null;
     // Un reembolso de algo que estaba A_DEVOLVER conserva el motivo: es la devolución esperada. Sin
     // motivo era la seña de un turno; si el turno sigue vigente, el reembolso o contracargo lo deja impago.
     // O era el pago de una gift card online: la plata volvió y la tarjeta sigue sirviendo (no se anula sola).
     case "REEMBOLSADO":
       if (p.motivo !== null) return null;
+      if (p.saldoAFavor) return p.saldoAFavor.usado ? "PAGO_DEVUELTO_SALDO_USADO" : null;
       if (!p.reserva) return p.giftCardVigente ? "PAGO_GIFT_CARD_DEVUELTA" : null;
       return !p.otroAprobado && TURNO_VIGENTE.includes(p.reserva.estado) ? "PAGO_REEMBOLSADO_CON_TURNO" : null;
     default: return null;

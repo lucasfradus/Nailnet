@@ -5,9 +5,11 @@ import { formatearCuit } from "@nailnet/domain/fiscal";
 import { formatoPesos } from "@nailnet/domain/ventas";
 import { RANGO_ENVIO, type EstadoEntrega } from "@nailnet/domain/resend";
 import { cifrar, descifrar, type Llavero } from "@nailnet/domain/secretos";
+import { tokenCancelacion, urlCancelacion } from "@nailnet/domain/enlace-cancelacion";
+import { plazoCancelacion } from "@nailnet/contracts/publico";
 import type { Database } from "./client.ts";
 import { Prisma } from "../generated/client/client.ts";
-import { llaveroEntorno } from "./configuracion.ts";
+import { llaveroEntorno, plazoCancelacionOnline } from "./configuracion.ts";
 import { ErrorPermanente, encolarJob, resumenError, type JobTomado } from "./jobs.ts";
 
 type Tx = Prisma.TransactionClient;
@@ -163,14 +165,14 @@ export async function raizDeReserva(db: Database, reservaId: string): Promise<{ 
   return { raizId: actual, reprogramaciones: saltos };
 }
 
-async function armarReserva(db: Database, job: Pick<JobTomado, "tipo" | "payload">, ahora: Date, conCalendario: boolean): Promise<Armado> {
+async function armarReserva(db: Database, job: Pick<JobTomado, "tipo" | "payload">, ahora: Date, conCalendario: boolean, enlaces: { portal: string | null; llavero: () => Llavero }): Promise<Armado> {
   const p = (job.payload ?? {}) as Record<string, unknown>;
   const reservaId = texto(p.reservaId), anteriorId = texto(p.anteriorId);
   if (!reservaId || (job.tipo === TIPO_EMAIL.reprogramada && !anteriorId)) throw new ErrorPermanente("Payload de email inválido");
   const r = await db.reserva.findUnique({
     where: { id: reservaId },
     select: {
-      organizacionId: true, estado: true,
+      organizacionId: true, estado: true, saldoAFavor: { where: { tipo: "ACREDITACION" }, select: { monto: true } },
       sede: { select: { nombre: true, timezone: true, direccion: true, mapsUrl: true, whatsapp: true } },
       cliente: { select: { nombre: true, email: true } },
       items: { orderBy: { posicion: "asc" }, select: { inicio: true, fin: true, servicio: { select: { nombre: true } }, profesional: { select: { nombre: true } } } },
@@ -190,13 +192,16 @@ async function armarReserva(db: Database, job: Pick<JobTomado, "tipo" | "payload
     direccion: r.sede.direccion, mapsUrl: r.sede.mapsUrl, whatsapp: r.sede.whatsapp,
     items: r.items.map(i => ({ servicio: i.servicio.nombre, profesional: i.profesional.nombre, inicio: i.inicio })),
     conCalendario,
+    // Doc 68. Sin la dirección del portal (una instalación sin configurar) el email sale igual, sin el botón.
+    cancelar: job.tipo === TIPO_EMAIL.cancelada || !enlaces.portal ? null
+      : { url: urlCancelacion(enlaces.portal, tokenCancelacion(enlaces.llavero(), reservaId)), plazo: plazoCancelacion(await plazoCancelacionOnline(db, r.organizacionId)) },
   };
   let mensaje: MensajeEmail;
   if (job.tipo === TIPO_EMAIL.reprogramada) {
     const anterior = await db.reservaItem.findFirst({ where: { reservaId: anteriorId! }, orderBy: { posicion: "asc" }, select: { inicio: true } });
     if (!anterior) throw new ErrorPermanente("La reserva original no existe");
     mensaje = emailReservaReprogramada({ ...datos, anterior: anterior.inicio });
-  } else mensaje = job.tipo === TIPO_EMAIL.cancelada ? emailReservaCancelada(datos) : emailReservaConfirmada(datos);
+  } else mensaje = job.tipo === TIPO_EMAIL.cancelada ? emailReservaCancelada({ ...datos, saldoAFavor: r.saldoAFavor.length ? formatoPesos(r.saldoAFavor.reduce((t, s) => t + centavos(s.monto), 0n)) : null }) : emailReservaConfirmada(datos);
 
   // El .ics: un evento del inicio del primero al fin del que termina último (con servicios a la vez, no
   // siempre es el último de la lista).
@@ -291,7 +296,7 @@ async function armarRecibo(db: Database, job: Pick<JobTomado, "payload">): Promi
   const v = await db.venta.findUnique({
     where: { id: ventaId },
     select: {
-      organizacionId: true, sedeId: true, estado: true, subtotal: true, descuento: true, total: true, anticipo: true, reservaId: true,
+      organizacionId: true, sedeId: true, estado: true, subtotal: true, descuento: true, total: true, anticipo: true, saldoAFavor: true, reservaId: true,
       recibo: { select: { numero: true, createdAt: true } }, sede: { select: { nombre: true, direccion: true, timezone: true } },
       reserva: { select: { clienteProvisional: true, cliente: { select: { nombre: true, apellido: true } } } },
       items: { orderBy: { posicion: "asc" }, select: { descripcion: true, subtotal: true, bonificado: true, canjeGiftCard: { select: { giftCard: { select: { codigo: true } } } } } },
@@ -307,7 +312,7 @@ async function armarRecibo(db: Database, job: Pick<JobTomado, "payload">): Promi
   const org = await db.organizacion.findUniqueOrThrow({ where: { id: v.organizacionId }, select: { nombre: true } });
   const revertidos = new Set(v.cobros.flatMap(c => c.revierteId ? [c.revierteId] : []));
   const cobros = v.cobros.filter(c => c.tipo === "COBRO" && !revertidos.has(c.id));
-  const saldo = centavos(v.total) - centavos(v.anticipo) - cobros.reduce((s, c) => s + centavos(c.monto), 0n);
+  const saldo = centavos(v.total) - centavos(v.anticipo) - centavos(v.saldoAFavor) - cobros.reduce((s, c) => s + centavos(c.monto), 0n);
   const cliente = v.reserva?.cliente ? `${v.reserva.cliente.nombre} ${v.reserva.cliente.apellido ?? ""}`.trim() : v.reserva?.clienteProvisional ?? null;
   const fecha = v.recibo.createdAt.toLocaleDateString("es-AR", { timeZone: v.sede.timezone, day: "2-digit", month: "2-digit", year: "numeric" });
   return { ...ref, para, mensaje: emailRecibo({
@@ -318,6 +323,7 @@ async function armarRecibo(db: Database, job: Pick<JobTomado, "payload">): Promi
       ...(v.descuento.isZero() ? [] : [["Subtotal", pesos(v.subtotal)], ["Descuento", `− ${pesos(v.descuento)}`]] as [string, string][]),
       ["Total", pesos(v.total)],
       ...(v.anticipo.isZero() ? [] : [["Seña (Mercado Pago)", pesos(v.anticipo)]] as [string, string][]),
+      ...(v.saldoAFavor.isZero() ? [] : [["Saldo a favor", pesos(v.saldoAFavor)]] as [string, string][]),
       ...cobros.map(c => [`Pagado · ${c.medioNombre ?? MEDIO_ETIQUETA[c.medio] ?? c.medio}`, pesos(c.monto)] as [string, string]),
       ...(saldo > 0n && v.estado !== "ANULADA" ? [["Saldo", formatoPesos(saldo)]] as [string, string][] : []),
     ],
@@ -368,7 +374,7 @@ export type ResultadoEmail = { envioId: string; estado: string; proveedorId?: st
  * Errores: los transitorios se relanzan tal cual (la cola reintenta con espera creciente); los
  * permanentes llegan como ErrorPermanente (el worker traduce los del proveedor) y el envío queda FALLIDO.
  */
-export async function procesarEmail(db: Database, transporte: TransporteEmail, job: Pick<JobTomado, "tipo" | "clave" | "payload" | "intentos" | "maxIntentos">, contexto: { ahora?: Date; llavero?: () => Llavero; signal?: AbortSignal } = {}): Promise<ResultadoEmail> {
+export async function procesarEmail(db: Database, transporte: TransporteEmail, job: Pick<JobTomado, "tipo" | "clave" | "payload" | "intentos" | "maxIntentos">, contexto: { ahora?: Date; llavero?: () => Llavero; signal?: AbortSignal; portal?: string | null } = {}): Promise<ResultadoEmail> {
   const ahora = contexto.ahora ?? new Date();
   const previo = await db.envioEmail.findUnique({ where: { clave: job.clave }, select: { id: true, estado: true, proveedorId: true, motivo: true } });
   // Ya aceptado por el proveedor (tiene id) u omitido: no se manda de nuevo. Un FALLIDO propio, sin id,
@@ -382,7 +388,7 @@ export async function procesarEmail(db: Database, transporte: TransporteEmail, j
   else if (job.tipo === TIPO_EMAIL.giftCard) armado = await armarGiftCard(db, job);
   else if (job.tipo === TIPO_EMAIL.comprobante) armado = await armarComprobante(db, job);
   else if (job.tipo === TIPO_EMAIL.recibo) armado = await armarRecibo(db, job);
-  else if (TIPOS_EMAIL.includes(job.tipo)) armado = await armarReserva(db, job, ahora, !!transporte.remitente);
+  else if (TIPOS_EMAIL.includes(job.tipo)) armado = await armarReserva(db, job, ahora, !!transporte.remitente, { portal: contexto.portal ?? null, llavero: contexto.llavero ?? llaveroEntorno });
   else throw new ErrorPermanente(`Tipo de email desconocido: ${job.tipo}`);
 
   const refs = { tipo: job.tipo, organizacionId: armado.organizacionId, reservaId: armado.reservaId ?? null, usuarioId: armado.usuarioId ?? null };

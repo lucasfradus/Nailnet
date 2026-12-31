@@ -125,8 +125,10 @@ async function cargarPagos(db: Cliente, ctx: Alcance, c: Carga, ahora: Date) {
   const problema: Prisma.PagoWhereInput = { OR: [
     { estado: "A_DEVOLVER" },
     { estado: "EN_PROCESO", updatedAt: { lte: new Date(ahora.getTime() - POLITICA_INCIDENCIAS.pagoAmbiguoMs) } },
-    { estado: "APROBADO", reserva: { estado: { in: ["CANCELADA", "EXPIRADA"] } } },
+    { estado: "APROBADO", reserva: { estado: { in: ["CANCELADA", "EXPIRADA"] } }, saldoAFavor: { is: null } },
     { estado: "REEMBOLSADO", motivo: null, reserva: { estado: { in: [...TURNO_VIGENTE] } } },
+    // Seña que pasó a saldo a favor (doc 68), devuelta después de que la clienta lo usó.
+    { estado: "REEMBOLSADO", saldoAFavor: { movimientos: { some: { tipo: "USO", reverso: { is: null } } } } },
     // Gift card online (doc 35) cuyo pago se devolvió y la tarjeta sigue vigente: se anula anulando su venta.
     { estado: "REEMBOLSADO", motivo: null, compraGiftCard: { giftCard: { anuladaEn: null } } },
   ] };
@@ -136,6 +138,7 @@ async function cargarPagos(db: Cliente, ctx: Alcance, c: Carga, ahora: Date) {
       id: true, organizacionId: true, sedeId: true, reservaId: true, estado: true, motivo: true, monto: true, moneda: true, externoId: true, estadoExterno: true, detalleExterno: true, createdAt: true, updatedAt: true,
       reserva: { select: { estado: true, cliente: CLIENTE, reemplazadaPor: { select: { id: true } }, pagos: { where: { estado: "APROBADO" }, select: { id: true } } } },
       compraGiftCard: { select: { giftCard: { select: { codigo: true, ventaId: true, anuladaEn: true } } } },
+      saldoAFavor: { select: { movimientos: { where: { tipo: "USO", reverso: { is: null } }, take: 1, select: { id: true } } } },
     },
     orderBy: [{ updatedAt: "desc" }, { id: "asc" }], take: LIMITE,
   });
@@ -143,7 +146,7 @@ async function cargarPagos(db: Cliente, ctx: Alcance, c: Carga, ahora: Date) {
     const tarjeta = p.compraGiftCard?.giftCard ?? null;
     return {
       fuente: "PAGO", id: p.id,
-      tipo: clasificarPago({ estado: p.estado, motivo: p.motivo, actualizado: p.updatedAt, reserva: p.reserva, otroAprobado: !!p.reserva?.pagos.some(o => o.id !== p.id), giftCardVigente: !!tarjeta && !tarjeta.anuladaEn }, ahora),
+      tipo: clasificarPago({ estado: p.estado, motivo: p.motivo, actualizado: p.updatedAt, reserva: p.reserva, otroAprobado: !!p.reserva?.pagos.some(o => o.id !== p.id), giftCardVigente: !!tarjeta && !tarjeta.anuladaEn, saldoAFavor: p.saldoAFavor && { usado: p.saldoAFavor.movimientos.length > 0 } }, ahora),
       organizacionId: p.organizacionId, sedeId: p.sedeId, sede: ctx.mapa.get(p.sedeId)?.nombre ?? null,
       desde: p.updatedAt, creado: p.createdAt, estadoFuente: p.estado, detalle: p.motivo, cliente: clienteDe(p.reserva?.cliente),
       pago: {

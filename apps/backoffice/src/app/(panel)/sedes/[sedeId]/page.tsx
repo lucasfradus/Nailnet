@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { AccesoDenegado } from "@nailnet/domain";
+import { plazoCancelacion } from "@nailnet/contracts/publico";
 import { PARAMETROS, type Parametro } from "@nailnet/domain/configuracion";
 import { ESQUEMAS } from "@nailnet/domain/secretos";
 import { formatearCuit } from "@nailnet/domain/fiscal";
@@ -228,12 +229,12 @@ export default async function ConfiguracionSede({ params, searchParams }: { para
       </article>
 
       <article>
-        <h2>Cancelación desde el portal</h2>
-        <p><strong>Hasta {config.cancelacionOnline.efectiva} h antes del turno</strong> · {config.cancelacionOnline.organizacion !== null ? "definido para la organización" : "valor por defecto"}</p>
-        <p className="ayuda">Las clientas con cuenta cancelan sus turnos desde el portal hasta ese plazo; después, el portal les pide comunicarse con la sede. Cancelar nunca devuelve la seña automáticamente: queda para devolver a mano.</p>
+        <h2>Cancelación online</h2>
+        <p><strong>Se puede {plazoCancelacion(config.cancelacionOnline.efectiva)}</strong> · {config.cancelacionOnline.organizacion !== null ? "definido para la organización" : "valor por defecto"}</p>
+        <p className="ayuda">La clienta cancela sola hasta ese plazo, desde el email de su turno o desde «Mis turnos». Después le mostramos el WhatsApp de la sede. Si había pagado seña, queda a su favor para la próxima visita.</p>
         {config.puedeEditarOrganizacion && <Formulario accion={accionCancelacionOnline} boton="Guardar para la organización" className="en-linea">
           <input type="hidden" name="sedeId" value={sede.id} />
-          <label>Horas antes<input name="horas" type="number" min={0} max={168} step={1} defaultValue={config.cancelacionOnline.organizacion ?? ""} placeholder="24" /></label>
+          <label>Minutos antes<input name="minutos" type="number" min={0} max={10080} step={1} defaultValue={config.cancelacionOnline.organizacion ?? ""} placeholder="30" /></label>
         </Formulario>}
       </article>
 

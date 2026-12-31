@@ -102,9 +102,9 @@ export async function procesarEventoMeta(db: Database, enviar: EnviarMeta, job: 
     if (!evento) return { omitido: "ya no figura atendida" };
     await enviar({ ...comun, eventoId: `atendido-${p.id}`, fecha: evento.createdAt, lugar: "local", valor: null, categoria: "Turno atendido" }, signal);
   } else {
-    const venta = await db.venta.findUnique({ where: { id: p.id }, select: { estado: true, completadaEn: true, total: true, anticipo: true, sede: { select: { nombre: true } } } });
+    const venta = await db.venta.findUnique({ where: { id: p.id }, select: { estado: true, completadaEn: true, total: true, anticipo: true, saldoAFavor: true, sede: { select: { nombre: true } } } });
     if (!venta?.completadaEn || venta.estado !== "COMPLETADA") return { omitido: "venta anulada" };
-    const valor = venta.total.minus(venta.anticipo).toNumber();
+    const valor = venta.total.minus(venta.anticipo).minus(venta.saldoAFavor).toNumber();
     if (valor <= 0) return { omitido: "sin importe" };
     await enviar({ ...comun, eventoId: `venta-${p.id}`, fecha: venta.completadaEn, lugar: "local", valor, categoria: "Venta en el local", sede: venta.sede.nombre }, signal);
   }

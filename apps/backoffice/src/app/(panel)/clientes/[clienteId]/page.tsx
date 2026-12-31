@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import { AccesoDenegado } from "@nailnet/domain";
 import { obtenerCliente } from "@nailnet/database/clientes";
 import { historialCliente } from "@nailnet/database/historial-cliente";
+import { saldoAFavorDeFicha } from "@nailnet/database/saldo-favor";
 import { Formulario } from "@/components/formulario";
 import { db } from "@/lib/db";
 import { requerirOrganizacion } from "@/lib/contexto";
@@ -11,6 +12,7 @@ import { ALERGIAS, LARGO_MAXIMO_ALERGIAS_DETALLE, textoAlergias } from "@nailnet
 import { accionActualizarCliente, accionAlergiasCliente, accionConsentimiento, accionObservaciones } from "../../acciones";
 import { CamposCliente } from "../campos";
 import { Historial } from "../historial";
+import { SaldoAFavor } from "../saldo-favor";
 
 export const metadata: Metadata = { title: "Cliente · Sicurella" };
 const ESTADOS = { VIGENTE: "Aceptado", DESACTUALIZADO: "Aceptó una versión anterior", REVOCADO: "Revocado", NUNCA: "Sin registrar" } as const;
@@ -24,6 +26,7 @@ export default async function Cliente({ params, searchParams }: { params: Promis
   const cliente = await obtenerCliente(db(), sesion.usuario.id, organizacion.id, clienteId).catch(e => { if (e instanceof AccesoDenegado) return null; throw e; });
   if (!cliente) notFound();
   const historial = await historialCliente(db(), sesion.usuario.id, organizacion.id, clienteId);
+  const saldos = await saldoAFavorDeFicha(db(), sesion.usuario.id, organizacion.id, clienteId);
   const editables = cliente.sedes.filter(s => s.editable);
 
   return <section className="panel">
@@ -53,6 +56,8 @@ export default async function Cliente({ params, searchParams }: { params: Promis
         <label className="campo">Otra<input name="alergiasDetalle" maxLength={LARGO_MAXIMO_ALERGIAS_DETALLE} defaultValue={cliente.alergiasDetalle ?? ""} autoComplete="off" /></label>
       </Formulario>
     </details>}
+
+    <SaldoAFavor sedes={saldos} verVentas={puede.verVentas} />
 
     <Historial clienteId={cliente.id} historial={historial} verVentas={puede.verVentas} />
 

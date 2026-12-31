@@ -2,7 +2,11 @@
 
 **Para:** la encargada del local y el equipo de recepción
 
-**Versión:** borrador 0.28 — 29 de diciembre de 2026. Completo: capítulos 1 a 16, referencia por pantalla y glosario.
+**Versión:** borrador 0.29 — 29 de diciembre de 2026. Completo: capítulos 1 a 16, referencia por pantalla y glosario.
+
+**Novedades de la 0.29:**
+- **Cancelar desde el email**: el mail del turno trae el botón **Cancelar turno**. La clienta confirma en la web y el horario se libera, hasta 30 minutos antes (capítulo 7, «Cuando la clienta cancela por la web»).
+- **Saldo a favor**: si se cancela un turno con seña, la seña queda a favor de la clienta y se descuenta sola la próxima vez que se le cobra (capítulo 8, «El saldo a favor»).
 
 **Novedades de la 0.28:**
 - **Cajas**: el dueño ve cuánto hay en cada caja (recepción, oficina, aportes y cada posnet o cuenta) y lo que falta acreditar, y pasa plata de una a otra (capítulo 9, «Las otras cajas»).
@@ -460,9 +464,9 @@ Se atiende igual que cualquier turno (ver capítulo 6). Al cobrar, la seña apar
 
 ### Si la clienta cancela o cambia el turno
 
-- **Cancela desde la web**: puede hacerlo sola hasta 24 horas antes (ver capítulo 7). La seña no se devuelve automáticamente.
+- **Cancela sola**: puede hacerlo desde el email del turno o desde la web, hasta 30 minutos antes (ver capítulo 7). La seña queda a su favor.
 - **Te pide cambiarlo**: usá **Reprogramar**, que conserva la seña (ver capítulo 7).
-- **Te pide cancelarlo**: cancelalo con el motivo. Si corresponde devolver la seña, avisale a la encargada: la devolución se hace desde Mercado Pago, por fuera del sistema.
+- **Te pide cancelarlo**: cancelalo con el motivo. La seña queda a su favor para la próxima visita. Si prefiere que le devuelvan la plata, avisale a la encargada: se hace desde Mercado Pago.
 
 ### Si algo no cierra con un pago
 
@@ -669,13 +673,18 @@ El horario queda libre en el momento, también para las reservas por la web, y l
 
 ⚠️ **Atención:** Cancelar no se puede deshacer. Si la clienta solo quiere otro horario, usá **Reprogramar**, que conserva la seña y el precio.
 
-**Si había pagado seña**, el sistema **no la devuelve solo**. El email a la clienta le dice que el local se va a comunicar por la devolución. Si corresponde devolverla, avisale a la encargada: se hace por fuera del sistema, desde Mercado Pago.
+**Si había pagado seña**, queda **a favor de la clienta** en esa sede y se descuenta la próxima vez que se le cobra (capítulo 8, «El saldo a favor»). El email se lo avisa. Si prefiere que le devuelvan la plata, avisale a la encargada: se hace desde Mercado Pago y el saldo baja solo.
 
 Los turnos cancelados desaparecen de la agenda. Para verlos, marcá **Incluir cancelados y vencidos** y tocá **Filtrar**.
 
 ### Cuando la clienta cancela por la web
 
-Si la clienta tiene cuenta en la web, puede cancelar sola un turno confirmado hasta 24 horas antes (el plazo lo define la franquicia). Si la reserva tiene varios servicios, se cancela entera. Pasado ese plazo, la web le pide que se comunique con el local. Un turno cancelado por la clienta se ve igual que uno cancelado en recepción.
+La clienta puede cancelar sola un turno confirmado de dos formas:
+
+- con el botón **Cancelar turno** del email de confirmación, sin necesidad de tener cuenta. Abrir el enlace no cancela: muestra el turno y le pide confirmar;
+- desde **Mis turnos**, si tiene cuenta en la web.
+
+Puede hacerlo hasta **30 minutos antes** (el plazo lo define la franquicia). Si la reserva tiene varios servicios, se cancela entera. Pasado ese plazo, la web le muestra el WhatsApp del local. Si había pagado seña, queda a su favor. Un turno cancelado por la clienta se ve igual que uno cancelado en recepción.
 
 ### La clienta no vino (Ausente)
 
@@ -725,6 +734,7 @@ El caso normal son **dos toques**: el medio con que paga y **Cobrar**. El botón
 - **Descuento manual**: un importe en pesos que se resta del total.
 - **Referencia**: el número de operación o del cupón de la tarjeta, si lo querés dejar anotado.
 - **Seña**: si la clienta pagó seña por Mercado Pago al reservar, aparece como "Seña ya cobrada" y se descuenta sola. No entra en la caja: ya está cobrada.
+- **Saldo a favor**: si canceló antes un turno con seña, se descuenta solo (ver «El saldo a favor»).
 - **Registrar sin cobrar**: guarda la venta con todo lo que debe y la deja con saldo pendiente, para cobrarla más tarde desde **Ventas**.
 
 ⚠️ **Atención:** No se registra vuelto. En efectivo se carga el importe exacto de la venta, no el billete que te dio la clienta.
@@ -791,9 +801,20 @@ La clienta se atiende como siempre. Al cobrar:
 
 Las gift cards vendidas se ven en **Ventas → Gift cards**, con el estado de cada una.
 
+### El saldo a favor
+
+Cuando se cancela un turno que tenía seña, la seña queda **a favor de la clienta** en esa sede. Da igual si lo canceló ella o recepción. Si faltó sin avisar, no queda saldo.
+
+- Al cobrarle el próximo turno, **Usar su saldo a favor** ya viene marcado y se descuenta del total. Si la clienta prefiere guardarlo, destildalo.
+- Si el saldo alcanza para todo, tocá **Registrar venta**: no hay nada que cobrar. Lo que sobra queda para otra vez.
+- No entra en la caja ni cuenta otra vez como ingreso: esa plata ya se cobró por Mercado Pago.
+- Si anulás la venta, el saldo vuelve a la clienta.
+- Se ve en la **ficha de la clienta**, con cada movimiento. Ella lo ve en **Mis turnos**.
+- Se usa solo al cobrar un turno, no en ventas de productos ni de gift cards, y solo en la sede donde pagó la seña.
+
 ### Ventas del día
 
-En **Ventas** está el resumen del día de la sede: lo vendido, las señas aplicadas, lo cobrado en recepción (separado en efectivo y otros medios) y lo que quedó pendiente de cobro. Cada venta tiene su botón **Ver**. Con **Anterior** mirás otros días.
+En **Ventas** está el resumen del día de la sede: lo vendido, las señas aplicadas, el saldo a favor usado, lo cobrado en recepción (separado en efectivo y otros medios) y lo que quedó pendiente de cobro. Cada venta tiene su botón **Ver**. Con **Anterior** mirás otros días.
 
 ![Ventas del día: totales por medio y cada venta](img/45-ventas-del-dia.png)
 
@@ -928,7 +949,8 @@ Las más comunes y qué hacer:
 - **Email rebotado** o **no enviado** porque la dirección está mal: el botón principal es **Corregir email**. Te lleva a la ficha de la clienta con el email listo para editar. Confirmá la dirección con ella (por WhatsApp o en el local), guardá y volvé a la incidencia para **Marcar resuelta**. Si el email ya se corrigió, la tarjeta lo avisa.
 - **Email rebotado** porque la casilla está llena o el correo de la clienta lo bloqueó: el email está bien escrito. Si el aviso era importante, escribile por WhatsApp.
 - **Email marcado como spam**: no le mandes más emails hasta hablar con ella.
-- **Seña sin turno**: la clienta pagó la seña, pero el turno se canceló o se reprogramó. Hay que devolverla desde Mercado Pago, o dejar constancia de que se pasó al turno nuevo.
+- **Seña sin turno**: la clienta pagó la seña y el turno se canceló o se reprogramó, pero la seña no quedó en otro turno ni a su favor (por ejemplo, porque el turno no tenía ficha). Hay que devolverla desde Mercado Pago, o dejar constancia de qué se hizo.
+- **Seña devuelta y ya usada como saldo**: Mercado Pago devolvió una seña que ya se había descontado en una venta. Hay que cobrarle esa diferencia a la clienta o dejar constancia de qué se acordó.
 - **Pago a devolver**: Mercado Pago cobró, pero no había turno que confirmar (horario ocupado, pago duplicado, monto distinto). Se devuelve desde Mercado Pago.
 - **Pago sin confirmar**: Mercado Pago no terminó de aprobarlo ni rechazarlo. Revisalo en Mercado Pago antes de tocar el turno.
 - **Factura no emitida**, **rechazada por ARCA** o **a revisar**: una factura no salió o no se sabe si salió. La tarjeta dice qué revisar.
@@ -1021,6 +1043,8 @@ Si sale "Ya existe un cliente con ese email o documento. Buscalo y vinculalo a t
 ⚠️ **Atención:** En las observaciones y en las notas de las visitas no anotes datos de salud (diagnósticos, medicación, embarazos). Para lo que importa al atenderla están las alergias.
 
 ### Historial de servicios
+
+Si tiene **saldo a favor**, la ficha lo muestra antes del historial, por sede y con sus movimientos.
 
 Arriba está el resumen: cuántas veces vino, cuándo fue la última, qué es lo que más se hace y con quién más se atiende. Abajo, cada visita con sus servicios. Se ven las últimas 5; para el resto, tocá **Ver visitas anteriores**. Las ausencias y las cancelaciones están aparte y no cuentan como visitas.
 
@@ -1814,7 +1838,7 @@ Ver capítulo 16.
 - **Reservas**:
   - reglas de la reserva online (cuántos días adelante, anticipación mínima, cada cuántos minutos empiezan los turnos y cuánto se retiene un turno pendiente de seña);
   - **Seña en reservas de recepción**;
-  - plazo de **Cancelación desde el portal**.
+  - plazo de **Cancelación online**, en minutos (vale para el email y para **Mis turnos**).
 - **Medios de pago**: ajuste de cada medio sobre la lista y redondeo.
 - **Recursos**: cabinas, boxes y equipos que piden algunos servicios. Uno **Fuera de servicio** no se asigna a turnos nuevos.
 

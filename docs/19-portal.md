@@ -111,3 +111,5 @@ Para cargarlo en una base Docker existente: `docker compose run --rm setup` (o `
 ## Cuenta de cliente
 
 Desde el 2026-12-01 la clienta puede entrar con un código por email: datos precargados, Mis turnos, repetir y cancelar. Ver [33-cuenta-cliente.md](33-cuenta-cliente.md).
+
+Desde el 2026-12-29, `/cancelar` muestra el turno del enlace del email y lo cancela al confirmar. Ver [68-cancelar-desde-mail.md](68-cancelar-desde-mail.md).

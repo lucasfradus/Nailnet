@@ -28,7 +28,9 @@ type Props = {
   /** `servicioIds`: los servicios que tiene habilitados (doc 57). */
   profesionales: { id: string; nombre: string; servicioIds: string[] }[];
   productos: { id: string; nombre: string; precio: string; stock: string }[];
-  medios: MedioCobroRapido[]; redondeo: Redondeo; anticipo: string; cajaAbierta: boolean;
+  medios: MedioCobroRapido[]; redondeo: Redondeo; anticipo: string;
+  /** Doc 68: lo que la clienta tiene a favor en la sede («0.00» si nada). */
+  saldoAFavor: string; cajaAbierta: boolean;
   maxServicios: number; maxProductos: number;
   /** Doc 35: busca una gift card por código (server action). Sin ella, el cobro no ofrece canjear. */
   buscarGiftCard?: (sedeId: string, codigo: string) => Promise<{ ok?: GiftCardBuscada; error?: string }>;
@@ -85,6 +87,8 @@ export function CobroRapido(p: Props) {
   }
 
   const anticipo = centavos(p.anticipo);
+  const disponible = centavos(p.saldoAFavor);
+  const [usarSaldo, setUsarSaldo] = useState(true);
   const servicioPorId = useMemo(() => new Map(p.servicios.map(s => [s.id, s])), [p.servicios]);
   const productoPorId = useMemo(() => new Map(p.productos.map(x => [x.id, x])), [p.productos]);
   const itemTurno = useMemo(() => new Map(p.turnoItems.map(i => [i.reservaItemId, i])), [p.turnoItems]);
@@ -107,7 +111,7 @@ export function CobroRapido(p: Props) {
   ];
   const desc = descuento.trim() ? aCentavos(descuento) : 0n;
   const calculo = (id: string): MedioCalculo => { const m = medioPorId.get(id); return m ? { id: m.id, ajuste: m.ajusteN } : LISTA; };
-  const totales = (m: MedioCalculo) => lineas.length && desc !== null ? totalesConMedio(lineas, m, p.redondeo, desc, anticipo) : null;
+  const totales = (m: MedioCalculo) => lineas.length && desc !== null ? totalesConMedio(lineas, m, p.redondeo, desc, anticipo, usarSaldo ? disponible : 0n) : null;
 
   const elegido = medioId ? medioPorId.get(medioId) ?? null : null;
   // Precio aplicado: el del medio elegido; al dividir, el que elija el mostrador (vacío = lista).
@@ -130,7 +134,8 @@ export function CobroRapido(p: Props) {
   const cambiarProducto = (clave: number, cambio: Partial<FilaProducto>) => setProductos(s => s.map(f => f.clave === clave ? { ...f, ...cambio } : f));
   const textoBoton = pendiente ? "Registrando…" : aCobrar === 0n ? "Registrar venta" : aCobrar === null ? "Cobrar" : dividir || elegido ? `Cobrar ${$(aCobrar)}` : "Elegí cómo paga";
 
-  return <form action={enviar} className="formulario cobro-rapido">
+  // React vacía el formulario al terminar la acción: con un error, «Usar su saldo a favor» volvería a marcarse en pantalla.
+  return <form action={enviar} onReset={e => e.preventDefault()} className="formulario cobro-rapido">
     <input type="hidden" name="sedeId" value={p.sedeId} />
     {p.reservaId && <input type="hidden" name="reservaId" value={p.reservaId} />}
     <input type="hidden" name="clave" value={p.clave} />
@@ -293,12 +298,15 @@ export function CobroRapido(p: Props) {
           </label>
         </div>
         <div className="cobro-resumen" aria-live="polite">
+          {disponible > 0n && <label className="check"><input type="checkbox" checked={usarSaldo} onChange={e => setUsarSaldo(e.target.checked)} />Usar su saldo a favor ({$(disponible)})</label>}
+          {t && !("error" in t) && t.saldoAFavor > 0n && <input type="hidden" name="saldoAFavor" value={importe(t.saldoAFavor)} />}
           {t && "error" in t ? <p className="alerta error">{t.error}</p>
             : !t ? <p className="ayuda">{desc === null ? "Revisá el descuento: pesos con hasta 2 decimales." : p.reservaId ? "Agregá al menos un servicio." : "Elegí al menos un producto."}</p>
             : <dl>
               <div><dt>Subtotal ({nombreAplicado})</dt><dd>{$(t.subtotal)}</dd></div>
               {t.descuento > 0n && <div><dt>Descuento</dt><dd>−{$(t.descuento)}</dd></div>}
               {anticipo > 0n && <div><dt>Seña ya cobrada</dt><dd>−{$(anticipo)}</dd></div>}
+              {t.saldoAFavor > 0n && <div><dt>Saldo a favor</dt><dd>−{$(t.saldoAFavor)}</dd></div>}
               <div className="total"><dt>A cobrar</dt><dd>{$(t.aCobrar)}</dd></div>
             </dl>}
           {efectivoSinCaja && <p className="alerta aviso">La caja está cerrada: para cobrar en efectivo, abrila primero desde Caja.</p>}

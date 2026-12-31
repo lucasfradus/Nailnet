@@ -30,11 +30,11 @@ Decidido con el usuario el 2026-12-01: acceso con código por email, historial d
 
 ## Cancelar desde el portal
 
-- Plazo: un turno **confirmado** se cancela hasta **24 h antes** de su primer servicio. Lo configura el master por organización en Sedes → Configuración → «Cancelación desde el portal» (`ConfiguracionOrganizacion.cancelacionOnlineHoras`, de 0 a 168; vacío = 24). Pasado el plazo, el portal pide comunicarse con la sede.
+- Plazo: un turno **confirmado** se cancela hasta **30 minutos antes** de su primer servicio (hasta el 2026-12-29 eran 24 h). Lo configura el master en Sedes → Reservas → «Cancelación online» (`cancelacionOnlineMinutos`, de 0 a 10080). Pasado el plazo, el portal ofrece el WhatsApp de la sede. Es el mismo del email (doc 68).
 - Una retención sin pagar se puede soltar hasta que vence.
 - Si el turno ya empezó o la clienta ya figura como llegada, no se cancela.
 - Usa la misma transición que la cancelación de recepción (R03): libera el horario en el acto, registra el evento `CANCELADA` sin actor, con `canal: "PORTAL"`, y encola el email de cancelación que ya existía.
-- **Sin devolución automática (D5 sigue abierta):** si había seña, el pago queda como está y la devolución es manual (M01), igual que cuando cancela recepción. El portal lo advierte antes de confirmar.
+- **Seña:** queda a favor de la clienta en esa sede (doc 68). El portal lo dice antes de confirmar y «Mis turnos» muestra el saldo.
 
 ## API (`/api/public/v1`)
 

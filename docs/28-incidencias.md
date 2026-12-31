@@ -67,7 +67,7 @@ Solo para tipos cuyo manejador es idempotente (lista en `reintentable`): `pagos.
 
 ### Devoluciones
 
-No hay reembolsos desde el sistema (M01) y la política sigue pendiente (D5). «Devolución gestionada» deja constancia de que alguien la pidió o la hizo afuera (por ejemplo, desde el panel de Mercado Pago, con el número de operación). La incidencia se cierra:
+No hay reembolsos desde el sistema (M01); al cancelar, la seña queda a favor de la clienta (doc 68). Si se devuelve una seña cuyo saldo ya se usó, aparece `PAGO_DEVUELTO_SALDO_USADO`. «Devolución gestionada» deja constancia de que alguien la pidió o la hizo afuera (por ejemplo, desde el panel de Mercado Pago, con el número de operación). La incidencia se cierra:
 
 - sola, cuando Mercado Pago notifica el reembolso y el pago pasa a `REEMBOLSADO`;
 - o cuando una persona la marca resuelta con nota (por ejemplo, devolución por transferencia, o la seña se pasó al turno nuevo).
@@ -139,7 +139,7 @@ Pedido de Lucas: que recepción y administración entiendan y resuelvan las inci
 - La base permite «reintentar» solo sobre trabajos y comprobantes (`CHECK AccionIncidencia_accion_fuente`).
 
 ## Pendiente
-- **Reembolso desde el sistema** (M01) y política de devoluciones (D5): hoy la devolución se hace en Mercado Pago y se registra acá.
+- **Reembolso desde el sistema** (M01): hoy la devolución se hace en Mercado Pago y se registra acá.
 - **Alertas fuera del panel** (email o canal al master) para trabajos atrasados y pagos a devolver: hoy el aviso se ve al entrar al backoffice.
 - **Paginación:** se leen hasta 200 registros por fuente (los más recientes) y la pantalla avisa si se cortó. Las notas del staff sin resolver vienen siempre. Alcanza para el piloto.
 - **Trabajos sin organización** con varias organizaciones (ver «Alcance»).

@@ -42,6 +42,7 @@ export default async function Ventas({ searchParams }: { searchParams: Promise<{
     <div className="resumen gastos-totales">
       <article className="fila"><p>Vendido</p><strong>{pesos(t.vendido)}</strong><small>{t.cantidad} venta{t.cantidad === 1 ? "" : "s"} sin anuladas</small></article>
       <article className="fila"><p>Señas aplicadas</p><strong>{pesos(t.senasAplicadas)}</strong><small>Cobradas antes por Mercado Pago: no entran en la caja</small></article>
+      {t.saldoAFavorAplicado !== "0.00" && <article className="fila"><p>Saldo a favor usado</p><strong>{pesos(t.saldoAFavorAplicado)}</strong><small>Señas de turnos cancelados: ya se habían cobrado</small></article>}
       <article className="fila"><p>Cobrado en recepción</p><strong>{pesos(t.cobrado)}</strong><small>Efectivo {pesos(t.efectivo)} · otros medios {pesos(t.noEfectivo)}</small>
         {t.porMedio.length > 0 && <ul>{t.porMedio.map(m => <li key={m.medio}>{MEDIOS_COBRO_ETIQUETA[m.medio]}: {pesos(m.total)}</li>)}</ul>}</article>
       <article className="fila"><p>Pendiente de cobro</p><strong>{pesos(t.pendiente)}</strong><small>Ventas con saldo</small></article>
@@ -52,7 +53,7 @@ export default async function Ventas({ searchParams }: { searchParams: Promise<{
         <div className="fila-enlace-texto">
           <h2>{v.items.map(i => i.loHizo ? `${i.descripcion} (lo hizo ${i.loHizo})` : i.descripcion).join(" + ")}</h2>
           <p>{instante(v.creadaEn, sede.timezone)} · {v.cliente ? `${v.cliente.nombre} ${v.cliente.apellido ?? ""}` : v.clienteProvisional ? <>{v.clienteProvisional} <span className="tag sin-ficha">sin ficha</span></> : "Sin cliente"} · {pesos(v.total)}
-            {v.anticipo !== "0.00" ? ` (seña ${pesos(v.anticipo)})` : ""}{v.estado === "PENDIENTE" ? ` · falta ${pesos(v.saldo)}` : ""}</p>
+            {v.anticipo !== "0.00" ? ` (seña ${pesos(v.anticipo)})` : ""}{v.saldoAFavor !== "0.00" ? ` (saldo a favor ${pesos(v.saldoAFavor)})` : ""}{v.estado === "PENDIENTE" ? ` · falta ${pesos(v.saldo)}` : ""}</p>
         </div>
         <span className={`tag estado-${v.estado.toLowerCase()}`}>{ESTADOS_VENTA[v.estado]}</span>
         <span className="boton secundario">Ver</span>

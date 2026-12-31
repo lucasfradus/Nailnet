@@ -51,6 +51,6 @@ export function QuitarServicio({ itemId, servicio, abierto }: { itemId: string; 
 export function CancelarTurno({ reservaId }: { reservaId: string }) {
   return <ConMotivo titulo="Cancelar turno" boton="Cancelar turno"
     confirmar="¿Cancelar el turno completo? El horario se libera en el acto."
-    ayuda="Le llega el email de cancelación a la clienta. Si pagó seña, la devolución es manual por ahora."
+    ayuda="Le llega el email de cancelación a la clienta. Si pagó seña, queda a su favor para la próxima visita."
     enviar={motivo => accionCancelarTurno({ reservaId, motivo })} />;
 }

@@ -70,7 +70,8 @@ Una fila por clave, actualizada en cada intento:
   - todo dato del cliente o de la configuración (nombres, servicios, sede) se escapa en el HTML;
   - el asunto y los campos se limpian de saltos de línea y caracteres de control;
   - el enlace de recuperación solo se acepta `https` (o `http://localhost` en desarrollo).
-- **No viaja al cliente:** el motivo interno de una cancelación y los importes. La cancelación avisa que, si hubo seña, la sede contacta por la devolución (D5 sigue pendiente).
+- **No viaja al cliente:** el motivo interno de una cancelación. Si había seña, la cancelación dice cuánto quedó a su favor (doc 68).
+- **Cancelar turno:** botón en la confirmación y la reprogramación. Necesita `PORTAL_ORIGIN` en el worker (doc 68).
 
 ## Calendario adjunto (.ics) · 2026-12-21
 
@@ -124,6 +125,7 @@ Todas solo de servidor; nunca con prefijo `VITE_`.
 | `RESEND_API_KEY` | worker | **Secreto.** API key de Resend con permiso de envío (`sending_access`), idealmente restringida al dominio |
 | `RESEND_FROM` | worker | Remitente, p. ej. `Sicurella <turnos@sicurella.com.ar>`. El dominio tiene que estar verificado en Resend |
 | `RESEND_REPLY_TO` | worker | Opcional. Reply-To de todos los emails: adónde llegan las respuestas del cliente. Mismo formato que `RESEND_FROM`; uno inválido hace fallar el arranque del worker |
+| `PORTAL_ORIGIN` | worker | Portal al que lleva «Cancelar turno» (doc 68). Sin ella, los emails salen sin el botón |
 | `EMAIL_SIMULADO` | worker | `true` para simular sin clave con `NODE_ENV=production` (staging; el IaC lo fija ahí) |
 | `NAILNET_CLAVES_CIFRADO`, `NAILNET_CLAVE_ACTIVA` | backoffice y worker | Ya existían (doc 11). El worker las necesita para descifrar el enlace de recuperación. `compose.yaml` ahora también se las pasa al worker local |
 | `RESEND_WEBHOOK_SECRET` | backoffice | **Secreto.** `whsec_…` del webhook configurado en Resend |

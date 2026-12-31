@@ -46,6 +46,7 @@ export default async function NuevaVenta({ searchParams }: { searchParams: Promi
         <div className="fila-cabecera"><h2>{turno.cliente ? <Link href={`/clientes/${turno.cliente.id}`}>{turno.cliente.nombre} {turno.cliente.apellido ?? ""}</Link> : <>{turno.clienteProvisional ?? turno.espera?.nombre ?? "Clienta"} <span className="tag sin-ficha">Sin ficha</span></>}</h2><span className="tag">Turno {pesos(turno.subtotal)}</span></div>
         <ul>{turno.items.map((i, n) => <li key={n}>{hora(i.inicio)} · {i.servicio} con {i.profesional}: {pesos(i.precio)}</li>)}</ul>
         {turno.anticipo !== "0.00" && <p>Seña cobrada por Mercado Pago: <strong>{pesos(turno.anticipo)}</strong>. Se aplica como anticipo: no se vuelve a cobrar ni entra en la caja.</p>}
+        {turno.saldoAFavor !== "0.00" && <p>Tiene <strong>{pesos(turno.saldoAFavor)}</strong> a favor por la seña de un turno que se canceló. Se descuenta de este cobro.</p>}
         {turno.errorAnticipo && <p className="alerta error">{turno.errorAnticipo}</p>}
       </article>
     </div>}
@@ -94,7 +95,7 @@ export default async function NuevaVenta({ searchParams }: { searchParams: Promi
         servicios={datos.servicios} profesionales={datos.profesionales}
         productos={datos.productos.map(p => ({ id: p.id, nombre: p.nombre, precio: p.precio, stock: cantidad(p.stock, p.unidad) }))}
         medios={datos.medios.map(m => ({ id: m.id, nombre: m.nombre, tipo: m.tipo, ajuste: m.ajuste.toString() }))}
-        redondeo={datos.redondeo} anticipo={turno?.anticipo ?? "0.00"} cajaAbierta={datos.cajaAbierta}
+        redondeo={datos.redondeo} anticipo={turno?.anticipo ?? "0.00"} saldoAFavor={turno?.saldoAFavor ?? "0.00"} cajaAbierta={datos.cajaAbierta}
         maxServicios={FILAS_SERVICIO} maxProductos={FILAS_PRODUCTO} buscarGiftCard={turno ? accionBuscarGiftCard : undefined} />}
   </section>;
 }

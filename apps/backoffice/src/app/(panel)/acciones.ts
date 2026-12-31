@@ -475,12 +475,12 @@ export async function accionSenaRecepcion(_: Estado, form: FormData) {
   return ejecutar(`/sedes/${sedeId}`, (actor, org) => configurarSenaRecepcion(db(), actor, org, texto(form, "nivel") === "organizacion" ? null : sedeId, valor === "" ? null : valor === "true"), "Política de seña en recepción guardada");
 }
 
-/** Cuenta de cliente (doc 33): plazo para cancelar desde el portal. Vacío = por defecto (24 h). */
+/** Plazo para que la clienta cancele online (doc 68), en minutos. Vacío = por defecto. */
 export async function accionCancelacionOnline(_: Estado, form: FormData) {
   const sedeId = texto(form, "sedeId");
-  const valor = texto(form, "horas").trim();
-  const horas = valor === "" ? null : Number(valor);
-  return ejecutar(`/sedes/${sedeId}`, (actor, org) => configurarCancelacionOnline(db(), actor, org, horas), "Plazo de cancelación online guardado");
+  const valor = texto(form, "minutos").trim();
+  const minutos = valor === "" ? null : Number(valor);
+  return ejecutar(`/sedes/${sedeId}`, (actor, org) => configurarCancelacionOnline(db(), actor, org, minutos), "Plazo de cancelación online guardado");
 }
 
 // Operación del turno (R03).
@@ -493,7 +493,7 @@ async function operar(form: FormData, fn: (actor: string, org: string, reservaId
   }
 }
 export async function accionCancelarReserva(_: Estado, form: FormData) {
-  return operar(form, (actor, org, id) => cancelarReserva(db(), actor, org, id, texto(form, "motivo")), "Turno cancelado. Si hubo seña, la devolución es manual por ahora (D5).");
+  return operar(form, (actor, org, id) => cancelarReserva(db(), actor, org, id, texto(form, "motivo")), "Turno cancelado. Si había seña, quedó a favor de la clienta.");
 }
 export async function accionAtendida(_: Estado, form: FormData) {
   return operar(form, (actor, org, id) => marcarAtendida(db(), actor, org, id), "Marcado como atendido");

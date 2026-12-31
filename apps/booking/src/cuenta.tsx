@@ -1,7 +1,8 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { CamposAlergias } from "./preferencias";
-import { validarPerfilCliente, type Alergia, type EstadoReservaPublico, type PerfilCliente, type TurnoCliente } from "@nailnet/contracts/publico";
+import { plazoCancelacion, validarPerfilCliente, type Alergia, type EstadoReservaPublico, type PerfilCliente, type TurnoCliente } from "@nailnet/contracts/publico";
 import { api, useCarga } from "./api";
+import { EscribirASede } from "./cancelar";
 import { dinero, fechaLarga, hora } from "./formato";
 import { ordenSecuencia } from "./navegacion";
 import { Foto, Paso } from "./pasos";
@@ -118,15 +119,17 @@ function MisTurnos({ sesion, onRepetir, onVencida }: { sesion: Sesion; onRepetir
   useVencida(carga.error?.codigo === "NO_ENCONTRADO", onVencida);
   if (carga.cargando && !carga.datos) return <p className="cargando" role="status">Cargando tus turnos…</p>;
   if (carga.error || !carga.datos) return <div className="error" role="alert"><p>{carga.error?.message}</p><button type="button" className="secundario" onClick={carga.recargar}>Reintentar</button></div>;
-  const { proximos, anteriores, plazoCancelacionHoras } = carga.datos;
+  // Con valores por defecto: durante un deploy el portal nuevo puede hablar un rato con la API anterior.
+  const { proximos, anteriores, plazoCancelacionMinutos: plazo = 30, saldosAFavor = [] } = carga.datos;
   const repetir = async (t: TurnoCliente) => { setAviso(null); setAviso(await onRepetir(t)); };
   return <>
     {aviso && <p className="aviso" role="status">{aviso}</p>}
+    {saldosAFavor.map(s => <p key={s.sede} className="aviso">Tenés {dinero(s.monto)} a favor en Sicurella {s.sede}. Te los descontamos la próxima vez que vengas.</p>)}
     <h3>Próximos</h3>
-    {proximos.length ? <ul className="turnos">{proximos.map(t => <li key={t.id}><Turno turno={t} sesion={sesion} plazo={plazoCancelacionHoras} onCambio={carga.recargar} /></li>)}</ul>
+    {proximos.length ? <ul className="turnos">{proximos.map(t => <li key={t.id}><Turno turno={t} sesion={sesion} plazo={plazo} onCambio={carga.recargar} /></li>)}</ul>
       : <p className="vacio">No tenés turnos reservados.</p>}
     <h3>Anteriores</h3>
-    {anteriores.length ? <ul className="turnos">{anteriores.map(t => <li key={t.id}><Turno turno={t} sesion={sesion} plazo={plazoCancelacionHoras} onRepetir={() => repetir(t)} /></li>)}</ul>
+    {anteriores.length ? <ul className="turnos">{anteriores.map(t => <li key={t.id}><Turno turno={t} sesion={sesion} plazo={plazo} onRepetir={() => repetir(t)} /></li>)}</ul>
       : <p className="vacio">Acá vas a ver los turnos que ya pasaron.</p>}
   </>;
 }
@@ -164,14 +167,17 @@ function Turno({ turno: t, sesion, plazo, onCambio, onRepetir }: { turno: TurnoC
       {proximo && Number(t.sena) > 0 && <span className="turno-detalle">Seña: {dinero(t.sena)}</span>}
       {estado.error && <p className="error" role="alert">{estado.error}</p>}
       {confirmando ? <div className="confirmar" role="group" aria-label="Confirmar cancelación">
-        <p>{varios ? `¿Cancelás la reserva entera? Se cancelan los ${t.items.length} servicios y los horarios quedan libres para otra persona.` : "¿Cancelás este turno? El horario queda libre para otra persona."}{conSena ? " Si pagaste seña, la sede se comunica con vos para devolverla." : ""}</p>
+        <p>{varios ? `¿Cancelás la reserva entera? Se cancelan los ${t.items.length} servicios y los horarios quedan libres para otra persona.` : "¿Cancelás este turno? El horario queda libre para otra persona."}{conSena ? " Si pagaste seña, queda a tu favor para la próxima vez que vengas a esta sede." : ""}</p>
         <div className="acciones">
           <button type="button" className="peligro" onClick={cancelar} disabled={estado.enCurso}>{estado.enCurso ? "Cancelando…" : varios ? "Sí, cancelar todo" : "Sí, cancelar"}</button>
           <button type="button" className="secundario" onClick={() => setConfirmando(false)} disabled={estado.enCurso}>No, mantenerlo</button>
         </div>
       </div> : <div className="turno-acciones">
         {t.puedeCancelar && <button type="button" className="secundario" onClick={() => setConfirmando(true)}>{varios ? "Cancelar reserva" : "Cancelar turno"}</button>}
-        {proximo && !t.puedeCancelar && t.estado === "CONFIRMADA" && <small>Para cancelar con menos de {plazo} h de anticipación, comunicate con la sede.</small>}
+        {proximo && !t.puedeCancelar && t.estado === "CONFIRMADA" && <>
+          <small>Se puede cancelar online {plazoCancelacion(plazo)}. Si no podés venir, avisanos.</small>
+          <EscribirASede whatsapp={t.sede.whatsapp} sede={t.sede.nombre} texto={`¡Hola! No voy a poder ir a mi turno del ${fechaLarga(primero.inicio, tz)} a las ${hora(primero.inicio, tz)}.`} />
+        </>}
         {t.estado === "PENDIENTE_PAGO" && <small>Si la seña no se acredita a tiempo, el horario se libera.</small>}
         {onRepetir && <button type="button" className="secundario" onClick={repetir} disabled={estado.enCurso}>{estado.enCurso ? "Buscando…" : "Reservar de nuevo"}</button>}
       </div>}

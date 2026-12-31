@@ -198,9 +198,9 @@ export function preciosConMedio(lineas: readonly LineaPrecio[], m: MedioCalculo,
  * después el descuento manual y al final la seña, que se calculó sobre la lista. Lo usan la pantalla
  * (los totales de «¿Cómo paga?») y el repositorio, así los números coinciden.
  */
-export function totalesConMedio(lineas: readonly LineaPrecio[], m: MedioCalculo, redondeo: Redondeo, descuento: bigint, anticipo: bigint): { error: string } | TotalesVenta {
+export function totalesConMedio(lineas: readonly LineaPrecio[], m: MedioCalculo, redondeo: Redondeo, descuento: bigint, anticipo: bigint, saldoAFavor = 0n): { error: string } | TotalesVenta {
   const p = preciosConMedio(lineas, m, redondeo);
-  return "error" in p ? p : calcularVenta(p.lineas, descuento, anticipo);
+  return "error" in p ? p : calcularVenta(p.lineas, descuento, anticipo, saldoAFavor);
 }
 
 // ─── Portal (etapa 3) ─────────────────────────────────────────────────────────

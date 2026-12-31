@@ -34,7 +34,14 @@ type Props = {
   maxServicios: number; maxProductos: number;
   /** Doc 35: busca una gift card por código (server action). Sin ella, el cobro no ofrece canjear. */
   buscarGiftCard?: (sedeId: string, codigo: string) => Promise<{ ok?: GiftCardBuscada; error?: string }>;
+  /** Doc 69: packs que se pueden vender en este cobro y los de la clienta que se pueden usar. */
+  packs: { venta: PackEnVenta[]; clienta: PackDeClienta[] };
 };
+export type PackEnVenta = { id: string; nombre: string; servicioId: string; servicio: string; sesiones: string; precio: string };
+/** `reservaItemId`: el servicio del turno que ya tiene una sesión puesta. `porPagar`: lo reservó en el portal y se paga hoy. */
+export type PackDeClienta = { packClienteId: string; nombre: string; servicioId: string; disponibles: number; vence: string | null; porPagar: boolean; precio: string; reservaItemId: string | null };
+/** La línea se paga con el pack que se compra en este cobro (el mismo valor que espera el servidor). */
+const NUEVO = "NUEVO";
 type FilaServicio = {
   clave: number; servicioId: string; profesionalId: string; reservaItemId: string | null;
   /** Precio escrito a mano (la excepción). `editando`: se muestra el campo. */
@@ -44,6 +51,8 @@ type FilaServicio = {
   motivoCambio: string;
   /** Doc 35: el servicio de la gift card que se canjea en esta línea (vacío = se cobra). */
   giftCardItemId: string;
+  /** Doc 69: el pack de la clienta con el que se paga la línea, o NUEVO. Vacío = se cobra. */
+  sesionPack: string;
 };
 /** Gift card buscada por código para canjear sus servicios en este cobro. */
 export type GiftCardBuscada = { codigo: string; estado: string; problema: string | null; para: string | null; vence: string; items: { id: string; servicioId: string; servicio: string; canjeado: boolean }[] };
@@ -54,12 +63,39 @@ const centavos = (s: string) => aCentavos(s) ?? 0n;
 const PATRON_IMPORTE = "\\d{1,10}([.,]\\d{1,2})?";
 const LISTA: MedioCalculo = { id: "", ajuste: 0n };
 
+/** Con qué se paga un servicio que ya vino del turno con una sesión. */
+const sesionDe = (k: PackDeClienta | undefined) => !k ? "" : k.porPagar ? NUEVO : k.packClienteId;
+
 export function CobroRapido(p: Props) {
   const [estado, enviar, pendiente] = useActionState(p.accion, undefined);
   const contador = useRef(0);
   const nueva = () => ++contador.current;
-  const filaServicio = (x: Partial<FilaServicio> = {}): FilaServicio => ({ clave: nueva(), servicioId: "", profesionalId: "", reservaItemId: null, precio: "", editando: false, bonificado: false, motivo: "", trabajoDe: "", motivoCambio: "", giftCardItemId: "", ...x });
-  const [servicios, setServicios] = useState<FilaServicio[]>(() => p.turnoItems.map(i => filaServicio({ servicioId: i.servicioId, profesionalId: i.profesionalId, reservaItemId: i.reservaItemId })));
+  const filaServicio = (x: Partial<FilaServicio> = {}): FilaServicio => ({ clave: nueva(), servicioId: "", profesionalId: "", reservaItemId: null, precio: "", editando: false, bonificado: false, motivo: "", trabajoDe: "", motivoCambio: "", giftCardItemId: "", sesionPack: "", ...x });
+  const [servicios, setServicios] = useState<FilaServicio[]>(() => p.turnoItems.map(i => filaServicio({ servicioId: i.servicioId, profesionalId: i.profesionalId, reservaItemId: i.reservaItemId, sesionPack: sesionDe(p.packs.clienta.find(k => k.reservaItemId === i.reservaItemId)) })));
+  // Doc 69: qué pack compra en este cobro. El que reservó en el portal viene elegido: se paga hoy.
+  const enVenta = [
+    ...p.packs.clienta.filter(k => k.porPagar).map(k => ({ valor: `packClienteId:${k.packClienteId}`, servicioId: k.servicioId, precio: k.precio, texto: `${k.nombre} · reservado en el portal` })),
+    ...p.packs.venta.filter(k => !p.packs.clienta.some(r => r.porPagar && r.nombre === k.nombre)).map(k => ({ valor: `packId:${k.id}`, servicioId: k.servicioId, precio: k.precio, texto: `${k.nombre} (${k.sesiones} de ${k.servicio})` })),
+  ];
+  const delPortal = enVenta.find(k => k.valor.startsWith("packClienteId:"));
+  const [compra, setCompra] = useState(delPortal?.valor ?? "");
+  const packNuevo = enVenta.find(k => k.valor === compra) ?? null;
+  function comprarPack(valor: string) {
+    const nuevo = enVenta.find(k => k.valor === valor);
+    setCompra(valor);
+    // La primera línea de ese servicio pasa a ser la primera sesión; se puede destildar en la línea.
+    setServicios(fs => {
+      const n = nuevo ? fs.findIndex(f => f.servicioId === nuevo.servicioId && !f.bonificado && !f.giftCardItemId && (!f.sesionPack || f.sesionPack === NUEVO)) : -1;
+      return fs.map((f, i) => i === n ? { ...f, sesionPack: NUEVO, precio: "", editando: false } : f.sesionPack === NUEVO ? { ...f, sesionPack: "" } : f);
+    });
+  }
+  /** Con qué pack se puede pagar la línea: el ya elegido, uno de la clienta con sesiones o el que compra ahora. */
+  const packPara = (f: FilaServicio): { valor: string; texto: string } | null => {
+    const suyo = p.packs.clienta.find(k => !k.porPagar && k.servicioId === f.servicioId && (f.sesionPack === k.packClienteId || (k.reservaItemId !== null && k.reservaItemId === f.reservaItemId)
+      || k.disponibles > servicios.filter(x => x !== f && x.sesionPack === k.packClienteId && x.reservaItemId !== k.reservaItemId).length));
+    if (suyo && f.sesionPack !== NUEVO) return { valor: suyo.packClienteId, texto: suyo.nombre };
+    return packNuevo?.servicioId === f.servicioId ? { valor: NUEVO, texto: "el pack que compra" } : null;
+  };
   const [productos, setProductos] = useState<FilaProducto[]>(() => p.reservaId ? [] : [{ clave: nueva(), productoId: "", cantidad: "1" }]);
   const [descuento, setDescuento] = useState("");
   const [medioId, setMedioId] = useState<string | null>(null);
@@ -106,8 +142,9 @@ export function CobroRapido(p: Props) {
   };
   const fijosServicio = (id: string) => Object.fromEntries(Object.entries(servicioPorId.get(id)?.fijos ?? {}).map(([m, v]) => [m, centavos(v)]));
   const lineas: LineaPrecio[] = [
-    ...filasServicio.map(f => ({ cantidad: 1000n, lista: listaServicio(f), fijos: fijosServicio(f.servicioId), editado: f.bonificado || f.giftCardItemId ? 0n : f.precio.trim() ? aCentavos(f.precio) : null })),
+    ...filasServicio.map(f => ({ cantidad: 1000n, lista: listaServicio(f), fijos: fijosServicio(f.servicioId), editado: f.bonificado || f.giftCardItemId || f.sesionPack ? 0n : f.precio.trim() ? aCentavos(f.precio) : null })),
     ...filasProducto.map(f => ({ cantidad: aMilesimas(f.cantidad || "1") ?? 1000n, lista: centavos(productoPorId.get(f.productoId)?.precio ?? "0"), editado: null })),
+    ...(packNuevo ? [{ cantidad: 1000n, lista: centavos(packNuevo.precio), editado: null }] : []),
   ];
   const desc = descuento.trim() ? aCentavos(descuento) : 0n;
   const calculo = (id: string): MedioCalculo => { const m = medioPorId.get(id); return m ? { id: m.id, ajuste: m.ajusteN } : LISTA; };
@@ -149,8 +186,9 @@ export function CobroRapido(p: Props) {
           const n = filasServicio.indexOf(f);
           const lista = n >= 0 ? lineas[n]!.lista : null;
           const conMedio = n >= 0 && precios && !("error" in precios) ? precios.medio[n] ?? null : null;
-          const cobrado = f.bonificado || f.giftCardItemId ? 0n : f.precio.trim() ? aCentavos(f.precio) : conMedio;
-          const canje = f.servicioId && !f.bonificado ? canjePara(f) : undefined;
+          const cobrado = f.bonificado || f.giftCardItemId || f.sesionPack ? 0n : f.precio.trim() ? aCentavos(f.precio) : conMedio;
+          const canje = f.servicioId && !f.bonificado && !f.sesionPack ? canjePara(f) : undefined;
+          const pack = f.servicioId && !f.bonificado && !f.giftCardItemId ? packPara(f) : null;
           // Doc 57: la comisión va a quien figure acá; si no es quien dice el turno, se avisa y se pide el motivo.
           const delTurno = f.reservaItemId ? itemTurno.get(f.reservaItemId)?.profesionalId : undefined;
           const cambio = !!delTurno && !!f.profesionalId && f.profesionalId !== delTurno;
@@ -162,7 +200,7 @@ export function CobroRapido(p: Props) {
             {/* Reunión con Sicurella (2026-12-02): buscador en vez de un desplegable largo. */}
             <BuscadorServicio id={`servicio_${i}`} servicios={p.servicios} valor={f.servicioId} placeholder="Buscá el servicio"
               pista={id => { const l = servicioPorId.get(id)?.precioLista; return l ? `lista ${$(centavos(l))}` : "sin lista"; }}
-              onElegir={id => cambiarServicio(f.clave, { servicioId: id, precio: "", editando: false })} />
+              onElegir={id => cambiarServicio(f.clave, { servicioId: id, precio: "", editando: false, sesionPack: "" })} />
             <select name={`profesional_${i}`} aria-label={`Staff del servicio ${i + 1}`} value={f.profesionalId} onChange={e => cambiarServicio(f.clave, { profesionalId: e.target.value })} required>
               <option value="">Elegí quién lo hizo</option>
               {f.servicioId && hacen.length > 0 && otras.length > 0
@@ -182,6 +220,7 @@ export function CobroRapido(p: Props) {
                 </>}
               {f.servicioId && <small>
                 {f.giftCardItemId ? "con gift card: no se cobra"
+                  : f.sesionPack ? `con ${pack?.texto ?? "pack"}: no se cobra`
                   : f.bonificado ? "bonificado: no se cobra"
                   : f.precio.trim() ? "precio a mano"
                   : lista === null && conMedio === null ? "sin lista: indicá el precio"
@@ -190,11 +229,13 @@ export function CobroRapido(p: Props) {
               </small>}
             </div>
             <div className="comanda-acciones">
-              {f.servicioId && !f.bonificado && (f.editando || f.precio
+              {f.servicioId && !f.bonificado && !f.sesionPack && (f.editando || f.precio
                 ? <button type="button" className="enlace" onClick={() => cambiarServicio(f.clave, { precio: "", editando: false })}>Usar el calculado</button>
                 : <button type="button" className="enlace" onClick={() => cambiarServicio(f.clave, { editando: true })}>Cambiar precio</button>)}
-              {f.servicioId && !f.giftCardItemId && <button type="button" className="enlace" aria-pressed={f.bonificado} onClick={() => cambiarServicio(f.clave, { bonificado: !f.bonificado })}>{f.bonificado ? "No bonificar" : "Bonificar"}</button>}
+              {f.servicioId && !f.giftCardItemId && !f.sesionPack && <button type="button" className="enlace" aria-pressed={f.bonificado} onClick={() => cambiarServicio(f.clave, { bonificado: !f.bonificado })}>{f.bonificado ? "No bonificar" : "Bonificar"}</button>}
               {canje && <button type="button" className="enlace" aria-pressed={!!f.giftCardItemId} onClick={() => cambiarServicio(f.clave, { giftCardItemId: f.giftCardItemId ? "" : canje.id, precio: "", editando: false })}>{f.giftCardItemId ? "Sin gift card" : "Con gift card"}</button>}
+              {pack && <button type="button" className="enlace" aria-pressed={!!f.sesionPack} onClick={() => cambiarServicio(f.clave, { sesionPack: f.sesionPack ? "" : pack.valor, precio: "", editando: false })}>{f.sesionPack ? "Sin pack" : "Con pack"}</button>}
+              {f.sesionPack && <input type="hidden" name={`pack_${i}`} value={f.sesionPack} />}
               {f.giftCardItemId && <input type="hidden" name={`giftCard_${i}`} value={f.giftCardItemId} />}
               <button type="button" className="quitar" aria-label={`Quitar el servicio ${i + 1}`} title={f.reservaItemId ? "No se hizo: quitar" : "Quitar"} onClick={() => setServicios(s => s.filter(x => x.clave !== f.clave))}>×</button>
             </div>
@@ -220,6 +261,17 @@ export function CobroRapido(p: Props) {
       {servicios.length < p.maxServicios && <button type="button" className="secundario agregar" onClick={() => setServicios(s => [...s, filaServicio()])}>+ Agregar servicio</button>}
       <datalist id="motivos-cambio">{MOTIVOS_CAMBIO_PROFESIONAL.map(m => <option key={m} value={m} />)}</datalist>
       <datalist id="motivos-bonificacion">{MOTIVOS_BONIFICACION.map(m => <option key={m} value={m} />)}</datalist>
+      {enVenta.length > 0 && <div className="gift-card-canje">
+        <label className="en-linea sin-margen">¿Compra un pack?
+          <select value={compra} onChange={e => comprarPack(e.target.value)}>
+            <option value="">No</option>
+            {enVenta.map(k => <option key={k.valor} value={k.valor}>{k.texto} · {$(centavos(k.precio))}</option>)}
+          </select>
+        </label>
+        {packNuevo && <><input type="hidden" name="packVenta" value={compra} />
+          <p className="alerta ok" role="status">Se suma el pack completo a este cobro. {servicios.some(f => f.sesionPack === NUEVO) ? "El servicio marcado «con el pack que compra» es su primera sesión." : "Si el servicio de hoy es la primera sesión, tocá «Con pack» en su línea."}</p></>}
+        {!packNuevo && delPortal && <p className="alerta aviso" role="status">Había reservado un pack en el portal. Si no lo lleva, se cobra el servicio de hoy y ese pack se da de baja.</p>}
+      </div>}
       {p.buscarGiftCard && <div className="gift-card-canje">
         <label className="en-linea sin-margen">¿Trae gift card?
           <input value={codigoGc} onChange={e => setCodigoGc(e.target.value)} placeholder="SIC-XXXX-XXXX" maxLength={20} autoComplete="off" aria-label="Código de la gift card"

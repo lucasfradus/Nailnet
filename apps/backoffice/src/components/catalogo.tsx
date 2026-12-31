@@ -25,7 +25,7 @@ export function CabeceraCatalogo({ accion }: { accion?: { href: string; texto: s
     <p className="eyebrow">CATÁLOGO DE LA ORGANIZACIÓN</p>
     <div className="fila-cabecera"><h1>Catálogo</h1>{accion && <Link className="boton" href={accion.href}>+ {accion.texto}</Link>}</div>
     <Pestanas base="/catalogo" etiqueta="Secciones del catálogo" items={[
-      { ruta: "", etiqueta: "Servicios y precios" }, { ruta: "categorias", etiqueta: "Categorías" },
+      { ruta: "", etiqueta: "Servicios y precios" }, { ruta: "packs", etiqueta: "Packs" }, { ruta: "categorias", etiqueta: "Categorías" },
       { ruta: "habilidades", etiqueta: "Habilidades" }, { ruta: "recursos", etiqueta: "Tipos de recurso" },
     ]} />
   </>;

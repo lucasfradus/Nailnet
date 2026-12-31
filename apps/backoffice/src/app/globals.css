@@ -612,7 +612,7 @@ button.quitar:hover{background:var(--fondo-error);color:var(--texto-error)}
 .comanda-precio{display:grid;justify-items:end;gap:1px;text-align:right}
 .comanda-precio strong{font-size:16px;font-weight:600;font-variant-numeric:tabular-nums}.comanda-precio small{font-size:12px;color:var(--color-muted-foreground)}
 .comanda-precio input{width:100%;text-align:right}
-.comanda-acciones{display:flex;align-items:center;gap:2px;justify-content:flex-end}
+.comanda-acciones{display:flex;flex-wrap:wrap;align-items:center;gap:2px;justify-content:flex-end}
 .comanda-linea.bonificada .comanda-precio strong{color:#5925DC}
 .cambio-detalle{grid-column:1/-1;display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:8px 10px;border-radius:var(--radius-md);background:#FFFAEB;border:1px solid #FEDF89;color:#93370D}
 .cambio-detalle p{flex:1 1 100%;margin:0}.cambio-detalle input{flex:1 1 260px}

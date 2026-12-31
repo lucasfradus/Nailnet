@@ -96,6 +96,6 @@ export default async function NuevaVenta({ searchParams }: { searchParams: Promi
         productos={datos.productos.map(p => ({ id: p.id, nombre: p.nombre, precio: p.precio, stock: cantidad(p.stock, p.unidad) }))}
         medios={datos.medios.map(m => ({ id: m.id, nombre: m.nombre, tipo: m.tipo, ajuste: m.ajuste.toString() }))}
         redondeo={datos.redondeo} anticipo={turno?.anticipo ?? "0.00"} saldoAFavor={turno?.saldoAFavor ?? "0.00"} cajaAbierta={datos.cajaAbierta}
-        maxServicios={FILAS_SERVICIO} maxProductos={FILAS_PRODUCTO} buscarGiftCard={turno ? accionBuscarGiftCard : undefined} />}
+        maxServicios={FILAS_SERVICIO} maxProductos={FILAS_PRODUCTO} buscarGiftCard={turno ? accionBuscarGiftCard : undefined} packs={datos.packs} />}
   </section>;
 }

@@ -171,7 +171,8 @@ export function EstadoReserva({ reserva, onNueva, onOtroHorario }: {
         <div><dt>Sede</dt><dd>{estado.sede}</dd></div>
         {estado.direccion && <div><dt>Dirección</dt><dd>{estado.mapa ? <a href={estado.mapa} target="_blank" rel="noreferrer">{estado.direccion}</a> : estado.direccion}</dd></div>}
         {!estado.direccion && estado.mapa && <div><dt>Cómo llegar</dt><dd><a href={estado.mapa} target="_blank" rel="noreferrer">Ver en Google Maps</a></dd></div>}
-        <div><dt>Seña</dt><dd>{dinero(estado.sena)}</dd></div>
+        {estado.pack ? <div><dt>Pagás en el local</dt><dd>{estado.pack.nombre} ({estado.pack.sesiones}): {dinero(estado.pack.precio)}, según el medio de pago</dd></div>
+          : <div><dt>Seña</dt><dd>{dinero(estado.sena)}</dd></div>}
       </dl>
     </div>
     {estado.whatsapp && VIGENTES.has(estado.estado) && <p className="contacto-sede">¿Dudas sobre tu turno? <a href={estado.whatsapp.url} onClick={() => pixel.escribioWhatsapp(estado.sede)} target="_blank" rel="noreferrer">Escribinos por WhatsApp</a> al {estado.whatsapp.texto}.</p>}

@@ -19,14 +19,15 @@ export type DatosCorreccion = {
   ventaItemId: string;
   /** Quién lo hizo en realidad. */
   profesionalId: string;
-  /** Quién figuraba en la pantalla: si otra persona ya lo corrigió, no se pisa. */
-  figuraId: string;
+  /** Quién figuraba en la pantalla: si otra persona ya lo corrigió, no se pisa. null: la venta de un pack que no era de nadie (doc 69). */
+  figuraId: string | null;
   motivo: string;
 };
 
 /**
  * Corrige quién hizo un servicio ya vendido. El porcentaje es el que tiene hoy esa persona para el servicio (o el que
- * congeló la venta, si vuelve a quien figuraba al cobrar); la base es siempre la de la venta.
+ * congeló la venta, si vuelve a quien figuraba al cobrar); la base es siempre la de la venta. En un pack (doc 69) el
+ * porcentaje es siempre el del pack, y la comisión de su venta solo cambia de persona mientras no esté liquidada.
  */
 export async function corregirProfesionalVenta(db: Database, actorId: string, organizacionId: string, datos: DatosCorreccion) {
   exigirIds(datos.ventaItemId, datos.profesionalId, datos.figuraId);
@@ -41,29 +42,31 @@ export async function corregirProfesionalVenta(db: Database, actorId: string, or
     if (venta!.estado === "ANULADA") throw new DatosInvalidos("La venta está anulada: no paga comisión a nadie");
     const item = await tx.ventaItem.findUniqueOrThrow({
       where: { id: datos.ventaItemId },
-      select: { tipo: true, servicioId: true, descripcion: true, profesionalId: true, precioLista: true, precioEfectivo: true, comisionPct: true, servicio: { select: { nombre: true } }, profesional: { select: { nombre: true, apellido: true } }, correcciones: conCorrecciones },
+      select: { tipo: true, servicioId: true, descripcion: true, profesionalId: true, precioLista: true, precioEfectivo: true, comisionPct: true, servicio: { select: { nombre: true } }, profesional: { select: { nombre: true, apellido: true } }, correcciones: conCorrecciones, sesionPack: { select: { id: true } } },
     });
-    if (item.tipo !== "SERVICIO") throw new DatosInvalidos("Solo se corrige quién hizo un servicio");
+    const esPack = item.tipo === "PACK";
+    if (item.tipo !== "SERVICIO" && !esPack) throw new DatosInvalidos("Solo se corrige quién hizo un servicio o a quién le corresponde un pack");
     const actual = asignacion(item);
-    const de = actual.profesionalId!;
-    if (de !== datos.figuraId) throw new DatosInvalidos("Alguien ya corrigió este servicio: recargá la página para ver cómo quedó");
+    const de = actual.profesionalId;
+    if (de !== (datos.figuraId || null)) throw new DatosInvalidos("Alguien ya corrigió este servicio: recargá la página para ver cómo quedó");
     if (de === datos.profesionalId) throw new DatosInvalidos("El servicio ya está a nombre de esa persona");
     // Puede estar inactiva: quien lo hizo quizás ya no trabaja en la sede.
     const nueva = await tx.profesional.findFirst({ where: { id: datos.profesionalId, organizacionId, sedes: { some: { sedeId } } }, select: { nombre: true, apellido: true } });
     if (!nueva) throw new DatosInvalidos("Esa persona no es del staff de la sede");
     // Una liquidación que se esté cargando termina antes, o ve la corrección.
-    await bloquearLiquidacionesDe(tx, sedeId, [de, datos.profesionalId]);
+    await bloquearLiquidacionesDe(tx, sedeId, de ? [de, datos.profesionalId] : [datos.profesionalId]);
     const congelado = item.precioEfectivo === null ? null
-      : datos.profesionalId === item.profesionalId ? item.comisionPct?.toFixed(2) ?? null
+      : datos.profesionalId === item.profesionalId || esPack || item.sesionPack ? item.comisionPct?.toFixed(2) ?? null
       : await congelarComisiones(tx, organizacionId, sedeId, [{ servicioId: item.servicioId!, profesionalId: datos.profesionalId, precioLista: item.precioLista ? centavos(item.precioLista) : null }])
         .then(([c]) => c!.comisionPct === null ? null : porcentajeDecimal(c!.comisionPct));
     const liquidada = await tx.lineaLiquidacion.findFirst({ where: { organizacionId, ventaItemId: datos.ventaItemId, tipo: "COMISION", vigente: true, correccionId: actual.correccion?.id ?? null }, select: { liquidacion: { select: { estado: true } } } });
+    if (esPack && liquidada) throw new DatosInvalidos("La comisión de este pack ya está en una liquidación: no se puede cambiar a quién le corresponde");
     if (actual.correccion) await tx.correccionProfesional.update({ where: { id: actual.correccion.id }, data: { vigente: false } });
     const { id } = await tx.correccionProfesional.create({
       data: { organizacionId, sedeId, ventaItemId: datos.ventaItemId, numero: item.correcciones.length + 1, deProfesionalId: de, aProfesionalId: datos.profesionalId, comisionPct: congelado, motivo: m.motivo, corregidaPorId: actorId },
       select: { id: true },
     });
-    const nombres = { de: nombrePersona(actual.correccion?.aProfesional ?? item.profesional), a: nombrePersona(nueva) };
+    const nombres = { de: nombrePersona(actual.correccion?.aProfesional ?? item.profesional) || "Nadie", a: nombrePersona(nueva) };
     const liquidacion = liquidada?.liquidacion.estado ?? null;
     await auditar(tx, organizacionId, actorId, "venta.corregirProfesional", "Venta", ventaId, {
       correccionId: id, ventaItemId: datos.ventaItemId, servicio: item.servicio?.nombre ?? item.descripcion, ...nombres, deProfesionalId: de, aProfesionalId: datos.profesionalId,
@@ -81,7 +84,7 @@ export async function quienHizoVenta(db: Database, actorId: string, organizacion
   exigirIds(ventaId);
   const v = await db.venta.findFirst({
     where: { id: ventaId, organizacionId },
-    select: { sedeId: true, estado: true, items: { where: { tipo: "SERVICIO" }, orderBy: { posicion: "asc" }, select: { id: true, servicioId: true, descripcion: true, profesionalId: true, comisionPct: true, servicio: { select: { nombre: true } }, profesional: { select: { nombre: true, apellido: true } }, correcciones: conCorrecciones } } },
+    select: { sedeId: true, estado: true, pack: { select: { servicioId: true } }, items: { where: { tipo: { in: ["SERVICIO", "PACK"] } }, orderBy: { posicion: "asc" }, select: { id: true, tipo: true, servicioId: true, descripcion: true, profesionalId: true, comisionPct: true, servicio: { select: { nombre: true } }, profesional: { select: { nombre: true, apellido: true } }, correcciones: conCorrecciones } } },
   });
   if (!v) throw new AccesoDenegado();
   await exigirSedeVenta(db, actorId, organizacionId, v.sedeId, "venta:leer");
@@ -99,10 +102,12 @@ export async function quienHizoVenta(db: Database, actorId: string, organizacion
     servicios: v.items.map(i => {
       const a = asignacion(i);
       return {
-        ventaItemId: i.id, servicio: i.servicio?.nombre ?? i.descripcion, profesionalId: a.profesionalId!, profesional: nombrePersona(a.correccion?.aProfesional ?? i.profesional),
-        correcciones: i.correcciones.map(c => ({ id: c.id, de: nombrePersona(c.deProfesional), a: nombrePersona(c.aProfesional), motivo: c.motivo, por: quien.get(c.corregidaPorId) ?? "—", en: c.createdAt })),
+        ventaItemId: i.id, servicio: i.servicio?.nombre ?? i.descripcion, profesionalId: a.profesionalId, profesional: nombrePersona(a.correccion?.aProfesional ?? i.profesional),
+        /** La venta de un pack (doc 69): la persona es a quien le corresponde la comisión, no quien hizo un servicio. */
+        esPack: i.tipo === "PACK",
+        correcciones: i.correcciones.map(c => ({ id: c.id, de: nombrePersona(c.deProfesional) || "Nadie", a: nombrePersona(c.aProfesional), motivo: c.motivo, por: quien.get(c.corregidaPorId) ?? "—", en: c.createdAt })),
         opciones: staff.filter(p => p.id !== a.profesionalId).map(p => ({
-          id: p.id, nombre: nombrePersona(p), enSede: p.activo && p.sedes.some(s => s.activo), habilitada: p.atiendeTurnos && p.servicios.some(s => s.servicioId === i.servicioId),
+          id: p.id, nombre: nombrePersona(p), enSede: p.activo && p.sedes.some(s => s.activo), habilitada: p.atiendeTurnos && p.servicios.some(s => s.servicioId === (i.servicioId ?? v.pack?.servicioId)),
         })),
       };
     }),
@@ -156,7 +161,7 @@ export async function cambiosProfesionalSede(db: Database, actorId: string, orga
         }),
       ];
     }),
-    ...correcciones.map(c => ({ en: c.createdAt, ventaId: c.ventaItem.ventaId, porId: c.corregidaPorId as string | null, origen: "CORRECCION" as OrigenCambio, servicio: c.ventaItem.servicio?.nombre ?? c.ventaItem.descripcion, de: nombrePersona(c.deProfesional), a: nombrePersona(c.aProfesional), motivo: c.motivo as string | null })),
+    ...correcciones.map(c => ({ en: c.createdAt, ventaId: c.ventaItem.ventaId, porId: c.corregidaPorId as string | null, origen: "CORRECCION" as OrigenCambio, servicio: c.ventaItem.servicio?.nombre ?? c.ventaItem.descripcion, de: nombrePersona(c.deProfesional) || "Nadie", a: nombrePersona(c.aProfesional), motivo: c.motivo as string | null })),
   ].sort((x, y) => y.en.getTime() - x.en.getTime());
   const usuarios = new Map((await db.usuario.findMany({ where: { id: { in: [...new Set(cambios.flatMap(c => c.porId ? [c.porId] : []))] } }, select: { id: true, nombre: true } })).map(u => [u.id, u.nombre]));
   const porPersona = new Map<string, { nombre: string; alCobrar: number; correcciones: number }>();

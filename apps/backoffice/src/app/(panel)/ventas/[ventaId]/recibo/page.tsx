@@ -48,7 +48,7 @@ export default async function Recibo({ params }: { params: Promise<{ ventaId: st
         <thead><tr><th>Detalle</th><th>Cant.</th><th>Precio</th><th>Importe</th></tr></thead>
         <tbody>
           {v.items.map((i, n) => <tr key={n}>
-            <td>{i.descripcion}{i.bonificacion ? " (bonificado)" : i.giftCard ? ` (gift card ${i.giftCard.codigo})` : ""}</td>
+            <td>{i.descripcion}{i.bonificacion ? " (bonificado)" : i.giftCard ? ` (gift card ${i.giftCard.codigo})` : i.sesionPack ? ` (sesión ${i.sesionPack.numero} de ${i.sesionPack.total})` : ""}</td>
             <td>{i.tipo === "PRODUCTO" && i.unidad ? cantidad(i.cantidad, i.unidad) : "1"}</td>
             <td>{pesos(i.precioUnitario)}</td>
             <td>{pesos(i.subtotal)}</td>

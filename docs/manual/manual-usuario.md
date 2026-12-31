@@ -2,7 +2,11 @@
 
 **Para:** la encargada del local y el equipo de recepción
 
-**Versión:** borrador 0.29 — 29 de diciembre de 2026. Completo: capítulos 1 a 16, referencia por pantalla y glosario.
+**Versión:** borrador 0.30 — 31 de diciembre de 2026. Completo: capítulos 1 a 16, referencia por pantalla y glosario.
+
+**Novedades de la 0.30:**
+- **Packs de sesiones** (por ejemplo, 4 masajes + 1 de regalo): se venden al cobrar o desde **Ventas → Packs**, y la ficha de la clienta muestra cuántas sesiones le quedan (capítulo 8, «Packs»). Cada sede arma los suyos en **Catálogo → Packs** (capítulo 13, «Packs de sesiones»).
+- **Reservar un pack en la web**: la clienta reserva el primer turno, sin seña, y paga el pack ese día en el local.
 
 **Novedades de la 0.29:**
 - **Cancelar desde el email**: el mail del turno trae el botón **Cancelar turno**. La clienta confirma en la web y el horario se libera, hasta 30 minutos antes (capítulo 7, «Cuando la clienta cancela por la web»).
@@ -335,7 +339,7 @@ Debajo se ve la duración total y el precio.
 
 ### Confirmar
 
-Si viene acompañada, marcá **Viene con otra persona**: no hace falta cargar quién. Se ve en la **Agenda** y en **Recepción**, y después se cambia con **⋯** → **Viene con otra persona**. Si querés, dejá una nota (por ejemplo, "trae su esmalte") y tocá **Confirmar turno**.
+Si viene acompañada, marcá **Viene con otra persona**: no hace falta cargar quién. Se ve en la **Agenda** y en **Recepción**, y después se cambia con **⋯** → **Viene con otra persona**. Si la clienta tiene un pack para ese servicio, en **¿Usa su pack?** ya viene elegido; si prefiere guardarlo, elegí **No, se cobra aparte**. Si querés, dejá una nota (por ejemplo, "trae su esmalte") y tocá **Confirmar turno**.
 
 ![Todo listo para confirmar](img/22-nuevo-turno-listo.png)
 
@@ -801,6 +805,36 @@ La clienta se atiende como siempre. Al cobrar:
 
 Las gift cards vendidas se ven en **Ventas → Gift cards**, con el estado de cada una.
 
+### Packs
+
+Un pack son varias sesiones de un servicio que se pagan juntas, a veces con alguna de regalo ("4 + 1").
+
+- Es **personal**: solo lo usa la clienta que lo compró, y necesita tener ficha.
+- Vale **solo en la sede que lo vendió**.
+- Los días para usarlo empiezan a correr **desde el primer turno**, no desde la compra.
+
+**Venderlo al cobrar un turno**
+
+1. En **¿Compra un pack?**, elegilo. Se suma entero al cobro.
+2. El servicio de hoy pasa a ser la primera sesión y queda en $0. Si no corresponde, tocá **Sin pack** en esa línea.
+3. Elegí cómo paga y cobrá.
+
+**Venderlo sin turno:** **Ventas → Packs → Vender pack**. Buscá a la clienta, elegí el pack y cómo paga.
+
+**Si lo reservó en la web:** reservó el primer turno sin seña. Al cobrarle, el pack ya viene elegido y se cobra completo. Si al final no lo quiere, elegí **No**: se cobra el servicio de hoy y ese pack se da de baja.
+
+**Usar una sesión**
+
+- Al darle el turno, en **¿Usa su pack?** (capítulo 4, «Confirmar»). Los turnos que siguen los da siempre el local.
+- O al cobrarle, con **Con pack** en la línea del servicio. Queda en $0; si no hay nada más que cobrar, tocá **Registrar venta**.
+
+**Si cancela o falta**
+
+- Si **cancela**, la sesión vuelve al pack.
+- Si **falta sin avisar**, la pierde. La administración puede devolvérsela desde la ficha de la clienta, con **Devolver la sesión** y un motivo.
+
+En **Ventas → Packs** están todos los vendidos, con lo que le queda a cada clienta. Para anular uno, se anula su venta; si ya se usó en otra visita, no se puede.
+
 ### El saldo a favor
 
 Cuando se cancela un turno que tenía seña, la seña queda **a favor de la clienta** en esa sede. Da igual si lo canceló ella o recepción. Si faltó sin avisar, no queda saldo.
@@ -1036,6 +1070,7 @@ Si sale "Ya existe un cliente con ese email o documento. Buscalo y vinculalo a t
 
 - **Editar datos**: corregir nombre, contacto o documento. Los cambios se ven en todas las sedes donde se atiende.
 - **Alergias y sensibilidades**: las declara la clienta al reservar online o las cargás vos en **Editar alergias** (acetona, acrílico o gel, adhesivo de pestañas, látex, fragancias, cera, níquel, piel sensible, u **Otra** con texto libre). Se muestran en sus turnos para quien la atiende y valen en todas las sedes.
+- **Packs**: los que compró, con las sesiones usadas, con turno, perdidas, vencidas y disponibles, y cuándo vence cada uno.
 - **Historial de servicios**: qué se hizo en cada visita, con quién y a qué precio (ver abajo).
 - **Sedes y observaciones**: una nota por sede ("prefiere turnos a la mañana", "viene con su hija"). Cada sede ve solo la suya.
 - **Consentimientos**: los textos que la clienta tiene que aceptar (por ejemplo, los términos de la reserva online). Si la clienta lo leyó y aceptó en el local, tocá **Registrar aceptación**; si después lo revoca, **Registrar revocación**. Cuando la central publica una versión nueva, aparece **Aceptó una versión anterior** y hay que volver a registrarla.
@@ -1263,6 +1298,19 @@ Lo que cambia según cómo paga la clienta se define una sola vez para toda la s
 - Tocá **Guardar medios de pago**.
 
 El **tipo** de cada medio (Efectivo, Tarjeta de débito, Mercado Pago…) no se cambia: define qué entra en la caja de recepción, que es solo el efectivo. Además, si la sede tiene factura automática, los cobros de tipo **Mercado Pago** se facturan solos, también los de un posnet; para que no, elegí un tipo de tarjeta. A qué caja entra cada medio lo define el dueño en **Cajas** (capítulo 9). Los medios no se borran; se desactivan. Tiene que quedar al menos uno activo.
+
+### Packs de sesiones
+
+En **Configuración → Catálogo → Packs**, cada sede arma los suyos. Los carga quien puede cambiar precios.
+
+- **Servicio**, **sesiones que paga** y **sesiones de regalo**.
+- **Precio de lista**: con cada medio de pago se ajusta igual que un servicio.
+- **Días para usarlo**, desde el primer turno.
+- **Comisión por sesión**: la cobra quien la hace, también en las de regalo.
+- **Comisión por la venta**: la cobra la última persona que atendió a la clienta en esa categoría. Si nadie la había atendido, no se paga.
+- **Se puede empezar desde el portal**: aparece en la web, en **Packs**.
+
+Si cambiás un pack, los que ya vendiste conservan sus condiciones. Para dejar de venderlo, destildá **Se vende**.
 
 ## 14. Stock
 
@@ -1531,6 +1579,8 @@ Que falte una firma no frena nada: la persona sigue usando el sistema y se le pu
 
 ### Corregir a quién le corresponde una comisión
 
+La comisión por la **venta de un pack** se cambia igual, con **Cambiar a quién le corresponde**, pero solo mientras no esté en una liquidación.
+
 Si un servicio ya cobrado quedó a nombre de otra persona, lo corrige la **administración de la sede** (también el franquiciado y el master). Recepción no puede.
 
 1. Abrí la venta (desde **Ventas**, o tocando el servicio en **Liquidación de sueldos → nombre**).
@@ -1689,7 +1739,7 @@ Ver capítulo 11.
 **Para qué:** lo vendido y cobrado en el día.
 **Quién:** recepción y encargada.
 
-- Pestañas **Ventas del día**, **Venta de productos** y **Gift cards**.
+- Pestañas **Ventas del día**, **Venta de productos**, **Gift cards** y **Packs**.
 - Totales del día: **Vendido**, **Señas aplicadas** (cobradas antes por Mercado Pago; no entran en la caja), **Cobrado en recepción** y **Pendiente de cobro**.
 - La lista de ventas. Cada una abre su detalle, con sus cobros, la factura o el recibo y **Anular**.
 - **← Anterior** y **Hoy**, para ver otro día.
@@ -1858,6 +1908,7 @@ Ver capítulos 12 y 13.
   - precio de lista y precio fijo por medio;
   - duración y seña;
   - **Habilitado** y **Reservable online**.
+- Pestaña **Packs**: los packs de sesiones de la sede.
 
 Ver capítulo 13.
 

@@ -30,6 +30,7 @@
     "./recibos-staff": "./src/recibos-staff.ts",
     "./uniformes": "./src/uniformes.ts",
     "./gift-cards": "./src/gift-cards.ts",
+    "./packs": "./src/packs.ts",
     "./caja": "./src/caja.ts",
     "./cuentas": "./src/cuentas.ts",
     "./incidencias": "./src/incidencias.ts",

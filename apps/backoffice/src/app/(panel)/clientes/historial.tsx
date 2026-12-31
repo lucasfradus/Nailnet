@@ -5,7 +5,7 @@ import { accionNotaAtencion } from "../acciones";
 import { fechaCorta, pesos } from "../ventas/comun";
 
 const A_LA_VISTA = 5;
-const SIN_CARGO = { BONIFICADO: "bonificado", GIFT_CARD: "gift card" } as const;
+const SIN_CARGO = { BONIFICADO: "bonificado", GIFT_CARD: "gift card", PACK: "pack" } as const;
 const PERDIDO = { AUSENTE: "No vino", CANCELADA: "Cancelado" } as const;
 const plural = (n: number, uno: string, varios: string) => `${n} ${n === 1 ? uno : varios}`;
 

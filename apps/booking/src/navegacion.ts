@@ -1,10 +1,22 @@
-import type { ProfesionalPublico, SedePublica, ServicioPublico, TerminoPublico, TurnoPublico } from "@nailnet/contracts/publico";
+import type { PackPublico, ProfesionalPublico, SedePublica, ServicioPublico, TerminoPublico, TurnoPublico } from "@nailnet/contracts/publico";
 
 /**
  * Un servicio del carrito (doc 45). `profesional`: `null` es «cualquier profesional» (D16); `undefined`,
- * todavía sin elegir.
+ * todavía sin elegir. `pack`: es el primer turno de ese pack (doc 69) y `servicio` lleva el nombre y el precio del pack.
  */
-export type ItemCarrito = { servicio: ServicioPublico; profesional?: ProfesionalPublico | null };
+export type ItemCarrito = { servicio: ServicioPublico; profesional?: ProfesionalPublico | null; pack?: PackPublico };
+
+/**
+ * Empezar un pack (doc 69): el primer turno va solo, sin seña, y lo que se paga en el local es el pack completo. Reemplaza
+ * lo que hubiera en la reserva.
+ */
+export function empezarPack(sel: Seleccion, pack: PackPublico, servicio: ServicioPublico): Seleccion {
+  const actual = sel.items?.[0];
+  if (actual?.pack?.id === pack.id) return sel;
+  return { ...sel, items: [{ servicio: { ...servicio, nombre: `${pack.nombre}: primera sesión`, precio: pack.precio, preciosMedio: pack.preciosMedio, sena: "0.00", simultaneos: [] }, pack }], turno: undefined };
+}
+/** Id del pack que se reserva, si la reserva es el primer turno de uno. */
+export const packDe = (items: ItemCarrito[]) => items[0]?.pack ?? null;
 
 export type Seleccion = {
   /**
@@ -32,7 +44,8 @@ export const precioTotal = (items: ItemCarrito[]) => String(items.reduce((t, i) 
 
 /** Suma un servicio al final del carrito (si ya está, lo deja como estaba) y descarta el horario elegido. */
 export function sumarServicio(sel: Seleccion, servicio: ServicioPublico): Seleccion {
-  const items = sel.items ?? [];
+  // El primer turno de un pack va solo: elegir un servicio suelto lo reemplaza.
+  const items = (sel.items ?? []).filter(i => !i.pack);
   if (items.some(i => i.servicio.id === servicio.id)) return sel;
   return { ...sel, items: [...items, { servicio }], turno: undefined };
 }

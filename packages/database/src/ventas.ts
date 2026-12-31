@@ -20,10 +20,12 @@ import { egresarPorVenta, reponerPorAnulacionVenta, type ItemCantidad } from "./
 import { mediosHabilitados, redondeoSede } from "./medios-pago.ts";
 import { congelarComisiones } from "./comisiones.ts";
 import { emitirGiftCard } from "./gift-cards.ts";
+import { anularPackDeVenta, asignarSesion, crearPackCliente, efectivoDelPack, liberarSinUsar, packsParaCobrar, sesionesPorCobrar, ultimaQueAtendio } from "./packs.ts";
 import { cadenaReserva, devolverUsos, saldoDisponible, usarSaldo } from "./saldo-favor.ts";
 import { facturarCobroMercadoPago, revertirFacturasDeVenta } from "./facturacion.ts";
 import { validarGiftCard, type DatosGiftCard, type GiftCardValida } from "@nailnet/domain/gift-cards";
-import { porcentajeDecimal, validarMotivoBonificacion, validarMotivoCambioProfesional } from "@nailnet/domain/comisiones";
+import { textoSesiones } from "@nailnet/domain/packs";
+import { desdePorcentajeDecimal, porcentajeDecimal, validarMotivoBonificacion, validarMotivoCambioProfesional } from "@nailnet/domain/comisiones";
 import { ajusteDecimal, precioDelMedio, totalesConMedio, type LineaPrecio, type Redondeo } from "@nailnet/domain/medios-pago";
 
 type Tx = Prisma.TransactionClient;
@@ -122,7 +124,14 @@ export type ServicioComanda = {
    * su comisión (el local ya cobró al venderla). No se combina con bonificado.
    */
   giftCardItemId?: string | null;
+  /**
+   * Se paga con una sesión de un pack (doc 69): el pack de la clienta, o «NUEVO» si es el que se vende en este mismo
+   * cobro (`pack`). Se cobra 0 y quien la hizo cobra la comisión por sesión del pack, no la de sus reglas.
+   */
+  sesionPack?: string | null;
 };
+/** Cómo se indica que la línea usa el pack que se vende en el mismo cobro. */
+export const PACK_NUEVO = "NUEVO";
 
 export type DatosVenta = {
   sedeId: string;
@@ -150,6 +159,11 @@ export type DatosVenta = {
    */
   giftCard?: DatosGiftCard | null;
   /**
+   * Venta de un pack (doc 69): uno del catálogo (`packId`) o el que la clienta reservó en el portal (`packClienteId`),
+   * que se paga al cobrar su primer turno. Sin turno va solo y hay que decir de quién es (`clienteId`).
+   */
+  pack?: { packId?: string | null; packClienteId?: string | null; clienteId?: string | null } | null;
+  /**
    * Cobra todo el saldo con este medio, sin que la pantalla calcule el monto (lo calcula el repositorio con el
    * precio del medio). Reemplaza a `cobros`. Lo usa la venta de gift cards, que se cobra siempre en el acto.
    */
@@ -160,10 +174,11 @@ export type DatosVenta = {
 export type VentaRegistrada = { id: string; estado: string; saldo: string; repetida: boolean };
 
 type Linea = LineaVenta & {
-  tipo: "SERVICIO" | "PRODUCTO" | "GIFT_CARD"; descripcion: string; precioLista: bigint | null; precioMedio: bigint | null;
+  tipo: "SERVICIO" | "PRODUCTO" | "GIFT_CARD" | "PACK"; descripcion: string; precioLista: bigint | null; precioMedio: bigint | null;
   reservaItemId?: string | null; servicioId?: string; profesionalId?: string; productoId?: string;
   bonificacion?: { motivo: string; profesionalId: string | null } | null;
   giftCardItemId?: string | null;
+  sesionPack?: string | null;
   cambioProfesional?: { servicio: string; deProfesionalId: string; de: string; aProfesionalId: string; a: string; motivo: string } | null;
 };
 /** La gift card que se vende: datos validados y el precio de cada servicio (con el medio) al venderla. */
@@ -247,15 +262,17 @@ async function lineasDeComanda(tx: Tx, organizacionId: string, sedeId: string, i
       if (g.servicioId !== s.id) throw new DatosInvalidos(`La gift card ${g.giftCard.codigo} no incluye «${s.nombre}»`);
       canje = g.id;
     }
+    const sesionPack = c.sesionPack || null;
+    if (sesionPack && (bonificacion || canje)) throw new DatosInvalidos(`«${s.nombre}»: una sesión de pack no se bonifica ni se canjea con gift card`);
     // D22: el precio del medio (fijo del servicio o lista con ajuste); un precio editado es la excepción y
-    // no se ajusta. Un bonificado o un canje con gift card se cobran 0 pero guardan igual el precio del medio.
+    // no se ajusta. Un bonificado, un canje con gift card o una sesión de pack se cobran 0 pero guardan igual el precio del medio.
     const medio = conMedio(lista, s.id);
-    const precio = bonificacion || canje ? { precio: 0n } : precioCobrado(c.precio, medio);
+    const precio = bonificacion || canje || sesionPack ? { precio: 0n } : precioCobrado(c.precio, medio);
     if ("error" in precio) throw new DatosInvalidos(`«${s.nombre}»: ${precio.error}`);
     // Doc 49: un servicio con precio que se cobra $0 a mano no deja rastro de por qué. Si no se le cobra,
     // es una bonificación (doc 33), con su motivo. Un servicio sin precio (lista 0) sigue pudiendo ir en 0.
-    if (precio.precio === 0n && !bonificacion && !canje && (medio ?? 0n) > 0n) throw new DatosInvalidos(`«${s.nombre}» quedó en $0: si no se le cobra, usá «Bonificar» y poné el motivo`);
-    return { tipo: "SERVICIO" as const, reservaItemId: item?.id ?? null, servicioId: s.id, profesionalId: p.id, cantidad: 1000n, precioLista: lista, precioMedio: medio, precioUnitario: precio.precio, descripcion: `${s.nombre} · ${nombreCompleto(p)}${canje ? " · gift card" : ""}`, bonificacion, giftCardItemId: canje, cambioProfesional };
+    if (precio.precio === 0n && !bonificacion && !canje && !sesionPack && (medio ?? 0n) > 0n) throw new DatosInvalidos(`«${s.nombre}» quedó en $0: si no se le cobra, usá «Bonificar» y poné el motivo`);
+    return { tipo: "SERVICIO" as const, reservaItemId: item?.id ?? null, servicioId: s.id, profesionalId: p.id, cantidad: 1000n, precioLista: lista, precioMedio: medio, precioUnitario: precio.precio, descripcion: `${s.nombre} · ${nombreCompleto(p)}${canje ? " · gift card" : sesionPack ? " · pack" : ""}`, bonificacion, giftCardItemId: canje, sesionPack, cambioProfesional };
   });
 }
 
@@ -295,7 +312,7 @@ export async function registrarVenta(db: Database, actorId: string, organizacion
 
 /** Validaciones que no necesitan la base: IDs, clave, descuento y cantidades. */
 function validarDatosVenta(datos: DatosVenta) {
-  exigirIds(datos.sedeId, datos.reservaId, datos.medioPrecio, ...datos.productos.map(p => p.productoId), ...(datos.servicios ?? []).flatMap(s => [s.servicioId, s.profesionalId, s.reservaItemId, s.bonificado ? s.bonificaProfesionalId : null, s.giftCardItemId]), ...(datos.giftCard?.servicioIds ?? []));
+  exigirIds(datos.sedeId, datos.reservaId, datos.medioPrecio, ...datos.productos.map(p => p.productoId), ...(datos.servicios ?? []).flatMap(s => [s.servicioId, s.profesionalId, s.reservaItemId, s.bonificado ? s.bonificaProfesionalId : null, s.giftCardItemId, s.sesionPack === PACK_NUEVO ? null : s.sesionPack]), ...(datos.giftCard?.servicioIds ?? []), datos.pack?.packId, datos.pack?.packClienteId, datos.pack?.clienteId);
   if (!claveValida(datos.claveIdempotencia)) throw new DatosInvalidos("El formulario venció: recargá la página e intentá de nuevo");
   const descuento = descuentoDe(datos.descuento);
   if (descuento === null) throw new DatosInvalidos("Descuento inválido: pesos con hasta 2 decimales");
@@ -336,18 +353,22 @@ async function registrarVentaEn(tx: Tx, actorId: string, organizacionId: string,
   const lineas: Linea[] = [];
   let anticipo: Awaited<ReturnType<typeof anticipoDe>> = null;
   let clienteId: string | null = null;
+  let inicioTurno: Date | null = null;
+  const inicioDe = new Map<string, Date>();
   // Doc 57: en qué difiere la comanda del turno. Sin esto, quitar una línea y agregarla a otro nombre no dejaría rastro.
   let diferencias: Prisma.InputJsonObject = {};
   if (datos.reservaId) {
     const reserva = await tx.reserva.findFirst({
       where: { id: datos.reservaId, organizacionId },
-      select: { sedeId: true, estado: true, clienteId: true, items: { orderBy: { posicion: "asc" }, select: { id: true, servicioId: true, profesionalId: true, precio: true, servicio: { select: { nombre: true } }, profesional: { select: { nombre: true, apellido: true } } } } },
+      select: { sedeId: true, estado: true, clienteId: true, items: { orderBy: { posicion: "asc" }, select: { id: true, inicio: true, servicioId: true, profesionalId: true, precio: true, servicio: { select: { nombre: true } }, profesional: { select: { nombre: true, apellido: true } } } } },
     });
     // Una reserva de otra sede es, para esta venta, inexistente.
     if (!reserva || reserva.sedeId !== datos.sedeId) throw new AccesoDenegado();
     if (reserva.estado !== "ATENDIDA") throw new DatosInvalidos("Solo se cobra un turno atendido: marcalo como atendido en la agenda");
     if (await tx.venta.count({ where: { organizacionId, reservaId: datos.reservaId, estado: { not: "ANULADA" } } })) throw new DatosInvalidos("El turno ya tiene una venta registrada");
-    const comanda = datos.servicios ?? reserva.items.map(i => ({ servicioId: i.servicioId, profesionalId: i.profesionalId, reservaItemId: i.id, precio: null }));
+    // Doc 69: sin comanda, lo que ya tenía una sesión de un pack pago se cobra con ella.
+    const conSesion = datos.servicios ? new Map<string, string>() : new Map((await tx.sesionPack.findMany({ where: { organizacionId, reservaId: datos.reservaId, estado: "USADA", ventaItemId: null, packCliente: { ventaId: { not: null } } }, select: { reservaItemId: true, packClienteId: true } })).flatMap(s => s.reservaItemId ? [[s.reservaItemId, s.packClienteId] as const] : []));
+    const comanda: ServicioComanda[] = datos.servicios ?? reserva.items.map(i => ({ servicioId: i.servicioId, profesionalId: i.profesionalId, reservaItemId: i.id, precio: null, sesionPack: conSesion.get(i.id) ?? null }));
     const hechos = await lineasDeComanda(tx, organizacionId, datos.sedeId, reserva.items, comanda, conMedio);
     lineas.push(...hechos);
     const cambios = hechos.flatMap(l => l.cambioProfesional ? [l.cambioProfesional] : []);
@@ -357,6 +378,8 @@ async function registrarVentaEn(tx: Tx, actorId: string, organizacionId: string,
     diferencias = { ...cambios.length ? { cambiosProfesional: cambios } : {}, ...agregados.length ? { serviciosAgregados: agregados } : {}, ...quitados.length ? { serviciosQuitados: quitados } : {} };
     anticipo = await anticipoDe(tx, organizacionId, datos.sedeId, datos.reservaId);
     clienteId = reserva.clienteId;
+    inicioTurno = reserva.items[0]?.inicio ?? new Date();
+    for (const i of reserva.items) inicioDe.set(i.id, i.inicio);
   } else if (datos.servicios?.length) throw new DatosInvalidos("Los servicios se cobran desde un turno: usá «Atender ahora» para un cliente sin turno");
   // Gift card (doc 35): una venta propia, sin turno ni productos, que cuesta lo que sus servicios en la sede.
   let giftCard: GiftCardAEmitir | null = null;
@@ -380,6 +403,13 @@ async function registrarVentaEn(tx: Tx, actorId: string, organizacionId: string,
     giftCard = { ...g.datos, items: items.map(i => ({ servicioId: i.servicioId, nombre: i.nombre, precio: i.precio })) };
     const lista = items.reduce((t, i) => t + i.lista, 0n), conAjuste = items.reduce((t, i) => t + i.precio, 0n);
     lineas.push({ tipo: "GIFT_CARD", cantidad: 1000n, precioLista: lista, precioMedio: conAjuste, precioUnitario: conAjuste, descripcion: `Gift card · ${items.map(i => i.nombre).join(" + ")}` });
+  }
+  // Pack (doc 69): un ítem de la venta. Con turno, una línea puede ser su primera sesión; sin turno, se vende solo.
+  const packVendido = datos.pack ? await packAVender(tx, organizacionId, datos, clienteId, lineas, !!giftCard || productos.length > 0) : null;
+  if (lineas.some(l => l.sesionPack === PACK_NUEVO) && !packVendido) throw new DatosInvalidos("Elegí qué pack compra");
+  if (packVendido) {
+    const conAjuste = conMedio(packVendido.lista)!;
+    lineas.push({ tipo: "PACK", profesionalId: packVendido.profesionalId ?? undefined, cantidad: 1000n, precioLista: packVendido.lista, precioMedio: conAjuste, precioUnitario: conAjuste, descripcion: `Pack · ${packVendido.nombre} (${packVendido.sesiones})` });
   }
   if (productos.length) {
     const encontrados = await tx.producto.findMany({
@@ -422,6 +452,12 @@ async function registrarVentaEn(tx: Tx, actorId: string, organizacionId: string,
   // L01 (doc 33): base (precio en efectivo) y porcentaje de comisión, congelados en cada servicio.
   const deServicio = lineas.flatMap((l, i) => l.tipo === "SERVICIO" ? [i] : []);
   const congelados = new Map((await congelarComisiones(tx, organizacionId, datos.sedeId, deServicio.map(i => ({ servicioId: lineas[i]!.servicioId!, profesionalId: lineas[i]!.profesionalId!, precioLista: lineas[i]!.precioLista })))).map((c, n) => [deServicio[n]!, c]));
+  // Doc 69: la sesión paga lo que dice su pack, y la venta del pack, su porcentaje sobre el precio en efectivo del pack.
+  const packsDeLineas = new Map((await tx.packCliente.findMany({ where: { organizacionId, id: { in: lineas.flatMap(l => l.sesionPack && l.sesionPack !== PACK_NUEVO ? [l.sesionPack] : []) } }, select: { id: true, comisionSesionPct: true } })).map(p => [p.id, p.comisionSesionPct ? desdePorcentajeDecimal(p.comisionSesionPct.toFixed(2)) : null]));
+  for (const [i, l] of lineas.entries()) {
+    if (l.sesionPack) congelados.set(i, { ...congelados.get(i)!, comisionPct: l.sesionPack === PACK_NUEVO ? packVendido!.comisionSesion : packsDeLineas.get(l.sesionPack) ?? null });
+    else if (l.tipo === "PACK") congelados.set(i, { precioEfectivo: await efectivoDelPack(tx, organizacionId, datos.sedeId, l.precioLista!), comisionPct: packVendido!.comisionVenta });
+  }
   await tx.ventaItem.createMany({ data: lineas.map((l, posicion) => ({
     organizacionId, ventaId: creada.id, posicion, tipo: l.tipo, reservaItemId: l.reservaItemId ?? null, servicioId: l.servicioId ?? null, profesionalId: l.profesionalId ?? null,
     productoId: l.productoId ?? null, descripcion: l.descripcion.slice(0, 300), cantidad: decimal(l.cantidad),
@@ -439,6 +475,7 @@ async function registrarVentaEn(tx: Tx, actorId: string, organizacionId: string,
     }
     if (giftCard) await emitirGiftCard(tx, organizacionId, datos.sedeId, creada.id, giftCard);
   }
+  const packClienteId = await aplicarPacks(tx, organizacionId, actorId, datos, { ventaId: creada.id, clienteId, inicioTurno, inicioDe, lineas, packVendido });
   if (clienteId) await usarSaldo(tx, actorId, organizacionId, { id: creada.id, sedeId: datos.sedeId, clienteId }, totales.saldoAFavor);
   // Orden de locks: venta → saldo a favor → saldos de stock → caja.
   if (productos.length) await egresarPorVenta(tx, actorId, organizacionId, { sedeId: datos.sedeId, ventaId: creada.id, items: productos.map(p => ({ productoId: p.productoId, cantidad: cantidadTexto(p.cantidad) })) });
@@ -448,8 +485,70 @@ async function registrarVentaEn(tx: Tx, actorId: string, organizacionId: string,
   await auditar(tx, organizacionId, actorId, "venta.registrar", "Venta", creada.id, {
     sedeId: datos.sedeId, reservaId: datos.reservaId ?? null, total: importe(totales.total), anticipo: importe(totales.anticipo), ...(totales.saldoAFavor ? { saldoAFavor: importe(totales.saldoAFavor) } : {}),
     cobros: cobros.cobros.map(c => ({ medio: c.medio, medioPagoId: c.medioPagoId, monto: importe(c.monto) })), estado, ...diferencias,
+    ...(packVendido ? { pack: { packClienteId, nombre: packVendido.nombre, comisionVentaProfesionalId: packVendido.profesionalId } } : {}),
   });
   return { id: creada.id, estado, saldo: importe(saldoVenta(venta.total, venta.cubierto, venta.cobrado)), repetida: false };
+}
+
+/** El pack que se vende: sus condiciones y a quién le corresponde la comisión de la venta. */
+async function packAVender(tx: Tx, organizacionId: string, datos: DatosVenta, clienteTurno: string | null, lineas: Linea[], conOtraCosa: boolean) {
+  const { packId, packClienteId } = datos.pack!;
+  if (!packId === !packClienteId) throw new DatosInvalidos("Elegí qué pack compra");
+  if (!datos.reservaId && conOtraCosa) throw new DatosInvalidos("El pack se vende solo o al cobrar un turno");
+  const clienteId = datos.reservaId ? clienteTurno : datos.pack!.clienteId ?? null;
+  if (!clienteId) throw new DatosInvalidos("El pack es personal: elegí o creá la ficha de la clienta");
+  if (!await tx.cliente.count({ where: { id: clienteId, organizacionId } })) throw new AccesoDenegado();
+  let p: { nombre: string; servicioId: string; sesionesPagas: number; sesionesBonificadas: number; precio: Prisma.Decimal; comisionSesionPct: Prisma.Decimal | null; comisionVentaPct: Prisma.Decimal | null; createdAt: Date };
+  if (packClienteId) {
+    const propio = await tx.packCliente.findFirst({ where: { id: packClienteId, organizacionId, sedeId: datos.sedeId, clienteId, anuladoEn: null } });
+    if (!propio) throw new AccesoDenegado();
+    if (propio.ventaId) throw new DatosInvalidos("Ese pack ya está cobrado");
+    if (!lineas.some(l => l.sesionPack === PACK_NUEVO)) throw new DatosInvalidos("El pack reservado en el portal se paga al cobrar su primer turno");
+    p = propio;
+  } else {
+    const delCatalogo = await tx.pack.findFirst({ where: { id: packId!, organizacionId, sedeId: datos.sedeId } });
+    if (!delCatalogo) throw new AccesoDenegado();
+    if (!delCatalogo.activo) throw new DatosInvalidos(`El pack «${delCatalogo.nombre}» ya no está a la venta`);
+    p = delCatalogo;
+  }
+  // Comisión de la venta: la última que la atendió antes de comprar. Si lo reservó en el portal, la compra fue ese día;
+  // si lo compra en el local, cuenta también la visita que se está cobrando.
+  const { categoriaId } = await tx.servicio.findUniqueOrThrow({ where: { id: p.servicioId }, select: { categoriaId: true } });
+  const deHoy = packClienteId ? [] : lineas.filter(l => l.tipo === "SERVICIO");
+  const deCategoria = new Set((await tx.servicio.findMany({ where: { id: { in: deHoy.map(l => l.servicioId!) }, categoriaId }, select: { id: true } })).map(s => s.id));
+  const profesionalId = deHoy.filter(l => deCategoria.has(l.servicioId!)).at(-1)?.profesionalId
+    ?? await ultimaQueAtendio(tx, organizacionId, { clienteId, sedeId: datos.sedeId, servicioId: p.servicioId, antes: packClienteId ? p.createdAt : null, exceptoReservaId: datos.reservaId });
+  const pct = (d: Prisma.Decimal | null) => d === null ? null : desdePorcentajeDecimal(d.toFixed(2));
+  return { nombre: p.nombre, sesiones: textoSesiones(p), lista: centavos(p.precio), clienteId, profesionalId, comisionSesion: pct(p.comisionSesionPct), comisionVenta: pct(p.comisionVentaPct) };
+}
+
+/** Deja el pack vendido a nombre de la clienta y usa las sesiones de la comanda; las que el turno tenía y no se usaron, vuelven. */
+async function aplicarPacks(tx: Tx, organizacionId: string, actorId: string, datos: DatosVenta, d: { ventaId: string; clienteId: string | null; inicioTurno: Date | null; inicioDe: Map<string, Date>; lineas: Linea[]; packVendido: Awaited<ReturnType<typeof packAVender>> | null }) {
+  const pendientes = datos.reservaId ? await sesionesPorCobrar(tx, organizacionId, datos.reservaId) : [];
+  let vendidoId: string | null = null;
+  if (d.packVendido) {
+    if (datos.pack!.packClienteId) {
+      vendidoId = datos.pack!.packClienteId;
+      const { count } = await tx.packCliente.updateMany({ where: { id: vendidoId, ventaId: null, anuladoEn: null }, data: { ventaId: d.ventaId } });
+      if (count !== 1) throw new DatosInvalidos("Ese pack se acaba de cobrar en otra venta");
+    } else vendidoId = (await crearPackCliente(tx, organizacionId, { packId: datos.pack!.packId!, sedeId: datos.sedeId, clienteId: d.packVendido.clienteId, ventaId: d.ventaId, actorId })).id;
+  }
+  if (d.lineas.some(l => l.sesionPack)) {
+    const items = new Map((await tx.ventaItem.findMany({ where: { ventaId: d.ventaId }, select: { id: true, posicion: true } })).map(i => [i.posicion, i.id]));
+    for (const [posicion, l] of d.lineas.entries()) {
+      if (!l.sesionPack) continue;
+      const packClienteId = l.sesionPack === PACK_NUEVO ? vendidoId! : l.sesionPack;
+      const reservaItemId = l.reservaItemId ?? null;
+      // La que ya tenía puesta ese servicio, o una suelta del mismo pack en el turno (de un cobro que se anuló).
+      const n = pendientes.findIndex(s => s.packClienteId === packClienteId && s.reservaItemId === reservaItemId);
+      const puesta = n >= 0 ? pendientes.splice(n, 1)[0]! : null;
+      const { id } = puesta ?? await asignarSesion(tx, organizacionId, { packClienteId, clienteId: d.clienteId, sedeId: datos.sedeId, servicioId: l.servicioId!, reservaId: datos.reservaId!, reservaItemId, inicio: (reservaItemId ? d.inicioDe.get(reservaItemId) : null) ?? d.inicioTurno!, estado: "USADA", porCobrar: packClienteId === vendidoId });
+      if (puesta && packClienteId !== vendidoId && !await tx.packCliente.count({ where: { id: packClienteId, venta: { estado: "COMPLETADA" } } })) throw new DatosInvalidos("El pack todavía no está pagado por completo");
+      await tx.sesionPack.update({ where: { id }, data: { estado: "USADA", ventaItemId: items.get(posicion)! } });
+    }
+  }
+  for (const s of pendientes) await liberarSinUsar(tx, s);
+  return vendidoId;
 }
 
 // ─── Venta de sistema: gift card comprada online (doc 35, etapa 2) ─────────────
@@ -567,6 +666,8 @@ async function anularVentaEn(tx: Tx, actorId: string, organizacionId: string, ve
   if (vendida?.items.length) throw new DatosInvalidos(`La gift card ${vendida.codigo} ya tiene servicios canjeados: no se puede anular su venta`);
   if (vendida) await tx.giftCard.update({ where: { id: vendida.id }, data: { anuladaEn: new Date() } });
   await tx.giftCardItem.updateMany({ where: { organizacionId, ventaItem: { ventaId } }, data: { canjeadoEn: null, ventaItemId: null } });
+  // Doc 69: el pack vendido se anula (o vuelve a quedar sin pagar) y las sesiones cobradas se pueden volver a cobrar.
+  const pack = await anularPackDeVenta(tx, organizacionId, ventaId, m.motivo);
   const devuelto = await devolverUsos(tx, actorId, organizacionId, ventaId);
   // Orden de locks: venta → saldo a favor → saldos de stock → caja.
   const repuestos = datos.reponerStock ? await reponerPorAnulacionVenta(tx, actorId, organizacionId, { sedeId: venta.sedeId, ventaId, motivo: `Anulación de venta: ${m.motivo}`.slice(0, 300) }) : 0;
@@ -584,7 +685,7 @@ async function anularVentaEn(tx: Tx, actorId: string, organizacionId: string, ve
   // Doc 36: cada factura emitida recibe su nota de crédito; las que no llegaron a emitirse se descartan.
   const facturas = await revertirFacturasDeVenta(tx, organizacionId, actorId, ventaId);
   await tx.venta.update({ where: { id: ventaId }, data: { estado: "ANULADA", anuladaEn: new Date(), anuladaPorId: actorId, motivoAnulacion: m.motivo } });
-  await auditar(tx, organizacionId, actorId, "venta.anular", "Venta", ventaId, { motivo: m.motivo, cobrosRevertidos: cobros.length, productosRepuestos: repuestos, notasCredito: facturas.notas, ...(devuelto ? { saldoAFavorDevuelto: importe(devuelto) } : {}) });
+  await auditar(tx, organizacionId, actorId, "venta.anular", "Venta", ventaId, { motivo: m.motivo, cobrosRevertidos: cobros.length, productosRepuestos: repuestos, notasCredito: facturas.notas, ...(devuelto ? { saldoAFavorDevuelto: importe(devuelto) } : {}), ...(pack ? { pack } : {}) });
   return { cobrosRevertidos: cobros.length, productosRepuestos: repuestos, notasCredito: facturas.notas };
 }
 
@@ -617,6 +718,8 @@ export async function cambiarPrecioVenta(db: Database, actorId: string, organiza
     if ((original.medioPrecioId ?? null) === (datos.medioPrecio ?? null)) throw new DatosInvalidos("La venta ya tiene ese precio");
     // Gift cards (doc 35): volver a registrar emitiría otra tarjeta o perdería el canje.
     if (original.items.some(i => i.tipo === "GIFT_CARD") || await tx.giftCardItem.count({ where: { organizacionId, ventaItem: { ventaId } } })) throw new DatosInvalidos("Una venta con gift card no cambia de precio: anulala y registrala de nuevo");
+    // Doc 69: lo mismo con un pack o una sesión: anularla cambiaría el pack.
+    if (original.items.some(i => i.tipo === "PACK") || await tx.sesionPack.count({ where: { organizacionId, ventaItem: { ventaId } } })) throw new DatosInvalidos("Una venta con un pack no cambia de precio: anulala y registrala de nuevo");
     const editado = (i: (typeof original.items)[number]) => {
       const propuesto = i.precioMedio ?? i.precioLista;
       return propuesto === null || !i.precioUnitario.equals(propuesto);
@@ -703,6 +806,8 @@ export async function prepararVenta(db: Database, actorId: string, organizacionI
     redondeo: await redondeoSede(db, organizacionId, sedeId),
     cajaAbierta: await hayCajaAbierta(db, actorId, organizacionId, sedeId).catch(e => { if (e instanceof AccesoDenegado) return false; throw e; }),
     turno,
+    // Doc 69: los packs que se pueden vender en este cobro y los de la clienta que se pueden usar.
+    packs: await packsParaCobrar(db, organizacionId, sedeId, turno?.cliente?.id ?? null, turno?.id ?? sedeId),
     // Precios fijos por medio (id del medio → importe), para que la pantalla calcule como el repositorio.
     servicios: servicios.map(s => ({ id: s.id, nombre: s.nombre, categoria: s.categoria.nombre, duracionMinutos: s.duracionMinutos, precioLista: s.sedes[0]?.precio?.toFixed(2) ?? null, fijos: Object.fromEntries((s.sedes[0]?.preciosMedio ?? []).map(f => [f.medioPagoId, f.precio.toFixed(2)])) })),
     // `servicioIds`: los que tiene habilitados; la pantalla los ofrece primero y avisa si se elige a otra persona (doc 57).
@@ -713,7 +818,8 @@ export async function prepararVenta(db: Database, actorId: string, organizacionI
 
 const incluirVenta = {
   medioPrecio: { select: { nombre: true } },
-  items: { orderBy: { posicion: "asc" as const }, select: { tipo: true, servicioId: true, descripcion: true, cantidad: true, precioLista: true, precioMedio: true, precioUnitario: true, profesionalId: true, comisionPct: true, subtotal: true, productoId: true, producto: { select: { unidad: true } }, bonificado: true, motivoBonificacion: true, bonificaA: { select: { nombre: true, apellido: true } }, correcciones: conCorrecciones, canjeGiftCard: { select: { giftCard: { select: { id: true, codigo: true } } } } } },
+  items: { orderBy: { posicion: "asc" as const }, select: { tipo: true, servicioId: true, descripcion: true, cantidad: true, precioLista: true, precioMedio: true, precioUnitario: true, profesionalId: true, comisionPct: true, subtotal: true, productoId: true, producto: { select: { unidad: true } }, bonificado: true, motivoBonificacion: true, bonificaA: { select: { nombre: true, apellido: true } }, correcciones: conCorrecciones, canjeGiftCard: { select: { giftCard: { select: { id: true, codigo: true } } } }, profesional: { select: { nombre: true, apellido: true } }, sesionPack: { select: { numero: true, packCliente: { select: { nombre: true, sesionesPagas: true, sesionesBonificadas: true } } } } } },
+  pack: { select: { cliente: { select: { id: true, nombre: true, apellido: true } } } },
   cobros: { orderBy: { createdAt: "asc" as const }, select: { id: true, tipo: true, medio: true, medioNombre: true, monto: true, referencia: true, motivo: true, revierteId: true, registradoPorId: true, createdAt: true } },
   reserva: { select: { id: true, clienteProvisional: true, cliente: { select: { id: true, nombre: true, apellido: true } } } },
 } satisfies Prisma.VentaInclude;
@@ -724,7 +830,7 @@ function presentar(v: VentaConDetalle, nombre: Map<string, string>) {
   const revertidos = new Set(v.cobros.filter(c => c.revierteId).map(c => c.revierteId!));
   return {
     id: v.id, sedeId: v.sedeId, fecha: fechaTexto(v.fecha), estado: v.estado, creadaEn: v.createdAt, registradoPor: nombre.get(v.registradoPorId) ?? (v.registradoPorId === ACTOR_SISTEMA ? "compra online" : "—"),
-    reservaId: v.reservaId, cliente: v.reserva?.cliente ?? null, clienteProvisional: v.reserva?.clienteProvisional ?? null,
+    reservaId: v.reservaId, cliente: v.reserva?.cliente ?? v.pack?.cliente ?? null, clienteProvisional: v.reserva?.clienteProvisional ?? null,
     // D22: precio aplicado (null = lista o venta anterior a D22).
     precioAplicado: v.medioPrecio ? { nombre: v.medioPrecio.nombre, ajuste: v.ajustePct.toFixed(2) } : null,
     subtotal: v.subtotal.toFixed(2), descuento: v.descuento.toFixed(2), total: v.total.toFixed(2), anticipo: v.anticipo.toFixed(2), saldoAFavor: v.saldoAFavor.toFixed(2),
@@ -734,7 +840,9 @@ function presentar(v: VentaConDetalle, nombre: Map<string, string>) {
       // Doc 57: la descripción es la de la venta; si se corrigió quién lo hizo, esta persona.
       loHizo: asignacion(i).profesionalId === i.profesionalId ? null : nombrePersona(i.correcciones.at(-1)!.aProfesional),
       // Doc 35: servicio canjeado con gift card (se cobró 0) y la tarjeta.
-      giftCard: i.canjeGiftCard?.giftCard ?? null })),
+      giftCard: i.canjeGiftCard?.giftCard ?? null,
+      // Doc 69: sesión de un pack (se cobró 0) y, en la venta del pack, a quién le corresponde su comisión.
+      sesionPack: i.sesionPack ? { pack: i.sesionPack.packCliente.nombre, numero: i.sesionPack.numero, total: i.sesionPack.packCliente.sesionesPagas + i.sesionPack.packCliente.sesionesBonificadas } : null })),
     cobros: v.cobros.map(c => ({ id: c.id, tipo: c.tipo, medio: MEDIO(c.medio), medioNombre: c.medioNombre, monto: c.monto.toFixed(2), referencia: c.referencia, motivo: c.motivo, por: nombre.get(c.registradoPorId) ?? (c.registradoPorId === ACTOR_SISTEMA ? "compra online" : "—"), en: c.createdAt, revertido: revertidos.has(c.id) })),
     anulacion: v.estado === "ANULADA" ? { motivo: v.motivoAnulacion!, por: nombre.get(v.anuladaPorId!) ?? "—", en: v.anuladaEn! } : null,
   };
@@ -742,7 +850,7 @@ function presentar(v: VentaConDetalle, nombre: Map<string, string>) {
 
 /** Precios a los que se puede pasar una venta pendiente sin cobros: la lista y cada medio activo. */
 async function opcionesPrecio(db: Database, organizacionId: string, v: VentaConDetalle, permitido: boolean) {
-  if (!permitido || v.estado !== "PENDIENTE" || v.cobros.length) return [];
+  if (!permitido || v.estado !== "PENDIENTE" || v.cobros.length || v.items.some(i => i.tipo === "PACK" || i.sesionPack)) return [];
   const servicioIds = [...new Set(v.items.flatMap(i => i.servicioId ? [i.servicioId] : []))];
   const [medios, redondeo, filasFijas] = await Promise.all([
     mediosHabilitados(db, organizacionId, v.sedeId), redondeoSede(db, organizacionId, v.sedeId),

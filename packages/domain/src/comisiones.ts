@@ -87,6 +87,8 @@ export type ServicioRealizado = {
   base: bigint | null;
   /** Porcentaje congelado en la venta (null: no va a comisión). */
   porcentaje: bigint | null;
+  /** Comisión por la venta de un pack (doc 69): se paga igual, pero no es un servicio hecho. */
+  ventaPack?: boolean;
 };
 
 export function estadoComision(s: ServicioRealizado): EstadoComision {
@@ -111,13 +113,13 @@ export type ResumenComisiones = {
 };
 
 export function resumirComisiones(servicios: readonly ServicioRealizado[]): ResumenComisiones {
-  const r: ResumenComisiones = { realizados: servicios.length, aCobrar: { servicios: 0, base: 0n, comision: 0n }, pendientes: { servicios: 0, comision: 0n }, bonificados: 0, sinComision: 0 };
+  const r: ResumenComisiones = { realizados: servicios.filter(s => !s.ventaPack).length, aCobrar: { servicios: 0, base: 0n, comision: 0n }, pendientes: { servicios: 0, comision: 0n }, bonificados: 0, sinComision: 0 };
   for (const s of servicios) {
     if (s.bonificado) r.bonificados++;
     const estado = estadoComision(s);
     if (estado === "A_COBRAR") { r.aCobrar.servicios++; r.aCobrar.base += s.base!; r.aCobrar.comision += comisionServicio(s); }
     else if (estado === "PENDIENTE") { r.pendientes.servicios++; r.pendientes.comision += comisionServicio(s); }
-    else r.sinComision++;
+    else if (!s.ventaPack) r.sinComision++;
   }
   return r;
 }

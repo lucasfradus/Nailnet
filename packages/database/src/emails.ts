@@ -299,6 +299,7 @@ async function armarRecibo(db: Database, job: Pick<JobTomado, "payload">): Promi
       organizacionId: true, sedeId: true, estado: true, subtotal: true, descuento: true, total: true, anticipo: true, saldoAFavor: true, reservaId: true,
       recibo: { select: { numero: true, createdAt: true } }, sede: { select: { nombre: true, direccion: true, timezone: true } },
       reserva: { select: { clienteProvisional: true, cliente: { select: { nombre: true, apellido: true } } } },
+      pack: { select: { cliente: { select: { nombre: true, apellido: true } } } },
       items: { orderBy: { posicion: "asc" }, select: { descripcion: true, subtotal: true, bonificado: true, canjeGiftCard: { select: { giftCard: { select: { codigo: true } } } } } },
       cobros: { orderBy: { createdAt: "asc" }, select: { id: true, tipo: true, medio: true, medioNombre: true, monto: true, revierteId: true } },
     },
@@ -313,7 +314,8 @@ async function armarRecibo(db: Database, job: Pick<JobTomado, "payload">): Promi
   const revertidos = new Set(v.cobros.flatMap(c => c.revierteId ? [c.revierteId] : []));
   const cobros = v.cobros.filter(c => c.tipo === "COBRO" && !revertidos.has(c.id));
   const saldo = centavos(v.total) - centavos(v.anticipo) - centavos(v.saldoAFavor) - cobros.reduce((s, c) => s + centavos(c.monto), 0n);
-  const cliente = v.reserva?.cliente ? `${v.reserva.cliente.nombre} ${v.reserva.cliente.apellido ?? ""}`.trim() : v.reserva?.clienteProvisional ?? null;
+  const ficha = v.reserva?.cliente ?? v.pack?.cliente;
+  const cliente = ficha ? `${ficha.nombre} ${ficha.apellido ?? ""}`.trim() : v.reserva?.clienteProvisional ?? null;
   const fecha = v.recibo.createdAt.toLocaleDateString("es-AR", { timeZone: v.sede.timezone, day: "2-digit", month: "2-digit", year: "numeric" });
   return { ...ref, para, mensaje: emailRecibo({
     marca: org.nombre, sede: v.sede.nombre, direccion: v.sede.direccion, numero: String(v.recibo.numero).padStart(8, "0"), fecha, cliente,

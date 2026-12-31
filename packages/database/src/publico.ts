@@ -3,7 +3,7 @@ import { AccesoDenegado } from "@nailnet/domain";
 import { aCentavos, importe, servicioEfectivo, type Sena } from "@nailnet/domain/catalogo";
 import { normalizarTelefono, validarCliente } from "@nailnet/domain/clientes";
 import { generarToken, hashToken, normalizarEmail } from "@nailnet/domain/credenciales";
-import { rutaImagen, type ReservaPublicaEstado, type ReservaPublicaRespuesta, type ReservaPublicaSolicitud, type SedePublica, type ServicioPublico, type TerminoPublico, type TurnoPublico } from "@nailnet/contracts/publico";
+import { rutaImagen, type PackPublico, type ReservaPublicaEstado, type ReservaPublicaRespuesta, type ReservaPublicaSolicitud, type SedePublica, type ServicioPublico, type TerminoPublico, type TurnoPublico } from "@nailnet/contracts/publico";
 import type { Database } from "./client.ts";
 import { Prisma } from "../generated/client/client.ts";
 import { DatosInvalidos, exigirIds } from "./access.ts";
@@ -17,6 +17,7 @@ import { CLAVE_AVISO_META, aceptaAviso, limpiarOrigenesMeta } from "./meta.ts";
 import { guardarOrigenReserva, limpiarIdentificadoresOrigen } from "./origen-reserva.ts";
 import { paresSimultaneos } from "./simultaneos.ts";
 import { imagenEnSede, imagenesPropias } from "./imagen-sede.ts";
+import { textoSesiones, totalSesiones } from "@nailnet/domain/packs";
 import { TurnoNoDisponible, tomarTurno, type Tx } from "./reservas.ts";
 import { borrarFotosReferenciaViejas, guardarRespuestas } from "./respuestas.ts";
 import { exigirSinSuperposicion } from "./superposicion.ts";
@@ -84,6 +85,19 @@ export async function serviciosPublicos(db: Database, sedeId: string): Promise<S
   return lista.map(s => ({ ...s, simultaneos: [...(pares.get(s.id) ?? [])].filter(id => online.has(id)) }));
 }
 
+/** Packs que se pueden empezar online (doc 69): los de la sede que lo permiten y cuyo servicio se reserva online. */
+export async function packsPublicos(db: Database, sedeId: string): Promise<PackPublico[]> {
+  const sede = await sedePublica(db, sedeId);
+  const packs = await db.pack.findMany({ where: { organizacionId: sede.organizacionId, sedeId, activo: true, reservableOnline: true }, orderBy: { nombre: "asc" } });
+  if (!packs.length) return [];
+  const [servicios, medios, redondeo] = await Promise.all([serviciosPublicos(db, sedeId), mediosHabilitados(db, sede.organizacionId, sedeId), redondeoSede(db, sede.organizacionId, sedeId)]);
+  const online = new Set(servicios.map(s => s.id));
+  return packs.filter(p => online.has(p.servicioId)).map(p => ({
+    id: p.id, nombre: p.nombre, servicioId: p.servicioId, sesiones: textoSesiones(p), total: totalSesiones(p), precio: p.precio.toFixed(2), vigenciaDias: p.vigenciaDias,
+    preciosMedio: preciosPortal(aCentavos(p.precio.toFixed(2))!, medios.map(m => ({ ...m, fijo: null })), redondeo).map(x => ({ precio: importe(x.precio), medios: x.medios })),
+  }));
+}
+
 /** Profesionales aptos para el servicio en la sede. Solo nombre e inicial del apellido. */
 export async function profesionalesPublicos(db: Database, sedeId: string, servicioId?: string | null) {
   const sede = await sedePublica(db, sedeId);
@@ -125,7 +139,7 @@ export async function crearReservaPublica(db: Database, entrada: { solicitud: Re
   const verificado = !!entrada.emailVerificado && normalizarEmail(entrada.emailVerificado) === normalizarEmail(s.cliente.email);
   // Antes de la idempotencia: no consume la clave, así el mismo intento sirve después de validar el email.
   if (entrada.exigirEmailVerificado && !verificado) return { codigo: 422, cuerpo: { error: { codigo: "EMAIL_NO_VERIFICADO", mensaje: "Confirmá tu email con el código que te mandamos para poder reservar." } } };
-  const hashSolicitud = sha(JSON.stringify([s.sedeId, s.fecha, s.inicio, s.items, normalizarEmail(s.cliente.email), s.cliente.telefono, s.cliente.nombre, s.cliente.apellido ?? null, s.preferencias ?? null]));
+  const hashSolicitud = sha(JSON.stringify([s.sedeId, s.fecha, s.inicio, s.items, normalizarEmail(s.cliente.email), s.cliente.telefono, s.cliente.nombre, s.cliente.apellido ?? null, s.preferencias ?? null, ...(s.packId ? [s.packId] : [])]));
   const ambito = "reserva_publica";
 
   // 1. Idempotencia: reservar la clave (EN_CURSO) o reutilizar el resultado anterior.
@@ -161,7 +175,7 @@ export async function crearReservaPublica(db: Database, entrada: { solicitud: Re
     const p = s.preferencias;
     const alergias = p ? { alergias: p.alergias, alergiasDetalle: p.alergiasDetalle } : {};
     let clienteId: string | null = null, avisoMeta = false;
-    const turno = await tomarTurno(db, null, org, { sedeId: s.sedeId, fecha: s.fecha, canal: "ONLINE", items: s.items, inicio: new Date(s.inicio), conversacion: p?.conversacion ?? null }, ahora, {
+    const turno = await tomarTurno(db, null, org, { sedeId: s.sedeId, fecha: s.fecha, canal: "ONLINE", items: s.items, inicio: new Date(s.inicio), conversacion: p?.conversacion ?? null, ...(s.packId ? { packs: [{ packId: s.packId }] } : {}) }, ahora, {
       // 3. Dentro de la transacción del turno: cliente invitado, términos y límite por contacto.
       antes: async tx => {
         await bloquearClave(tx, `contacto:${org}:${email}`);
@@ -230,6 +244,7 @@ export async function consultarReservaPublica(db: Database, token: string | null
   });
   if (!t) throw new AccesoDenegado();
   const r = t.reserva;
+  const sesion = await db.sesionPack.findFirst({ where: { reservaId: r.id, estado: "RESERVADA", packCliente: { ventaId: null, anuladoEn: null } }, select: { packCliente: { select: { nombre: true, sesionesPagas: true, sesionesBonificadas: true, precio: true } } } });
   const propias = await imagenesPropias(db, r.items.map(i => ({ sedeId: r.sedeId, servicioId: i.servicioId })));
   const vencida = ["PENDIENTE_PAGO", "PAGO_EN_REVISION"].includes(r.estado) && r.expiraEn !== null && r.expiraEn <= ahora;
   // La marca va delante de la dirección en la búsqueda de Maps, para que caiga en el local.
@@ -243,6 +258,7 @@ export async function consultarReservaPublica(db: Database, token: string | null
     mapa: enlaceMaps({ mapsUrl: r.sede.mapsUrl, direccion: r.sede.direccion, lugar: org ? `${org.nombre} ${r.sede.nombre}` : r.sede.nombre }),
     whatsapp: r.sede.whatsapp ? { texto: whatsappLegible(r.sede.whatsapp), url: enlaceWhatsapp(r.sede.whatsapp) } : null,
     items: r.items.map(i => ({ servicio: i.servicio.nombre, imagenUrl: rutaImagen(imagenEnSede(propias, r.sedeId, i.servicio)), profesional: i.profesional.nombre, fotoUrl: rutaImagen(i.profesional.fotoId), inicio: i.inicio.toISOString(), fin: i.fin.toISOString() })),
+    pack: sesion ? { nombre: sesion.packCliente.nombre, sesiones: textoSesiones(sesion.packCliente), precio: sesion.packCliente.precio.toFixed(2) } : null,
   };
 }
 

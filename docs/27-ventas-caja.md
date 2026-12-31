@@ -339,3 +339,7 @@ La seña ya está identificada (`Venta.pagoAnticipoId`), así que también se pu
 - Las pruebas de gastos (doc 25, actualizadas para el acceso nuevo de recepción) y de stock (doc 26) siguen pasando con los enganches nuevos.
 - `npm run check`.
 - La UI no se probó en un navegador real.
+
+## Packs · 2026-12-31
+
+La venta admite un ítem `PACK` y líneas en $0 pagadas con una sesión de pack (doc 69).

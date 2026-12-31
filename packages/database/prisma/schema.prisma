@@ -296,6 +296,8 @@ model Sede {
   movimientosCuenta       MovimientoCuenta[]
   pasesCuenta             PaseCuenta[]
   pagosLiquidacion        PagoLiquidacion[]
+  packs                   Pack[]
+  packsClientes           PackCliente[]
 
   @@unique([organizacionId, id])
   @@unique([organizacionId, slug])
@@ -628,6 +630,7 @@ model Cliente {
   reservas        Reserva[]
   esperas         EsperaRecepcion[]
   saldoAFavor     MovimientoSaldoFavor[]
+  packs           PackCliente[]
 
   @@unique([organizacionId, id])
   @@unique([organizacionId, email])
@@ -842,6 +845,8 @@ model Servicio {
   reservaItems         ReservaItem[]
   ventaItems           VentaItem[]
   giftCardItems        GiftCardItem[]
+  packs                Pack[]
+  packsClientes        PackCliente[]
   reglasComision       ReglaComision[]
   simultaneosA         ServicioSimultaneo[]       @relation("SimultaneoA")
   simultaneosB         ServicioSimultaneo[]       @relation("SimultaneoB")
@@ -1708,6 +1713,7 @@ model Reserva {
   saldoAFavor        MovimientoSaldoFavor[]
   origenMeta         OrigenMeta?
   origenWeb          OrigenReserva?
+  sesionesPack       SesionPack[]
 
   @@unique([organizacionId, id])
   @@index([sedeId, estado])
@@ -1835,6 +1841,7 @@ model ReservaItem {
   profesional          Profesional          @relation(fields: [organizacionId, profesionalId], references: [organizacionId, id], onDelete: Restrict)
   recursos             ReservaItemRecurso[]
   ventaItems           VentaItem[]
+  sesionPack           SesionPack[]
 
   @@unique([organizacionId, id])
   @@unique([reservaId, posicion])
@@ -2513,6 +2520,8 @@ enum TipoItemVenta {
   PRODUCTO
   // Venta de una gift card (doc 35): un ítem por tarjeta, con el precio de sus servicios.
   GIFT_CARD
+  /// Pack de sesiones (doc 69). `profesionalId` es quien cobra la comisión de la venta; null: nadie.
+  PACK
 }
 
 /// Gift card (reunión con Sicurella, 2026-12-02; doc 35). Regala uno o varios servicios de una sede, que se
@@ -2624,6 +2633,7 @@ model Venta {
   recibo            ReciboVenta?
   movimientosStock  MovimientoStock[]
   giftCard          GiftCard?
+  pack              PackCliente?
   movimientosSaldo  MovimientoSaldoFavor[]
   medioPrecio       MedioPagoSede?         @relation(fields: [organizacionId, sedeId, medioPrecioId], references: [organizacionId, sedeId, id], onDelete: Restrict)
 
@@ -2668,6 +2678,8 @@ model VentaItem {
   bonificaProfesionalId String?                 @db.Uuid
   // Servicio canjeado con gift card (doc 35): se cobra 0 a la clienta, pero la profesional cobra su comisión.
   canjeGiftCard         GiftCardItem?
+  // Doc 69: la sesión de un pack usada en esta línea. Igual que el canje: 0 a la clienta, con comisión para quien la hizo.
+  sesionPack            SesionPack?
   lineasLiquidacion     LineaLiquidacion[]
   correcciones          CorreccionProfesional[]
   venta                 Venta                   @relation(fields: [organizacionId, ventaId], references: [organizacionId, id], onDelete: Restrict)
@@ -2690,7 +2702,8 @@ model CorreccionProfesional {
   ventaItemId       String             @db.Uuid
   /// 1, 2, 3… por ítem: el orden en que se corrigió.
   numero            Int
-  deProfesionalId   String             @db.Uuid
+  /// null: la venta de un pack que no le correspondía a nadie (doc 69).
+  deProfesionalId   String?            @db.Uuid
   aProfesionalId    String             @db.Uuid
   /// Porcentaje de quien lo hizo, congelado al corregir (null: no va a comisión). La base es la del ítem.
   comisionPct       Decimal?           @db.Decimal(5, 2)
@@ -2701,7 +2714,7 @@ model CorreccionProfesional {
   lineasLiquidacion LineaLiquidacion[]
   sede              Sede               @relation(fields: [organizacionId, sedeId], references: [organizacionId, id], onDelete: Restrict)
   ventaItem         VentaItem          @relation(fields: [ventaItemId], references: [id], onDelete: Restrict)
-  deProfesional     Profesional        @relation("CorreccionDe", fields: [organizacionId, deProfesionalId], references: [organizacionId, id], onDelete: Restrict)
+  deProfesional     Profesional?       @relation("CorreccionDe", fields: [organizacionId, deProfesionalId], references: [organizacionId, id], onDelete: Restrict)
   aProfesional      Profesional        @relation("CorreccionA", fields: [organizacionId, aProfesionalId], references: [organizacionId, id], onDelete: Restrict)
 
   @@unique([ventaItemId, numero])
@@ -3130,4 +3143,108 @@ model PagoLiquidacion {
 
   @@unique([organizacionId, gastoId])
   @@index([liquidacionId])
+}
+
+// ─── Packs de sesiones (doc 69, D45) ─────────────────────────────────────────
+
+/// Pack que ofrece una sede: sesiones pagas y bonificadas de un servicio («4 + 1»). Nada fijo en el código.
+model Pack {
+  id                  String        @id @default(uuid()) @db.Uuid
+  organizacionId      String        @db.Uuid
+  sedeId              String        @db.Uuid
+  nombre              String
+  servicioId          String        @db.Uuid
+  sesionesPagas       Int
+  sesionesBonificadas Int           @default(0)
+  /// Precio de lista del pack completo; cada medio de pago le aplica su ajuste, como a un servicio.
+  precio              Decimal       @db.Decimal(12, 2)
+  /// Días que dura desde el primer turno.
+  vigenciaDias        Int
+  /// Comisión de cada sesión y de la venta. null: no paga.
+  comisionSesionPct   Decimal?      @db.Decimal(5, 2)
+  comisionVentaPct    Decimal?      @db.Decimal(5, 2)
+  /// Se ofrece en el portal de reservas.
+  reservableOnline    Boolean       @default(false)
+  activo              Boolean       @default(true)
+  createdAt           DateTime      @default(now())
+  updatedAt           DateTime      @updatedAt
+  sede                Sede          @relation(fields: [organizacionId, sedeId], references: [organizacionId, id], onDelete: Restrict)
+  servicio            Servicio      @relation(fields: [organizacionId, servicioId], references: [organizacionId, id], onDelete: Restrict)
+  vendidos            PackCliente[]
+
+  @@unique([organizacionId, id])
+  @@unique([sedeId, nombre])
+}
+
+/// Pack de una clienta: personal y de la sede donde se compró. Las condiciones quedan congeladas al comprarlo.
+model PackCliente {
+  id                  String       @id @default(uuid()) @db.Uuid
+  organizacionId      String       @db.Uuid
+  sedeId              String       @db.Uuid
+  clienteId           String       @db.Uuid
+  packId              String       @db.Uuid
+  nombre              String
+  servicioId          String       @db.Uuid
+  sesionesPagas       Int
+  sesionesBonificadas Int
+  precio              Decimal      @db.Decimal(12, 2)
+  vigenciaDias        Int
+  comisionSesionPct   Decimal?     @db.Decimal(5, 2)
+  comisionVentaPct    Decimal?     @db.Decimal(5, 2)
+  /// Lo eligió la clienta en el portal al reservar el primer turno: lo paga en el local ese día.
+  desdePortal         Boolean      @default(false)
+  /// null: todavía sin cobrar (solo los del portal).
+  ventaId             String?      @db.Uuid
+  creadoPorId         String?      @db.Uuid
+  createdAt           DateTime     @default(now())
+  anuladoEn           DateTime?
+  motivoAnulacion     String?
+  sede                Sede         @relation(fields: [organizacionId, sedeId], references: [organizacionId, id], onDelete: Restrict)
+  cliente             Cliente      @relation(fields: [organizacionId, clienteId], references: [organizacionId, id], onDelete: Restrict)
+  pack                Pack         @relation(fields: [organizacionId, packId], references: [organizacionId, id], onDelete: Restrict)
+  servicio            Servicio     @relation(fields: [organizacionId, servicioId], references: [organizacionId, id], onDelete: Restrict)
+  venta               Venta?       @relation(fields: [organizacionId, ventaId], references: [organizacionId, id], onDelete: Restrict)
+  sesiones            SesionPack[]
+
+  @@unique([organizacionId, id])
+  @@unique([organizacionId, ventaId])
+  @@index([organizacionId, clienteId])
+  @@index([sedeId, createdAt])
+}
+
+enum EstadoSesionPack {
+  /// Tiene turno tomado.
+  RESERVADA
+  USADA
+  /// La clienta faltó o canceló fuera de plazo: se descuenta igual.
+  PERDIDA
+  /// Volvió al pack: su número queda libre para otra sesión.
+  LIBERADA
+}
+
+/// Una sesión del pack puesta en un turno. Las que no tienen fila están disponibles.
+model SesionPack {
+  id             String           @id @default(uuid()) @db.Uuid
+  organizacionId String           @db.Uuid
+  packClienteId  String           @db.Uuid
+  /// 1 a pagas + bonificadas. Único entre las no liberadas: no puede haber una sesión de más.
+  numero         Int
+  estado         EstadoSesionPack
+  reservaId      String           @db.Uuid
+  /// null si el servicio se quitó del turno (se borra su fila).
+  reservaItemId  String?          @db.Uuid
+  /// Inicio del turno: de acá sale la vigencia.
+  inicio         DateTime
+  /// La línea del cobro que la usó.
+  ventaItemId    String?          @unique @db.Uuid
+  motivo         String?
+  createdAt      DateTime         @default(now())
+  updatedAt      DateTime         @updatedAt
+  packCliente    PackCliente      @relation(fields: [organizacionId, packClienteId], references: [organizacionId, id], onDelete: Restrict)
+  reserva        Reserva          @relation(fields: [organizacionId, reservaId], references: [organizacionId, id], onDelete: Restrict)
+  reservaItem    ReservaItem?     @relation(fields: [reservaItemId], references: [id], onDelete: SetNull)
+  ventaItem      VentaItem?       @relation(fields: [ventaItemId], references: [id], onDelete: Restrict)
+
+  @@index([packClienteId])
+  @@index([reservaId])
 }

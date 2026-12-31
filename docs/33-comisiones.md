@@ -206,3 +206,7 @@ La delegación del rol Profesional quedó hecha el 2026-12-07 (ver «Permisos �
 
 - ¿Una venta con descuento manual grande cambia algo? Hoy no: la base es siempre el precio en efectivo de lista.
 - ~~¿Los bonificados le descuentan algo a la profesional del trabajo original?~~ No (2026-12-22): cobra quien lo hizo y del original solo se registra quién fue.
+
+## Packs · 2026-12-31
+
+Las sesiones y la venta de un pack pagan los porcentajes cargados en el pack, no las reglas de cada persona (doc 69).

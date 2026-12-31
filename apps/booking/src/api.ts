@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import type { AccesoClienteDisponible, CompraGiftCardEstado, CompraGiftCardRespuesta, CompraGiftCardSolicitud, ErrorPublico, PerfilCliente, PerfilClienteSolicitud, SesionClienteRespuesta, TurnosCliente, ProfesionalPublico, ReservaPublicaEstado, ReservaPublicaRespuesta, ReservaPublicaSolicitud, SedePublica, ServicioPublico, TerminoPublico, TurnoACancelar, TurnoPublico } from "@nailnet/contracts/publico";
+import type { AccesoClienteDisponible, CompraGiftCardEstado, CompraGiftCardRespuesta, CompraGiftCardSolicitud, ErrorPublico, PackPublico, PerfilCliente, PerfilClienteSolicitud, SesionClienteRespuesta, TurnosCliente, ProfesionalPublico, ReservaPublicaEstado, ReservaPublicaRespuesta, ReservaPublicaSolicitud, SedePublica, ServicioPublico, TerminoPublico, TurnoACancelar, TurnoPublico } from "@nailnet/contracts/publico";
 
 // Origen completo o solo el dominio (la referencia de Railway a RAILWAY_PUBLIC_DOMAIN no trae esquema).
 const crudo = (import.meta.env.VITE_API_URL ?? "http://localhost:3000").trim().replace(/\/+$/, "");
@@ -37,6 +37,8 @@ export const api = {
   sedes: (signal?: AbortSignal) => pedir<{ sedes: SedePublica[] }>(`/organizaciones/${segmento(ORGANIZACION)}/sedes`, {}, signal).then(r => r.sedes),
   terminos: (signal?: AbortSignal) => pedir<{ terminos: TerminoPublico[] }>(`/organizaciones/${segmento(ORGANIZACION)}/terminos`, {}, signal).then(r => r.terminos),
   servicios: (sedeId: string, signal?: AbortSignal) => pedir<{ servicios: ServicioPublico[] }>(`/sedes/${segmento(sedeId)}/servicios`, {}, signal).then(r => r.servicios),
+  /** Packs para empezar online (doc 69). Si no se pueden traer, se reserva igual que siempre. */
+  packs: (sedeId: string, signal?: AbortSignal) => pedir<{ packs: PackPublico[] }>(`/sedes/${segmento(sedeId)}/packs`, {}, signal).then(r => r.packs ?? [], (): PackPublico[] => []),
   profesionales: (sedeId: string, servicioId: string, signal?: AbortSignal) =>
     pedir<{ profesionales: ProfesionalPublico[] }>(`/sedes/${segmento(sedeId)}/profesionales?${new URLSearchParams({ servicioId })}`, {}, signal).then(r => r.profesionales),
   /** Varios servicios en orden; `conAnterior` marca el que empieza junto con el anterior (`aLaVez=<posición>`). */

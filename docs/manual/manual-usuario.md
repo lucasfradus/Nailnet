@@ -2,7 +2,12 @@
 
 **Para:** la encargada del local y el equipo de recepción
 
-**Versión:** borrador 0.30 — 31 de diciembre de 2026. Completo: capítulos 1 a 16, referencia por pantalla y glosario.
+**Versión:** borrador 0.31 — 31 de diciembre de 2026. Completo: capítulos 1 a 16, referencia por pantalla y glosario.
+
+**Novedades de la 0.31:**
+- **Finanzas** (solo el dueño): el resultado del local con su margen, el cashflow con lo que viene, cuánto había en cada caja en una fecha y el detalle de ingresos y egresos, todo con CSV (capítulo 16, «Finanzas»).
+- **Gastos previstos**: el dueño carga lo que falta pagar y, al pagarlo, queda en **Gastos** (capítulo 16, «Gastos previstos»).
+- **Rubros**: cada categoría de gasto se agrupa en un rubro desde **Gastos → Categorías** (capítulo 16, «Finanzas»).
 
 **Novedades de la 0.30:**
 - **Packs de sesiones** (por ejemplo, 4 masajes + 1 de regalo): se venden al cobrar o desde **Ventas → Packs**, y la ficha de la clienta muestra cuántas sesiones le quedan (capítulo 8, «Packs»). Cada sede arma los suyos en **Catálogo → Packs** (capítulo 13, «Packs de sesiones»).
@@ -248,7 +253,7 @@ Además, la **encargada** (administración de sede) ve:
 - **Usuarios**, dentro de **Configuración**: quién del equipo tiene acceso y con qué rol (ver capítulo 15).
 - **Incidencias**: pagos, emails y procesos que fallaron, y las notas que deja el staff. El número al lado dice cuántas faltan revisar (ver capítulo 10).
 
-El **dueño** ve **Cajas** en lugar de **Caja**: todas las cajas de la sede, y adentro la de recepción (ver capítulo 9).
+El **dueño** ve **Cajas** en lugar de **Caja**: todas las cajas de la sede, y adentro la de recepción (ver capítulo 9). También ve **Finanzas** (ver capítulo 16).
 
 ![Inicio con el usuario de la encargada: más secciones y el aviso de incidencias](img/06-inicio-encargada.png)
 
@@ -1374,7 +1379,7 @@ Cada persona que entra al sistema tiene su usuario, con un **rol** que define qu
 - **Recepción**: atiende el día a día. Recepción, Agenda, Clientes, Ventas y cobros, Caja, gastos en efectivo de la caja, Stock (ver y consumo interno) e Incidencias de su sede. Consulta Sedes, Catálogo y Staff, pero no los cambia.
 - **Administración de sede (la encargada)**: todo lo de recepción, y además cambia precios, señas y medios de pago de la sede, administra el staff y sus horarios, registra compras y ajustes de stock, anula gastos, ve Reportes, Liquidación de sueldos e Incidencias, carga las liquidaciones del staff y paga las aprobadas (las aprueba el dueño).
 - **Staff**: solo ve lo suyo: **Mis turnos** (sus turnos de la próxima semana), **Mis comisiones** (lo que va a cobrar) y **Mi uniforme**. Además, puede dejar **Notas a administración**.
-- **Franquiciado**: lo mismo que la encargada en todas sus sedes, y además da de alta a la encargada y a recepción. Es el **dueño** de sus sedes: aprueba, rechaza y paga las liquidaciones del staff.
+- **Franquiciado**: lo mismo que la encargada en todas sus sedes, y además da de alta a la encargada y a recepción. Es el **dueño** de sus sedes: aprueba, rechaza y paga las liquidaciones del staff, y ve **Cajas** y **Finanzas**.
 - **Master (la central)**: todo, en todas las sedes. Es quien crea servicios, productos y textos de consentimiento.
 
 ### Ver al equipo
@@ -1494,6 +1499,31 @@ Más abajo están las reservas de cada campaña y cada anuncio, y la **Comparaci
 3. Escribí el número en la fila de la campaña y tocá **Guardar**. Si la campaña no está en la lista, usá **Agregar una campaña que no está en la lista**.
 
 El número queda guardado para ese período. Para borrarlo, dejalo vacío y guardá. Es normal que los dos números no coincidan: Meta puede asignar la reserva a la fecha del anuncio.
+
+### Finanzas
+
+**Finanzas** es solo para el dueño. Muestra siempre la sede elegida arriba, y cada tabla tiene **Descargar CSV**.
+
+- **Resultado**: lo vendido menos lo gastado en el período, y qué parte queda (**Margen operativo**). Las ventas cuentan el día en que se hicieron; los gastos y los sueldos, el día en que se pagaron.
+- **Cashflow**: lo que entra y sale de las cajas, el día en que la plata está disponible. Desde hoy muestra lo **Proyectado**: cobros por acreditar, sueldos aprobados sin pagar y gastos previstos. No calcula ventas futuras.
+- **Posición de cajas**: cuánto había en cada caja al terminar un día, y cuánto faltaba acreditar.
+- **Ingresos** y **Egresos**: el detalle, con filtros.
+
+Los aportes de socios y los pases entre cajas no cambian el resultado: no son una venta ni un gasto. Las compras cargadas en **Stock** tampoco restan. Para que cuenten, cargá el pago en **Gastos**.
+
+Para que cada gasto sume donde corresponde, entrá a **Gastos → Categorías**, elegí el rubro de cada categoría (personal, alquiler, insumos, servicios, impuestos, regalías u otros) y tocá **Guardar rubro**. Las categorías de toda la organización las asigna la central.
+
+**Consejo:** Si el **Cashflow** avisa que hay movimientos sin caja, revisá en **Cajas** a qué caja entra cada medio de pago.
+
+### Gastos previstos
+
+En **Finanzas → Gastos previstos** el dueño carga lo que ya sabe que va a pagar, como el alquiler:
+
+1. Abrí **+ Agregar un gasto previsto** y completá fecha, monto, categoría y descripción. Si se paga todos los meses, elegí cuántos en **Repetir todos los meses**.
+2. Cuando lo pagues, abrí **Pagar**, corregí el monto si cambió, elegí de qué caja sale y tocá **Registrar el pago**. Queda en **Gastos** con la fecha de hoy.
+3. Si no va, o si ya lo cargaste en **Gastos**, tocá **Quitar**.
+
+Los sueldos aprobados no hace falta cargarlos: se proyectan solos.
 
 ### Liquidación de sueldos
 
@@ -1782,7 +1812,7 @@ Ver capítulo 9.
 - Filtro por fechas y categoría, con el total del período, lo pagado en efectivo y el total por categoría.
 - **+ Registrar gasto**: fecha, monto, categoría, de qué caja sale, medio, descripción y comprobante.
 - Cada gasto con **Anular**.
-- Pestaña **Categorías**: las categorías de gasto de la sede. Las crea y desactiva la encargada.
+- Pestaña **Categorías**: las categorías de gasto de la sede. Las crea y desactiva la encargada, y les asigna el **rubro**.
 - Los pagos de liquidaciones aparecen solos, con la categoría «Comisiones».
 
 Ver capítulo 9.
@@ -1856,6 +1886,18 @@ Ver capítulo 14.
 - Secciones **Ventas**, **Cobros**, **Turnos y clientes**, **Ocupación**, **Recepción** y **Comisiones**.
 - **Descargar CSV** en cada tabla.
 - **Origen de las reservas web y comparación con Meta**: por dónde llegó cada reserva del portal.
+
+Ver capítulo 16.
+
+## Finanzas
+
+**Para qué:** el resultado y la plata de la sede.
+**Quién:** el dueño (franquiciado o master).
+
+- **Resultado**, **Cashflow**, **Posición de cajas**, **Ingresos**, **Egresos** y **Gastos previstos**.
+- Período con **Desde** y **Hasta**; en **Posición de cajas**, un solo día.
+- **Descargar CSV** en cada tabla, con los mismos filtros de la pantalla.
+- **Gastos previstos**: **+ Agregar un gasto previsto**, **Pagar** y **Quitar**.
 
 Ver capítulo 16.
 

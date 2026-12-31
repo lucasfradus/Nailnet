@@ -77,10 +77,11 @@ const permisosCuenta: Partial<Record<Rol, readonly PermisoCuenta[]>> = {
  * L03 · Reportes del período (ventas, cobros, turnos, ocupación, clientes y base comisionable). Tabla
  * propia, como ventas. Recepción no: opera ventas y caja del día, pero no ve totales del período ni
  * comisiones (confirmado por el usuario el 2026-10-22). Ver 30-reportes.md.
+ * Los financieros (resultado, cashflow, posición de cajas y gastos previstos; doc 70) son solo del dueño.
  */
-export type PermisoReporte = "reporte:leer";
+export type PermisoReporte = "reporte:leer" | "reporte:financiero";
 const permisosReporte: Partial<Record<Rol, readonly PermisoReporte[]>> = {
-  MASTER_FRANQUICIADOR: ["reporte:leer"], FRANQUICIADO: ["reporte:leer"], ADMIN_SEDE: ["reporte:leer"],
+  MASTER_FRANQUICIADOR: ["reporte:leer", "reporte:financiero"], FRANQUICIADO: ["reporte:leer", "reporte:financiero"], ADMIN_SEDE: ["reporte:leer"],
 };
 /**
  * L01 · Comisiones de las profesionales (doc 33). Tabla propia, como reportes. Las de las profesionales

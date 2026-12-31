@@ -86,6 +86,8 @@ Se eligió devengar al cobro completo (confirmado por el usuario el 2026-10-22):
 
 Pantalla aparte, enlazada desde Reportes: de dónde vino cada reserva del portal y la comparación con Meta (67-origen-reservas.md).
 
+Los reportes financieros (resultado, cashflow, posición de cajas, ingresos y egresos) son otra pantalla, solo para el dueño (doc 70).
+
 ## Pendiente
 
 - Desglose de ventas por semana y comparación con el período anterior en esta pantalla. El desglose por día ya lo calcula `reporteSede` (`ventas.porDia`, 2026-12-18) y lo usa el dashboard de Inicio, que compara el mes con el mismo tramo del anterior (doc 48).

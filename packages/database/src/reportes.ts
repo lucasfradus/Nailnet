@@ -124,7 +124,8 @@ function lineasNetas<T extends { subtotal: Parameters<typeof centavos>[0] }>(v: 
   return v.items.map((item, k) => ({ item, bruto: brutos[k]!, descuento: descuentos[k]!, neto: brutos[k]! - descuentos[k]! }));
 }
 
-async function ventas(db: Database, base: Base, desde: string, hasta: string, universo: Universo | null) {
+/** Lo vendido en el período. No autoriza: quien llama ya verificó el permiso (también lo usa el estado de resultados, doc 70). */
+export async function ventas(db: Database, base: Base, desde: string, hasta: string, universo: Universo | null) {
   const todas = await db.venta.findMany({ where: { ...base, fecha: { gte: new Date(`${desde}T00:00:00Z`), lte: new Date(`${hasta}T00:00:00Z`) } }, include: conItems });
   // Con universo: el descuento se prorratea sobre la venta completa, como siempre, y después se quedan
   // solo las líneas de servicios del universo. Los productos no tienen universo y quedan fuera.

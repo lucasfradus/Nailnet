@@ -5,6 +5,7 @@ import { AccesoDenegado, cubreSede, tienePermiso, type Asignacion, type Franquic
 import { aLocal } from "@nailnet/domain/agenda";
 import { importe } from "@nailnet/domain/catalogo";
 import { medioValidoParaCuenta } from "@nailnet/domain/cuentas";
+import { esRubro, type Rubro } from "@nailnet/domain/finanzas";
 import { afectaCajaEfectivo, categoriaAplicaASede, mesDe, puedeAdministrarCategoriaGasto, resumirGastos, validarGasto, validarMotivoAnulacion, validarNombreCategoria, validarPeriodo, type AltaGasto, type MedioPagoGasto } from "@nailnet/domain/gastos";
 import type { Database } from "./client.ts";
 import { Prisma } from "../generated/client/client.ts";
@@ -38,7 +39,7 @@ export async function listarCategoriasGasto(db: Database, actorId: string, organ
   const { actor, franquiciadoDe } = await exigirSede(db, actorId, organizacionId, sedeId, "gasto:leer");
   const categorias = await db.categoriaGasto.findMany({
     where: { organizacionId, OR: [{ sedeId: null }, { sedeId }] },
-    select: { id: true, nombre: true, sedeId: true, activo: true },
+    select: { id: true, nombre: true, sedeId: true, activo: true, rubro: true },
     orderBy: [{ nombre: "asc" }, { id: "asc" }],
   });
   return {
@@ -63,9 +64,17 @@ async function exigirNombreLibre(tx: Prisma.TransactionClient, organizacionId: s
   if (choca) throw new DatosInvalidos(choca.sedeId === null ? "Ya existe una categoría global con ese nombre" : "Ya existe una categoría local con ese nombre");
 }
 
+/** Doc 70. «» o null: sin asignar. */
+function rubroPedido(rubro: string | null | undefined): Rubro | null {
+  if (!rubro) return null;
+  if (!esRubro(rubro)) throw new DatosInvalidos("Elegí un rubro de la lista");
+  return rubro;
+}
+
 /** sedeId null = categoría global (solo alcance de organización); con sede = local de esa sede. */
-export async function crearCategoriaGasto(db: Database, actorId: string, organizacionId: string, datos: { nombre: string; sedeId: string | null }) {
+export async function crearCategoriaGasto(db: Database, actorId: string, organizacionId: string, datos: { nombre: string; sedeId: string | null; rubro?: string | null }) {
   exigirIds(datos.sedeId);
+  const rubro = rubroPedido(datos.rubro);
   const v = validarNombreCategoria(datos.nombre);
   if ("error" in v) throw new DatosInvalidos(v.error);
   try {
@@ -75,8 +84,8 @@ export async function crearCategoriaGasto(db: Database, actorId: string, organiz
       const franquiciadoDe = await mapaSedes(tx, organizacionId);
       if (!puedeAdministrarCategoriaGasto(actor, datos.sedeId, franquiciadoDe)) throw new AccesoDenegado();
       await exigirNombreLibre(tx, organizacionId, datos.sedeId, v.nombre);
-      const c = await tx.categoriaGasto.create({ data: { organizacionId, sedeId: datos.sedeId, nombre: v.nombre }, select: { id: true } });
-      await auditar(tx, organizacionId, actorId, "gasto.categoria.crear", "CategoriaGasto", c.id, { nombre: v.nombre, sedeId: datos.sedeId });
+      const c = await tx.categoriaGasto.create({ data: { organizacionId, sedeId: datos.sedeId, nombre: v.nombre, rubro }, select: { id: true } });
+      await auditar(tx, organizacionId, actorId, "gasto.categoria.crear", "CategoriaGasto", c.id, { nombre: v.nombre, sedeId: datos.sedeId, rubro });
       return c;
     });
   } catch (e) {
@@ -85,8 +94,8 @@ export async function crearCategoriaGasto(db: Database, actorId: string, organiz
   }
 }
 
-/** Renombrar o desactivar/reactivar. Una categoría no se borra: los gastos la referencian. */
-export async function actualizarCategoriaGasto(db: Database, actorId: string, organizacionId: string, categoriaId: string, cambios: { nombre?: string; activo?: boolean }) {
+/** Renombrar, asignar el rubro o desactivar/reactivar. Una categoría no se borra: los gastos la referencian. */
+export async function actualizarCategoriaGasto(db: Database, actorId: string, organizacionId: string, categoriaId: string, cambios: { nombre?: string; activo?: boolean; rubro?: string | null }) {
   exigirIds(categoriaId);
   const data: Prisma.CategoriaGastoUpdateInput = {};
   if (cambios.nombre !== undefined) {
@@ -95,6 +104,7 @@ export async function actualizarCategoriaGasto(db: Database, actorId: string, or
     data.nombre = v.nombre;
   }
   if (cambios.activo !== undefined) data.activo = cambios.activo;
+  if (cambios.rubro !== undefined) data.rubro = rubroPedido(cambios.rubro);
   try {
     await db.$transaction(async tx => {
       await bloquearOrganizacion(tx, organizacionId);

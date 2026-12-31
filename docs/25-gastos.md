@@ -116,3 +116,5 @@ Los anulados siguen a la vista, tachados, con quién, cuándo y por qué. El per
   - anulaciones simultáneas: solo una gana;
   - la base rechaza `UPDATE`/`DELETE`, reversos incoherentes, gastos negativos, categorías de otra sede y nombres globales repetidos.
 - No se probó en un navegador real.
+
+Cada categoría puede tener un rubro para el Resultado, y los gastos previstos se cargan en Finanzas (doc 70).

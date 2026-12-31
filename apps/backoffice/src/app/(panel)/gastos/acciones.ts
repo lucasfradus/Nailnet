@@ -43,7 +43,10 @@ export async function accionAnularGasto(_: Estado, form: FormData) {
 }
 export async function accionCrearCategoriaGasto(_: Estado, form: FormData) {
   const sedeId = texto(form, "alcance") === "global" ? null : texto(form, "sedeId");
-  return ejecutar("/gastos/categorias", (actor, org) => crearCategoriaGasto(db(), actor, org, { nombre: texto(form, "nombre"), sedeId }), "Categoría creada");
+  return ejecutar("/gastos/categorias", (actor, org) => crearCategoriaGasto(db(), actor, org, { nombre: texto(form, "nombre"), sedeId, rubro: texto(form, "rubro") }), "Categoría creada");
+}
+export async function accionRubroCategoriaGasto(_: Estado, form: FormData) {
+  return ejecutar("/gastos/categorias", (actor, org) => actualizarCategoriaGasto(db(), actor, org, texto(form, "categoriaId"), { rubro: texto(form, "rubro") }), "Rubro guardado");
 }
 export async function accionRenombrarCategoriaGasto(_: Estado, form: FormData) {
   return ejecutar("/gastos/categorias", (actor, org) => actualizarCategoriaGasto(db(), actor, org, texto(form, "categoriaId"), { nombre: texto(form, "nombre") }), "Categoría renombrada");

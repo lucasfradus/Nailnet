@@ -298,6 +298,7 @@ model Sede {
   pagosLiquidacion        PagoLiquidacion[]
   packs                   Pack[]
   packsClientes           PackCliente[]
+  gastosPrevistos         GastoPrevisto[]
 
   @@unique([organizacionId, id])
   @@unique([organizacionId, slug])
@@ -2142,16 +2143,19 @@ enum TipoMovimientoGasto {
 // Categoría de gasto (alineado a D12): sedeId null = global de la organización (la define el master);
 // con sede = local de esa sede (la define quien la administra). Se desactiva, no se borra.
 model CategoriaGasto {
-  id             String       @id @default(uuid()) @db.Uuid
-  organizacionId String       @db.Uuid
-  sedeId         String?      @db.Uuid
+  id             String          @id @default(uuid()) @db.Uuid
+  organizacionId String          @db.Uuid
+  sedeId         String?         @db.Uuid
   nombre         String
-  activo         Boolean      @default(true)
-  createdAt      DateTime     @default(now())
-  updatedAt      DateTime     @updatedAt
-  organizacion   Organizacion @relation(fields: [organizacionId], references: [id], onDelete: Restrict)
-  sede           Sede?        @relation(fields: [organizacionId, sedeId], references: [organizacionId, id], onDelete: Restrict)
+  /// Doc 70: en qué renglón del estado de resultados suma. null: sin asignar.
+  rubro          RubroGasto?
+  activo         Boolean         @default(true)
+  createdAt      DateTime        @default(now())
+  updatedAt      DateTime        @updatedAt
+  organizacion   Organizacion    @relation(fields: [organizacionId], references: [id], onDelete: Restrict)
+  sede           Sede?           @relation(fields: [organizacionId, sedeId], references: [organizacionId, id], onDelete: Restrict)
   gastos         Gasto[]
+  previstos      GastoPrevisto[]
 
   @@unique([organizacionId, id])
   @@index([organizacionId, sedeId])
@@ -2188,6 +2192,7 @@ model Gasto {
   adelanto         Adelanto?
   movimientoCuenta MovimientoCuenta?
   pagoLiquidacion  PagoLiquidacion?
+  previsto         GastoPrevisto?
 
   @@unique([organizacionId, id])
   // Un gasto tiene a lo sumo un reverso: dos anulaciones simultáneas no pasan las dos.
@@ -3247,4 +3252,40 @@ model SesionPack {
 
   @@index([packClienteId])
   @@index([reservaId])
+}
+
+// ─── Finanzas (doc 70, D46) ──────────────────────────────────────────────────
+
+enum RubroGasto {
+  PERSONAL
+  ALQUILER
+  INSUMOS
+  SERVICIOS
+  IMPUESTOS
+  REGALIAS
+  OTROS
+}
+
+/// Un gasto que todavía no se hizo, para proyectar el cashflow. No es un gasto ni mueve ninguna caja: al pagarlo se
+/// registra el gasto real y queda enlazado. Está pendiente si no se quitó y no tiene un gasto vigente.
+model GastoPrevisto {
+  id             String         @id @default(uuid()) @db.Uuid
+  organizacionId String         @db.Uuid
+  sedeId         String         @db.Uuid
+  categoriaId    String         @db.Uuid
+  fecha          DateTime       @db.Date
+  monto          Decimal        @db.Decimal(12, 2)
+  descripcion    String
+  gastoId        String?        @db.Uuid
+  creadoPorId    String         @db.Uuid
+  createdAt      DateTime       @default(now())
+  quitadoEn      DateTime?
+  quitadoPorId   String?        @db.Uuid
+  sede           Sede           @relation(fields: [organizacionId, sedeId], references: [organizacionId, id], onDelete: Restrict)
+  categoria      CategoriaGasto @relation(fields: [organizacionId, categoriaId], references: [organizacionId, id], onDelete: Restrict)
+  gasto          Gasto?         @relation(fields: [organizacionId, gastoId], references: [organizacionId, id], onDelete: Restrict)
+
+  @@unique([organizacionId, id])
+  @@unique([organizacionId, gastoId])
+  @@index([sedeId, fecha])
 }

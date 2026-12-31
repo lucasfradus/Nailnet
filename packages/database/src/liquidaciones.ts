@@ -384,7 +384,7 @@ async function bloquear(tx: Tx, organizacionId: string, id: string) {
 export async function categoriaComisiones(tx: Tx, organizacionId: string) {
   const existente = await tx.categoriaGasto.findFirst({ where: { organizacionId, sedeId: null, nombre: CATEGORIA_COMISIONES }, select: { id: true, activo: true } });
   if (existente && !existente.activo) throw new DatosInvalidos(`La categoría de gastos «${CATEGORIA_COMISIONES}» está inactiva: activala en Gastos › Categorías`);
-  return existente?.id ?? (await tx.categoriaGasto.create({ data: { organizacionId, sedeId: null, nombre: CATEGORIA_COMISIONES }, select: { id: true } })).id;
+  return existente?.id ?? (await tx.categoriaGasto.create({ data: { organizacionId, sedeId: null, nombre: CATEGORIA_COMISIONES, rubro: "PERSONAL" }, select: { id: true } })).id;
 }
 
 /** El dueño aprueba una liquidación pendiente: queda lista para pagar. */

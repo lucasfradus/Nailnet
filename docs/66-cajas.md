@@ -99,6 +99,8 @@ La administración elige la caja al pagar, pero no ve saldos: si no alcanza, el 
 - **Cajas › una caja**: movimientos, ajuste, cashback, nombre y estado.
 - **Caja** (recepción y administración): igual que antes, con **Alivio**.
 
+El cashflow y la posición de cajas a una fecha están en Finanzas (doc 70).
+
 ## Verificación
 
 - `packages/domain/tests/cuentas.test.ts`: porcentajes exactos, el caso de $100.000, cashback, vigencias y validaciones.

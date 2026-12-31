@@ -91,6 +91,7 @@ Las variables `VITE_` terminan en el bundle público: nunca poner secretos.
 | `RESEND_API_KEY` | **Secreto: cargar a mano.** API key de Resend (solo envío). Sin ella, staging simula los emails y producción los deja en cola (doc 24). El llavero de arriba también descifra los enlaces de recuperación |
 | `RESEND_FROM` | Remitente con dominio verificado en Resend, p. ej. `Sicurella <turnos@sicurella.com.ar>`. Obligatoria con la API key |
 | `RESEND_REPLY_TO` | Opcional. Adónde llegan las respuestas del cliente; útil mientras el remitente es de un subdominio de Clic (doc 24) |
+| `PORTAL_ORIGIN` | `${{backoffice.PORTAL_ORIGIN}}`. Para el botón «Cancelar turno» de los emails. Sin ella salen sin el botón (doc 68) |
 | `META_PIXEL_ID`, `META_ACCESS_TOKEN` | Solo en producción. Conversiones de Meta (doc 46). **El token es secreto: cargarlo a mano.** Sin las dos no se manda nada |
 | `META_TEST_EVENT_CODE` | Opcional, solo para probar: los eventos aparecen en «Probar eventos» de Meta |
 | `EMAIL_SIMULADO` | `true` solo en `staging` (lo fija el IaC): emails simulados mientras no haya API key |

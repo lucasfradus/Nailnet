@@ -1,7 +1,9 @@
 import { useEffect, useRef, useState, type MouseEvent } from "react";
 import type { TurnoCliente } from "@nailnet/contracts/publico";
 import { api, ErrorApi, useCarga } from "./api";
+import { CancelarDesdeEmail } from "./cancelar";
 import { Entrar, MiCuenta, guardarSesion, leerSesion, type Sesion } from "./cuenta";
+import { enlaceCancelar, olvidarEnlaceCancelar } from "./enlace-cancelar";
 import { fechaEn } from "./formato";
 import { entradaHistorial, leerEntrada, NOMBRES, ORDEN, pasoVisible, quitarServicio, rutaDeSede, slugDeRuta, sumarServicio, type ItemCarrito, type NombrePaso, type Seleccion } from "./navegacion";
 import { pixel } from "./pixel";
@@ -27,14 +29,15 @@ export function App() {
   const [contacto, setContacto] = useState(CONTACTO_VACIO);
   const [aviso, setAviso] = useState<string | null>(null);
   // Sede pedida en el link (`/lomada`). Se olvida al elegir otra a mano.
-  const [slugPedido, setSlugPedido] = useState(() => slugDeRuta(window.location.pathname));
+  const [slugPedido, setSlugPedido] = useState(() => (enlaceCancelar() ? null : slugDeRuta(window.location.pathname)));
   const sedes = useCarga(s => api.sedes(s), []);
 
   // Cuenta de cliente (doc 33). `vista` se superpone al recorrido: entrar o ver la cuenta no pierde lo elegido.
   const [sesion, setSesion] = useState<Sesion | null>(leerSesion);
   // "regalar" y "giftcard" (vuelta de Mercado Pago tras comprar una gift card, doc 35) también se superponen.
-  const [vista, setVista] = useState<"reserva" | "entrar" | "cuenta" | "regalar" | "giftcard">(
-    () => (new URLSearchParams(window.location.search).get("giftcard") === "retorno" ? "giftcard" : "reserva"));
+  // "cancelar": se llegó por el enlace del email (doc 68).
+  const [vista, setVista] = useState<"reserva" | "entrar" | "cuenta" | "regalar" | "giftcard" | "cancelar">(
+    () => (enlaceCancelar() ? "cancelar" : new URLSearchParams(window.location.search).get("giftcard") === "retorno" ? "giftcard" : "reserva"));
   const acceso = useCarga(s => api.acceso(s).catch(() => ({ disponible: false })), []);
   const cuentaDisponible = !!acceso.datos?.disponible;
   function cambiarSesion(s: Sesion | null) {
@@ -70,9 +73,11 @@ export function App() {
    */
   const sedesListas = !!sedes.datos;
   useEffect(() => {
+    // Mientras se ve el turno a cancelar la dirección queda en /cancelar: así una recarga lo vuelve a mostrar.
+    if (vista === "cancelar") return;
     const ruta = sel.sede || sedesListas ? rutaDeSede(sel.sede) : window.location.pathname;
     window.history.replaceState(entradaHistorial(paso, sel), "", ruta + window.location.search + window.location.hash);
-  }, [paso, sel, sedesListas]);
+  }, [paso, sel, sedesListas, vista]);
   useEffect(() => { document.title = sel.sede ? `Reservá en ${sel.sede.nombre} · Sicurella` : TITULO; }, [sel.sede]);
   // Retroceso en curso hacia la lista de sedes (`cambiarSede`).
   const aSede = useRef(false);
@@ -161,6 +166,7 @@ export function App() {
     } catch (e) { return e instanceof Error ? e.message : "No pudimos armar la reserva. Probá de nuevo."; }
   }
   const viendoReserva = !!reserva && !reserva.oculta;
+  function irAReservar() { olvidarEnlaceCancelar(); setVista("reserva"); }
   /** El logo vuelve al primer paso conservando lo elegido (como «atrás» varias veces). */
   function alInicio(e: MouseEvent) {
     e.preventDefault();
@@ -174,7 +180,9 @@ export function App() {
   const items = sel.items ?? [];
   const conProfesional = items.length > 0 && items.every(i => i.profesional !== undefined);
   let contenido;
-  if (vista === "giftcard") {
+  if (vista === "cancelar") {
+    contenido = <CancelarDesdeEmail enlace={enlaceCancelar() ?? ""} onSalir={() => irAReservar()} />;
+  } else if (vista === "giftcard") {
     contenido = <EstadoCompraGiftCard onSalir={() => setVista("reserva")} />;
   } else if (vista === "regalar") {
     contenido = <Regalar sedes={sedes} sedeInicial={sede} onVolver={() => setVista("reserva")} />;
@@ -230,7 +238,7 @@ export function App() {
   }
 
   // El contador aparece cuando ya se sabe cuántos pasos hay (depende de si la sede es fija).
-  const regalando = vista === "regalar" || vista === "giftcard";
+  const regalando = vista === "regalar" || vista === "giftcard" || vista === "cancelar";
   const enCuenta = regalando || (vista !== "reserva" && (vista === "entrar" ? !sesion : !!sesion));
   const conBarra = !enCuenta && !viendoReserva && !fijando && (!!sede || (sedes.datos?.length ?? 0) > 1);
   const numero = posicion(visible) + 1, total = ORDEN.length - ORDEN.indexOf(primerPaso);
@@ -244,7 +252,7 @@ export function App() {
       </a>
       <div className="encabezado-acciones">
         {reserva?.oculta && <button type="button" className="mi-reserva" onClick={verReserva}>Ver mi reserva</button>}
-        {enCuenta && <button type="button" className="mi-reserva" onClick={() => setVista("reserva")}>Reservar</button>}
+        {enCuenta && <button type="button" className="mi-reserva" onClick={irAReservar}>Reservar</button>}
         {!enCuenta && <button type="button" className="mi-reserva" onClick={() => setVista("regalar")}>Regalar</button>}
         {!enCuenta && cuentaDisponible && <button type="button" className="mi-reserva" onClick={() => setVista(sesion ? "cuenta" : "entrar")}>{sesion ? "Mi cuenta" : "Entrar"}</button>}
       </div>

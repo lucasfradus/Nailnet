@@ -71,7 +71,7 @@ test("pagos a devolver: los motivos que deja el sistema", () => {
 
 test("lo desconocido: texto genérico del tipo, en castellano, sin el crudo", () => {
   const tipos: TipoIncidencia[] = ["TRABAJO_FALLIDO", "TRABAJO_ATRASADO", "TRABAJO_TRABADO", "PAGO_A_DEVOLVER", "PAGO_SIN_IMPUTAR", "PAGO_AMBIGUO", "PAGO_REEMBOLSADO_CON_TURNO",
-    "PAGO_GIFT_CARD_DEVUELTA", "EMAIL_FALLIDO", "EMAIL_REBOTADO", "EMAIL_QUEJA", "COMPROBANTE_ERROR", "COMPROBANTE_RECHAZADO", "COMPROBANTE_INCIERTO", "COMPROBANTE_DEMORADO"];
+    "PAGO_GIFT_CARD_DEVUELTA", "PAGO_DEVUELTO_SALDO_USADO", "EMAIL_FALLIDO", "EMAIL_REBOTADO", "EMAIL_QUEJA", "COMPROBANTE_ERROR", "COMPROBANTE_RECHAZADO", "COMPROBANTE_INCIERTO", "COMPROBANTE_DEMORADO"];
   const crudo = "Unexpected status 418 FOO_BAR: teapot";
   for (const tipo of tipos) {
     for (const detalle of [null, "", crudo]) {

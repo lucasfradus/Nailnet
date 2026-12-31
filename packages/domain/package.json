@@ -7,6 +7,8 @@
     ".": "./src/access.ts",
     "./credenciales": "./src/credenciales.ts",
     "./secretos": "./src/secretos.ts",
+    "./enlace-cancelacion": "./src/enlace-cancelacion.ts",
+    "./saldo-favor": "./src/saldo-favor.ts",
     "./configuracion": "./src/configuracion.ts",
     "./clientes": "./src/clientes.ts",
     "./catalogo": "./src/catalogo.ts",

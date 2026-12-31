@@ -59,6 +59,7 @@ export default async function Recibo({ params }: { params: Promise<{ ventaId: st
         {v.descuento !== "0.00" && <><dt>Subtotal</dt><dd>{pesos(v.subtotal)}</dd><dt>Descuento</dt><dd>− {pesos(v.descuento)}</dd></>}
         <dt><strong>Total</strong></dt><dd><strong>{pesos(v.total)}</strong></dd>
         {v.anticipo !== "0.00" && <><dt>Seña (Mercado Pago)</dt><dd>{pesos(v.anticipo)}</dd></>}
+        {v.saldoAFavor !== "0.00" && <><dt>Saldo a favor</dt><dd>{pesos(v.saldoAFavor)}</dd></>}
         {cobros.map(c => <Fragment key={c.id}><dt>{c.medioNombre ?? MEDIOS_COBRO_ETIQUETA[c.medio]}</dt><dd>{pesos(c.monto)}</dd></Fragment>)}
         {v.saldo !== "0.00" && v.estado !== "ANULADA" && <><dt>Saldo</dt><dd>{pesos(v.saldo)}</dd></>}
       </dl>

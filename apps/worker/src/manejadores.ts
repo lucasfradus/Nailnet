@@ -1,4 +1,5 @@
 import type { Database } from "@nailnet/database";
+import { origen } from "@nailnet/domain/red";
 import { renovarTokensPorVencer } from "@nailnet/database/configuracion";
 import { ErrorPermanente, purgarJobsCompletados, type Manejador } from "@nailnet/database/jobs";
 import { TIPO_JOB_CONCILIACION, TIPO_JOB_PAGO, conciliarPagos, procesarPagoMercadoPago, type PasarelaMercadoPago } from "@nailnet/database/pagos";
@@ -45,6 +46,9 @@ function crearTransporte(): TransporteEmail | null {
   });
 }
 const transporte = crearTransporte();
+/** Para el botón «Cancelar turno» de los emails (doc 68). Sin esta variable salen sin el botón y derivan a la sede. */
+const portal = origen(process.env.PORTAL_ORIGIN);
+if (transporte && !portal) console.warn("Falta PORTAL_ORIGIN: los emails de turnos salen sin el botón «Cancelar turno»");
 export const transporteEmail = transporte?.nombre ?? null;
 
 /**
@@ -108,7 +112,7 @@ export function manejadores(db: Database): Record<string, Manejador> {
     } : {}),
     // P03: confirmación, cancelación y reprogramación de turnos; recuperación de contraseña. Idempotentes:
     // la clave del trabajo es la Idempotency-Key de Resend y la de la evidencia (EnvioEmail).
-    ...(transporte ? Object.fromEntries(TIPOS_EMAIL.map(tipo => [tipo, ((job, { signal }) => procesarEmail(db, transporte, job, { signal })) satisfies Manejador])) : {}),
+    ...(transporte ? Object.fromEntries(TIPOS_EMAIL.map(tipo => [tipo, ((job, { signal }) => procesarEmail(db, transporte, job, { signal, portal })) satisfies Manejador])) : {}),
   };
 }
 

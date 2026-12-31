@@ -5,12 +5,13 @@ import { asignarEn, MAXIMO_SERVICIOS_RECEPCION, puedeOcupar } from "@nailnet/dom
 import type { Database } from "./client.ts";
 import { Prisma } from "../generated/client/client.ts";
 import type { Conversacion, Ocasion, Presion } from "../generated/client/enums.ts";
-import { avisosTurno } from "@nailnet/contracts/publico";
+import { avisosTurno, cancelableConfirmado } from "@nailnet/contracts/publico";
 import { DatosInvalidos, auditar, exigirIds, sedesConPermiso } from "./access.ts";
 import { agregadosAlCobrar, conAgregadoDe } from "./agregados-cobro.ts";
 import { configuracionEfectiva } from "./configuracion.ts";
 import { ConfiguracionIncompleta, TURNO_PISABLE, cargarConsulta, reservaActiva, type OpcionesConsulta, type Pedido } from "./disponibilidad.ts";
 import { encolarEmailReserva } from "./emails.ts";
+import { acreditarSena } from "./saldo-favor.ts";
 
 type Tx = Prisma.TransactionClient;
 type Estado = "PENDIENTE_PAGO" | "PAGO_EN_REVISION" | "CONFIRMADA" | "ATENDIDA" | "AUSENTE" | "CANCELADA" | "EXPIRADA";
@@ -325,8 +326,8 @@ async function transicion(tx: Tx, organizacionId: string, reservaId: string, de:
 }
 
 /**
- * Cancela y libera el horario en el acto. D5 (plazos y devoluciones) está pendiente: no hay reembolso
- * automático; si hubo seña cobrada, la devolución se gestiona manualmente (M01) y queda anotada.
+ * Cancela y libera el horario en el acto. Si hubo seña cobrada, queda a favor de la clienta para su próxima visita
+ * (doc 68). Devolverle la plata es desde Mercado Pago: al informarlo, se retira del saldo.
  */
 export async function cancelarReserva(db: Database, actorId: string, organizacionId: string, reservaId: string, motivo: string, ahora = new Date()) {
   const texto = motivo.trim().slice(0, 300);
@@ -335,17 +336,17 @@ export async function cancelarReserva(db: Database, actorId: string, organizacio
     const r = await reservaParaOperar(tx, actorId, organizacionId, reservaId);
     const vigentePendiente = PENDIENTES.includes(r.estado) && r.expiraEn !== null && r.expiraEn > ahora;
     if (r.estado !== "CONFIRMADA" && !vigentePendiente) throw new DatosInvalidos(`No se puede cancelar un turno ${ETIQUETA[r.estado]}`);
-    await transicion(tx, organizacionId, reservaId, r.estado, "CANCELADA", "CANCELADA", actorId, { motivo: texto, reembolso: "sin reembolso automático (D5 pendiente)" });
+    await transicion(tx, organizacionId, reservaId, r.estado, "CANCELADA", "CANCELADA", actorId, { motivo: texto });
+    await acreditarSena(tx, organizacionId, reservaId, actorId);
   });
 }
 
 /**
- * Cancelación por la propia clienta desde el portal (doc 33). Sin actor del backoffice: la identidad la
- * probó la sesión de cliente, y acá solo se verifica que la reserva sea suya. Mismas reglas de estado que
- * `cancelarReserva` más el plazo de la organización (`limiteMs` antes del primer servicio). Sin reembolso
- * automático (D5): si hubo seña, la devolución sigue siendo manual y queda anotada en el evento.
+ * Cancelación por la propia clienta, desde «Mis turnos» (doc 33) o el enlace del email (doc 68). Sin actor del
+ * backoffice: la identidad la probó la sesión o la firma del enlace, y acá solo se verifica que la reserva sea suya.
+ * Mismas reglas que `cancelarReserva`, seña a favor incluida, más el plazo (`minutos` antes del primer servicio).
  */
-export async function cancelarReservaDeCliente(db: Database, organizacionId: string, clienteId: string, reservaId: string, limiteMs: number, ahora = new Date()) {
+export async function cancelarReservaDeCliente(db: Database, organizacionId: string, clienteId: string, reservaId: string, desde: { minutos: number; canal: "PORTAL" | "EMAIL" }, ahora = new Date()) {
   exigirIds(reservaId);
   await db.$transaction(async tx => {
     const reserva = await tx.reserva.findFirst({ where: { id: reservaId, organizacionId, clienteId }, include: { items: { orderBy: { posicion: "asc" }, select: { profesionalId: true, inicio: true } } } });
@@ -357,8 +358,9 @@ export async function cancelarReservaDeCliente(db: Database, organizacionId: str
     const vigentePendiente = PENDIENTES.includes(estado) && actual.expiraEn !== null && actual.expiraEn > ahora;
     if ((estado !== "CONFIRMADA" && !vigentePendiente) || actual.iniciadaEn || actual.llegoEn) throw new DatosInvalidos(`No se puede cancelar un turno ${actual.iniciadaEn || actual.llegoEn ? "en curso" : ETIQUETA[estado]}`);
     // Una retención sin pagar se puede soltar siempre; un turno confirmado, solo dentro del plazo.
-    if (estado === "CONFIRMADA" && reserva.items[0]!.inicio.getTime() - limiteMs < ahora.getTime()) throw new DatosInvalidos("Ya pasó el plazo para cancelar online. Comunicate con la sede.");
-    await transicion(tx, organizacionId, reservaId, estado, "CANCELADA", "CANCELADA", null, { motivo: "Cancelado por la clienta desde el portal", canal: "PORTAL", reembolso: "sin reembolso automático (D5 pendiente)" });
+    if (estado === "CONFIRMADA" && !cancelableConfirmado(reserva.items[0]!.inicio, desde.minutos, ahora)) throw new DatosInvalidos("Ya pasó el plazo para cancelar online. Comunicate con la sede.");
+    await transicion(tx, organizacionId, reservaId, estado, "CANCELADA", "CANCELADA", null, { motivo: `Cancelado por la clienta desde ${desde.canal === "EMAIL" ? "el email" : "el portal"}`, canal: desde.canal });
+    await acreditarSena(tx, organizacionId, reservaId, null);
   });
 }
 

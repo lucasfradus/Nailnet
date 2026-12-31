@@ -42,7 +42,7 @@ test("operación del turno: cancelar, atender, ausente, reprogramar (R03)", asyn
       await assert.rejects(cancelarReserva(db, R, O, r.reservaId, "otra vez", ahora), /cancelado/);
       const h = await historialReserva(db, R, O, r.reservaId);
       assert.deepEqual(h.eventos.map(e => e.tipo), ["CREADA", "CANCELADA"]);
-      assert.match(JSON.stringify(h.eventos[1]!.detalle), /D5 pendiente/);
+      assert.equal((h.eventos[1]!.detalle as { motivo: string }).motivo, "La clienta avisó por WhatsApp");
       await tomar("09:00"); // el horario quedó libre
     });
 

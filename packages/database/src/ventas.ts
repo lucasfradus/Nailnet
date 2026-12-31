@@ -6,7 +6,7 @@
 // lo apagó) y la anulación encola las notas de crédito. La factura manual vive en facturacion.ts.
 import { AccesoDenegado } from "@nailnet/domain";
 import { aLocal, validarFecha } from "@nailnet/domain/agenda";
-import { importe } from "@nailnet/domain/catalogo";
+import { aCentavos, importe } from "@nailnet/domain/catalogo";
 import { aMilesimas, cantidadTexto, decimal, desdeDecimal, subtotalCentavos, validarCantidad } from "@nailnet/domain/stock";
 import { MAX_SERVICIOS_COMANDA, calcularVenta, claveValida, descuentoDe, esEfectivo, estadoSegunCobros, precioCobrado, resumirCobros, saldoVenta, validarCobros, validarMotivo, type CobroEntrada, type CobroValidado, type LineaVenta, type MedioCobro } from "@nailnet/domain/ventas";
 import type { Database } from "./client.ts";
@@ -20,6 +20,7 @@ import { egresarPorVenta, reponerPorAnulacionVenta, type ItemCantidad } from "./
 import { mediosHabilitados, redondeoSede } from "./medios-pago.ts";
 import { congelarComisiones } from "./comisiones.ts";
 import { emitirGiftCard } from "./gift-cards.ts";
+import { cadenaReserva, devolverUsos, saldoDisponible, usarSaldo } from "./saldo-favor.ts";
 import { facturarCobroMercadoPago, revertirFacturasDeVenta } from "./facturacion.ts";
 import { validarGiftCard, type DatosGiftCard, type GiftCardValida } from "@nailnet/domain/gift-cards";
 import { porcentajeDecimal, validarMotivoBonificacion, validarMotivoCambioProfesional } from "@nailnet/domain/comisiones";
@@ -43,13 +44,8 @@ export const SIN_CAJA_EFECTIVO = "Para cobrar en efectivo abrí la caja de la se
  * son anticipo. Si hubiera más de una, no se adivina: se pide revisarlo.
  */
 async function anticipoDe(tx: Tx, organizacionId: string, sedeId: string, reservaId: string) {
-  const cadena = [reservaId];
-  for (let actual: string | null = reservaId, i = 0; actual && i < 20; i++) {
-    const r: { reemplazaId: string | null } | null = await tx.reserva.findFirst({ where: { id: actual, organizacionId }, select: { reemplazaId: true } });
-    actual = r?.reemplazaId ?? null;
-    if (actual) cadena.push(actual);
-  }
-  const pagos = await tx.pago.findMany({ where: { organizacionId, reservaId: { in: cadena }, estado: "APROBADO" }, select: { id: true, monto: true, sedeId: true } });
+  const cadena = await cadenaReserva(tx, organizacionId, reservaId);
+  const pagos = await tx.pago.findMany({ where: { organizacionId, reservaId: { in: cadena }, estado: "APROBADO", saldoAFavor: { is: null } }, select: { id: true, monto: true, sedeId: true } });
   if (pagos.length > 1) throw new DatosInvalidos("El turno tiene más de una seña aprobada: revisalo antes de cobrar");
   const pago = pagos[0];
   if (!pago) return null;
@@ -59,16 +55,19 @@ async function anticipoDe(tx: Tx, organizacionId: string, sedeId: string, reserv
 
 // ─── Núcleo: cobros bajo lock ─────────────────────────────────────────────────
 
-type VentaBloqueada = { id: string; sedeId: string; estado: string; total: bigint; anticipo: bigint; cobrado: bigint };
+/** `cubierto`: lo que ya estaba pagado antes de cobrar, la seña del turno y el saldo a favor usado (doc 68). */
+type VentaBloqueada = { id: string; sedeId: string; estado: string; total: bigint; cubierto: bigint; cobrado: bigint };
+
+const cubiertoDe = (v: { anticipo: Prisma.Decimal; saldoAFavor: Prisma.Decimal }) => centavos(v.anticipo) + centavos(v.saldoAFavor);
 
 /** Bloquea la venta (FOR UPDATE) y suma sus cobros netos. Dos cobros simultáneos se serializan aquí. */
 async function bloquearVenta(tx: Tx, organizacionId: string, ventaId: string): Promise<VentaBloqueada | null> {
-  const [v] = await tx.$queryRaw<{ id: string; sedeId: string; estado: string; total: string; anticipo: string }[]>`
-    SELECT id::text AS id, "sedeId"::text AS "sedeId", estado::text AS estado, total::text AS total, anticipo::text AS anticipo
+  const [v] = await tx.$queryRaw<{ id: string; sedeId: string; estado: string; total: string; cubierto: string }[]>`
+    SELECT id::text AS id, "sedeId"::text AS "sedeId", estado::text AS estado, total::text AS total, (anticipo + "saldoAFavor")::text AS cubierto
     FROM "Venta" WHERE id = ${ventaId}::uuid AND "organizacionId" = ${organizacionId}::uuid FOR UPDATE`;
   if (!v) return null;
   const [s] = await tx.$queryRaw<{ total: string }[]>`SELECT COALESCE(sum(monto), 0)::text AS total FROM "CobroVenta" WHERE "ventaId" = ${ventaId}::uuid`;
-  return { id: v.id, sedeId: v.sedeId, estado: v.estado, total: centavos(v.total), anticipo: centavos(v.anticipo), cobrado: centavos(s!.total) };
+  return { id: v.id, sedeId: v.sedeId, estado: v.estado, total: centavos(v.total), cubierto: centavos(v.cubierto), cobrado: centavos(s!.total) };
 }
 
 /**
@@ -94,9 +93,9 @@ async function asentarCobros(tx: Tx, organizacionId: string, actorId: string, ve
   }
 }
 
-/** Si anticipo + cobros cubren el total, la venta pasa a COMPLETADA (desde ahí se puede facturar a mano, doc 36). */
+/** Si la seña, el saldo a favor y los cobros cubren el total, la venta pasa a COMPLETADA (desde ahí se puede facturar a mano, doc 36). */
 async function completarSiCorresponde(tx: Tx, venta: VentaBloqueada) {
-  if (venta.estado !== "PENDIENTE" || estadoSegunCobros(venta.total, venta.anticipo, venta.cobrado) !== "COMPLETADA") return venta.estado;
+  if (venta.estado !== "PENDIENTE" || estadoSegunCobros(venta.total, venta.cubierto, venta.cobrado) !== "COMPLETADA") return venta.estado;
   await tx.venta.update({ where: { id: venta.id }, data: { estado: "COMPLETADA", completadaEn: new Date() } });
   venta.estado = "COMPLETADA";
   return venta.estado;
@@ -136,6 +135,11 @@ export type DatosVenta = {
   servicios?: ServicioComanda[];
   productos: ItemCantidad[];
   descuento?: string | null;
+  /**
+   * Cuánto usar del saldo a favor de la clienta del turno en la sede (doc 68). Si supera lo que falta pagar después
+   * de la seña, se usa solo eso y el resto le queda.
+   */
+  saldoAFavor?: string | null;
   /** Cobros a registrar junto con la venta (pueden ser varios medios). Lo que falte se cobra después. */
   cobros: CobroEntrada[];
   /** D22: medio de pago de la sede cuyo precio se aplica (null = lista). Puede no ser el de los cobros. */
@@ -260,11 +264,11 @@ function comisionCongelada(c: { precioEfectivo: bigint | null; comisionPct: bigi
 }
 
 async function ventaPorClave(db: Database | Tx, actorId: string, organizacionId: string, clave: string): Promise<VentaRegistrada | null> {
-  const v = await db.venta.findFirst({ where: { organizacionId, claveIdempotencia: clave }, select: { id: true, sedeId: true, estado: true, total: true, anticipo: true, cobros: { select: { monto: true } } } });
+  const v = await db.venta.findFirst({ where: { organizacionId, claveIdempotencia: clave }, select: { id: true, sedeId: true, estado: true, total: true, anticipo: true, saldoAFavor: true, cobros: { select: { monto: true } } } });
   if (!v) return null;
   await exigirSedeVenta(db, actorId, organizacionId, v.sedeId, "venta:leer");
   const cobrado = v.cobros.reduce((s, c) => s + centavos(c.monto), 0n);
-  return { id: v.id, estado: v.estado, saldo: importe(v.estado === "ANULADA" ? 0n : saldoVenta(centavos(v.total), centavos(v.anticipo), cobrado)), repetida: true };
+  return { id: v.id, estado: v.estado, saldo: importe(v.estado === "ANULADA" ? 0n : saldoVenta(centavos(v.total), cubiertoDe(v), cobrado)), repetida: true };
 }
 
 /**
@@ -331,12 +335,13 @@ async function registrarVentaEn(tx: Tx, actorId: string, organizacionId: string,
 
   const lineas: Linea[] = [];
   let anticipo: Awaited<ReturnType<typeof anticipoDe>> = null;
+  let clienteId: string | null = null;
   // Doc 57: en qué difiere la comanda del turno. Sin esto, quitar una línea y agregarla a otro nombre no dejaría rastro.
   let diferencias: Prisma.InputJsonObject = {};
   if (datos.reservaId) {
     const reserva = await tx.reserva.findFirst({
       where: { id: datos.reservaId, organizacionId },
-      select: { sedeId: true, estado: true, items: { orderBy: { posicion: "asc" }, select: { id: true, servicioId: true, profesionalId: true, precio: true, servicio: { select: { nombre: true } }, profesional: { select: { nombre: true, apellido: true } } } } },
+      select: { sedeId: true, estado: true, clienteId: true, items: { orderBy: { posicion: "asc" }, select: { id: true, servicioId: true, profesionalId: true, precio: true, servicio: { select: { nombre: true } }, profesional: { select: { nombre: true, apellido: true } } } } },
     });
     // Una reserva de otra sede es, para esta venta, inexistente.
     if (!reserva || reserva.sedeId !== datos.sedeId) throw new AccesoDenegado();
@@ -351,6 +356,7 @@ async function registrarVentaEn(tx: Tx, actorId: string, organizacionId: string,
     const quitados = reserva.items.filter(i => !cobrados.has(i.id)).map(i => ({ servicioId: i.servicioId, profesionalId: i.profesionalId, descripcion: `${i.servicio.nombre} · ${nombreCompleto(i.profesional)}` }));
     diferencias = { ...cambios.length ? { cambiosProfesional: cambios } : {}, ...agregados.length ? { serviciosAgregados: agregados } : {}, ...quitados.length ? { serviciosQuitados: quitados } : {} };
     anticipo = await anticipoDe(tx, organizacionId, datos.sedeId, datos.reservaId);
+    clienteId = reserva.clienteId;
   } else if (datos.servicios?.length) throw new DatosInvalidos("Los servicios se cobran desde un turno: usá «Atender ahora» para un cliente sin turno");
   // Gift card (doc 35): una venta propia, sin turno ni productos, que cuesta lo que sus servicios en la sede.
   let giftCard: GiftCardAEmitir | null = null;
@@ -394,7 +400,10 @@ async function registrarVentaEn(tx: Tx, actorId: string, organizacionId: string,
     }
   }
   if (!lineas.length) throw new DatosInvalidos("Agregá al menos un producto o cobrá un turno atendido");
-  const totales = calcularVenta(lineas, descuento, anticipo?.monto ?? 0n);
+  const aFavor = datos.saldoAFavor ? aCentavos(datos.saldoAFavor) : 0n;
+  if (aFavor === null) throw new DatosInvalidos("Saldo a favor inválido");
+  if (aFavor > 0n && !clienteId) throw new DatosInvalidos("El saldo a favor se usa al cobrar un turno de la clienta");
+  const totales = calcularVenta(lineas, descuento, anticipo?.monto ?? 0n, aFavor);
   if ("error" in totales) throw new DatosInvalidos(totales.error);
   const entrada = datos.cobroTotal ? (totales.aCobrar > 0n ? [{ medio: datos.cobroTotal.medio, monto: importe(totales.aCobrar), referencia: datos.cobroTotal.referencia ?? null }] : []) : datos.cobros;
   const cobros = validarCobros(entrada, totales.aCobrar, await mediosHabilitados(tx, organizacionId, datos.sedeId));
@@ -404,7 +413,7 @@ async function registrarVentaEn(tx: Tx, actorId: string, organizacionId: string,
     data: {
       organizacionId, sedeId: datos.sedeId, reservaId: datos.reservaId ?? null, fecha: fechaDb(aLocal(new Date(), sede.timezone).fecha),
       subtotal: importe(totales.subtotal), descuento: importe(totales.descuento), total: importe(totales.total),
-      anticipo: importe(totales.anticipo), pagoAnticipoId: anticipo?.pagoId ?? null, estado: "PENDIENTE",
+      anticipo: importe(totales.anticipo), pagoAnticipoId: anticipo?.pagoId ?? null, saldoAFavor: importe(totales.saldoAFavor), estado: "PENDIENTE",
       claveIdempotencia: datos.claveIdempotencia, registradoPorId: actorId,
       ...(precioMedio ? { medioPrecioId: precioMedio.medio.id, ajustePct: ajusteDecimal(precioMedio.medio.ajuste), redondeoPaso: precioMedio.redondeo.paso, redondeoSentido: precioMedio.redondeo.sentido } : {}),
     },
@@ -430,16 +439,17 @@ async function registrarVentaEn(tx: Tx, actorId: string, organizacionId: string,
     }
     if (giftCard) await emitirGiftCard(tx, organizacionId, datos.sedeId, creada.id, giftCard);
   }
-  // Orden de locks: venta → saldos de stock → caja.
+  if (clienteId) await usarSaldo(tx, actorId, organizacionId, { id: creada.id, sedeId: datos.sedeId, clienteId }, totales.saldoAFavor);
+  // Orden de locks: venta → saldo a favor → saldos de stock → caja.
   if (productos.length) await egresarPorVenta(tx, actorId, organizacionId, { sedeId: datos.sedeId, ventaId: creada.id, items: productos.map(p => ({ productoId: p.productoId, cantidad: cantidadTexto(p.cantidad) })) });
-  const venta: VentaBloqueada = { id: creada.id, sedeId: datos.sedeId, estado: "PENDIENTE", total: totales.total, anticipo: totales.anticipo, cobrado: 0n };
+  const venta: VentaBloqueada = { id: creada.id, sedeId: datos.sedeId, estado: "PENDIENTE", total: totales.total, cubierto: totales.anticipo + totales.saldoAFavor, cobrado: 0n };
   await asentarCobros(tx, organizacionId, actorId, venta, cobros.cobros);
   const estado = await completarSiCorresponde(tx, venta);
   await auditar(tx, organizacionId, actorId, "venta.registrar", "Venta", creada.id, {
-    sedeId: datos.sedeId, reservaId: datos.reservaId ?? null, total: importe(totales.total), anticipo: importe(totales.anticipo),
+    sedeId: datos.sedeId, reservaId: datos.reservaId ?? null, total: importe(totales.total), anticipo: importe(totales.anticipo), ...(totales.saldoAFavor ? { saldoAFavor: importe(totales.saldoAFavor) } : {}),
     cobros: cobros.cobros.map(c => ({ medio: c.medio, medioPagoId: c.medioPagoId, monto: importe(c.monto) })), estado, ...diferencias,
   });
-  return { id: creada.id, estado, saldo: importe(saldoVenta(venta.total, venta.anticipo, venta.cobrado)), repetida: false };
+  return { id: creada.id, estado, saldo: importe(saldoVenta(venta.total, venta.cubierto, venta.cobrado)), repetida: false };
 }
 
 // ─── Venta de sistema: gift card comprada online (doc 35, etapa 2) ─────────────
@@ -474,7 +484,7 @@ export async function registrarVentaGiftCardSistema(tx: Tx, organizacionId: stri
   const tarjeta = await emitirGiftCard(tx, organizacionId, sedeId, creada.id, {
     servicioIds: compra.items.map(i => i.servicioId), comprador: compra.comprador, destinatario: compra.destinatario, email: compra.email, mensaje: compra.mensaje, items: compra.items,
   });
-  const venta: VentaBloqueada = { id: creada.id, sedeId, estado: "PENDIENTE", total, anticipo: 0n, cobrado: 0n };
+  const venta: VentaBloqueada = { id: creada.id, sedeId, estado: "PENDIENTE", total, cubierto: 0n, cobrado: 0n };
   await asentarCobros(tx, organizacionId, ACTOR_SISTEMA, venta, [{ medio: "MERCADO_PAGO", medioPagoId: medio?.id ?? null, medioNombre: medio?.nombre ?? null, monto: total, referencia: `Mercado Pago ${compra.pagoExternoId}`.slice(0, 120) }]);
   await completarSiCorresponde(tx, venta);
   return { ventaId: creada.id, giftCard: tarjeta };
@@ -494,12 +504,12 @@ export async function registrarCobroEn(tx: Tx, actorId: string, organizacionId: 
   await exigirSedeVenta(tx, actorId, organizacionId, venta.sedeId, "venta:registrar");
   if (venta.estado === "ANULADA") throw new DatosInvalidos("La venta está anulada");
   if (venta.estado === "COMPLETADA") throw new DatosInvalidos("La venta ya está cobrada por completo");
-  const v = validarCobros([cobro], saldoVenta(venta.total, venta.anticipo, venta.cobrado), await mediosHabilitados(tx, organizacionId, venta.sedeId));
+  const v = validarCobros([cobro], saldoVenta(venta.total, venta.cubierto, venta.cobrado), await mediosHabilitados(tx, organizacionId, venta.sedeId));
   if ("error" in v) throw new DatosInvalidos(v.error);
   await asentarCobros(tx, organizacionId, actorId, venta, v.cobros, clave);
   const estado = await completarSiCorresponde(tx, venta);
   await auditar(tx, organizacionId, actorId, "venta.cobrar", "Venta", ventaId, { medio: v.cobros[0]!.medio, monto: importe(v.cobros[0]!.monto), estado });
-  return { estado, saldo: importe(saldoVenta(venta.total, venta.anticipo, venta.cobrado)) };
+  return { estado, saldo: importe(saldoVenta(venta.total, venta.cubierto, venta.cobrado)) };
 }
 
 export async function registrarCobro(db: Database, actorId: string, organizacionId: string, ventaId: string, cobro: CobroEntrada & { claveIdempotencia: string }) {
@@ -509,9 +519,9 @@ export async function registrarCobro(db: Database, actorId: string, organizacion
     const c = await db.cobroVenta.findFirst({ where: { organizacionId, claveIdempotencia: cobro.claveIdempotencia }, select: { ventaId: true, sedeId: true } });
     if (!c) return null;
     await exigirSedeVenta(db, actorId, organizacionId, c.sedeId, "venta:leer");
-    const v = await db.venta.findUniqueOrThrow({ where: { id: c.ventaId }, select: { estado: true, total: true, anticipo: true, cobros: { select: { monto: true } } } });
+    const v = await db.venta.findUniqueOrThrow({ where: { id: c.ventaId }, select: { estado: true, total: true, anticipo: true, saldoAFavor: true, cobros: { select: { monto: true } } } });
     const cobrado = v.cobros.reduce((s, x) => s + centavos(x.monto), 0n);
-    return { repetido: true, ventaId: c.ventaId, estado: v.estado as string, saldo: importe(v.estado === "ANULADA" ? 0n : saldoVenta(centavos(v.total), centavos(v.anticipo), cobrado)) };
+    return { repetido: true, ventaId: c.ventaId, estado: v.estado as string, saldo: importe(v.estado === "ANULADA" ? 0n : saldoVenta(centavos(v.total), cubiertoDe(v), cobrado)) };
   };
   const previo = await repetido();
   if (previo) return previo;
@@ -531,7 +541,8 @@ export async function registrarCobro(db: Database, actorId: string, organizacion
 /**
  * Anula una venta por reverso, sin editar ni borrar nada: cada cobro recibe su REVERSO (el efectivo
  * sale de la caja abierta al momento de anular, nunca de una caja cerrada), el anticipo queda libre
- * para otra venta del mismo turno (la seña sigue cobrada en Mercado Pago; devolverla es M01/D7) y, si
+ * para otra venta del mismo turno (la seña sigue cobrada en Mercado Pago; devolverla es M01/D7), el saldo a
+ * favor usado vuelve a la clienta (doc 68) y, si
  * se indica, los productos vuelven al stock. Si se necesita devolver efectivo, la caja tiene que estar
  * abierta y con efectivo suficiente.
  */
@@ -556,7 +567,8 @@ async function anularVentaEn(tx: Tx, actorId: string, organizacionId: string, ve
   if (vendida?.items.length) throw new DatosInvalidos(`La gift card ${vendida.codigo} ya tiene servicios canjeados: no se puede anular su venta`);
   if (vendida) await tx.giftCard.update({ where: { id: vendida.id }, data: { anuladaEn: new Date() } });
   await tx.giftCardItem.updateMany({ where: { organizacionId, ventaItem: { ventaId } }, data: { canjeadoEn: null, ventaItemId: null } });
-  // Orden de locks: venta → saldos de stock → caja.
+  const devuelto = await devolverUsos(tx, actorId, organizacionId, ventaId);
+  // Orden de locks: venta → saldo a favor → saldos de stock → caja.
   const repuestos = datos.reponerStock ? await reponerPorAnulacionVenta(tx, actorId, organizacionId, { sedeId: venta.sedeId, ventaId, motivo: `Anulación de venta: ${m.motivo}`.slice(0, 300) }) : 0;
   const cobros = await tx.cobroVenta.findMany({ where: { organizacionId, ventaId, tipo: "COBRO", reverso: null }, orderBy: { createdAt: "asc" }, select: { id: true, medio: true, medioPagoId: true, medioNombre: true, monto: true, movimientoCaja: { select: { id: true } }, movimientoCuenta: { select: { id: true } } } });
   const caja = cobros.length ? await cajaAbiertaBloqueada(tx, organizacionId, venta.sedeId) : null;
@@ -572,7 +584,7 @@ async function anularVentaEn(tx: Tx, actorId: string, organizacionId: string, ve
   // Doc 36: cada factura emitida recibe su nota de crédito; las que no llegaron a emitirse se descartan.
   const facturas = await revertirFacturasDeVenta(tx, organizacionId, actorId, ventaId);
   await tx.venta.update({ where: { id: ventaId }, data: { estado: "ANULADA", anuladaEn: new Date(), anuladaPorId: actorId, motivoAnulacion: m.motivo } });
-  await auditar(tx, organizacionId, actorId, "venta.anular", "Venta", ventaId, { motivo: m.motivo, cobrosRevertidos: cobros.length, productosRepuestos: repuestos, notasCredito: facturas.notas });
+  await auditar(tx, organizacionId, actorId, "venta.anular", "Venta", ventaId, { motivo: m.motivo, cobrosRevertidos: cobros.length, productosRepuestos: repuestos, notasCredito: facturas.notas, ...(devuelto ? { saldoAFavorDevuelto: importe(devuelto) } : {}) });
   return { cobrosRevertidos: cobros.length, productosRepuestos: repuestos, notasCredito: facturas.notas };
 }
 
@@ -600,7 +612,7 @@ export async function cambiarPrecioVenta(db: Database, actorId: string, organiza
     if (await tx.cobroVenta.count({ where: { organizacionId, ventaId } })) throw new DatosInvalidos("La venta ya tiene cobros: el precio ya no se cambia. Ajustá con el descuento al cobrar o anulala");
     const original = await tx.venta.findUniqueOrThrow({
       where: { id: ventaId },
-      select: { reservaId: true, descuento: true, medioPrecioId: true, items: { orderBy: { posicion: "asc" }, select: { tipo: true, servicioId: true, profesionalId: true, comisionPct: true, correcciones: conCorrecciones, reservaItemId: true, productoId: true, cantidad: true, precioLista: true, precioMedio: true, precioUnitario: true, bonificado: true, motivoBonificacion: true, bonificaProfesionalId: true } } },
+      select: { reservaId: true, descuento: true, saldoAFavor: true, medioPrecioId: true, items: { orderBy: { posicion: "asc" }, select: { tipo: true, servicioId: true, profesionalId: true, comisionPct: true, correcciones: conCorrecciones, reservaItemId: true, productoId: true, cantidad: true, precioLista: true, precioMedio: true, precioUnitario: true, bonificado: true, motivoBonificacion: true, bonificaProfesionalId: true } } },
     });
     if ((original.medioPrecioId ?? null) === (datos.medioPrecio ?? null)) throw new DatosInvalidos("La venta ya tiene ese precio");
     // Gift cards (doc 35): volver a registrar emitiría otra tarjeta o perdería el canje.
@@ -613,6 +625,8 @@ export async function cambiarPrecioVenta(db: Database, actorId: string, organiza
     await anularVentaEn(tx, actorId, organizacionId, ventaId, motivo, true);
     const nueva = await registrarVentaEn(tx, actorId, organizacionId, {
       sedeId: venta.sedeId, reservaId: original.reservaId, medioPrecio: datos.medioPrecio, descuento: original.descuento.toFixed(2),
+      // Anular lo devolvió al saldo; se vuelve a usar. Si la venta nueva vale menos, lo que sobra le queda.
+      saldoAFavor: original.saldoAFavor.toFixed(2),
       servicios: original.reservaId ? original.items.filter(i => i.tipo === "SERVICIO").map(i => ({
         // Quien lo hizo: si la administración lo corrigió (doc 57), la venta nueva sale con esa persona.
         servicioId: i.servicioId!, profesionalId: asignacion(i).profesionalId!, reservaItemId: i.reservaItemId, precio: !i.bonificado && editado(i) ? i.precioUnitario.toFixed(2) : null,
@@ -660,6 +674,8 @@ export async function prepararVenta(db: Database, actorId: string, organizacionI
       anticipo: anticipo && "monto" in anticipo ? importe(anticipo.monto) : "0.00",
       // Lo que resta de los servicios después de la seña (sin productos ni descuento).
       aCobrar: importe(subtotal - (anticipo && "monto" in anticipo ? anticipo.monto : 0n)),
+      // Doc 68: lo que la clienta tiene a favor en la sede, para usarlo en este cobro.
+      saldoAFavor: importe(r.cliente ? await saldoDisponible(db, organizacionId, r.cliente.id, sedeId) : 0n),
       errorAnticipo: anticipo && "error" in anticipo ? anticipo.error : null,
     };
   }
@@ -711,8 +727,8 @@ function presentar(v: VentaConDetalle, nombre: Map<string, string>) {
     reservaId: v.reservaId, cliente: v.reserva?.cliente ?? null, clienteProvisional: v.reserva?.clienteProvisional ?? null,
     // D22: precio aplicado (null = lista o venta anterior a D22).
     precioAplicado: v.medioPrecio ? { nombre: v.medioPrecio.nombre, ajuste: v.ajustePct.toFixed(2) } : null,
-    subtotal: v.subtotal.toFixed(2), descuento: v.descuento.toFixed(2), total: v.total.toFixed(2), anticipo: v.anticipo.toFixed(2),
-    cobrado: importe(cobrado), saldo: importe(v.estado === "ANULADA" ? 0n : saldoVenta(centavos(v.total), centavos(v.anticipo), cobrado)),
+    subtotal: v.subtotal.toFixed(2), descuento: v.descuento.toFixed(2), total: v.total.toFixed(2), anticipo: v.anticipo.toFixed(2), saldoAFavor: v.saldoAFavor.toFixed(2),
+    cobrado: importe(cobrado), saldo: importe(v.estado === "ANULADA" ? 0n : saldoVenta(centavos(v.total), cubiertoDe(v), cobrado)),
     items: v.items.map(i => ({ tipo: i.tipo, descripcion: i.descripcion, cantidad: cantidadTexto(desdeDecimal(i.cantidad.toFixed(3))), unidad: i.producto?.unidad ?? null, precioLista: i.precioLista?.toFixed(2) ?? null, precioMedio: i.precioMedio?.toFixed(2) ?? null, precioUnitario: i.precioUnitario.toFixed(2), profesionalId: i.profesionalId, subtotal: i.subtotal.toFixed(2),
       bonificacion: i.bonificado ? { motivo: i.motivoBonificacion ?? "", trabajoDe: i.bonificaA ? nombreCompleto(i.bonificaA) : null } : null,
       // Doc 57: la descripción es la de la venta; si se corrigió quién lo hizo, esta persona.
@@ -755,6 +771,7 @@ async function nombres(db: Database, ids: (string | null | undefined)[]) {
  * Ventas de la sede en un día (fecha local; por defecto, hoy) con los totales del día:
  * - vendido: total de las ventas no anuladas (M03: $30.000, no $39.000);
  * - señas aplicadas: anticipos ya cobrados por Mercado Pago (no entran en la caja);
+ * - saldo a favor aplicado: señas de turnos cancelados que se usaron hoy (doc 68). Tampoco es un ingreso nuevo;
  * - cobrado en recepción por medio (neto de reversos): efectivo aparte de los digitales;
  * - pendiente de cobro.
  */
@@ -777,6 +794,7 @@ export async function listarVentas(db: Database, actorId: string, organizacionId
       cantidad: vigentes.length,
       vendido: importe(vigentes.reduce((s, v) => s + centavos(v.total), 0n)),
       senasAplicadas: importe(vigentes.reduce((s, v) => s + centavos(v.anticipo), 0n)),
+      saldoAFavorAplicado: importe(vigentes.reduce((s, v) => s + centavos(v.saldoAFavor), 0n)),
       cobrado: importe(cobros.total),
       efectivo: importe(cobros.efectivo),
       noEfectivo: importe(cobros.otros),

@@ -126,7 +126,8 @@ Ejemplo de la arquitectura, probado tal cual: servicio de $30.000, seña de $9.0
 - **Qué seña cuenta:** solo un `Pago` `APROBADO` de la reserva o de las que reemplazó al reprogramarse (el pago queda contra la reserva original, doc 23). `A_DEVOLVER` y `REEMBOLSADO` no son anticipo. El monto es el del pago, no el snapshot `ReservaItem.sena`: un turno de recepción guarda la seña calculada aunque nunca se haya cobrado.
 - **Una sola vez:** índice único parcial sobre `pagoAnticipoId` para las ventas no anuladas. Un trigger exige que el pago sea `APROBADO`, de la misma sede y por el mismo monto que el anticipo.
 - **Casos raros:** si el turno tuviera más de una seña aprobada, o la seña fuera de otra sede, no se adivina: se pide revisarlo antes de cobrar.
-- **Anular la venta libera la seña:** el turno se puede volver a cobrar y el anticipo se aplica de nuevo. La seña sigue cobrada en Mercado Pago; devolverla es manual hasta M01/D7.
+- **Anular la venta libera la seña:** el turno se puede volver a cobrar y el anticipo se aplica de nuevo. La seña sigue cobrada en Mercado Pago; devolverla es manual.
+- **Saldo a favor:** la seña de un turno cancelado se aplica igual, en `Venta.saldoAFavor`. Completar exige anticipo + saldo a favor + cobros = total (doc 68).
 - **Lo que depende de D9:** si la seña y el saldo se facturan juntos, por separado o al completar la venta. Ver «Facturación».
 
 ## Cobros

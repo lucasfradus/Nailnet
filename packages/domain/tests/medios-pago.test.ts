@@ -116,7 +116,7 @@ test("venta con medio: ajuste por ítem, después descuento y al final la seña 
   const servicio = (lista: number, editado: number | null = null) => ({ cantidad: 1000n, lista: $(lista), editado: editado === null ? null : $(editado) });
   // Ejemplo del doc: lista 15.500, seña 30% sobre la lista (4.650), resto en efectivo −10% → 13.900 − 4.650 = 9.250.
   assert.deepEqual(totalesConMedio([servicio(15_500)], { id: "m", ajuste: -1000n }, REDONDEO_POR_DEFECTO, 0n, $(4_650)),
-    { subtotal: $(13_900), descuento: 0n, total: $(13_900), anticipo: $(4_650), aCobrar: $(9_250) });
+    { subtotal: $(13_900), descuento: 0n, total: $(13_900), anticipo: $(4_650), saldoAFavor: 0n, aCobrar: $(9_250) });
   assert.equal((totalesConMedio([servicio(15_500)], { id: "m", ajuste: 0n }, REDONDEO_POR_DEFECTO, 0n, $(4_650)) as { aCobrar: bigint }).aCobrar, $(10_850), "con tarjeta: la lista");
   // El descuento manual va después del ajuste del medio.
   assert.equal((totalesConMedio([servicio(15_500), servicio(9_000)], { id: "m", ajuste: -1000n }, REDONDEO_POR_DEFECTO, $(1_000), 0n) as { total: bigint }).total, $(21_000), "13.900 + 8.100 − 1.000");

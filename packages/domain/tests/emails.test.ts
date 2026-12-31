@@ -90,7 +90,8 @@ test("los datos del cliente se escapan y no rompen el asunto", () => {
 test("cancelación y reprogramación", () => {
   const c = emailReservaCancelada(base);
   assert.match(c.asunto, /^Tu turno del martes, 13 de octubre, 15:30 h en Sicurella Centro fue cancelado$/);
-  assert.ok(c.texto.includes("seña"));
+  assert.ok(!c.texto.includes("seña"), "sin seña no la menciona");
+  assert.match(emailReservaCancelada({ ...base, saldoAFavor: "$ 9.000" }).texto, /Tu seña de \$ 9\.000 quedó a tu favor/);
   const r = emailReservaReprogramada({ ...base, items: [{ ...base.items[0]!, inicio: new Date("2099-10-14T13:00:00Z") }], anterior: inicio });
   assert.equal(r.asunto, "Cambiamos tu turno en Sicurella Centro: ahora es el miércoles, 14 de octubre, 10:00 h");
   assert.ok(r.texto.includes("Tu turno del martes, 13 de octubre a las 15:30 h quedó reprogramado"));

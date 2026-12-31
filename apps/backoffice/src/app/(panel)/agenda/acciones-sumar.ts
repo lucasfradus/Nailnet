@@ -97,5 +97,5 @@ export async function accionCancelarTurno(datos: { reservaId: string; motivo: st
     await cancelarReserva(db(), sesion.usuario.id, organizacion.id, datos.reservaId, datos.motivo);
   } catch (e) { return { error: errorDe(e) }; }
   for (const ruta of ["/agenda", "/reservas-web", "/recepcion"]) revalidatePath(ruta);
-  return { ok: "Turno cancelado: el horario queda libre. Si hubo seña, la devolución es manual por ahora." };
+  return { ok: "Turno cancelado: el horario queda libre. Si había seña, quedó a favor de la clienta." };
 }

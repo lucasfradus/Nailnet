@@ -9,7 +9,7 @@ Implementa R01 con las decisiones del 2026-10-01: D3, D4 y D6 confirmadas; D5 si
 | D3 · Seña | Porcentaje por servicio, definido por el master (catálogo). La sede puede usar otro valor. Sin porcentaje general: un servicio sin seña definida no se ofrece online |
 | D4 · Retención | 15 minutos por defecto, sin extensión. Se puede ajustar por organización o sede. La pantalla de sede lo muestra como «valor por defecto» |
 | D6 · Recepción | Configurable por sede (o para toda la organización). Por defecto confirma directo sin seña. La sede puede exigir seña por Mercado Pago |
-| D5 · Cancelación | Pendiente. R03 implementará cancelar y reprogramar sin reembolso automático |
+| D5 · Cancelación | Resuelta por D44 (doc 68): la seña queda a favor de la clienta |
 
 ## Estado inicial del turno
 
@@ -85,7 +85,7 @@ Migración `202610010009_reprogramacion`. Todas las operaciones toman primero el
 
 | Operación | Desde | Reglas |
 |---|---|---|
-| Cancelar | Confirmado o pendiente vigente | Motivo obligatorio. Libera el horario en el acto. D5 pendiente: sin reembolso automático; el evento lo deja anotado y la devolución, si hubo seña, es manual (M01) |
+| Cancelar | Confirmado o pendiente vigente | Motivo obligatorio. Libera el horario en el acto. Si hubo seña, queda a favor de la clienta (doc 68) |
 | Atendido | Confirmado | Desde una hora antes del inicio. Exige los consentimientos de práctica que piden los servicios, vigentes (última versión aceptada y no revocada); si falta, indica cuál registrar en la ficha del cliente |
 | Ausente | Confirmado | Solo después del inicio |
 | Reprogramar | Confirmado | Atómico: libera el original y toma el nuevo horario en la misma transacción con los locks de ambos (incluidos recursos). El nuevo puede solaparse con el viejo. Si no entra, no cambia nada. Conserva servicios, cliente, canal, notas y **precio y seña pactados**. La nueva reserva enlaza a la original (`reemplazaId`); la original queda cancelada con evento `REPROGRAMADA`. Usa reglas de recepción (sin anticipación ni horizonte online). Dos reprogramaciones simultáneas: gana una |

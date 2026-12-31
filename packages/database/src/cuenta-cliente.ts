@@ -3,15 +3,17 @@ import { AccesoDenegado } from "@nailnet/domain";
 import { aCentavos, importe } from "@nailnet/domain/catalogo";
 import { normalizarTelefono, validarCliente } from "@nailnet/domain/clientes";
 import { generarToken, hashToken, normalizarEmail } from "@nailnet/domain/credenciales";
+import { enlaceWhatsapp, whatsappLegible } from "@nailnet/domain/sedes";
 import type { Llavero } from "@nailnet/domain/secretos";
-import { ALERGIAS, rutaImagen, type Alergia, type EstadoReservaPublico, type PerfilCliente, type PerfilClienteSolicitud, type TurnoCliente, type TurnosCliente } from "@nailnet/contracts/publico";
+import { ALERGIAS, cancelableConfirmado, rutaImagen, type Alergia, type EstadoReservaPublico, type PerfilCliente, type PerfilClienteSolicitud, type TurnoCliente, type TurnosCliente } from "@nailnet/contracts/publico";
 import type { Database } from "./client.ts";
 import { DatosInvalidos } from "./access.ts";
-import { CANCELACION_ONLINE_HORAS } from "./configuracion.ts";
+import { plazoCancelacionOnline } from "./configuracion.ts";
 import { encolarEmailCodigoCliente } from "./emails.ts";
 import { LimiteExcedido, bloquearClave, organizacionPublica, tokenConFormato } from "./publico.ts";
 import { cancelarReservaDeCliente } from "./reservas.ts";
 import { imagenEnSede, imagenesPropias } from "./imagen-sede.ts";
+import { saldosDeClienta } from "./saldo-favor.ts";
 
 /**
  * Cuenta de cliente en el portal (doc 33). Sin contraseñas: la clienta escribe su email, recibe un código de
@@ -153,11 +155,6 @@ export async function actualizarPerfilCliente(db: Database, token: string | null
 
 const VIGENTES: readonly string[] = ["PENDIENTE_PAGO", "PAGO_EN_REVISION", "CONFIRMADA"];
 
-async function plazoCancelacion(db: Database, organizacionId: string) {
-  const config = await db.configuracionOrganizacion.findUnique({ where: { organizacionId }, select: { cancelacionOnlineHoras: true } });
-  return config?.cancelacionOnlineHoras ?? CANCELACION_ONLINE_HORAS;
-}
-
 type TurnoOrdenado = TurnoCliente & { orden: number; vigente: boolean };
 
 /**
@@ -167,21 +164,21 @@ type TurnoOrdenado = TurnoCliente & { orden: number; vigente: boolean };
  */
 export async function turnosCliente(db: Database, token: string | null, ahora = new Date()): Promise<TurnosCliente> {
   const s = await sesionCliente(db, token, ahora);
-  const horas = await plazoCancelacion(db, s.organizacionId);
+  const minutos = await plazoCancelacionOnline(db, s.organizacionId);
+  const plazo = { plazoCancelacionMinutos: minutos, plazoCancelacionHoras: minutos / 60 };
   const ficha = await fichaDe(db, s);
-  if (!ficha) return { proximos: [], anteriores: [], plazoCancelacionHoras: horas };
+  if (!ficha) return { proximos: [], anteriores: [], ...plazo, saldosAFavor: [] };
   const reservas = await db.reserva.findMany({
     where: { organizacionId: s.organizacionId, clienteId: ficha.id, reemplazadaPor: { is: null }, estado: { not: "EXPIRADA" } },
     orderBy: { createdAt: "desc" }, take: 200,
     select: {
       id: true, estado: true, expiraEn: true, iniciadaEn: true, llegoEn: true,
-      sede: { select: { id: true, slug: true, nombre: true, timezone: true } },
+      sede: { select: { id: true, slug: true, nombre: true, timezone: true, whatsapp: true } },
       pagos: { orderBy: { updatedAt: "desc" }, take: 1, select: { estado: true } },
       items: { orderBy: { posicion: "asc" }, select: { servicioId: true, profesionalId: true, inicio: true, fin: true, sena: true, servicio: { select: { id: true, nombre: true, imagenId: true } }, profesional: { select: { nombre: true, fotoId: true } } } },
     },
   });
   const propias = await imagenesPropias(db, reservas.flatMap(r => r.items.map(i => ({ sedeId: r.sede.id, servicioId: i.servicioId }))));
-  const limiteMs = horas * 3_600_000;
   const turnos = reservas.flatMap((r): TurnoOrdenado[] => {
     const primero = r.items[0], ultimo = r.items.at(-1);
     if (!primero || !ultimo) return [];
@@ -192,13 +189,14 @@ export async function turnosCliente(db: Database, token: string | null, ahora = 
     const vigente = VIGENTES.includes(estado) && ultimo.fin > ahora;
     const enCurso = !!(r.iniciadaEn || r.llegoEn);
     // Una retención sin pagar se puede soltar hasta que venza; un turno confirmado, hasta el plazo.
-    const hasta = estado === "CONFIRMADA" ? new Date(primero.inicio.getTime() - limiteMs) : pendiente && !vencida ? r.expiraEn : null;
-    const cancelableHasta = vigente && !enCurso && hasta && hasta > ahora ? hasta.toISOString() : null;
+    const hasta = estado === "CONFIRMADA" ? new Date(primero.inicio.getTime() - minutos * 60_000) : pendiente && !vencida ? r.expiraEn : null;
+    const aTiempo = estado === "CONFIRMADA" ? cancelableConfirmado(primero.inicio, minutos, ahora) : !!hasta && hasta > ahora;
+    const cancelableHasta = vigente && !enCurso && hasta && aTiempo ? hasta.toISOString() : null;
     return [{
       id: r.id, estado, orden: primero.inicio.getTime(), vigente,
       sena: importe(r.items.reduce((t, i) => t + (aCentavos(i.sena?.toFixed(2) ?? "0") ?? 0n), 0n)),
       pago: r.pagos[0]?.estado ?? null,
-      sede: { id: r.sede.id, slug: r.sede.slug, nombre: r.sede.nombre, timezone: r.sede.timezone },
+      sede: { id: r.sede.id, slug: r.sede.slug, nombre: r.sede.nombre, timezone: r.sede.timezone, whatsapp: r.sede.whatsapp ? { texto: whatsappLegible(r.sede.whatsapp), url: enlaceWhatsapp(r.sede.whatsapp) } : null },
       items: r.items.map(i => ({ servicioId: i.servicioId, servicio: i.servicio.nombre, imagenUrl: rutaImagen(imagenEnSede(propias, r.sede.id, i.servicio)), profesionalId: i.profesionalId, profesional: i.profesional.nombre, fotoUrl: rutaImagen(i.profesional.fotoId), inicio: i.inicio.toISOString(), fin: i.fin.toISOString() })),
       cancelableHasta, puedeCancelar: cancelableHasta !== null,
     }];
@@ -207,15 +205,14 @@ export async function turnosCliente(db: Database, token: string | null, ahora = 
   return {
     proximos: turnos.filter(t => t.vigente).sort((a, b) => a.orden - b.orden).map(sinOrden),
     anteriores: turnos.filter(t => !t.vigente).sort((a, b) => b.orden - a.orden).slice(0, 50).map(sinOrden),
-    plazoCancelacionHoras: horas,
+    ...plazo, saldosAFavor: await saldosDeClienta(db, s.organizacionId, ficha.id),
   };
 }
 
-/** Cancela un turno propio dentro del plazo de la organización. Sin reembolso automático (D5). */
+/** Cancela un turno propio dentro del plazo de la organización. Si había seña, queda a su favor (doc 68). */
 export async function cancelarTurnoCliente(db: Database, token: string | null, reservaId: string, ahora = new Date()): Promise<void> {
   const s = await sesionCliente(db, token, ahora);
   const ficha = await fichaDe(db, s);
   if (!ficha) throw new AccesoDenegado();
-  const horas = await plazoCancelacion(db, s.organizacionId);
-  await cancelarReservaDeCliente(db, s.organizacionId, ficha.id, reservaId, horas * 3_600_000, ahora);
+  await cancelarReservaDeCliente(db, s.organizacionId, ficha.id, reservaId, { minutos: await plazoCancelacionOnline(db, s.organizacionId), canal: "PORTAL" }, ahora);
 }

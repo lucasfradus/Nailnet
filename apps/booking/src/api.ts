@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import type { AccesoClienteDisponible, CompraGiftCardEstado, CompraGiftCardRespuesta, CompraGiftCardSolicitud, ErrorPublico, PerfilCliente, PerfilClienteSolicitud, SesionClienteRespuesta, TurnosCliente, ProfesionalPublico, ReservaPublicaEstado, ReservaPublicaRespuesta, ReservaPublicaSolicitud, SedePublica, ServicioPublico, TerminoPublico, TurnoPublico } from "@nailnet/contracts/publico";
+import type { AccesoClienteDisponible, CompraGiftCardEstado, CompraGiftCardRespuesta, CompraGiftCardSolicitud, ErrorPublico, PerfilCliente, PerfilClienteSolicitud, SesionClienteRespuesta, TurnosCliente, ProfesionalPublico, ReservaPublicaEstado, ReservaPublicaRespuesta, ReservaPublicaSolicitud, SedePublica, ServicioPublico, TerminoPublico, TurnoACancelar, TurnoPublico } from "@nailnet/contracts/publico";
 
 // Origen completo o solo el dominio (la referencia de Railway a RAILWAY_PUBLIC_DOMAIN no trae esquema).
 const crudo = (import.meta.env.VITE_API_URL ?? "http://localhost:3000").trim().replace(/\/+$/, "");
@@ -59,6 +59,9 @@ export const api = {
   guardarPerfil: (sesion: string, datos: PerfilClienteSolicitud) => pedir<PerfilCliente>("/cuenta", { method: "POST", headers: { ...autorizacion(sesion), "Content-Type": "application/json" }, body: JSON.stringify(datos) }),
   turnos: (sesion: string, signal?: AbortSignal) => pedir<TurnosCliente>("/cuenta/turnos", { headers: autorizacion(sesion) }, signal),
   cancelarTurno: (sesion: string, reservaId: string) => pedir<{ ok: true }>(`/cuenta/turnos/${segmento(reservaId)}/cancelar`, { method: "POST", headers: autorizacion(sesion) }),
+  /** El turno del enlace «Cancelar turno» del email (doc 68): verlo no cambia nada. */
+  turnoACancelar: (enlace: string, signal?: AbortSignal) => pedir<TurnoACancelar>("/turnos/cancelacion", { headers: autorizacion(enlace) }, signal),
+  cancelarConEnlace: (enlace: string) => pedir<TurnoACancelar>("/turnos/cancelacion", { method: "POST", headers: autorizacion(enlace) }),
   salir: (sesion: string) => pedir<{ ok: true }>("/cuenta/salir", { method: "POST", headers: autorizacion(sesion) }),
   /** El token va en Authorization, nunca en la URL (logs, Referer). */
   reservaActual: (token: string, signal?: AbortSignal) => pedir<ReservaPublicaEstado>("/reservas/actual", { headers: { Authorization: `Bearer ${token}` } }, signal),

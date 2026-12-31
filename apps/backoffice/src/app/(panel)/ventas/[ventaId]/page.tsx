@@ -55,6 +55,7 @@ export default async function Venta({ params, searchParams }: { params: Promise<
     <div className="resumen gastos-totales">
       <article className="fila"><p>Total</p><strong>{pesos(v.total)}</strong><small>{v.precioAplicado ? `Precio de ${v.precioAplicado.nombre}${Number(v.precioAplicado.ajuste) ? ` (${textoAjuste(aAjuste(v.precioAplicado.ajuste)!)})` : ""}` : "Precio de lista"} · subtotal {pesos(v.subtotal)}{v.descuento !== "0.00" ? ` − descuento ${pesos(v.descuento)}` : ""}</small></article>
       {v.anticipo !== "0.00" && <article className="fila"><p>Seña aplicada</p><strong>{pesos(v.anticipo)}</strong><small>Cobrada por Mercado Pago al reservar: no es un ingreso de caja</small></article>}
+      {v.saldoAFavor !== "0.00" && <article className="fila"><p>Saldo a favor</p><strong>{pesos(v.saldoAFavor)}</strong><small>{v.estado === "ANULADA" ? "Volvió a la clienta al anular la venta" : "Seña de un turno cancelado: ya se había cobrado"}</small></article>}
       <article className="fila"><p>Cobrado en recepción</p><strong>{pesos(v.cobrado)}</strong><small>Neto de reversos</small></article>
       <article className="fila"><p>Saldo</p><strong>{pesos(v.saldo)}</strong><small>{v.estado === "COMPLETADA" ? "Cobrada por completo" : v.estado === "ANULADA" ? "Venta anulada" : "Falta cobrar"}</small></article>
     </div>
@@ -70,7 +71,7 @@ export default async function Venta({ params, searchParams }: { params: Promise<
         </div>
         <p className="ayuda">{c.por} · {instante(c.en, tz)}{c.motivo ? ` · ${c.motivo}` : ""}</p>
       </article>)}
-      {!v.cobros.length && <p>{v.anticipo !== "0.00" ? "Sin cobros en recepción: solo la seña." : "Sin cobros todavía."}</p>}
+      {!v.cobros.length && <p>{v.anticipo !== "0.00" ? "Sin cobros en recepción: solo la seña." : v.saldoAFavor !== "0.00" ? "Sin cobros en recepción: solo el saldo a favor." : "Sin cobros todavía."}</p>}
     </div>
 
     <Comprobantes ventaId={v.id} datos={comprobantes} />
@@ -104,7 +105,7 @@ export default async function Venta({ params, searchParams }: { params: Promise<
         <input type="hidden" name="ventaId" value={v.id} />
         <label>Motivo<input name="motivo" required minLength={5} maxLength={500} placeholder="Por qué se anula" /></label>
         {v.tieneProductos && <label className="check"><input type="checkbox" name="reponerStock" />Los productos vuelven al stock (solo si se devolvieron físicamente)</label>}
-        <p className="ayuda">Cada cobro recibe un reverso: el efectivo sale de la caja abierta (tiene que estar abierta), los demás medios se devuelven por fuera del sistema. La seña de Mercado Pago queda libre para volver a cobrar el turno; devolverla es manual.</p>
+        <p className="ayuda">Cada cobro recibe un reverso: el efectivo sale de la caja abierta (tiene que estar abierta), los demás medios se devuelven por fuera del sistema. La seña de Mercado Pago queda libre para volver a cobrar el turno; devolverla es manual.{v.saldoAFavor !== "0.00" ? " El saldo a favor que se usó vuelve a la clienta." : ""}</p>
       </Formulario>
     </details>}
   </section>;

@@ -61,7 +61,7 @@ Son valores técnicos propuestos en `POLITICA_PUBLICA`, para ajustar con tráfic
 ## Pendiente
 
 - **Seña:** cobro por Mercado Pago, confirmación por webhook y pago que llega tarde (R04, requiere credenciales sandbox).
-- **Gestión del invitado:** cancelar o reprogramar con el token, sujeto a D5.
+- **Gestión del invitado:** cancelar, con el enlace del email (`/turnos/cancelacion`, [doc 68](68-cancelar-desde-mail.md)). Reprogramar sigue siendo por la sede.
 - **Emails:** confirmación con el enlace del token (P03).
 - **Limpieza:** hecha con F04: trabajo `mantenimiento.limpieza` del worker (doc 21).
 

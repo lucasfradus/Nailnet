@@ -160,14 +160,14 @@ test("cuenta de cliente en el portal (doc 33)", async (t) => {
       const r = await turnosCliente(db, token, ahora);
       const ids = (l: { id: string }[]) => l.map(x => x.id);
       const todos = ids([...r.proximos, ...r.anteriores]);
-      assert.equal(r.plazoCancelacionHoras, 24);
+      assert.deepEqual([r.plazoCancelacionMinutos, r.plazoCancelacionHoras], [30, 0.5]);
       assert.ok(ids(r.proximos).includes(centro.reservaId) && ids(r.proximos).includes(norte.reservaId), "incluye la otra sede");
       assert.ok(!todos.includes(reprogramado.reservaId), "el original reprogramado no aparece");
       assert.ok(!todos.includes(ajeno.reservaId));
       assert.deepEqual(r.proximos.map(t => t.items[0]!.inicio), [...r.proximos.map(t => t.items[0]!.inicio)].sort(), "próximos en orden cronológico");
       const n = r.proximos.find(t => t.id === norte.reservaId)!;
       assert.deepEqual([n.sede.slug, n.items[0]!.profesional, n.items[0]!.profesionalId, n.estado, n.puedeCancelar], ["norte", "Carla", carla, "CONFIRMADA", true]);
-      assert.equal(n.cancelableHasta, new Date(en("11:00").getTime() - horas(24)).toISOString());
+      assert.equal(n.cancelableHasta, new Date(en("11:00").getTime() - horas(0.5)).toISOString());
       // Un turno de hace dos semanas queda en anteriores aunque siga CONFIRMADA, y no se cancela.
       const p = r.anteriores.find(t => t.id === pasado.reservaId);
       assert.ok(p && !p.puedeCancelar);
@@ -179,7 +179,7 @@ test("cuenta de cliente en el portal (doc 33)", async (t) => {
       assert.deepEqual((await turnosCliente(db, await entrar(`sin-ficha-${O}@example.invalid`), ahora)).proximos, []);
     });
 
-    await t.test("cancelar: propio y dentro del plazo; avisa por email; sin reembolso automático", async () => {
+    await t.test("cancelar: propio y dentro del plazo; avisa por email", async () => {
       const token = await entrar();
       const turno = await tomar(a.centro.id, ana, "09:00");
       const ajena = (await crearCliente(db, M, O, a.centro.id, { nombre: "Ajena", email: `ajena-${O}@example.invalid` }))!.id;
@@ -187,9 +187,10 @@ test("cuenta de cliente en el portal (doc 33)", async (t) => {
       await assert.rejects(cancelarTurnoCliente(db, token, deOtra.reservaId, ahora), AccesoDenegado);
 
       const tarde = new Date(en("09:00").getTime() - horas(23));
+      await configurarCancelacionOnline(db, M, O, 24 * 60);
       await assert.rejects(cancelarTurnoCliente(db, token, turno.reservaId, tarde), /plazo para cancelar online/);
-      await configurarCancelacionOnline(db, M, O, 2);
-      assert.equal((await turnosCliente(db, token, tarde)).plazoCancelacionHoras, 2);
+      await configurarCancelacionOnline(db, M, O, 120);
+      assert.equal((await turnosCliente(db, token, tarde)).plazoCancelacionMinutos, 120);
       await cancelarTurnoCliente(db, token, turno.reservaId, tarde);
       const r = await db.reserva.findUniqueOrThrow({ where: { id: turno.reservaId }, include: { eventos: { orderBy: { createdAt: "desc" }, take: 1 } } });
       assert.equal(r.estado, "CANCELADA");
@@ -198,7 +199,7 @@ test("cuenta de cliente en el portal (doc 33)", async (t) => {
       await assert.rejects(cancelarTurnoCliente(db, token, turno.reservaId, tarde), /No se puede cancelar un turno cancelado/);
 
       await assert.rejects(configurarCancelacionOnline(db, a.recepcion.id, O, 4), AccesoDenegado, "solo master");
-      await assert.rejects(configurarCancelacionOnline(db, M, O, 500), DatosInvalidos);
+      await assert.rejects(configurarCancelacionOnline(db, M, O, 10_081), DatosInvalidos);
       await configurarCancelacionOnline(db, M, O, null);
     });
 

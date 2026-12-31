@@ -36,7 +36,7 @@ export function enlaceSeguro(url: string): string | null {
 
 /** Una fila del detalle: etiqueta, valor y, opcional, un enlace para el valor (p. ej. la dirección a Google Maps). */
 type Fila = [string, string] | [string, string, string | null];
-type Bloque = { titulo: string; parrafos: string[]; detalle?: Fila[]; boton?: { texto: string; url: string }; nota?: string };
+type Bloque = { titulo: string; parrafos: string[]; detalle?: Fila[]; boton?: { texto: string; url: string }; secundario?: { texto: string; url: string }; nota?: string };
 
 /** Esqueleto común: tabla simple con estilos en línea, legible en clientes de correo viejos. Recibe texto plano y lo escapa. */
 function html(marca: string, b: Bloque) {
@@ -52,6 +52,9 @@ function html(marca: string, b: Bloque) {
   const boton = b.boton
     ? `<p style="margin:24px 0"><a href="${e(b.boton.url)}" style="display:inline-block;background:${COLOR.primario};color:${COLOR.sobrePrimario};text-decoration:none;font-weight:600;font-size:15px;padding:12px 20px;border-radius:10px">${e(b.boton.texto)}</a></p>`
     : "";
+  const secundario = b.secundario
+    ? `<p style="margin:24px 0"><a href="${e(b.secundario.url)}" style="display:inline-block;background:#ffffff;color:${COLOR.primario};border:1px solid ${COLOR.primario};text-decoration:none;font-weight:600;font-size:15px;padding:11px 20px;border-radius:10px">${e(b.secundario.texto)}</a></p>`
+    : "";
   return `<!doctype html>
 <html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${e(b.titulo)}</title></head>
 <body style="margin:0;padding:0;background:#ffffff;font-family:'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:${COLOR.texto}">
@@ -61,7 +64,7 @@ function html(marca: string, b: Bloque) {
 <tr><td style="padding:24px">
 <h1 style="margin:0 0 16px;font-size:22px;line-height:1.3;color:${COLOR.texto}">${e(b.titulo)}</h1>
 ${b.parrafos.map(p => `<p style="margin:0 0 12px;font-size:15px;line-height:1.5">${e(p)}</p>`).join("\n")}
-${detalle}${boton}
+${detalle}${boton}${secundario}
 ${b.nota ? `<p style="margin:16px 0 0;font-size:13px;line-height:1.5;color:${COLOR.secundario}">${e(b.nota)}</p>` : ""}
 </td></tr></table>
 <p style="margin:16px 0 0;font-size:12px;color:${COLOR.secundario}">${e(marca)} · Este es un mensaje automático, no hace falta responderlo.</p>
@@ -78,6 +81,7 @@ function texto(marca: string, b: Bloque) {
       return seguro ? `${k}: ${v} (${seguro})` : `${k}: ${v}`;
     }),
     ...(b.boton ? ["", `${b.boton.texto}: ${b.boton.url}`] : []),
+    ...(b.secundario ? ["", `${b.secundario.texto}: ${b.secundario.url}`] : []),
     ...(b.nota ? ["", b.nota] : []),
     "", "—", `${marca} · Este es un mensaje automático, no hace falta responderlo.`,
   ].join("\n").replace(/\n{3,}/g, "\n\n");
@@ -106,6 +110,8 @@ export type DatosEmailReserva = {
   whatsapp?: string | null;
   /** El email lleva el `.ics` del turno adjunto: se lo cuenta a la clienta. */
   conCalendario?: boolean;
+  /** Enlace «Cancelar turno» (doc 68) y hasta cuándo se puede, en palabras («hasta 30 minutos antes»). Sin él, el email deriva a la sede. */
+  cancelar?: { url: string; plazo: string } | null;
 };
 
 /** Frase sobre el `.ics` adjunto, al principio de la nota. */
@@ -141,7 +147,17 @@ function detalleTurno(d: DatosEmailReserva): Fila[] {
   ];
 }
 const saludo = (nombre: string) => { const n = limpiarLinea(nombre, 80); return n ? `Hola, ${n}.` : "Hola."; };
-const CONTACTO = "Si necesitás cancelar o cambiar el turno, comunicate con la sede.";
+/** Cómo cancelar o cambiar el turno: con el botón si el email lo lleva; si no, con la sede. */
+function comoCambiar(d: DatosEmailReserva) {
+  const sede = d.whatsapp ? `escribinos por WhatsApp al ${whatsappLegible(d.whatsapp)}` : "comunicate con la sede";
+  if (!d.cancelar || !enlaceSeguro(d.cancelar.url)) return `Si necesitás cancelar o cambiar el turno, ${sede}.`;
+  return `Si no podés venir, cancelalo con el botón ${d.cancelar.plazo}. Para cambiar el horario, ${sede}.`;
+}
+/** El botón lleva a una página que muestra el turno y pide confirmar: abrir el enlace no cancela. */
+function botonCancelar(d: DatosEmailReserva): Pick<Bloque, "secundario"> {
+  const url = d.cancelar && enlaceSeguro(d.cancelar.url);
+  return url ? { secundario: { texto: "Cancelar turno", url } } : {};
+}
 
 export function emailReservaConfirmada(d: DatosEmailReserva): MensajeEmail {
   const { fecha, hora } = fechaHora(d.items[0]!.inicio, d.timezone);
@@ -150,19 +166,23 @@ export function emailReservaConfirmada(d: DatosEmailReserva): MensajeEmail {
     parrafos: [saludo(d.cliente), `Te esperamos en ${d.marca} ${d.sede}. Estos son los datos de tu turno:`],
     detalle: detalleTurno(d),
     ...(d.whatsapp ? { boton: { texto: "¿Dudas? Escribinos por WhatsApp", url: enlaceWhatsapp(d.whatsapp) } } : {}),
-    nota: conAviso(d, "agregar", d.whatsapp
-      ? `Si necesitás cancelar o cambiar el turno, escribinos por WhatsApp al ${whatsappLegible(d.whatsapp)}. Te pedimos llegar unos minutos antes.`
-      : `${CONTACTO} Te pedimos llegar unos minutos antes.`),
+    ...botonCancelar(d),
+    nota: conAviso(d, "agregar", `${comoCambiar(d)} Te pedimos llegar unos minutos antes.`),
   });
 }
 
-export function emailReservaCancelada(d: DatosEmailReserva): MensajeEmail {
+/** `saldoAFavor`: la seña que quedó a favor de la clienta al cancelar este turno, ya en pesos. */
+export function emailReservaCancelada(d: DatosEmailReserva & { saldoAFavor?: string | null }): MensajeEmail {
   const { fecha, hora } = fechaHora(d.items[0]!.inicio, d.timezone);
   return armar(d.marca, `Tu turno del ${fecha}, ${hora} h en ${d.marca} ${d.sede} fue cancelado`, {
     titulo: "Tu turno fue cancelado",
-    parrafos: [saludo(d.cliente), "Cancelamos este turno:"],
+    parrafos: [
+      saludo(d.cliente),
+      ...(d.saldoAFavor ? [`Tu seña de ${d.saldoAFavor} quedó a tu favor en ${d.marca} ${d.sede}: la descontamos la próxima vez que vengas.`] : []),
+      "Cancelamos este turno:",
+    ],
     detalle: detalleTurno(d),
-    nota: conAviso(d, "quitar", "Si no pediste la cancelación o querés reservar otro horario, comunicate con la sede. Si habías pagado una seña, la sede te va a contactar por la devolución."),
+    nota: conAviso(d, "quitar", "Si no pediste la cancelación o querés reservar otro horario, comunicate con la sede."),
   });
 }
 
@@ -173,7 +193,8 @@ export function emailReservaReprogramada(d: DatosEmailReserva & { anterior: Date
     titulo: "Tu turno cambió de horario",
     parrafos: [saludo(d.cliente), `Tu turno del ${antes.fecha} a las ${antes.hora} h quedó reprogramado. Estos son los datos nuevos:`],
     detalle: detalleTurno(d),
-    nota: conAviso(d, "actualizar", `El horario anterior ya no está reservado. ${CONTACTO}`),
+    ...botonCancelar(d),
+    nota: conAviso(d, "actualizar", `El horario anterior ya no está reservado. ${comoCambiar(d)}`),
   });
 }
 

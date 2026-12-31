@@ -27,7 +27,7 @@ const servicio = (pesos: bigint) => ({ cantidad: 1000n, precioUnitario: pesos * 
 test("M03: servicio de $30.000 con seña de $9.000 deja $21.000 a cobrar, sin doble ingreso", () => {
   const r = calcularVenta([servicio(30_000n)], 0n, 900_000n);
   assert.ok(!("error" in r));
-  assert.deepEqual(r, { subtotal: 3_000_000n, descuento: 0n, total: 3_000_000n, anticipo: 900_000n, aCobrar: 2_100_000n });
+  assert.deepEqual(r, { subtotal: 3_000_000n, descuento: 0n, total: 3_000_000n, anticipo: 900_000n, saldoAFavor: 0n, aCobrar: 2_100_000n });
   // La venta vale 30.000 (no 39.000): la seña es un cobro de la venta, no un ingreso aparte.
   assert.equal(saldoVenta(r.total, r.anticipo, 0n), 2_100_000n);
   assert.equal(estadoSegunCobros(r.total, r.anticipo, 2_100_000n), "COMPLETADA");

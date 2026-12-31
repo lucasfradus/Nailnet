@@ -21,15 +21,17 @@ export type EstadoVenta = "PENDIENTE" | "COMPLETADA" | "ANULADA";
 /** Línea de la venta: cantidad en milésimas (1 servicio = 1000) y precio unitario en centavos. */
 export type LineaVenta = { cantidad: bigint; precioUnitario: bigint };
 
-export type TotalesVenta = { subtotal: bigint; descuento: bigint; total: bigint; anticipo: bigint; aCobrar: bigint };
+export type TotalesVenta = { subtotal: bigint; descuento: bigint; total: bigint; anticipo: bigint; saldoAFavor: bigint; aCobrar: bigint };
 
 /**
  * Totales de una venta nueva. El subtotal de cada línea es cantidad × precio, al centavo (mitad hacia
  * arriba, igual que las compras). El descuento es un importe sobre el subtotal. El anticipo (seña ya
  * cobrada por Mercado Pago) se descuenta de lo que falta cobrar, nunca del total: la venta vale su total
  * y la seña es uno de sus cobros. Ejemplo M03: 30.000 − 0 de descuento, anticipo 9.000 → a cobrar 21.000.
+ * `saldoAFavor` (doc 68): lo que la clienta tiene a favor y quiere usar. Después de la seña, hasta cubrir el total:
+ * lo que sobra le queda.
  */
-export function calcularVenta(lineas: readonly LineaVenta[], descuento: bigint, anticipo: bigint): { error: string } | TotalesVenta {
+export function calcularVenta(lineas: readonly LineaVenta[], descuento: bigint, anticipo: bigint, saldoAFavor = 0n): { error: string } | TotalesVenta {
   if (!lineas.length) return { error: "La venta no tiene ítems" };
   if (lineas.length > MAX_ITEMS_VENTA) return { error: `Hasta ${MAX_ITEMS_VENTA} ítems por venta` };
   if (lineas.some(l => l.cantidad <= 0n || l.precioUnitario < 0n)) return { error: "Ítem inválido" };
@@ -39,18 +41,20 @@ export function calcularVenta(lineas: readonly LineaVenta[], descuento: bigint, 
   const total = subtotal - descuento;
   if (anticipo < 0n) return { error: "Anticipo inválido" };
   if (anticipo > total) return { error: "La seña cobrada supera el total de la venta: revisá el descuento" };
-  return { subtotal, descuento, total, anticipo, aCobrar: total - anticipo };
+  if (saldoAFavor < 0n) return { error: "Saldo a favor inválido" };
+  const resta = total - anticipo, usado = saldoAFavor < resta ? saldoAFavor : resta;
+  return { subtotal, descuento, total, anticipo, saldoAFavor: usado, aCobrar: resta - usado };
 }
 
-/** Lo que falta cobrar: total − anticipo − cobros netos (los reversos restan). Nunca negativo. */
-export function saldoVenta(total: bigint, anticipo: bigint, cobradoNeto: bigint): bigint {
-  const saldo = total - anticipo - cobradoNeto;
+/** Lo que falta cobrar: total − lo ya cubierto (seña y saldo a favor) − cobros netos (los reversos restan). Nunca negativo. */
+export function saldoVenta(total: bigint, cubierto: bigint, cobradoNeto: bigint): bigint {
+  const saldo = total - cubierto - cobradoNeto;
   return saldo < 0n ? 0n : saldo;
 }
 
-/** Una venta está completa cuando anticipo + cobros cubren exactamente el total. */
-export function estadoSegunCobros(total: bigint, anticipo: bigint, cobradoNeto: bigint): "PENDIENTE" | "COMPLETADA" {
-  return anticipo + cobradoNeto >= total ? "COMPLETADA" : "PENDIENTE";
+/** Una venta está completa cuando lo ya cubierto (seña y saldo a favor) + cobros llegan al total. */
+export function estadoSegunCobros(total: bigint, cubierto: bigint, cobradoNeto: bigint): "PENDIENTE" | "COMPLETADA" {
+  return cubierto + cobradoNeto >= total ? "COMPLETADA" : "PENDIENTE";
 }
 
 /**

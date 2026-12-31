@@ -9,6 +9,8 @@
     "./auth": "./src/auth.ts",
     "./usuarios": "./src/usuarios.ts",
     "./cuenta": "./src/cuenta.ts",
+    "./cancelar-turno": "./src/cancelar-turno.ts",
+    "./saldo-favor": "./src/saldo-favor.ts",
     "./configuracion": "./src/configuracion.ts",
     "./clientes": "./src/clientes.ts",
     "./historial-cliente": "./src/historial-cliente.ts",

@@ -23,6 +23,7 @@ import { centavos, exigirSedeVenta } from "./caja.ts";
 import { encolarJob } from "./jobs.ts";
 import { encolarEmailComprobante, encolarEmailRecibo } from "./emails.ts";
 import { leerCredencial } from "./configuracion.ts";
+import { senasUsadas } from "./saldo-favor.ts";
 
 type Tx = Prisma.TransactionClient;
 type Ambiente = "PRUEBA" | "PRODUCCION";
@@ -166,13 +167,18 @@ const facturaVigente: Prisma.ComprobanteFiscalWhereInput = {
   OR: [{ notaCredito: { is: null } }, { notaCredito: { is: { estado: "DESCARTADO" } } }],
 };
 
-/** Lo que falta facturar de una venta: total − facturas vigentes de la venta − la de su seña. */
+/**
+ * Lo que falta facturar de una venta: total − facturas vigentes de la venta − la de su seña − lo usado de saldo a
+ * favor cuya seña ya se facturó al cobrarla (doc 68).
+ */
 async function faltaFacturar(tx: Tx | Database, venta: { id: string; total: Prisma.Decimal; pagoAnticipoId: string | null }) {
   const facturas = await tx.comprobanteFiscal.findMany({
     where: { AND: [facturaVigente, { OR: [{ ventaId: venta.id }, ...(venta.pagoAnticipoId ? [{ pagoId: venta.pagoAnticipoId }] : [])] }] },
     select: { monto: true },
   });
-  return centavos(venta.total) - facturas.reduce((s, f) => s + centavos(f.monto), 0n);
+  const usadas = await senasUsadas(tx, venta.id);
+  const conFactura = new Set((usadas.length ? await tx.comprobanteFiscal.findMany({ where: { AND: [facturaVigente, { pagoId: { in: usadas.map(u => u.pagoId) } }] }, select: { pagoId: true } }) : []).map(f => f.pagoId));
+  return centavos(venta.total) - facturas.reduce((s, f) => s + centavos(f.monto), 0n) - usadas.filter(u => conFactura.has(u.pagoId)).reduce((s, u) => s + u.monto, 0n);
 }
 
 export type ReceptorManual = { tipoDocumento: string; documento: string; nombre: string } | null;
@@ -455,8 +461,9 @@ export async function comprobantesDeVenta(db: Database, actorId: string, organiz
   } });
   if (!venta) throw new AccesoDenegado();
   const { puede } = await exigirSedeVenta(db, actorId, organizacionId, venta.sedeId, "venta:leer");
+  const senas = [...(venta.pagoAnticipoId ? [venta.pagoAnticipoId] : []), ...(await senasUsadas(db, ventaId)).map(u => u.pagoId)];
   const lista = await db.comprobanteFiscal.findMany({
-    where: { OR: [{ ventaId }, ...(venta.pagoAnticipoId ? [{ pagoId: venta.pagoAnticipoId }] : [])] },
+    where: { OR: [{ ventaId }, { pagoId: { in: senas } }] },
     orderBy: { createdAt: "asc" },
   });
   const configurada = !!(await emisorDeSede(db, organizacionId, venta.sedeId, ambienteFacturacion()));
